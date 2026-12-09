@@ -56,7 +56,8 @@ class MetricObservation:
         if not isinstance(self.metric_id, str) or not self.metric_id.strip():
             raise MetricQualityError("metric_id_required")
         metric_id = self.metric_id.strip()
-        if not isinstance(self.status, str) or self.status not in QUALITY_STATUSES:
+        status = self.status.strip() if isinstance(self.status, str) else self.status
+        if not isinstance(status, str) or status not in QUALITY_STATUSES:
             raise MetricQualityError("metric_status_invalid")
         if not isinstance(self.scope, str) or not self.scope.strip():
             raise MetricQualityError("metric_scope_required")
@@ -80,6 +81,7 @@ class MetricObservation:
         if self.status in {"available", "estimated"} and parsed is None:
             raise MetricQualityError("metric_value_required")
         object.__setattr__(self, "metric_id", metric_id)
+        object.__setattr__(self, "status", status)
         object.__setattr__(self, "scope", scope)
         object.__setattr__(self, "period", period)
         object.__setattr__(self, "currency", currency)

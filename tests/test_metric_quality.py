@@ -112,6 +112,8 @@ def test_observation_allows_finite_negative_metric_values():
 def test_observation_rejects_non_text_status_without_type_error():
     with pytest.raises(MetricQualityError, match="metric_status_invalid"):
         MetricObservation("sales", 2, [], "account/mkt", "2026-12", "BRL", ())
+    normalized = MetricObservation("sales", 2, " available ", "account/mkt", "2026-12", "BRL", ())
+    assert normalized.status == "available"
 
 
 def test_compare_metric_rejects_invalid_observation_shapes():
