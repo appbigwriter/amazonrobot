@@ -12,6 +12,7 @@ Fatia de recuperação/acessibilidade de SPEC-09, relacionada ao painel de audit
 - Filtros possuem labels associados e ações continuam server-authoritative, usando cursor opaco e contexto ativo.
 - A timeline nunca transforma auditoria parcial em autorização, sucesso externo ou incidente resolvido.
 - Ao perder conexão, eventos, filtros e detalhes são ocultados pelo estado offline e o aviso recebe foco programático; nenhuma leitura anterior parece atual.
+- Atualizações e filtros invalidam requisições por contexto completo (operação, conta e marketplace); após refresh bem-sucedido com foco solicitado, a lista recebe foco para continuidade por teclado.
 
 ## Evidências
 
