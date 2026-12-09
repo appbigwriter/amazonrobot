@@ -30,6 +30,8 @@ def test_compare_blocks_different_metric_names():
     previous = MetricResult("sessions", Decimal("10"), "calculated", "x", {})
     result = compare(current, previous, "BRL", "BRL")
     assert result.status == "blocked" and result.caveats == ("incompatible_metric",)
+    with pytest.raises(ValueError, match="currency_invalid"):
+        compare(current, current, "BRL", {"code": "BRL"})
 
 
 def test_margin_rejects_invalid_costs_but_keeps_missing_cost_estimate():
