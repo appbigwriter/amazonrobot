@@ -25,7 +25,7 @@ import { IntegrationStatusPanel } from './IntegrationStatusPanel';
 import { parseAppLocation, routeAriaCurrent } from '../../ui/navigation';
 import { contextPermissionLabel } from '../../ui/context';
 import { proposalStatusClass, proposalStatusLabel } from '../../ui/proposal';
-import { dashboardCanRefresh, dashboardIntegrationEmptyState, dashboardIntegrationIsStale, dashboardQueueEmpty, dashboardShellStatus, formatDashboardTimestamp } from '../../ui/dashboard';
+import { dashboardCanRefresh, dashboardIntegrationEmptyState, dashboardIntegrationIsStale, dashboardQueueEmpty, dashboardResponseState, dashboardShellStatus, formatDashboardTimestamp } from '../../ui/dashboard';
 
 type Route = { path: string; label: string; group: string };
 const routes: Route[] = [
@@ -89,7 +89,7 @@ function App() {
     if (!dashboardFailed) {
       const next = dashboardResult.value;
       setData(next);
-      setDataState(next.metrics.length || next.products.length || next.evidence.length || next.cases.length || next.tasks.length || next.proposals.length ? integrationsFailed ? 'partial' : 'ready' : integrationsFailed ? 'stale' : 'empty');
+      setDataState(dashboardResponseState(Boolean(next.metrics.length || next.products.length || next.evidence.length || next.cases.length || next.tasks.length || next.proposals.length), integrationsFailed));
     } else {
       const error = dashboardResult.reason;
       if (dashboardForbidden) { setData(emptyOperationalData()); setIntegrationStatus(null); }

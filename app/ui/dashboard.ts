@@ -36,6 +36,11 @@ export function dashboardIntegrationEmptyState(stale: boolean): 'empty' | 'stale
   return stale ? 'stale' : 'empty';
 }
 
+export function dashboardResponseState(hasContent: boolean, integrationsFailed: boolean): DataState {
+  if (integrationsFailed) return 'partial';
+  return hasContent ? 'ready' : 'empty';
+}
+
 export function formatDashboardTimestamp(value: string | null): string | null {
   if (!value) return null;
   const parsed = new Date(value);
