@@ -50,6 +50,9 @@ def test_evidence_lifecycle_unknown_ids_return_stable_domain_errors():
     with pytest.raises(DomainError) as discard_error:
         store.request_discard("missing", retention_expired=True, policy_approved=True)
     assert discard_error.value.code == "evidence_not_found"
+    with pytest.raises(DomainError) as retained_unknown:
+        store.request_discard("missing", retention_expired=False, policy_approved=False)
+    assert retained_unknown.value.code == "evidence_not_found"
     with pytest.raises(DomainError) as invalid_archive:
         store.archive([])
     assert invalid_archive.value.code == "evidence_id_invalid"

@@ -143,10 +143,10 @@ class EvidenceStore:
         """Never silently delete; keep a minimum tombstone/reference."""
         if not isinstance(evidence_id, str) or not evidence_id.strip():
             raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
-        if not retention_expired or not policy_approved:
-            return {"status": "retained", "evidence_id": evidence_id, "reason": "retention_policy"}
         if evidence_id not in self.evidence:
             raise DomainError("evidence_not_found", "A evidência não foi encontrada.")
+        if not retention_expired or not policy_approved:
+            return {"status": "retained", "evidence_id": evidence_id, "reason": "retention_policy"}
         item = self.evidence[evidence_id]
         self.evidence[evidence_id] = replace(item, status="discarded")
         return {"status": "discarded", "evidence_id": evidence_id, "checksum": item.checksum}
