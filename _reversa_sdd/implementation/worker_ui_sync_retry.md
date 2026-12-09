@@ -21,6 +21,7 @@ Fechamento frontend dos contratos de sincronização Amazon e das tentativas rep
 - Sincronização Amazon oculta progresso/mensagens server-side sem conexão e move foco ao aviso offline.
 - Ações de importação e reinício não são renderizadas no estado offline, evitando rótulos de progresso sem autoridade ativa.
 - O estado vazio do catálogo recebe foco quando a conexão cai, mantendo a recuperação por teclado consistente.
+- A sincronização invalida o escopo pela chave completa de operação/conta/marketplace, evitando reaproveitar checkpoint local quando operações compartilham o mesmo identificador.
 
 ## Evidências
 
@@ -29,7 +30,7 @@ Comandos executados em `app/web`:
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       19 passed (19)
+Tests       69 passed (69)
 
 npm run build
 tsc -b && vite build
