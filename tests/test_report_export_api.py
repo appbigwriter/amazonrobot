@@ -48,9 +48,13 @@ def test_report_export_reapplies_scope_expiry_idempotency_and_redaction():
             assert export["kind"] == "reports" and export["payload"]["schema"] == "team_amazon.report_export.v1"
             assert export["payload"]["report"]["api_token"] == "[REDACTED]"
             repeated = client.post("/api/exports/reports", json={"context": scope,
-                "report": {**report, "warnings": ["changed"]}, "ttl_seconds": 300,
+                "report": report, "ttl_seconds": 300,
                 "idempotency_key": "report-export-once"}, headers=headers)
             assert repeated.status_code == 201 and repeated.json()["id"] == export["id"]
+            changed = client.post("/api/exports/reports", json={"context": scope,
+                "report": {**report, "warnings": ["changed"]}, "ttl_seconds": 300,
+                "idempotency_key": "report-export-once"}, headers=headers)
+            assert changed.status_code == 400
             downloaded = client.get(f"/api/exports/{export['id']}", params=scope, headers=headers)
             assert downloaded.status_code == 200 and downloaded.headers["cache-control"] == "no-store, max-age=0"
             metadata = client.get(f"/api/exports/{export['id']}/metadata", params=scope, headers=headers)

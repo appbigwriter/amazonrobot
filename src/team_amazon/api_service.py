@@ -324,8 +324,9 @@ class WorkerPlatform:
         scope = {'operation_id': context.operation_id, 'account_id': context.account_id,
                  'marketplace_id': context.marketplace_id}
         supplied_context = report.get('context')
-        if supplied_context is not None and any(str(supplied_context.get(key)) != value for key, value in scope.items()):
-            raise DomainError('report_export_scope_conflict', 'Relatório não pertence ao contexto autorizado.')
+        if supplied_context is not None:
+            if not isinstance(supplied_context, Mapping) or any(str(supplied_context.get(key)) != value for key, value in scope.items()):
+                raise DomainError('report_export_scope_conflict', 'Relatório não pertence ao contexto autorizado.')
         payload = {'schema': 'team_amazon.report_export.v1', 'context': scope,
                    'definitions': {'coverage': 'complete|partial', 'causal_claim': False,
                                    'external_mutation': False}, 'report': Redactor.value(dict(report))}
