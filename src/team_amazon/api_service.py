@@ -744,7 +744,7 @@ class WorkerPlatform:
             raise DomainError('notification_delivery_invalid', 'A preparação de entrega não é válida.') from exc
         preference_frequency = preferences.get('frequency', 'immediate') if isinstance(preferences, Mapping) else 'immediate'
         quiet_hours = preferences.get('quiet_hours') if isinstance(preferences, Mapping) else None
-        if preference_frequency == 'off' or quiet_hours:
+        if preference_frequency in {'off', 'digest'} or quiet_hours:
             quiet_window = None
             if isinstance(quiet_hours, Mapping) and quiet_hours:
                 quiet_window = {'start': quiet_hours.get('start', quiet_hours.get('from')),
@@ -760,8 +760,9 @@ class WorkerPlatform:
                     at=datetime.now(local_zone).strftime('%H:%M'))
             except NotificationPolicyError as exc:
                 raise DomainError('notification_policy_invalid', 'A política de notificação é inválida.') from exc
-            if policy.get('status') == 'suppressed':
-                return {**policy, 'configured': configured, 'content': None,
+            if policy.get('status') in {'suppressed', 'queued_digest'}:
+                return {**policy, 'configured': configured,
+                        'content': None if policy.get('status') == 'suppressed' else result.get('content'),
                         'external_mutation': 'not_executed'}
         return {**result, 'configured': configured, 'external_mutation': 'not_executed'}
 

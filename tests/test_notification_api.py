@@ -47,7 +47,7 @@ def test_notification_routes_use_authenticated_recipient_and_context():
             assert stale_preferences.status_code == 409, stale_preferences.text
             preview = client.post(f"/api/notifications/{notification['id']}/delivery-preview",
                                   json={"context": scope, "channel": "internal"}, headers=headers)
-            assert preview.status_code == 200 and preview.json()["status"] == "pending"
+            assert preview.status_code == 200 and preview.json()["status"] == "queued_digest"
             delivery_history = client.get(f"/api/notifications/{notification['id']}/delivery-history",
                                           params=scope, headers=headers)
             assert delivery_history.status_code == 200
