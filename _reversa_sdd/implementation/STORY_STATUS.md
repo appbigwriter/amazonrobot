@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 154, 'pending_review': 38}
+Total: 192 stories. Contagem: {'partial': 155, 'pending_review': 37}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -57,7 +57,7 @@ Total: 192 stories. Contagem: {'partial': 154, 'pending_review': 38}
 | S06 | US-48-01 | Renderizar quadro e cartões contextualizados | partial |
 | S06 | US-48-02 | Inspecionar dependências e impedimentos | partial |
 | S06 | US-07-01 | Configurar e simular autonomia | partial |
-| S06 | US-07-02 | Vincular aprovação à revisão | pending_review |
+| S06 | US-07-02 | Vincular aprovação à revisão | partial |
 | S06 | US-07-03 | Reservar orçamento sob concorrência | partial |
 | S06 | US-07-04 | Revogar regra e revalidar despacho | partial |
 | S06 | US-10-02 | Instrumentar auditoria e limites de IA | partial |

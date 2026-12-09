@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 154,
-    "pending_review": 38
+    "partial": 155,
+    "pending_review": 37
   },
   "stories": [
     {
@@ -754,7 +754,8 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope"
+        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
       ],
       "remaining": [
         "Approval hash binding, external budget source and policy lifecycle are pending."
@@ -787,10 +788,12 @@
         "US-06-03",
         "US-06-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+      ],
       "remaining": [
-        "Approval hash binding, external budget source and policy lifecycle are pending."
+        "Approver competence/policy evaluation and external budget source remain pending."
       ]
     },
     {
@@ -860,10 +863,11 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope"
+        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
       ],
       "remaining": [
-        "Approval hash binding, external budget source and policy lifecycle are pending."
+        "Dispatch worker revalidation and external action reconciliation remain pending."
       ]
     },
     {
