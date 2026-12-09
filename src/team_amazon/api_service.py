@@ -876,7 +876,11 @@ class WorkerPlatform:
         return self._db().create_export(context, kind='reports', payload=payload, actor_id=actor_id,
                                         ttl_seconds=ttl_seconds, idempotency_key=idempotency_key)
     def get_export(self, context: Any, export_id: str) -> dict[str, Any] | None:
-        return self._db().get_export(context, export_id)
+        export = self._db().get_export(context, export_id)
+        if not export:
+            return None
+        # Idempotency keys are command metadata, not download content.
+        return {key: value for key, value in export.items() if key != 'idempotency_key'}
     def list_exports(self, context: Any, *, kind: str | None = None,
                     limit: int = 50, cursor: int = 0) -> dict[str, Any]:
         return {**self._db().list_exports(context, kind=kind, limit=limit, cursor=cursor),
