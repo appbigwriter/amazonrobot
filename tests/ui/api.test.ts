@@ -456,4 +456,16 @@ describe('cliente API da UI', () => {
     expect(preview).toMatchObject({ status: 'suppressed', reason: 'channel_not_configured', channel: 'email' });
     expect(request).toMatchObject({ channel: 'email', context: { operation_id: 'op-1', account_id: 'a1', marketplace_id: 'br' } });
   });
+
+  it('reconcilia retorno de entrega com a versão esperada', async () => {
+    let request: Record<string, unknown> = {};
+    const client = new ApiClient('/api', async (_input: RequestInfo | URL, init?: RequestInit) => {
+      request = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(JSON.stringify({ id: 'n1', delivery_status: 'unknown', delivery_attempts: 2, version: 4, event_id: 'e1', event_type: 'notice', severity: 'notice', title: 'Aviso', object_ref: 'case:1', read: false, evidence_refs: [], reconciliation: { status: 'unknown', retry: 'reconcile_first', notification_id: 'n1' } }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const result = await client.reconcileNotificationDelivery(context, 'n1', null, 3);
+    expect(result).toMatchObject({ item: { id: 'n1', deliveryStatus: 'unknown', version: 4 }, reconciliation: { status: 'unknown', retry: 'reconcile_first' } });
+    expect(request).toMatchObject({ provider_status: null, expected_version: 3, context: { operation_id: 'op-1' } });
+  });
 });

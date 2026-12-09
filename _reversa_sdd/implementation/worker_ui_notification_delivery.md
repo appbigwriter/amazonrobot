@@ -6,6 +6,7 @@
 - A UI mostra `pending`, `suppressed`, `expired` e outros estados sem afirmar envio; a ação é explicitamente prévia e não dispara canal externo.
 - Motivo server-authoritative de supressão (por exemplo, canal não configurado) é apresentado na própria linha e na mensagem com foco recuperável.
 - Contrato cliente normaliza `content`, destinatário, canal e razão sem expor credenciais ou dados de provider.
+- Operador/admin pode reconciliar um retorno já observado (`accepted`, `delivered`, `failed`, `suppressed`, `expired` ou timeout desconhecido) com `expected_version`; `unknown` permanece inconclusivo e recomenda reconciliação antes de repetir.
 
 ## Evidências
 
@@ -15,4 +16,4 @@
 
 ## Limites
 
-- Reconciliação de provider permanece deliberadamente fora do cliente até haver fluxo de autorização/retorno operacional definido; não há dispatch externo.
+- A UI não chama provider nem executa retry automático; reconciliação apenas persiste o retorno informado pelo operador com revalidação no servidor.
