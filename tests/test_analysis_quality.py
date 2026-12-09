@@ -61,6 +61,26 @@ def test_baseline_requires_history_and_fixes_filters():
     pending = establish_baseline(baseline_ref="base-2", period={"from": "2026-11-01", "to": "2026-11-30", "timezone": "UTC"}, metric_refs=["sessions"], history_available=False)
     assert pending["status"] == "inconclusive"
     assert "historical_period" in pending["missing_data"]
+    normalized = establish_baseline(
+        baseline_ref=" base-3 ",
+        period={"from": " 2026-11-01 ", "to": "2026-11-30", "timezone": " UTC "},
+        metric_refs=[" sessions ", "sessions"], history_available=True, event_refs=[" event-1 ", "event-1"],
+    )
+    assert normalized["baseline_ref"] == "base-3"
+    assert normalized["period"] == {"from": "2026-11-01", "to": "2026-11-30", "timezone": "UTC"}
+    assert normalized["metric_refs"] == ["sessions"]
+    assert normalized["event_refs"] == ["event-1"]
+
+
+@pytest.mark.parametrize("period", [
+    {"from": "", "to": "2026-11-30", "timezone": "UTC"},
+    {"from": "2026-11-01", "to": " ", "timezone": "UTC"},
+    {"from": "2026-11-01", "to": "2026-11-30", "timezone": ""},
+    {"from": "2026-11-01", "timezone": "UTC"},
+])
+def test_baseline_rejects_blank_or_missing_period_fields(period):
+    with pytest.raises(AnalysisQualityError, match="baseline_period_required"):
+        establish_baseline(baseline_ref="base", period=period, metric_refs=["sessions"], history_available=True)
 
 
 def test_change_with_confounders_is_inconclusive_not_causal():

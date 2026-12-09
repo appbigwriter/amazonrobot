@@ -12,6 +12,9 @@ Comparações baseline/current podem declarar explicitamente
 `require_compatible_period=False`, pois janelas distintas são esperadas nesse
 relatório; os demais gates de qualidade permanecem ativos.
 
+`establish_baseline` agora exige `from`, `to` e `timezone` textuais não vazios
+e normaliza referências/período com `strip`, mantendo o snapshot reproduzível.
+
 ## Evidência
 
 - `python -m pytest -q tests/test_analysis_quality.py tests/test_metric_quality.py`

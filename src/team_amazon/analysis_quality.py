@@ -30,8 +30,9 @@ def _refs(value: Any, code: str = "metric_refs_invalid") -> list[str]:
     for ref in value:
         if not isinstance(ref, str) or not ref.strip():
             raise AnalysisQualityError(code)
-        if ref not in refs:
-            refs.append(ref)
+        clean = ref.strip()
+        if clean not in refs:
+            refs.append(clean)
     return refs
 
 
@@ -122,8 +123,14 @@ def establish_baseline(*, baseline_ref: str, period: Mapping[str, Any], metric_r
                        history_available: bool, event_refs: list[str] | None = None) -> dict[str, Any]:
     """Fix the historical slice and method before interpreting changes."""
     baseline_ref = _text(baseline_ref, "baseline_ref_required")
-    if not isinstance(period, Mapping) or not isinstance(period.get("from"), str) or not isinstance(period.get("to"), str) or not isinstance(period.get("timezone"), str):
+    if not isinstance(period, Mapping):
         raise AnalysisQualityError("baseline_period_required")
+    normalized_period: dict[str, str] = {}
+    for field in ("from", "to", "timezone"):
+        try:
+            normalized_period[field] = _text(period.get(field), "baseline_period_required")
+        except AnalysisQualityError:
+            raise AnalysisQualityError("baseline_period_required") from None
     if not isinstance(history_available, bool):
         raise AnalysisQualityError("history_available_invalid")
     refs = _refs(metric_refs)
@@ -131,7 +138,7 @@ def establish_baseline(*, baseline_ref: str, period: Mapping[str, Any], metric_r
         raise AnalysisQualityError("baseline_metrics_required")
     missing = [] if history_available else ["historical_period"]
     return {"status": "ready" if not missing else "inconclusive", "baseline_ref": baseline_ref,
-            "period": {"from": period["from"], "to": period["to"], "timezone": period["timezone"]},
+            "period": normalized_period,
             "metric_refs": refs, "event_refs": _refs(event_refs, "event_refs_invalid"), "missing_data": missing,
             "method": "fixed_historical_slice", "causal_claim": False}
 
