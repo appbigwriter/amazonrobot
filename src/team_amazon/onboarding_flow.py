@@ -220,7 +220,7 @@ def prepare_diagnostic(session: Mapping[str, Any], *, command_id: str, access_av
 
 
 def record_diagnostic_preparation(session: Mapping[str, Any], *, prepared: Mapping[str, Any],
-                                  expected_revision: int) -> dict[str, Any]:
+                                  expected_revision: int, strict_payload: bool = False) -> dict[str, Any]:
     """Persist a local preparation receipt; repeated command IDs remain one receipt."""
     if not isinstance(session, Mapping):
         raise OnboardingError("session_required")
@@ -228,24 +228,30 @@ def record_diagnostic_preparation(session: Mapping[str, Any], *, prepared: Mappi
         raise OnboardingError("prepared_diagnostic_required")
     if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1:
         raise OnboardingError("expected_revision_invalid")
+    if not isinstance(strict_payload, bool):
+        raise OnboardingError("strict_payload_invalid")
     if session.get("revision") != expected_revision:
         raise OnboardingError("session_revision_conflict")
     command_id = _text(prepared.get("command_id"), "command_id_required")
-    commands = list(session.get("diagnostic_commands", []))
-    if any(not isinstance(item, Mapping) for item in commands):
-        raise OnboardingError("diagnostic_commands_invalid")
-    existing = next((item for item in commands if isinstance(item, Mapping) and item.get("command_id") == command_id), None)
-    if existing is not None:
-        return deepcopy(dict(session))
     status = prepared.get("status")
     if status not in {"waiting_data", "ready_to_start"}:
         raise OnboardingError("prepared_diagnostic_status_invalid")
     if status == "ready_to_start" and prepared.get("context") != session.get("context"):
         raise OnboardingError("diagnostic_context_mismatch")
-    receipt = {"command_id": command_id, "status": status,
-               "missing_data": list(prepared.get("missing_data", [])),
-               "alternative": prepared.get("alternative"), "context": deepcopy(prepared.get("context")),
-               "products": deepcopy(prepared.get("products", []))}
+    incoming = {"status": status, "missing_data": list(prepared.get("missing_data", [])),
+                "alternative": prepared.get("alternative"), "context": deepcopy(prepared.get("context")),
+                "products": deepcopy(prepared.get("products", []))}
+    commands = list(session.get("diagnostic_commands", []))
+    if any(not isinstance(item, Mapping) for item in commands):
+        raise OnboardingError("diagnostic_commands_invalid")
+    existing = next((item for item in commands if isinstance(item, Mapping) and item.get("command_id") == command_id), None)
+    if existing is not None:
+        if strict_payload:
+            existing_payload = {key: deepcopy(existing.get(key)) for key in incoming}
+            if existing_payload != incoming:
+                raise OnboardingError("diagnostic_payload_conflict")
+        return deepcopy(dict(session))
+    receipt = {"command_id": command_id, **incoming}
     result = deepcopy(dict(session))
     result["diagnostic_commands"] = [*commands, receipt]
     result["revision"] = expected_revision + 1

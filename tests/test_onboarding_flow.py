@@ -140,3 +140,20 @@ def test_diagnostic_preparation_rejects_stale_or_foreign_receipts():
     foreign = dict(prepared, context={"operation_id": "other", "account_id": "acct-1", "marketplace_id": "mkt-1"})
     with pytest.raises(OnboardingError, match="diagnostic_context_mismatch"):
         record_diagnostic_preparation(current, prepared=foreign, expected_revision=3)
+
+
+def test_strict_diagnostic_receipt_replay_rejects_payload_conflicts():
+    current = complete_session()
+    prepared = prepare_diagnostic(current, command_id="cmd-strict", access_available=True)
+    recorded = record_diagnostic_preparation(current, prepared=prepared, expected_revision=3,
+                                             strict_payload=True)
+    repeated = record_diagnostic_preparation(recorded, prepared=prepared, expected_revision=4,
+                                             strict_payload=True)
+    assert repeated == recorded
+    conflict = dict(prepared, missing_data=["source_access"])
+    with pytest.raises(OnboardingError, match="diagnostic_payload_conflict"):
+        record_diagnostic_preparation(recorded, prepared=conflict, expected_revision=4,
+                                      strict_payload=True)
+    with pytest.raises(OnboardingError, match="strict_payload_invalid"):
+        record_diagnostic_preparation(current, prepared=prepared, expected_revision=3,
+                                      strict_payload="yes")
