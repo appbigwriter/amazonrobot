@@ -86,6 +86,10 @@ def test_custom_proposal_prepare_revision_approval_history_roundtrip():
                                          json={"context": scope, "expected_revision": 1,
                                                "production_spec": {"text": "stale"}}, headers=operator)
             assert stale_revision.status_code == 400, stale_revision.text
+            stale_approval = client.post(f"/api/products/{product_id}/custom/proposals/{proposal_id}/approve",
+                                         json={"context": scope, "expected_revision": 1,
+                                               "authorization_ref": "human-review-stale"}, headers=reviewer)
+            assert stale_approval.status_code == 400, stale_approval.text
             approved = client.post(f"/api/products/{product_id}/custom/proposals/{proposal_id}/approve",
                                    json={"context": scope, "expected_revision": 2,
                                          "authorization_ref": "human-review-db-1"}, headers=reviewer)
