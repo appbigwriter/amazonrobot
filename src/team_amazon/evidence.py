@@ -215,6 +215,31 @@ class EvidenceStore:
                   for event in self.retention_events.get(evidence_id, [])]
         return {"events": events, "pending": [], "content_available": False}
 
+    def retention_summary(self, operation_id: str) -> dict:
+        """Summarize retention state and provenance blockers for one operation."""
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise DomainError("operation_id_invalid", "Operação de evidência inválida.")
+        scoped = [item for item in self.evidence.values() if item.operation_id == operation_id]
+        counts = {status: sum(item.status == status for item in scoped)
+                  for status in ("active", "archived", "discarded")}
+        active_facts = 0
+        blocked_facts = 0
+        for fact in self.facts.values():
+            provenance = [self.evidence.get(ref) for ref in fact.provenance_ids]
+            relevant = [item for item in provenance if item is not None and item.operation_id == operation_id]
+            if not relevant:
+                continue
+            usable = len(relevant) == len(provenance) and all(item.status == "active" for item in relevant)
+            if usable:
+                active_facts += 1
+            else:
+                blocked_facts += 1
+        return {"operation_id": operation_id, "counts": counts,
+                "total_evidence": len(scoped),
+                "facts_with_active_provenance": active_facts,
+                "facts_blocked_by_retention": blocked_facts,
+                "coverage": "operation_retention", "external_content": False}
+
     def archive(self, evidence_id: str) -> Evidence:
         if not isinstance(evidence_id, str) or not evidence_id.strip():
             raise DomainError("evidence_id_invalid", "ID de evidência inválido.")

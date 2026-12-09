@@ -233,3 +233,31 @@ def test_evidence_lifecycle_validates_ids_and_unknown_records():
     with pytest.raises(DomainError) as missing_error:
         store.get_evidence_lifecycle("op", "missing")
     assert missing_error.value.code == "evidence_not_found"
+
+
+def test_retention_summary_counts_states_and_provenance_blockers_by_operation():
+    store = EvidenceStore()
+    store.attach("active", "op", "application/json", "active.json", b"a")
+    store.attach("archived", "op", "application/json", "archived.json", b"b")
+    store.attach("discarded", "op", "application/json", "discarded.json", b"c")
+    store.attach("foreign", "other", "application/json", "foreign.json", b"x")
+    store.assert_fact(Fact("p-active", "name", "A", ("active",), status="observed"))
+    store.assert_fact(Fact("p-archived", "name", "B", ("archived",), status="observed"))
+    store.assert_fact(Fact("p-discarded", "name", "C", ("discarded",), status="observed"))
+    store.archive("archived")
+    store.request_discard("discarded", retention_expired=True, policy_approved=True)
+
+    summary = store.retention_summary("op")
+    assert summary["counts"] == {"active": 1, "archived": 1, "discarded": 1}
+    assert summary["total_evidence"] == 3
+    assert summary["facts_with_active_provenance"] == 1
+    assert summary["facts_blocked_by_retention"] == 2
+    assert summary["external_content"] is False
+    assert store.retention_summary("other")["total_evidence"] == 1
+
+
+def test_retention_summary_validates_operation_scope():
+    store = EvidenceStore()
+    with pytest.raises(DomainError) as operation_error:
+        store.retention_summary("")
+    assert operation_error.value.code == "operation_id_invalid"
