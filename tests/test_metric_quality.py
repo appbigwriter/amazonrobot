@@ -88,6 +88,11 @@ def test_observation_normalizes_identity_and_evidence_values():
     assert value.evidence_ids == ("ev-1",)
 
 
+def test_observation_allows_finite_negative_metric_values():
+    value = obs("contribution", "-10")
+    assert value.value == Decimal("-10")
+
+
 def test_observation_rejects_non_text_status_without_type_error():
     with pytest.raises(MetricQualityError, match="metric_status_invalid"):
         MetricObservation("sales", 2, [], "account/mkt", "2026-12", "BRL", ())

@@ -37,7 +37,7 @@ def _decimal(value: Any, code: str) -> Decimal:
         number = value if isinstance(value, Decimal) else Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError):
         raise MetricQualityError(code) from None
-    if not number.is_finite() or number < 0:
+    if not number.is_finite():
         raise MetricQualityError(code)
     return number
 
