@@ -18,6 +18,8 @@ def test_quality_accepts_zero_and_preserves_metadata():
     assert result["status"] == "ready"
     assert result["coverage"] == "complete"
     assert result["evidence_refs"] == ["ev-1"]
+    assert result["source_refs"] == ["report-1"]
+    assert result["observed_at"] == ["2026-12-09T10:00:00Z"]
 
 
 def test_quality_blocks_missing_stale_currency_or_scope_mixes():

@@ -69,6 +69,8 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
     scopes: set[str] = set()
     periods: set[str] = set()
     currencies: set[str] = set()
+    source_refs: set[str] = set()
+    observed_at: set[str] = set()
     statuses: list[str] = []
     refs: list[str] = []
     for index, item in enumerate(observations):
@@ -82,6 +84,10 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
             metric_ids.add(item["metric_id"])
         if isinstance(item.get("period"), str) and item["period"].strip():
             periods.add(item["period"].strip())
+        if isinstance(item.get("source_ref"), str) and item["source_ref"].strip():
+            source_refs.add(item["source_ref"].strip())
+        if isinstance(item.get("observed_at"), str) and item["observed_at"].strip():
+            observed_at.add(item["observed_at"].strip())
         if item.get("value") is not None:
             _finite_value(item["value"])
         status = item.get("status", "missing")
@@ -115,6 +121,7 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
         missing.append("source_not_current")
     return {"status": "ready" if not missing else "inconclusive", "missing_data": list(dict.fromkeys(missing)),
             "metric_ids": sorted(metric_ids), "scopes": sorted(scopes), "periods": sorted(periods),
+            "source_refs": sorted(source_refs), "observed_at": sorted(observed_at),
             "currencies": sorted(currencies), "evidence_refs": list(dict.fromkeys(refs)),
             "coverage": "complete" if not missing else "partial", "causal_claim": False}
 
