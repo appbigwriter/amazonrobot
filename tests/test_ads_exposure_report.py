@@ -71,6 +71,13 @@ def test_report_rejects_invalid_campaign_observation_timestamp():
         report(campaigns=rows)
 
 
+def test_report_rejects_future_campaign_observation_timestamp():
+    rows = campaigns()
+    rows[0] = {**rows[0], "observed_at": "2099-01-01T00:00:00Z"}
+    with pytest.raises(AdsExposureReportError, match="observed_at_future"):
+        report(campaigns=rows)
+
+
 def test_foreign_campaign_context_is_rejected_not_hidden():
     rows = campaigns()
     rows[0] = {**rows[0], "account_id": "other"}

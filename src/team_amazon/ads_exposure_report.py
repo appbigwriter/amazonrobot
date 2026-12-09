@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -55,9 +55,12 @@ def _timestamp(value: Any) -> str | None:
     if not isinstance(value, str) or not value.strip():
         raise AdsExposureReportError("observed_at_invalid")
     try:
-        datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
     except ValueError:
         raise AdsExposureReportError("observed_at_invalid") from None
+    normalized = parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+    if normalized > datetime.now(timezone.utc):
+        raise AdsExposureReportError("observed_at_future")
     return value.strip()
 
 
