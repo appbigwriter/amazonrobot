@@ -131,6 +131,13 @@ def test_follow_up_requires_questions_current_version_and_unresolved_review():
                                      questions=["Question"], expected_version=3, correlation_id="corr")
 
 
+def test_diagnostic_mutations_fail_closed_when_review_context_is_incomplete():
+    malformed = {**review(), "context": {"operation_id": "op-1", "account_id": "acct-1"}}
+    with pytest.raises(DiagnosticReviewError, match="marketplace_id_required"):
+        resolve_hypothesis(malformed, hypothesis_id="hyp-1", classification="discarded", explanation="x",
+                           evidence_refs=[], expected_version=1, correlation_id="corr")
+
+
 def test_invalid_context_or_duplicate_hypothesis_is_rejected():
     with pytest.raises(DiagnosticReviewError, match="marketplace_id_required"):
         prepare_review(review_id="r", case={"case_id": "c", "context": {"operation_id": "o", "account_id": "a"}},

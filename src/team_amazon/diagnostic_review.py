@@ -141,6 +141,7 @@ def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classif
     """Resolve one hypothesis only with linked evidence and an expected version."""
     if not isinstance(review, Mapping):
         raise DiagnosticReviewError("review_required")
+    _context(review.get("context"))
     hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
     explanation = _text(explanation, "explanation_required")
     correlation_id = _text(correlation_id, "correlation_id_required")
@@ -183,6 +184,7 @@ def resolve_contradiction(review: Mapping[str, Any], *, field: str, selected_fac
     """Record a supported choice without deleting either contradictory fact."""
     if not isinstance(review, Mapping):
         raise DiagnosticReviewError("review_required")
+    _context(review.get("context"))
     field = _text(field, "field_required")
     selected_fact_id = _text(selected_fact_id, "selected_fact_id_required")
     rationale = _text(rationale, "rationale_required")
@@ -226,6 +228,7 @@ def prepare_diagnostic_follow_up(review: Mapping[str, Any], *, follow_up_key: st
     """Prepare bounded questions for an unresolved review; never marks it resolved."""
     if not isinstance(review, Mapping):
         raise DiagnosticReviewError("review_required")
+    _context(review.get("context"))
     follow_up_key = _text(follow_up_key, "follow_up_key_required")
     owner_id = _text(owner_id, "follow_up_owner_required")
     next_action = _text(next_action, "follow_up_action_required")
