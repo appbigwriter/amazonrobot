@@ -136,6 +136,8 @@ def assess_freshness(snapshot: Mapping[str, Any], *, current_policy_revision: st
     """Mark stale data and policy changes without inventing a balance."""
     if not isinstance(snapshot, Mapping):
         raise ExposureError("snapshot_required")
+    if "native_limit_verified" in snapshot and not isinstance(snapshot.get("native_limit_verified"), bool):
+        raise ExposureError("native_limit_verification_invalid")
     if not isinstance(tolerance_seconds, int) or isinstance(tolerance_seconds, bool) or tolerance_seconds < 0:
         raise ExposureError("tolerance_invalid")
     reasons: list[str] = []

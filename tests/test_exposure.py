@@ -78,6 +78,13 @@ def test_freshness_blocks_unverified_native_limit_without_marking_fresh_spend_st
     assert current["containment"] == "review_policy"
 
 
+def test_freshness_rejects_non_boolean_native_limit_capability():
+    with pytest.raises(ExposureError, match="native_limit_verification_invalid"):
+        assess_freshness({**snapshot(), "native_limit_verified": "false"},
+                         current_policy_revision="policy-v1", spend_age_seconds=60,
+                         tolerance_seconds=300)
+
+
 def test_envelope_rejects_future_calculation_timestamp():
     with pytest.raises(ExposureError, match="calculated_at_future"):
         snapshot(calculated_at="2099-01-01T00:00:00Z")
