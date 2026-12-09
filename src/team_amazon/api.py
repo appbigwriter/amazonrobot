@@ -860,7 +860,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                       credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
         actor, _access = context_auth(context, None, "read", credentials)
-        result = store.notification_delivery_history(context, notification_id, limit=limit, cursor=cursor)
+        result = store.notification_delivery_history(context, notification_id, actor_id=actor,
+                                                     limit=limit, cursor=cursor)
         store._db().append_audit(context, actor_id=actor, actor_type='human', action='notification:delivery-history',
                                  object_type='notification_delivery_history', object_id=notification_id, result='recorded',
                                  metadata={'count': len(result['items']), 'limit': limit})

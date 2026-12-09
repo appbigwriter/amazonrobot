@@ -98,6 +98,10 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
                                            headers=headers,
                                            params={**SCOPE, "account_id": "foreign-account"})
     assert foreign_delivery_history.status_code == 403
+    missing_delivery_history = client.get("/api/notifications/missing-notification/delivery-history",
+                                           headers=headers, params=SCOPE)
+    assert missing_delivery_history.status_code == 404
+    assert missing_delivery_history.json()["error"]["code"] == "notification_not_found"
     invalid_delivery_cursor = client.get("/api/notifications/notification-1/delivery-history",
                                          headers=headers, params={**SCOPE, "cursor": "not-a-cursor"})
     assert invalid_delivery_cursor.status_code == 400

@@ -685,8 +685,13 @@ class WorkerPlatform:
         return {**result, 'configured': configured, 'external_mutation': 'not_executed'}
 
     def notification_delivery_history(self, context: Any, notification_id: str, *,
-                                      limit: int = 50, cursor: str | None = None) -> dict[str, Any]:
+                                      actor_id: str | None = None, limit: int = 50,
+                                      cursor: str | None = None) -> dict[str, Any]:
         """Return redacted delivery preparation/reconciliation events for one notification."""
+        if actor_id is not None:
+            page = self._db().list_notifications(context, recipient_id=actor_id, limit=100)
+            if not any(str(item.get('id')) == str(notification_id) for item in page.get('items', [])):
+                raise DomainError('notification_not_found', 'Notificação não encontrada no contexto autorizado.')
         try:
             page = self._db().list_audit_page(
                 context, limit=limit, cursor=cursor, object_type='notification_delivery', object_id=notification_id)
