@@ -81,6 +81,7 @@ function App() {
     if (!context || demoEnabled || !session) return;
     const requestId = ++loadRequestRef.current;
     setDataState('loading');
+    setIntegrationStale(Boolean(integrationStatus));
     const [dashboardResult, integrationsResult] = await Promise.allSettled([api.dashboard(context), api.integrationStatus(context)]);
     if (requestId !== loadRequestRef.current) return;
     const dashboardFailed = dashboardResult.status === 'rejected';
