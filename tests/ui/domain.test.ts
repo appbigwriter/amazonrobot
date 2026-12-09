@@ -7,6 +7,7 @@ import { attentionEvents, groupNotifications, notificationDeliveryClass, notific
 import { auditCoverageClass, auditCoverageLabel } from '../../app/ui/audit';
 import { exposureStatusClass, exposureStatusLabel } from '../../app/ui/exposure';
 import { readinessStatusClass, readinessStatusLabel } from '../../app/ui/readiness';
+import { integrationConfigLabel, integrationSyncClass, integrationSyncLabel } from '../../app/ui/integration';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -93,6 +94,13 @@ describe('contratos de UI', () => {
     expect(readinessStatusClass('blocked')).toBe('status-stale');
     expect(readinessStatusLabel('unexpected')).toBe('Estado desconhecido');
     expect(readinessStatusClass('unexpected')).toBe('status-empty');
+  });
+
+  it('mantém integração desconhecida como estado factual', () => {
+    expect(integrationSyncLabel('unknown')).toBe('Estado de sincronização desconhecido');
+    expect(integrationSyncClass('unknown')).toBe('status-empty');
+    expect(integrationConfigLabel(true, 'read_only')).toBe('Somente leitura');
+    expect(integrationConfigLabel(false, 'read_only')).toBe('Não configurada');
   });
 
   it('nomeia exportação de relatório pelo escopo autorizado', () => {
