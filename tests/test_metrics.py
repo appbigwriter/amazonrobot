@@ -160,3 +160,14 @@ def test_compare_blocks_explicit_scope_mismatch_and_preserves_context():
     assert result.inputs["current_scope"] == "account/a"
     assert result.inputs["current_currency"] == "BRL"
     assert result.inputs["previous_currency"] == "BRL"
+
+
+def test_compare_preserves_source_provenance_without_blocking_source_change():
+    result = compare(
+        MetricResult("sales", 12, "calculated", "x", {"scope": "a", "source": "new-report"}),
+        MetricResult("sales", 10, "calculated", "x", {"scope": "a", "source": "old-report"}),
+        "BRL", "BRL",
+    )
+    assert result.value == Decimal("2")
+    assert result.inputs["current_source"] == "new-report"
+    assert result.inputs["previous_source"] == "old-report"
