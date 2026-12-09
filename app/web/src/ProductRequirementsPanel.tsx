@@ -13,7 +13,7 @@ export function ProductRequirementsPanel({ active, products, api, connected }: {
   const resultRef = useRef<HTMLDivElement | null>(null);
   const messageRef = useRef<HTMLDivElement | null>(null);
   const requestRef = useRef(0);
-  useEffect(() => { requestRef.current += 1; setProductId(''); setRequirements(null); setMessage(''); setStatus('idle'); }, [active?.id]);
+  useEffect(() => { requestRef.current += 1; setProductId(''); setRequirements(null); setMessage(''); setStatus('idle'); }, [active?.id, connected]);
   function selectProduct(value: string) { setProductId(value); setRequirements(null); setMessage(''); setStatus('idle'); }
   async function fetchRequirements() { if (!active || !connected || !productId) return; const requestId = ++requestRef.current; setStatus('loading'); setMessage('Consultando requisitos do listing…'); setRequirements(null); try { const result = await api.productRequirements(active, productId); if (requestId !== requestRef.current) return; setRequirements(result); setStatus('idle'); setMessage(result.status === 'requirements_available' ? 'Consulta concluída no escopo informado.' : 'A fonte não disponibilizou requisitos completos para este produto.'); } catch (failure) { if (requestId !== requestRef.current) return; setStatus('error'); setMessage(failure instanceof ApiError ? failure.message : 'Não foi possível consultar requisitos.'); } }
   async function load(event: React.FormEvent) { event.preventDefault(); await fetchRequirements(); }
