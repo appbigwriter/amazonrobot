@@ -32,6 +32,10 @@ export function dashboardQueueEmpty(state: DataState, connected: boolean, demoEn
   return kind === 'cases' ? 'Nenhum caso persistido neste contexto.' : 'Nenhuma tarefa ou proposta persistida.';
 }
 
+export function dashboardIntegrationEmptyState(stale: boolean): 'empty' | 'stale' {
+  return stale ? 'stale' : 'empty';
+}
+
 export function formatDashboardTimestamp(value: string | null): string | null {
   if (!value) return null;
   const parsed = new Date(value);
