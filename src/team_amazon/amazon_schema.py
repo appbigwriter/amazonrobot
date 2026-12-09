@@ -49,6 +49,7 @@ def _schema_document_url(value: Any) -> str:
     if (
         parsed.scheme.lower() != "https"
         or not hostname
+        or not parsed.path or parsed.path == "/"
         or parsed.username is not None
         or parsed.password is not None
         or parsed.fragment
