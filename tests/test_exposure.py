@@ -69,6 +69,15 @@ def test_freshness_blocks_increase_after_stale_spend_or_policy_change():
     assert stale["available_exposure"] is None
 
 
+def test_freshness_blocks_unverified_native_limit_without_marking_fresh_spend_stale():
+    current = assess_freshness(snapshot(native_limit_verified=False), current_policy_revision="policy-v1",
+                               spend_age_seconds=60, tolerance_seconds=300)
+    assert current["status"] == "current"
+    assert current["increase_blocked"] is True
+    assert current["reasons"] == ["native_limit_unverified"]
+    assert current["containment"] == "review_policy"
+
+
 def test_envelope_rejects_future_calculation_timestamp():
     with pytest.raises(ExposureError, match="calculated_at_future"):
         snapshot(calculated_at="2099-01-01T00:00:00Z")

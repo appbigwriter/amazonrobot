@@ -147,8 +147,12 @@ def assess_freshness(snapshot: Mapping[str, Any], *, current_policy_revision: st
         raise ExposureError("spend_age_invalid")
     elif spend_age_seconds > tolerance_seconds:
         reasons.append("stale_spend")
-    return {"status": "stale" if reasons else "current", "reasons": reasons,
-            "available_exposure": None if reasons else snapshot.get("available_exposure"),
+    if snapshot.get("native_limit_verified") is False:
+        reasons.append("native_limit_unverified")
+    freshness_reasons = {"policy_changed", "spend_age_unknown", "stale_spend"}
+    stale = any(reason in freshness_reasons for reason in reasons)
+    return {"status": "stale" if stale else "current", "reasons": reasons,
+            "available_exposure": None if stale else snapshot.get("available_exposure"),
             "increase_blocked": bool(reasons), "containment": "review_policy" if reasons else "none"}
 
 
