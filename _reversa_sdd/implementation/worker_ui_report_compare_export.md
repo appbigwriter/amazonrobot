@@ -13,6 +13,7 @@ Extensão do histórico persistido de relatórios em `/relatorios`. A UI compara
 - Estado vazio, loading, erro/retry e ausência de conexão preservados.
 - Estado de download distingue preparação, sucesso informado ao operador e indisponibilidade do navegador; sucesso não é afirmado antes de preparar o link.
 - Falhas da comparação operacional e da exportação autorizada agora usam o alvo de foco recuperável, para que teclado/leitor de tela alcance o erro renderizado.
+- Comparação e exportação usam contadores de requisição e renovam a chave de idempotência ao trocar contexto; respostas antigas não chegam ao novo escopo.
 
 ## Evidências
 

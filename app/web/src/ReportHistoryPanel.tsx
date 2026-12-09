@@ -20,6 +20,8 @@ export function ReportHistoryPanel({ active, api, connected }: { active: Operati
   const [comparisonDownloadStatus, setComparisonDownloadStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
   const comparisonExportKeyRef = useRef<string | undefined>(undefined);
   const loadRequestRef = useRef(0);
+  const comparisonRequestRef = useRef(0);
+  const comparisonExportRequestRef = useRef(0);
   const messageRef = useRef<HTMLDivElement | null>(null);
   const focusTargetRef = useRef<'message' | 'result' | null>(null);
   const [form, setForm] = useState({ reportId: '', from: '', to: '', metricRef: '', baseline: '', current: '', evidenceRefs: '' });
@@ -33,7 +35,7 @@ export function ReportHistoryPanel({ active, api, connected }: { active: Operati
     try { const next = await api.reportHistory(active); if (requestId !== loadRequestRef.current) return; setItems(next); setStatus('idle'); }
     catch (error) { if (requestId !== loadRequestRef.current) return; focusTargetRef.current = 'message'; setStatus(items.length ? 'stale' : 'error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o histórico de relatórios.'); }
   }
-  useEffect(() => { setCompareIds(null); setDownloadStatus('idle'); setComparison(null); setComparisonStatus('idle'); setComparisonDownloadStatus('idle'); setComparisonMessage(''); setFilters({ coverage: 'all', query: '' }); setForm({ reportId: '', from: '', to: '', metricRef: '', baseline: '', current: '', evidenceRefs: '' }); void load(); }, [active?.id, connected]);
+  useEffect(() => { comparisonRequestRef.current += 1; comparisonExportRequestRef.current += 1; comparisonExportKeyRef.current = undefined; setCompareIds(null); setDownloadStatus('idle'); setComparison(null); setComparisonStatus('idle'); setComparisonDownloadStatus('idle'); setComparisonMessage(''); setFilters({ coverage: 'all', query: '' }); setForm({ reportId: '', from: '', to: '', metricRef: '', baseline: '', current: '', evidenceRefs: '' }); void load(); }, [active?.id, connected]);
 
   const visibleItems = filterReportHistory(items, filters);
 
@@ -47,6 +49,7 @@ export function ReportHistoryPanel({ active, api, connected }: { active: Operati
   async function runComparison(event: React.FormEvent) {
     event.preventDefault();
     if (!active || !connected) return;
+    const requestId = ++comparisonRequestRef.current;
     setComparisonStatus('loading'); setComparisonMessage(''); setComparison(null);
     try {
       const baseline = JSON.parse(form.baseline) as Record<string, unknown>;
@@ -55,12 +58,14 @@ export function ReportHistoryPanel({ active, api, connected }: { active: Operati
       const evidenceRefs = form.evidenceRefs.split(',').map((value) => value.trim()).filter(Boolean);
       if (!form.reportId.trim() || !form.from || !form.to || !form.metricRef.trim()) throw new Error('Informe relatório, período e métrica antes de comparar.');
       const result = await api.compareReports(active, { reportId: form.reportId.trim(), period: { from: form.from, to: form.to }, baseline, current, metricRef: form.metricRef.trim(), evidenceRefs });
+      if (requestId !== comparisonRequestRef.current) return;
       setComparison(result); focusTargetRef.current = 'result'; setComparisonStatus('ready');
-    } catch (error) { focusTargetRef.current = 'message'; setComparisonStatus('error'); setComparisonMessage(error instanceof ApiError ? error.message : error instanceof SyntaxError ? 'Observações inválidas: use JSON válido.' : error instanceof Error ? error.message : 'Não foi possível comparar os períodos.'); }
+    } catch (error) { if (requestId !== comparisonRequestRef.current) return; focusTargetRef.current = 'message'; setComparisonStatus('error'); setComparisonMessage(error instanceof ApiError ? error.message : error instanceof SyntaxError ? 'Observações inválidas: use JSON válido.' : error instanceof Error ? error.message : 'Não foi possível comparar os períodos.'); }
   }
 
   async function exportComparison() {
     if (!active || !comparison) return;
+    const requestId = ++comparisonExportRequestRef.current;
     setComparisonDownloadStatus('saving');
     if (!comparisonExportKeyRef.current) comparisonExportKeyRef.current = crypto.randomUUID();
     try {
@@ -68,8 +73,8 @@ export function ReportHistoryPanel({ active, api, connected }: { active: Operati
       const metadata = await api.getExecutionExportMetadata(active, created.id); const expiresAt = metadata.expiresAt ? Date.parse(metadata.expiresAt) : NaN;
       if (metadata.id !== created.id || metadata.checksum !== created.checksum) throw new ApiError('Os metadados da exportação não conferem; nada foi baixado.', 409, 'export_checksum_mismatch');
       if (metadata.expiresAt && (!Number.isFinite(expiresAt) || expiresAt <= Date.now())) throw new ApiError('A exportação autorizada expirou antes do download.', 410, 'export_expired');
-      const exported = await api.getExecutionExport(active, created.id); const blob = new Blob([JSON.stringify(exported.payload, null, 2)], { type: 'application/json;charset=utf-8' }); if (typeof URL.createObjectURL !== 'function') throw new Error('download_unavailable'); const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `team-amazon-reports-${created.id}.json`; anchor.rel = 'noopener'; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 0); setComparisonDownloadStatus('success');
-    } catch (error) { focusTargetRef.current = 'message'; setComparisonDownloadStatus('error'); setComparisonMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar a exportação autorizada.'); }
+      const exported = await api.getExecutionExport(active, created.id); if (requestId !== comparisonExportRequestRef.current) return; const blob = new Blob([JSON.stringify(exported.payload, null, 2)], { type: 'application/json;charset=utf-8' }); if (typeof URL.createObjectURL !== 'function') throw new Error('download_unavailable'); const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `team-amazon-reports-${created.id}.json`; anchor.rel = 'noopener'; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 0); setComparisonDownloadStatus('success');
+    } catch (error) { if (requestId !== comparisonExportRequestRef.current) return; focusTargetRef.current = 'message'; setComparisonDownloadStatus('error'); setComparisonMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar a exportação autorizada.'); }
   }
 
   useEffect(() => { if (focusTargetRef.current === 'message') { focusTargetRef.current = null; messageRef.current?.focus(); } else if (focusTargetRef.current === 'result') { focusTargetRef.current = null; const result = document.querySelector<HTMLElement>('.report-operational-comparison .report-comparison'); if (result) { result.tabIndex = -1; result.focus(); } } }, [status, downloadStatus, comparisonStatus, comparisonDownloadStatus, comparison, items, comparisonMessage, message]);
