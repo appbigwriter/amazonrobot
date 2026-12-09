@@ -162,6 +162,9 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
     if direction is not None and (not isinstance(direction, str) or direction not in {"up", "down", "flat"}):
         raise AnalysisQualityError("direction_invalid")
     refs = _refs(evidence_refs, "evidence_refs_invalid")
+    for item in (baseline, current):
+        refs.extend(_refs(item.get("evidence_refs"), "evidence_refs_invalid"))
+    refs = list(dict.fromkeys(refs))
     raw_metric_ids = [item.get("metric_id") for item in (baseline, current)
                       if item.get("metric_id") is not None]
     if any(not isinstance(metric_id, str) or not metric_id.strip() for metric_id in raw_metric_ids):

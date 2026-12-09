@@ -92,6 +92,21 @@ def test_change_with_confounders_is_inconclusive_not_causal():
     assert result["causal_claim"] is False
 
 
+def test_change_merges_observation_evidence_refs_and_validates_them():
+    result = evaluate_change(
+        baseline={"value": Decimal("100"), "currency": "BRL", "scope": "a", "evidence_refs": ["base", "shared"]},
+        current={"value": Decimal("80"), "currency": "BRL", "scope": "a", "evidence_refs": ["shared", "current"]},
+        metric_ref="sessions", confounders=[], evidence_refs=["request", "base"],
+    )
+    assert result["evidence_refs"] == ["request", "base", "shared", "current"]
+    with pytest.raises(AnalysisQualityError, match="evidence_refs_invalid"):
+        evaluate_change(
+            baseline={"value": 1, "currency": "BRL", "scope": "a", "evidence_refs": [None]},
+            current={"value": 2, "currency": "BRL", "scope": "a"},
+            metric_ref="sessions", confounders=[], evidence_refs=[],
+        )
+
+
 def test_compatible_change_is_observed_only_and_currency_scope_mismatch_blocks():
     result = evaluate_change(baseline={"value": Decimal("100"), "currency": "BRL", "scope": "a"}, current={"value": Decimal("120"), "currency": "BRL", "scope": "a"}, metric_ref="orders", confounders=[], evidence_refs=["ev"])
     assert result["classification"] == "supported"
