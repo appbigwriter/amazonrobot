@@ -867,12 +867,18 @@
       "spec": "SPEC-21",
       "title": "Exportar escopo autorizado",
       "sprint": "S21",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/ui/api.ts",
+        "app/web/src/ExecutionPanel.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Execution snapshot is created by the authorized server contract with stable idempotency and downloaded by returned export ID."
+      ],
       "remaining": [
-        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+        "Report-level generated export and browser download verification remain."
       ]
     },
     {
@@ -1328,12 +1334,18 @@
       "spec": "SPEC-42",
       "title": "Integrar acesso e download",
       "sprint": "S11",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/ui/api.ts",
+        "app/web/src/ExecutionPanel.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Authorized execution export uses context scope, server checksum and expiry; client does not invent payload."
+      ],
       "remaining": [
-        "Authorized download is not implemented; browser accessibility remains."
+        "Browser accessibility and native download verification remain."
       ]
     },
     {

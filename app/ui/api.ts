@@ -64,6 +64,7 @@ export interface PauseBarrier { operationId: string; accountId: string; marketpl
 export interface NotificationItem { id: string; eventId: string; eventType: string; severity: string; title: string; objectRef: string; occurredAt: string | null; read: boolean; readAt: string | null; deliveryStatus: string; deliveryAttempts: number; groupKey: string | null; evidenceRefs: string[]; version: number; }
 export interface NotificationPage { items: NotificationItem[]; nextCursor: number | null; total: number; }
 export interface NotificationPreferences { channels: Record<string, boolean>; requestedChannels: Record<string, boolean>; frequency: 'immediate' | 'digest' | 'off' | string; quietHours: Record<string, unknown>; pendingReasons: Array<Record<string, string>>; version: number; updatedAt: string | null; }
+export interface ExecutionExport { id: string; kind: string; payload: Record<string, unknown>; checksum: string; createdBy: string | null; expiresAt: string | null; createdAt: string | null; }
 
 type Json = Record<string, unknown>;
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -228,6 +229,10 @@ export class ApiClient {
   async notificationPreferences(context: OperationContext): Promise<NotificationPreferences> { return normalizeNotificationPreferences(await this.request<unknown>(`/notifications/preferences${this.scope(context)}`)); }
 
   async updateNotificationPreferences(context: OperationContext, input: { channels: Record<string, boolean>; frequency: string; quietHours: Record<string, unknown>; expectedVersion?: number }): Promise<NotificationPreferences> { const payload = await this.request<unknown>('/notifications/preferences', { method: 'PUT', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, channels: input.channels, frequency: input.frequency, quiet_hours: input.quietHours, expected_version: input.expectedVersion }) }); return normalizeNotificationPreferences(payload); }
+
+  async createExecutionExport(context: OperationContext, ttlSeconds = 900, idempotencyKey: string = crypto.randomUUID()): Promise<{ id: string; kind: string; checksum: string; expiresAt: string | null; itemCount: number }> { const payload = record(await this.request<unknown>('/exports/executions', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, ttl_seconds: ttlSeconds, idempotency_key: idempotencyKey }) })); return { id: stringValue(payload.id), kind: stringValue(payload.kind, 'executions'), checksum: stringValue(payload.checksum), expiresAt: typeof payload.expires_at === 'string' ? payload.expires_at : null, itemCount: array(record(payload.payload).items).length }; }
+
+  async getExecutionExport(context: OperationContext, exportId: string): Promise<ExecutionExport> { const payload = record(await this.request<unknown>(`/exports/${encodeURIComponent(exportId)}${this.scope(context)}`)); const id = stringValue(payload.id); if (!id) throw new ApiError('O serviço não retornou a exportação.', 502, 'invalid_response'); return { id, kind: stringValue(payload.kind, 'executions'), payload: record(payload.payload), checksum: stringValue(payload.checksum), createdBy: typeof payload.created_by === 'string' ? payload.created_by : null, expiresAt: typeof payload.expires_at === 'string' ? payload.expires_at : null, createdAt: typeof payload.created_at === 'string' ? payload.created_at : null }; }
 
   async pauseState(context: OperationContext): Promise<PauseBarrier> { return normalizePause(await this.request<unknown>(`/pause${this.scope(context)}`), context); }
 

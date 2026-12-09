@@ -337,6 +337,22 @@ describe('cliente API da UI', () => {
     expect(calls[3].body).toMatchObject({ frequency: 'digest', expected_version: 1, channels: { email: true } });
   });
 
+  it('cria e baixa exportação de execuções com idempotência e escopo', async () => {
+    const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
+    const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input: String(input), body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {} });
+      if (String(input).includes('/exports/executions')) return new Response(JSON.stringify({ id: 'export-1', kind: 'executions', checksum: 'c'.repeat(64), expires_at: '2026-12-09T13:00:00Z', payload: { items: [{ id: 'e1' }] } }), { status: 201 });
+      return new Response(JSON.stringify({ id: 'export-1', kind: 'executions', checksum: 'c'.repeat(64), created_by: 'operator-1', expires_at: '2026-12-09T13:00:00Z', payload: { schema: 'team_amazon.execution_export.v1', items: [{ id: 'e1' }] } }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    const created = await client.createExecutionExport(context, 300, 'export-key');
+    const exported = await client.getExecutionExport(context, created.id);
+    expect(created).toMatchObject({ id: 'export-1', kind: 'executions', itemCount: 1 });
+    expect(exported).toMatchObject({ id: 'export-1', checksum: 'c'.repeat(64), payload: { schema: 'team_amazon.execution_export.v1' } });
+    expect(calls[0].body).toMatchObject({ ttl_seconds: 300, idempotency_key: 'export-key', context: { operation_id: 'op-1' } });
+    expect(calls[1].input).toContain('/exports/export-1?account_id=a1');
+  });
+
   it('converte validação FastAPI 422 em mensagem legível com localização', async () => {
     const client = new ApiClient('/api', async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'inputs', 'price'], msg: 'valor inválido', type: 'value_error' }] }), { status: 422 }));
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject({ status: 422, message: 'valor inválido (body.inputs.price)' });

@@ -22,12 +22,12 @@ transitório `ENOTEMPTY` no `node_modules`; uma nova execução concluiu.
 | SPEC-14 | Tabela contextual, ASIN/SKU, dossiê persistido por produto, versão, atributos/observações e evidências | Histórico, plano e vínculos de módulos do domínio |
 | SPEC-15 | Rota de listings e comparador antes/depois | Esquema de categoria e publicação |
 | SPEC-16/17/18 | Rotas com painéis de readiness Ads/Personalização, requisitos, oferta/finanças, estados de aptidão, elegibilidade, custos e cobertura | Evidências, limites e decisões reais; sem smoke browser |
-| SPEC-19/20/21/22/24 | Rotas governança/configuração/relatório/notificação com estados de acesso; fila, diff, aprovação server-authoritative, histórico e filtro de execução assistida, revogação, revalidação de despacho, barreira de pausa versionada, histórico de relatórios, timeline de auditoria e centro de notificações persistidas com leitura/preferências versionadas | Agrupamento avançado, tracking de entrega/acesso, canais externos, mutação adicional, rejeição/ajustes e smoke browser |
+| SPEC-19/20/21/22/24 | Rotas governança/configuração/relatório/notificação com estados de acesso; fila, diff, aprovação server-authoritative, histórico/filtro/exportação de execução assistida, revogação, revalidação de despacho, barreira de pausa versionada, histórico de relatórios, timeline de auditoria e centro de notificações persistidas com leitura/preferências versionadas | Agrupamento avançado, tracking de entrega/acesso, canais externos, mutação adicional, rejeição/ajustes e smoke browser |
 | SPEC-23 | Conversa contextual e chave de idempotência local | Persistência de caso/tarefa no domínio |
 | SPEC-39 | Seletor de conta/marketplace, troca pendente, recusa e requestId | Revogação/runtime real |
 | SPEC-40 | Zero ≠ ausente, origem, período, definição e stale | Adaptador SPEC-05 |
 | SPEC-41 | Filtro, ordenação, paginação, seleção explícita, IDs estáveis, anúncio de seleção/ordenação e abertura por teclado | Cursor/consulta concorrente de API e smoke browser |
-| SPEC-42 | Origem/revisão, indisponível com última observação, proibido, quarentena, trecho focável e solicitação de download | Autorização/download real |
+| SPEC-42 | Origem/revisão, indisponível com última observação, proibido, quarentena, trecho focável e solicitação de download; exportação de execuções com checksum/expiração e escopo server-authoritative | Download nativo e acessibilidade browser |
 | SPEC-43 | Comparador modal, hash/revisão, retorno de foco, ação bloqueada por competência e estado desconhecido após falha retryable | Reconciliação server-side e decisão persistida |
 
 ## Testes de contrato local
