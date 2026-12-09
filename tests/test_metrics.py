@@ -11,6 +11,10 @@ def test_calculate_rejects_non_finite_and_boolean_values():
             calculate("sessions", value, 10)
     with pytest.raises(ValueError, match="metric_name_invalid"):
         calculate(" ", 1, 2)
+    with pytest.raises(ValueError, match="metric_context_invalid"):
+        calculate("sessions", 1, 2, scope={"account": "a"})
+    with pytest.raises(ValueError, match="metric_context_invalid"):
+        calculate("sessions", 1, 2, source=None)
 
 
 def test_series_rejects_non_finite_values_without_mutating_state():
