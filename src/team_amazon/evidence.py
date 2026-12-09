@@ -259,9 +259,9 @@ class EvidenceStore:
         self._record_lifecycle(item, "active", "archived", "archive_requested")
         return archived
 
-    def request_discard(self, evidence_id: str, *, retention_expired: bool, policy_approved: bool,
-                        operation_id: str | None = None) -> dict:
-        """Never silently delete; keep a minimum tombstone/reference."""
+    def evaluate_discard(self, evidence_id: str, *, retention_expired: bool,
+                         policy_approved: bool, operation_id: str | None = None) -> dict:
+        """Preflight retention policy without changing evidence state."""
         if not isinstance(evidence_id, str) or not evidence_id.strip():
             raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
         if not isinstance(retention_expired, bool):
@@ -276,9 +276,29 @@ class EvidenceStore:
         if operation_id is not None and item.operation_id != operation_id:
             raise DomainError("evidence_scope_denied", "A evidência está fora do escopo da operação.")
         if item.status == "discarded":
-            return {"status": "discarded", "evidence_id": evidence_id, "checksum": item.checksum}
+            return {"status": "already_discarded", "evidence_id": evidence_id,
+                    "current_status": item.status, "checksum": item.checksum,
+                    "external_mutation": False}
         if not retention_expired or not policy_approved:
-            return {"status": "retained", "evidence_id": evidence_id, "reason": "retention_policy"}
+            return {"status": "retained", "evidence_id": evidence_id,
+                    "current_status": item.status, "reason": "retention_policy",
+                    "checksum": item.checksum, "external_mutation": False}
+        return {"status": "eligible", "evidence_id": evidence_id,
+                "current_status": item.status, "checksum": item.checksum,
+                "external_mutation": False}
+
+    def request_discard(self, evidence_id: str, *, retention_expired: bool, policy_approved: bool,
+                        operation_id: str | None = None) -> dict:
+        """Never silently delete; keep a minimum tombstone/reference."""
+        decision = self.evaluate_discard(evidence_id, retention_expired=retention_expired,
+                                         policy_approved=policy_approved, operation_id=operation_id)
+        if decision["status"] == "already_discarded":
+            return {"status": "discarded", "evidence_id": evidence_id,
+                    "checksum": decision["checksum"]}
+        if decision["status"] == "retained":
+            return {"status": "retained", "evidence_id": evidence_id,
+                    "reason": "retention_policy"}
+        item = self.evidence[evidence_id]
         self.evidence[evidence_id] = replace(item, status="discarded")
         self._record_lifecycle(item, item.status, "discarded", "retention_expired_and_policy_approved")
         return {"status": "discarded", "evidence_id": evidence_id, "checksum": item.checksum}

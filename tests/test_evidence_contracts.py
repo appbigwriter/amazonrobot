@@ -299,3 +299,21 @@ def test_retention_discard_requires_explicit_boolean_policy_signals():
         store.request_discard("e1", retention_expired=True, policy_approved=1)
     assert approval_error.value.code == "policy_approved_invalid"
     assert store.get_evidence_metadata("op", "e1")["evidence"]["status"] == "active"
+
+
+def test_evaluate_discard_is_a_non_mutating_policy_preflight():
+    store = EvidenceStore()
+    store.attach("e1", "op", "application/json", "facts.json", b"payload")
+    retained = store.evaluate_discard("e1", retention_expired=False, policy_approved=True,
+                                      operation_id="op")
+    assert retained["status"] == "retained" and retained["external_mutation"] is False
+    assert retained["current_status"] == "active"
+    eligible = store.evaluate_discard("e1", retention_expired=True, policy_approved=True,
+                                      operation_id="op")
+    assert eligible["status"] == "eligible" and eligible["current_status"] == "active"
+    assert store.get_evidence_metadata("op", "e1")["evidence"]["status"] == "active"
+    assert store.request_discard("e1", retention_expired=True, policy_approved=True,
+                                 operation_id="op")["status"] == "discarded"
+    repeated = store.evaluate_discard("e1", retention_expired=False, policy_approved=False,
+                                      operation_id="op")
+    assert repeated["status"] == "already_discarded"
