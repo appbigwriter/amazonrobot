@@ -31,6 +31,13 @@ def _decimal(value: Any, code: str) -> Decimal:
     return number
 
 
+def _count(value: Any, code: str) -> Decimal:
+    number = _decimal(value, code)
+    if number != number.to_integral_value():
+        raise AdsReadinessError(code)
+    return number
+
+
 def _refs(value: Any) -> list[str]:
     if not isinstance(value, (list, tuple, set)):
         return []
@@ -196,6 +203,8 @@ def evaluate_delivery(metrics: Mapping[str, Any], *, acos_target_pct: Any | None
     """Evaluate observed delivery without claiming causal or mature success."""
     if not isinstance(metrics, Mapping):
         raise AdsReadinessError("delivery_metrics_required")
+    if isinstance(minimum_clicks, bool) or not isinstance(minimum_clicks, int) or minimum_clicks < 0:
+        raise AdsReadinessError("minimum_clicks_invalid")
     missing = []
     for field in ("spend", "sales", "clicks", "impressions"):
         if field not in metrics or metrics[field] is None:
@@ -206,8 +215,8 @@ def evaluate_delivery(metrics: Mapping[str, Any], *, acos_target_pct: Any | None
         missing.append("evaluation_window")
     spend = _decimal(metrics.get("spend", 0), "delivery_metric_invalid")
     sales = _decimal(metrics.get("sales", 0), "delivery_metric_invalid")
-    clicks = _decimal(metrics.get("clicks", 0), "delivery_metric_invalid")
-    impressions = _decimal(metrics.get("impressions", 0), "delivery_metric_invalid")
+    clicks = _count(metrics.get("clicks", 0), "delivery_metric_invalid")
+    impressions = _count(metrics.get("impressions", 0), "delivery_metric_invalid")
     if clicks < Decimal(str(minimum_clicks)):
         missing.append("minimum_clicks")
     acos = None if sales == 0 else spend / sales * Decimal("100")

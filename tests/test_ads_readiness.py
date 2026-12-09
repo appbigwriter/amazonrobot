@@ -129,6 +129,26 @@ def test_mature_delivery_can_be_maintained_or_reviewed():
     assert result["acos_pct"] == "20.0"
 
 
+@pytest.mark.parametrize("kwargs", [
+    {"minimum_clicks": -1},
+    {"minimum_clicks": True},
+    {"minimum_clicks": "10"},
+])
+def test_delivery_rejects_invalid_click_threshold(kwargs):
+    with pytest.raises(AdsReadinessError, match="minimum_clicks_invalid"):
+        evaluate_delivery({"spend": "20", "sales": "100", "clicks": 20, "impressions": 1000,
+                           "attribution": "confirmed", "window_mature": True}, **kwargs)
+
+
+@pytest.mark.parametrize("field", ["clicks", "impressions"])
+def test_delivery_rejects_fractional_count_metrics(field):
+    metrics = {"spend": "20", "sales": "100", "clicks": 20, "impressions": 1000,
+               "attribution": "confirmed", "window_mature": True}
+    metrics[field] = "10.5"
+    with pytest.raises(AdsReadinessError, match="delivery_metric_invalid"):
+        evaluate_delivery(metrics)
+
+
 @pytest.mark.parametrize("kwargs,code", [
     ({"product_ids": []}, "campaign_products_required"),
     ({"budget": {"amount": "0", "currency": "BRL", "period": "daily", "policy_ref": "p"}}, "campaign_budget_positive_required"),
