@@ -60,6 +60,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - O aviso textual do cabeçalho da visão operacional é uma região `status` polida e atômica, anunciando mudanças de consulta/frescor sem duplicar o aviso de erro ou parcial.
 - Resposta principal vazia com integração complementar falhando agora é `partial`, não `stale`: a consulta principal respondeu e não há snapshot antigo inventado.
 - Retry concluído com dashboard e integrações bem-sucedidos substitui o aviso anterior de erro/parcial por confirmação factual da consulta; falhas parciais continuam preservadas.
+- Sem resposta de integrações durante a primeira consulta, o painel usa estado `loading` e “Consultando…”; uma observação antiga continua identificada separadamente.
 
 ## Evidências
 
