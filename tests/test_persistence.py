@@ -42,11 +42,11 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             assert persistence.migrate() == []
             with persistence.conn.cursor() as cur:
                 rows = cur.execute("SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname='custom_amazonrobot'").fetchall()
-                assert {row["tablename"] for row in rows} >= {"products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "executions", "pause_barriers", "audit_events", "idempotency_keys", "schema_migrations"}
+                assert {row["tablename"] for row in rows} >= {"products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "executions", "pause_barriers", "export_jobs", "audit_events", "idempotency_keys", "schema_migrations"}
                 managed = {row["tablename"]: row["rowsecurity"] for row in rows}
-                assert all(managed[name] for name in ("products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "executions", "pause_barriers", "audit_events", "idempotency_keys", "schema_migrations")), managed
+                assert all(managed[name] for name in ("products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "executions", "pause_barriers", "export_jobs", "audit_events", "idempotency_keys", "schema_migrations")), managed
                 policies = cur.execute("SELECT tablename FROM pg_policies WHERE schemaname='custom_amazonrobot'").fetchall()
-                assert {row["tablename"] for row in policies} >= {"products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "executions", "pause_barriers", "audit_events", "idempotency_keys"}
+                assert {row["tablename"] for row in policies} >= {"products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "executions", "pause_barriers", "export_jobs", "audit_events", "idempotency_keys"}
             first = persistence.create_product(context, name="Roundtrip", asin="B-TEST", sku="SKU-TEST", currency="USD", attributes={"color": "blue"}, observed={"price": 10}, idempotency_key="product-once")
             again = persistence.create_product(context, name="Should not duplicate", idempotency_key="product-once")
             assert again["id"] == first["id"]
@@ -125,6 +125,15 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             assert resumed_pause["status"] == "running" and resumed_pause["generation"] == 2
             with pytest.raises(DomainError, match="barreira"):
                 persistence.send_execution(context, pending_execution["id"], expected_version=1, idempotency_key="send-after-resume")
+            exported = persistence.create_export(context, kind="executions", payload={"items": persistence.list_executions(context), "coverage": "complete"}, actor_id="operator", idempotency_key="export-once")
+            assert exported["kind"] == "executions" and exported["checksum"]
+            assert persistence.create_export(context, kind="executions", payload={"items": persistence.list_executions(context), "coverage": "complete"}, actor_id="operator", idempotency_key="export-once")["id"] == exported["id"]
+            assert persistence.get_export(context, exported["id"])["id"] == exported["id"]
+            assert persistence.get_export(other_context, exported["id"]) is None
+            with persistence._scoped(context) as cur:
+                cur.execute("UPDATE custom_amazonrobot.export_jobs SET expires_at=now()-interval '1 second' WHERE id=%s", (exported["id"],))
+            with pytest.raises(DomainError, match="expirou"):
+                persistence.get_export(context, exported["id"])
             revoked = persistence.revoke_approval(context, decision_proposal["id"], revision=2, actor_id="manager-1", reason="policy changed", idempotency_key="revoke-once")
             assert revoked["decision"] == "revoked"
             assert [item["decision"] for item in persistence.list_approvals(context, proposal_id=decision_proposal["id"])] == ["approved", "revoked"]
@@ -155,7 +164,7 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             cleanup_contexts = [context] + locals().get("concurrent_contexts", [])
             for cleanup_context in cleanup_contexts:
                 with cleanup._scoped(cleanup_context) as cur:
-                    for table in ("audit_events", "idempotency_keys", "executions", "pause_barriers", "approval_decisions", "proposals", "evidences", "tasks", "cases", "products"):
+                    for table in ("audit_events", "idempotency_keys", "export_jobs", "executions", "pause_barriers", "approval_decisions", "proposals", "evidences", "tasks", "cases", "products"):
                         cur.execute(f"DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s", (cleanup_context["operation_id"],))
 
 

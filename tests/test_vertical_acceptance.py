@@ -130,6 +130,16 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         assert reconciled.status_code == 200 and reconciled.json()['status'] == 'confirmed'
         listed_executions = restarted.get('/api/executions', params=scope, headers=operator)
         assert listed_executions.status_code == 200 and listed_executions.json()['items'][0]['status'] == 'confirmed'
+        execution_export = restarted.post('/api/exports/executions', json={'context': scope, 'ttl_seconds': 300,
+                                                                             'idempotency_key': 'vertical-export'}, headers=operator)
+        assert execution_export.status_code == 201
+        export_again = restarted.post('/api/exports/executions', json={'context': scope, 'ttl_seconds': 300,
+                                                                        'idempotency_key': 'vertical-export'}, headers=operator)
+        assert export_again.status_code == 201 and export_again.json()['id'] == execution_export.json()['id']
+        exported = restarted.get('/api/exports/' + execution_export.json()['id'], params=scope, headers=operator)
+        assert exported.status_code == 200 and exported.json()['payload']['schema'] == 'team_amazon.execution_export.v1'
+        foreign_export = restarted.get('/api/exports/' + execution_export.json()['id'], params={**scope, 'account_id': 'foreign-seller'}, headers=operator)
+        assert foreign_export.status_code == 403
         pending_execution = restarted.post('/api/executions/prepare', json={
             'context': scope, 'proposal_id': proposal['id'], 'revision_id': str(proposal['revision']),
             'payload': proposal['payload'], 'idempotency_key': 'vertical-execution-pending'}, headers=operator)
@@ -209,5 +219,5 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         second_db.close()
         with PostgresPersistence(dsn) as cleanup:
             with cleanup._scoped(scope) as cursor:
-                for table in ('audit_events', 'idempotency_keys', 'executions', 'pause_barriers', 'approval_decisions', 'proposals', 'evidences', 'tasks', 'cases', 'products'):
+                for table in ('audit_events', 'idempotency_keys', 'export_jobs', 'executions', 'pause_barriers', 'approval_decisions', 'proposals', 'evidences', 'tasks', 'cases', 'products'):
                     cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))

@@ -1,0 +1,62 @@
+from decimal import Decimal
+
+import pytest
+
+from team_amazon.analysis_quality import AnalysisQualityError, assess_series_quality, establish_baseline, evaluate_change
+
+
+def observation(**overrides):
+    value = {"metric_id": "sessions", "value": Decimal("100"), "status": "available", "scope": "acct/mkt/p1",
+             "period": "2026-12", "source_ref": "report-1", "observed_at": "2026-12-09T10:00:00Z",
+             "currency": "BRL", "evidence_refs": ["ev-1"]}
+    value.update(overrides)
+    return value
+
+
+def test_quality_accepts_zero_and_preserves_metadata():
+    result = assess_series_quality([observation(value=Decimal("0"))])
+    assert result["status"] == "ready"
+    assert result["coverage"] == "complete"
+    assert result["evidence_refs"] == ["ev-1"]
+
+
+def test_quality_blocks_missing_stale_currency_or_scope_mixes():
+    missing = assess_series_quality([observation(value=None, status="missing")])
+    assert missing["status"] == "inconclusive"
+    assert "incomplete_observation" in missing["missing_data"]
+    mixed = assess_series_quality([observation(), observation(scope="other", currency="USD")])
+    assert "incompatible_scope" in mixed["missing_data"]
+    assert "incompatible_currency" in mixed["missing_data"]
+
+
+def test_baseline_requires_history_and_fixes_filters():
+    ready = establish_baseline(baseline_ref="base-1", period={"from": "2026-11-01", "to": "2026-11-30", "timezone": "UTC"}, metric_refs=["sessions", "orders"], history_available=True)
+    assert ready["status"] == "ready"
+    pending = establish_baseline(baseline_ref="base-2", period={"from": "2026-11-01", "to": "2026-11-30", "timezone": "UTC"}, metric_refs=["sessions"], history_available=False)
+    assert pending["status"] == "inconclusive"
+    assert "historical_period" in pending["missing_data"]
+
+
+def test_change_with_confounders_is_inconclusive_not_causal():
+    result = evaluate_change(baseline={"value": Decimal("100"), "currency": "BRL", "scope": "a"}, current={"value": Decimal("80"), "currency": "BRL", "scope": "a"}, metric_ref="sessions", confounders=["stockout"], evidence_refs=["ev-before", "ev-after"])
+    assert result["classification"] == "inconclusive"
+    assert result["reason"] == "confounders_present"
+    assert result["causal_claim"] is False
+
+
+def test_compatible_change_is_observed_only_and_currency_scope_mismatch_blocks():
+    result = evaluate_change(baseline={"value": Decimal("100"), "currency": "BRL", "scope": "a"}, current={"value": Decimal("120"), "currency": "BRL", "scope": "a"}, metric_ref="orders", confounders=[], evidence_refs=["ev"])
+    assert result["classification"] == "supported"
+    assert result["delta"] == Decimal("20")
+    assert result["causal_claim"] is False
+    mismatch = evaluate_change(baseline={"value": 100, "currency": "BRL", "scope": "a"}, current={"value": 120, "currency": "USD", "scope": "a"}, metric_ref="orders", confounders=[], evidence_refs=[])
+    assert mismatch["reason"] == "incompatible_currency"
+
+
+@pytest.mark.parametrize("kwargs,code", [
+    ({"observations": []}, "observations_required"),
+    ({"observations": [{"metric_id": "x", "status": "bad"}]}, "observation_status_invalid"),
+])
+def test_analysis_contract_rejects_invalid_inputs(kwargs, code):
+    with pytest.raises(AnalysisQualityError, match=code):
+        assess_series_quality(**kwargs)

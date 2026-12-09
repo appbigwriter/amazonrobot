@@ -16,7 +16,7 @@ import json
 import os
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 from uuid import UUID, uuid4
@@ -635,6 +635,41 @@ class PostgresPersistence:
         with self._scoped(context) as cur:
             cur.execute(f"INSERT INTO {SCHEMA}.audit_events(id,operation_id,account_id,marketplace_id,actor_id,actor_type,action,object_type,object_id,result,correlation_id,metadata) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (event_id, operation_id, account_id, marketplace_id, actor_id, actor_type, action, object_type, object_id, result, correlation_id, Jsonb(metadata or {})))
             return response
+
+    def create_export(self, context: Any, *, kind: str, payload: Mapping[str, Any], actor_id: str, ttl_seconds: int = 900, idempotency_key: str | None = None, export_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if kind not in {"executions", "audit", "reports"}:
+            raise DomainError("invalid_export_kind", "Tipo de exportação inválido.")
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or not 30 <= ttl_seconds <= 3600:
+            raise DomainError("invalid_export_ttl", "A validade deve estar entre 30 e 3600 segundos.")
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("actor_required", "Exportação precisa identificar o solicitante.")
+        normalized = _json(payload)
+        encoded = json.dumps(normalized, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8")
+        checksum = hashlib.sha256(encoded).hexdigest()
+        export_id = export_id or uuid4()
+        with self._scoped(context) as cur:
+            if idempotency_key:
+                existing = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,kind,payload,checksum,idempotency_key,created_by,expires_at,created_at FROM {SCHEMA}.export_jobs WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
+                if existing:
+                    if existing["account_id"] != account_id or existing["marketplace_id"] != marketplace_id or existing["kind"] != kind or existing["checksum"] != checksum:
+                        raise DomainError("idempotency_scope_conflict", "Chave de exportação já foi usada para outro conteúdo.")
+                    return self._response(existing)
+            expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds)
+            row = cur.execute(f"INSERT INTO {SCHEMA}.export_jobs(id,operation_id,account_id,marketplace_id,kind,payload,checksum,idempotency_key,created_by,expires_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,operation_id,account_id,marketplace_id,kind,payload,checksum,idempotency_key,created_by,expires_at,created_at", (export_id, operation_id, account_id, marketplace_id, kind, Jsonb(normalized), checksum, idempotency_key, actor_id.strip(), expires_at)).fetchone()
+            assert row is not None
+            return self._response(row)
+
+    def get_export(self, context: Any, export_id: UUID | str) -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,kind,payload,checksum,idempotency_key,created_by,expires_at,created_at,expires_at <= now() AS expired FROM {SCHEMA}.export_jobs WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(export_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not row:
+                return None
+            if row["expired"]:
+                raise DomainError("export_expired", "A exportação expirou; gere um novo snapshot autorizado.")
+            row.pop("expired", None)
+            return self._response(row)
 
     def list_audit(self, context: Any, *, correlation_id: str | None = None) -> list[dict[str, Any]]:
         operation_id, account_id, marketplace_id = _context_values(context)

@@ -191,6 +191,13 @@ class PauseVersionPayload(BaseModel):
     expected_version: int = Field(ge=1)
 
 
+class ExecutionExportPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    ttl_seconds: int = Field(default=900, ge=30, le=3600)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class DiagnosticPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -322,6 +329,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     async def domain_error(_request: Request, exc: DomainError) -> JSONResponse:
         code = getattr(exc, "code", "domain_error")
         status_code = 409 if code in {"conflict", "dependency_cycle", "duplicate_sku", "pause_barrier_active", "fencing_stale"} else 400
+        if code == "export_expired":
+            status_code = 410
         if code.endswith("not_found"):
             status_code = 404
         return JSONResponse(status_code=status_code, content={"error": {"code": code, "message": str(exc)}})
@@ -656,6 +665,27 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  object_type='pause_barrier', object_id=body.context.operation_id, result=result['status'],
                                  metadata={'generation': result['generation'], 'version': result['version']})
         return result
+
+    @application.post("/api/exports/executions", status_code=201)
+    def create_execution_export(body: ExecutionExportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "read", credentials)
+        export = store.create_execution_export(body.context, actor_id=actor, ttl_seconds=body.ttl_seconds,
+                                               idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='export:create',
+                                 object_type='export', object_id=export['id'], result='recorded',
+                                 metadata={'kind': export['kind'], 'expires_at': export['expires_at']})
+        return export
+
+    @application.get("/api/exports/{export_id}")
+    def get_export(export_id: str, operation_id: str, account_id: str, marketplace_id: str,
+                   currency: str = "USD", timezone: str = "UTC",
+                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        export = store.get_export(context, export_id)
+        if not export:
+            raise HTTPException(status_code=404, detail={"code": "export_not_found"})
+        return export
 
     @application.post("/api/diagnostics/run")
     def diagnostics(body: DiagnosticPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

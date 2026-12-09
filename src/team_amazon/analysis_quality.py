@@ -1,0 +1,119 @@
+"""Quality, baseline and attribution-safe analysis contracts (SPEC-35)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+
+class AnalysisQualityError(ValueError):
+    """Stable local contract error; no causal or commercial claim is implied."""
+
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+def _text(value: Any, code: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise AnalysisQualityError(code)
+    return value.strip()
+
+
+def _refs(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, (list, tuple, set)):
+        raise AnalysisQualityError("metric_refs_invalid")
+    return list(dict.fromkeys(ref for ref in value if isinstance(ref, str) and ref.strip()))
+
+
+def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, Any]:
+    """Check metadata before allowing a comparison or aggregate."""
+    if not isinstance(observations, list) or not observations:
+        raise AnalysisQualityError("observations_required")
+    missing: list[str] = []
+    scopes: set[str] = set()
+    currencies: set[str] = set()
+    statuses: list[str] = []
+    refs: list[str] = []
+    for index, item in enumerate(observations):
+        if not isinstance(item, Mapping):
+            raise AnalysisQualityError("observation_invalid")
+        prefix = f"observation:{index}"
+        for field in ("metric_id", "scope", "period", "source_ref", "observed_at"):
+            if not isinstance(item.get(field), str) or not item[field].strip():
+                missing.append(f"{prefix}:{field}")
+        status = item.get("status", "missing")
+        if status not in {"available", "missing", "stale", "partial", "estimated", "not_calculable"}:
+            raise AnalysisQualityError("observation_status_invalid")
+        statuses.append(status)
+        if isinstance(item.get("scope"), str):
+            scopes.add(item["scope"])
+        if item.get("currency") is not None:
+            currencies.add(str(item["currency"]))
+        refs.extend(_refs(item.get("evidence_refs")))
+    if len(scopes) > 1:
+        missing.append("incompatible_scope")
+    if len(currencies) > 1:
+        missing.append("incompatible_currency")
+    if any(status in {"missing", "not_calculable"} for status in statuses):
+        missing.append("incomplete_observation")
+    if any(status in {"stale", "partial"} for status in statuses):
+        missing.append("source_not_current")
+    return {"status": "ready" if not missing else "inconclusive", "missing_data": list(dict.fromkeys(missing)),
+            "scopes": sorted(scopes), "currencies": sorted(currencies), "evidence_refs": list(dict.fromkeys(refs)),
+            "coverage": "complete" if not missing else "partial", "causal_claim": False}
+
+
+def establish_baseline(*, baseline_ref: str, period: Mapping[str, Any], metric_refs: list[str],
+                       history_available: bool, event_refs: list[str] | None = None) -> dict[str, Any]:
+    """Fix the historical slice and method before interpreting changes."""
+    baseline_ref = _text(baseline_ref, "baseline_ref_required")
+    if not isinstance(period, Mapping) or not isinstance(period.get("from"), str) or not isinstance(period.get("to"), str) or not isinstance(period.get("timezone"), str):
+        raise AnalysisQualityError("baseline_period_required")
+    refs = _refs(metric_refs)
+    if not refs:
+        raise AnalysisQualityError("baseline_metrics_required")
+    missing = [] if history_available else ["historical_period"]
+    return {"status": "ready" if not missing else "inconclusive", "baseline_ref": baseline_ref,
+            "period": {"from": period["from"], "to": period["to"], "timezone": period["timezone"]},
+            "metric_refs": refs, "event_refs": _refs(event_refs), "missing_data": missing,
+            "method": "fixed_historical_slice", "causal_claim": False}
+
+
+def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], metric_ref: str,
+                    confounders: list[str], evidence_refs: list[str], direction: str | None = None) -> dict[str, Any]:
+    """Compare observed values while refusing exclusive attribution to one change."""
+    if not isinstance(baseline, Mapping) or not isinstance(current, Mapping):
+        raise AnalysisQualityError("change_values_required")
+    metric_ref = _text(metric_ref, "metric_ref_required")
+    if not isinstance(confounders, list) or any(not isinstance(item, str) for item in confounders):
+        raise AnalysisQualityError("confounders_invalid")
+    refs = _refs(evidence_refs)
+    if baseline.get("currency") != current.get("currency"):
+        return {"classification": "inconclusive", "reason": "incompatible_currency", "metric_ref": metric_ref,
+                "evidence_refs": refs, "causal_claim": False, "next_action": "align currency or define FX"}
+    if baseline.get("scope") != current.get("scope"):
+        return {"classification": "inconclusive", "reason": "incompatible_scope", "metric_ref": metric_ref,
+                "evidence_refs": refs, "causal_claim": False, "next_action": "align analysis scope"}
+    if baseline.get("value") is None or current.get("value") is None:
+        return {"classification": "inconclusive", "reason": "missing_value", "metric_ref": metric_ref,
+                "evidence_refs": refs, "causal_claim": False, "next_action": "collect compatible observations"}
+    try:
+        delta = current["value"] - baseline["value"]
+    except TypeError:
+        raise AnalysisQualityError("change_value_invalid") from None
+    if confounders:
+        return {"classification": "inconclusive", "reason": "confounders_present", "metric_ref": metric_ref,
+                "delta": delta, "confounders": list(confounders), "evidence_refs": refs,
+                "causal_claim": False, "next_action": "separate interventions or run controlled test"}
+    observed_direction = "up" if delta > 0 else "down" if delta < 0 else "flat"
+    if direction is not None and direction not in {"up", "down", "flat"}:
+        raise AnalysisQualityError("direction_invalid")
+    return {"classification": "supported", "reason": "observed_change", "metric_ref": metric_ref,
+            "delta": delta, "observed_direction": observed_direction, "evidence_refs": refs,
+            "causal_claim": False, "next_action": "review alongside intervention history"}
+
+
+__all__ = ["AnalysisQualityError", "assess_series_quality", "establish_baseline", "evaluate_change"]

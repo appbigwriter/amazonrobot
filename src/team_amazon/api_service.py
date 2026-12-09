@@ -30,6 +30,7 @@ from .report_import import parse_business_report
 from .interview_ai import advise_operation
 from .amazon_schema import get_product_type_definition
 from .economics import EconomicInputs, calculate_economics
+from .security import Redactor
 from .approval_service import ApprovalService
 
 
@@ -143,6 +144,17 @@ class WorkerPlatform:
         return self._db().confirm_pause(context, actor_id=actor_id, expected_version=expected_version)
     def resume_pause(self, context: Any, *, actor_id: str, expected_version: int) -> dict[str, Any]:
         return self._db().resume_pause(context, actor_id=actor_id, expected_version=expected_version)
+    def create_execution_export(self, context: Any, *, actor_id: str, ttl_seconds: int = 900, idempotency_key: str | None = None) -> dict[str, Any]:
+        items = [Redactor.value(item) for item in self._db().list_executions(context)]
+        payload = {'schema': 'team_amazon.execution_export.v1', 'context': {
+            'operation_id': context.operation_id, 'account_id': context.account_id,
+            'marketplace_id': context.marketplace_id},
+            'definitions': {'status': 'prepared|sent_assisted|confirmed|partial|unknown|failed|paused',
+                            'mode': 'assisted|simulated', 'external_execution': False}, 'items': items}
+        return self._db().create_export(context, kind='executions', payload=payload, actor_id=actor_id,
+                                        ttl_seconds=ttl_seconds, idempotency_key=idempotency_key)
+    def get_export(self, context: Any, export_id: str) -> dict[str, Any] | None:
+        return self._db().get_export(context, export_id)
     def run_diagnostic(self, scope: ContextScope, specialty: str, payload: Mapping[str, Any]) -> dict[str, Any]: return _diagnostic(scope, specialty, payload)
     def converse(self, scope: ContextScope, **kwargs: Any) -> dict[str, Any]:
         with self._generation_lock:
