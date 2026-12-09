@@ -1891,12 +1891,12 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def integration_status(operation_id: str, account_id: str, marketplace_id: str,
                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         context = query_context(operation_id, account_id, marketplace_id)
-        context_auth(context, None, 'read', credentials)
+        actor, _access = context_auth(context, None, 'read', credentials)
         evidence = store._db().list_evidences(context)
         imports = [e for e in evidence if e['source_type'] == 'amazon:listings-items']
         last_import = max((e['collected_at'] for e in imports), default=None)
         checkpoint = store._db().get_checkpoint(context, 'amazon:listings')
-        return {'amazon': {'configured': all(os.getenv(k) for k in ('AMAZON_SP_API_CLIENT_ID', 'AMAZON_SP_API_CLIENT_SECRET',
+        result = {'amazon': {'configured': all(os.getenv(k) for k in ('AMAZON_SP_API_CLIENT_ID', 'AMAZON_SP_API_CLIENT_SECRET',
                     'AMAZON_SP_API_REFRESH_TOKEN', 'AMAZON_SP_API_SELLER_ID', 'AMAZON_MARKETPLACE_ID')),
                     'mode': 'read_only', 'last_import_at': last_import,
                     'sync_status': checkpoint['status'] if checkpoint else 'not_started',
@@ -1905,6 +1905,24 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                     'last_error_code': checkpoint.get('last_error_code') if checkpoint else None},
                 'openai': {'configured': bool(os.getenv('OPENAI_API_KEY'))},
                 'database': {'connected': store._db().health()}}
+        store._db().append_audit(
+            context,
+            actor_id=actor,
+            actor_type='human',
+            action='integration:status',
+            object_type='integration_status',
+            object_id=operation_id,
+            result=result['amazon']['sync_status'],
+            metadata={
+                'amazon_configured': result['amazon']['configured'],
+                'sync_status': result['amazon']['sync_status'],
+                'has_more': result['amazon']['has_more'],
+                'items_seen': result['amazon']['items_seen'],
+                'last_error_code': result['amazon']['last_error_code'],
+                'database_connected': result['database']['connected'],
+            },
+        )
+        return result
 
     @application.post('/api/products/{product_id}/listing-draft')
     def listing_draft(product_id: str, body: ListingDraftPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
