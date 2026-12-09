@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { ProductRecommendation } from '../../ui/api';
+import { contextKey } from '../../ui/domain';
 import type { OperationContext, ProductRow } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 import { readinessStatusClass, readinessStatusLabel } from '../../ui/readiness';
@@ -16,7 +17,8 @@ export function ReadinessPanel({ title, area, active, products, api, connected }
   const requestRef = useRef(0);
   const offlineRef = useRef<HTMLDivElement | null>(null);
   const wasConnectedRef = useRef(connected);
-  useEffect(() => { requestRef.current += 1; setProductId(''); setItems([]); setMessage(''); setStatus('idle'); setHasQueried(false); if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [active?.id, area, connected]);
+  const scopeKey = active ? contextKey(active) : '';
+  useEffect(() => { requestRef.current += 1; setProductId(''); setItems([]); setMessage(''); setStatus('idle'); setHasQueried(false); if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [scopeKey, area, connected]);
   useEffect(() => { if (items.length > 0) resultRef.current?.focus(); }, [items]);
   useEffect(() => { if (status === 'error' || (status === 'idle' && hasQueried && productId && items.length === 0)) messageRef.current?.focus(); }, [status, hasQueried, productId, items.length]);
   async function fetchReadiness() {
