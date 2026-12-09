@@ -82,6 +82,7 @@ function App() {
     if (requestId !== loadRequestRef.current) return;
     const dashboardFailed = dashboardResult.status === 'rejected';
     const integrationsFailed = integrationsResult.status === 'rejected';
+    const dashboardForbidden = dashboardFailed && dashboardResult.reason instanceof ApiError && dashboardResult.reason.status === 403;
     const hasExistingData = data.metrics.length > 0 || data.products.length > 0 || data.cases.length > 0 || data.tasks.length > 0 || data.proposals.length > 0;
     if (!dashboardFailed) {
       const next = dashboardResult.value;
@@ -89,11 +90,13 @@ function App() {
       setDataState(next.metrics.length || next.products.length || next.cases.length || next.tasks.length || next.proposals.length ? integrationsFailed ? 'partial' : 'ready' : integrationsFailed ? 'stale' : 'empty');
     } else {
       const error = dashboardResult.reason;
-      setDataState(error instanceof ApiError && error.status === 403 ? 'forbidden' : hasExistingData ? 'stale' : 'error');
+      if (dashboardForbidden) { setData(emptyOperationalData()); setIntegrationStatus(null); }
+      setDataState(dashboardForbidden ? 'forbidden' : hasExistingData ? 'stale' : 'error');
       setConnectionNotice(error instanceof ApiError ? error.message : 'Não foi possível consultar os dados.');
     }
-    if (!integrationsFailed) setIntegrationStatus(integrationsResult.value);
-    else {
+    if (!integrationsFailed) {
+      if (!dashboardForbidden) setIntegrationStatus(integrationsResult.value);
+    } else {
       const error = integrationsResult.reason;
       setConnectionNotice(error instanceof ApiError ? `Dados principais consultados, mas conexões não foram atualizadas: ${error.message}` : 'Dados principais consultados, mas conexões não foram atualizadas.');
     }

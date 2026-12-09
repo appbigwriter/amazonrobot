@@ -24,6 +24,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - O aviso de estado do dashboard recebe foco quando `partial`, `stale` ou `forbidden` surge após consulta; o foco opcional não altera outros usos de `StateView`.
 - Estados de sincronização Amazon fora do vocabulário conhecido são apresentados como `Estado não reconhecido`, sem expor código cru como status compreendido.
 - Chips de métricas traduzem estados conhecidos (`Parcial`, `Sem permissão`, `Falha ao consultar` etc.); valores inesperados ficam em `Estado não reconhecido`.
+- Resposta 403 do dashboard limpa snapshot e status de integrações antes de marcar `forbidden`; dados de um escopo não autorizado não permanecem visíveis como fallback.
 
 ## Evidências
 
