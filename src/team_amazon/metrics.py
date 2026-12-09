@@ -123,8 +123,12 @@ def calculate_margin(revenue: Decimal | int | float | None, costs: dict[str, Dec
         raise ValueError("required_costs_invalid")
     required_costs = tuple(dict.fromkeys(name.strip() for name in required_costs))
     numeric_revenue = _finite_decimal(revenue)
+    if numeric_revenue < 0:
+        raise ValueError("metric_value_invalid")
     missing = tuple(name for name in required_costs if costs.get(name) is None)
     numeric_costs = {name: _finite_decimal(value) for name, value in costs.items() if value is not None}
+    if any(value < 0 for value in numeric_costs.values()):
+        raise ValueError("metric_value_invalid")
     result = numeric_revenue - sum(numeric_costs.values(), Decimal(0))
     caveats = ("incomplete_costs",) if missing else ()
     return MetricResult("margin", result, "estimated" if missing else "calculated", "revenue-sum(costs)", {"revenue": numeric_revenue, "costs": numeric_costs, "missing": missing}, caveats)
