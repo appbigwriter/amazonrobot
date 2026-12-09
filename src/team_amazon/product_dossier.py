@@ -25,6 +25,7 @@ class ProductDossierError(ValueError):
 _CONTEXT_KEYS = ("operation_id", "account_id", "marketplace_id")
 _MODULES = ("listing", "discovery", "custom", "logistics", "economics", "ads", "cases", "history")
 _MODULE_STATES = {"available", "enabled", "disabled", "waiting_data", "unavailable"}
+_FACT_STATES = {"declared", "observed", "inferred", "confirmed", "disputed", "expired", "suggested"}
 
 
 def _text(value: Any, code: str) -> str:
@@ -204,6 +205,38 @@ def _cases(raw: Any, context: Mapping[str, str]) -> tuple[list[dict[str, Any]], 
     return result, missing
 
 
+def _facts(raw: Any) -> tuple[list[dict[str, Any]], list[str]]:
+    if raw is None:
+        return [], ["facts"]
+    if not isinstance(raw, list):
+        raise ProductDossierError("facts_must_be_list")
+    result: list[dict[str, Any]] = []
+    missing: list[str] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, Mapping):
+            raise ProductDossierError("fact_must_be_object")
+        attribute = item.get("attribute", item.get("name"))
+        if not isinstance(attribute, str) or not attribute.strip():
+            missing.append(f"fact:{index}:attribute")
+            attribute = None
+        status = item.get("status", "declared")
+        if status not in _FACT_STATES:
+            raise ProductDossierError("fact_status_invalid")
+        refs = item.get("evidence_refs", [])
+        if not isinstance(refs, list) or any(not isinstance(ref, str) or not ref.strip() for ref in refs):
+            raise ProductDossierError("fact_evidence_refs_invalid")
+        normalized_refs = list(dict.fromkeys(ref.strip() for ref in refs))
+        if status in {"observed", "confirmed", "disputed"} and not normalized_refs:
+            missing.append(f"fact:{index}:evidence")
+        if item.get("value") is None and status != "suggested":
+            missing.append(f"fact:{index}:value")
+        result.append({"attribute": attribute.strip() if isinstance(attribute, str) else None,
+                       "value": deepcopy(item.get("value")), "unit": item.get("unit"),
+                       "origin": item.get("origin", item.get("source_ref")), "status": status,
+                       "evidence_refs": normalized_refs})
+    return result, missing
+
+
 def build_product_dossier(product: Mapping[str, Any], *, context: Mapping[str, Any],
                           plan: Mapping[str, Any] | None = None, history: list[Mapping[str, Any]] | None = None,
                           modules: Mapping[str, Any] | None = None, cases: list[Mapping[str, Any]] | None = None,
@@ -223,16 +256,17 @@ def build_product_dossier(product: Mapping[str, Any], *, context: Mapping[str, A
     plan_view, plan_missing = _plan(plan)
     history_view, history_state, history_missing = _history(history)
     cases_view, cases_missing = _cases(cases, requested)
+    facts_view, facts_missing = _facts(product.get("facts"))
     supplied_modules = modules or {}
     if not isinstance(supplied_modules, Mapping):
         raise ProductDossierError("modules_must_be_object")
     module_views = {name: _module(name, supplied_modules.get(name)) for name in _MODULES}
-    missing = list(dict.fromkeys([*offer_missing, *plan_missing, *history_missing, *cases_missing,
+    missing = list(dict.fromkeys([*offer_missing, *plan_missing, *history_missing, *cases_missing, *facts_missing,
                                   *(ref for module in module_views.values() for ref in module["missing_data"])]))
     identifiers = {"product_id": product_id, "name": product.get("name"), "brand": product.get("brand"),
                    "asin": product.get("asin"), "sku": product.get("sku")}
     return {"status": "waiting_data" if missing else "observed", "product_id": product_id,
-            "context": requested, "identifiers": identifiers, "offers": offers,
+            "context": requested, "identifiers": identifiers, "offers": offers, "facts": facts_view,
             "plan": plan_view, "history": {"state": history_state, "version": 1,
                                              "events": history_view, "missing_data": history_missing},
             "cases": cases_view,

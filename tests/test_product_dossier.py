@@ -110,3 +110,24 @@ def test_dossier_case_missing_plan_fields_or_foreign_context_stays_pending():
                                             "status": "open", "context": {**CONTEXT, "account_id": "other"}}],
                                     modules=modules())
     assert "case:0:context" in foreign["missing_data"]
+
+
+def test_dossier_preserves_facts_origin_unit_status_and_evidence():
+    result = build_product_dossier(product(facts=[
+        {"attribute": "material", "value": "Nylon", "unit": None, "origin": "ev-material",
+         "status": "confirmed", "evidence_refs": ["ev-material"]},
+        {"attribute": "title", "value": "Sugestão", "origin": "operator", "status": "suggested"},
+    ]), context=CONTEXT, modules=modules(), cases=[])
+    assert result["facts"][0]["status"] == "confirmed"
+    assert result["facts"][0]["evidence_refs"] == ["ev-material"]
+    assert result["facts"][1]["status"] == "suggested"
+    assert "facts" not in result["missing_data"]
+
+
+def test_dossier_factual_missing_evidence_or_invalid_status_stays_pending_or_rejects():
+    result = build_product_dossier(product(facts=[{"attribute": "weight", "value": "1", "status": "observed"}]),
+                                    context=CONTEXT, modules=modules(), cases=[])
+    assert "fact:0:evidence" in result["missing_data"]
+    with pytest.raises(ProductDossierError, match="fact_status_invalid"):
+        build_product_dossier(product(facts=[{"attribute": "weight", "value": "1", "status": "healthy"}]),
+                              context=CONTEXT, modules=modules(), cases=[])
