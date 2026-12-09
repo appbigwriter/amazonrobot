@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 158,
-    "pending_review": 34
+    "partial": 159,
+    "pending_review": 33
   },
   "stories": [
     {
@@ -4012,8 +4012,13 @@
         "US-47-02",
         "US-47-03"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/NotificationsPanel.tsx",
+        "app/ui/notifications.ts",
+        "app/ui/api.ts",
+        "tests/ui/domain.test.ts"
+      ],
       "remaining": [
         "Notification data, grouping, preferences and delivery/access tracking are not implemented."
       ]

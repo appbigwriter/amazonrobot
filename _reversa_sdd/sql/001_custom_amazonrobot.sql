@@ -211,6 +211,50 @@ CREATE TABLE IF NOT EXISTS custom_amazonrobot.sync_checkpoints (
     PRIMARY KEY (operation_id, account_id, marketplace_id, provider)
 );
 
+-- Internal notifications are scoped to both the operational context and the
+-- recipient.  External channels are represented as requested/effective
+-- preferences only; this schema never dispatches messages.
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.notification_preferences (
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    recipient_id text NOT NULL,
+    channels jsonb NOT NULL DEFAULT '{"internal":true,"email":false,"sms":false,"webhook":false}'::jsonb,
+    requested_channels jsonb NOT NULL DEFAULT '{"internal":true,"email":false,"sms":false,"webhook":false}'::jsonb,
+    frequency text NOT NULL DEFAULT 'immediate' CHECK (frequency IN ('immediate','digest','off')),
+    quiet_hours jsonb NOT NULL DEFAULT '{}'::jsonb,
+    pending_reasons jsonb NOT NULL DEFAULT '[]'::jsonb,
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    updated_by text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (operation_id, account_id, marketplace_id, recipient_id)
+);
+
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.notifications (
+    id uuid PRIMARY KEY,
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    recipient_id text NOT NULL,
+    event_id text NOT NULL,
+    event_type text NOT NULL,
+    severity text NOT NULL CHECK (severity IN ('info','notice','warning','critical')),
+    title text NOT NULL,
+    object_ref text NOT NULL,
+    occurred_at timestamptz NOT NULL,
+    read boolean NOT NULL DEFAULT false,
+    read_at timestamptz,
+    delivery_status text NOT NULL DEFAULT 'pending' CHECK (delivery_status IN ('pending','delivered','failed','suppressed','expired','unknown')),
+    delivery_attempts integer NOT NULL DEFAULT 0 CHECK (delivery_attempts >= 0),
+    group_key text NOT NULL,
+    evidence_refs jsonb NOT NULL DEFAULT '[]'::jsonb,
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    idempotency_key text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (operation_id, account_id, marketplace_id, recipient_id, event_id),
+    UNIQUE (operation_id, idempotency_key)
+);
+
 -- Additive guards for a schema that may already contain an earlier scaffold.
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
 ALTER TABLE custom_amazonrobot.executions ADD COLUMN IF NOT EXISTS pause_generation bigint NOT NULL DEFAULT 0;
@@ -243,6 +287,9 @@ ALTER TABLE custom_amazonrobot.approval_decisions DROP CONSTRAINT IF EXISTS appr
 ALTER TABLE custom_amazonrobot.approval_decisions ADD CONSTRAINT approval_decisions_proposal_id_fkey FOREIGN KEY (proposal_id) REFERENCES custom_amazonrobot.proposals(id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS audit_scope_idx ON custom_amazonrobot.audit_events(operation_id, account_id, marketplace_id, occurred_at);
 CREATE INDEX IF NOT EXISTS sync_checkpoints_scope_idx ON custom_amazonrobot.sync_checkpoints(operation_id, account_id, marketplace_id, provider);
+CREATE INDEX IF NOT EXISTS notification_preferences_scope_idx ON custom_amazonrobot.notification_preferences(operation_id, account_id, marketplace_id, recipient_id);
+CREATE INDEX IF NOT EXISTS notifications_scope_idx ON custom_amazonrobot.notifications(operation_id, account_id, marketplace_id, recipient_id, read, occurred_at DESC);
+CREATE INDEX IF NOT EXISTS notifications_group_idx ON custom_amazonrobot.notifications(operation_id, account_id, marketplace_id, recipient_id, group_key, occurred_at DESC);
 
 -- Context is set with SET LOCAL by persistence.py. Missing context returns no rows.
 CREATE OR REPLACE FUNCTION custom_amazonrobot.scope_value(key text)
@@ -254,7 +301,7 @@ DO $$
 DECLARE
     table_name text;
 BEGIN
-    FOREACH table_name IN ARRAY ARRAY['products','cases','tasks','evidences','proposals','approval_decisions','executions','pause_barriers','export_jobs','audit_events','idempotency_keys','sync_checkpoints'] LOOP
+    FOREACH table_name IN ARRAY ARRAY['products','cases','tasks','evidences','proposals','approval_decisions','executions','pause_barriers','export_jobs','audit_events','idempotency_keys','sync_checkpoints','notification_preferences','notifications'] LOOP
         EXECUTE format('ALTER TABLE custom_amazonrobot.%I ENABLE ROW LEVEL SECURITY', table_name);
         EXECUTE format('ALTER TABLE custom_amazonrobot.%I FORCE ROW LEVEL SECURITY', table_name);
         EXECUTE format('DROP POLICY IF EXISTS operation_scope ON custom_amazonrobot.%I', table_name);
@@ -278,8 +325,8 @@ DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
         EXECUTE 'REVOKE ALL ON SCHEMA custom_amazonrobot FROM anon';
-        EXECUTE 'REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.schema_migrations FROM anon';
+        EXECUTE 'REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.notification_preferences, custom_amazonrobot.notifications, custom_amazonrobot.schema_migrations FROM anon';
     END IF;
 END $$;
 
-REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.schema_migrations FROM PUBLIC;
+REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.notification_preferences, custom_amazonrobot.notifications, custom_amazonrobot.schema_migrations FROM PUBLIC;

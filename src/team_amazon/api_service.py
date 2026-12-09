@@ -107,6 +107,28 @@ class WorkerPlatform:
 
     def list_approvals(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
         return self._db().list_approvals(context, proposal_id=proposal_id)
+    def create_notification(self, context: Any, *, event: Mapping[str, Any], recipient_id: str,
+                            idempotency_key: str | None = None) -> dict[str, Any]:
+        return self._db().create_notification(context, event=event, recipient_id=recipient_id,
+                                               idempotency_key=idempotency_key)
+    def list_notifications(self, context: Any, *, actor_id: str, unread_only: bool = False,
+                           severity: str | None = None, event_type: str | None = None,
+                           cursor: int = 0, limit: int = 50) -> dict[str, Any]:
+        return self._db().list_notifications(context, recipient_id=actor_id, unread_only=unread_only,
+                                              severity=severity, event_type=event_type,
+                                              cursor=cursor, limit=limit)
+    def mark_notification_read(self, context: Any, notification_id: str, *, actor_id: str,
+                               expected_version: int | None = None) -> dict[str, Any]:
+        return self._db().mark_notification_read(context, notification_id, recipient_id=actor_id,
+                                                  expected_version=expected_version)
+    def get_notification_preferences(self, context: Any, *, actor_id: str) -> dict[str, Any]:
+        return self._db().get_notification_preferences(context, recipient_id=actor_id)
+    def update_notification_preferences(self, context: Any, *, actor_id: str,
+                                        channels: Mapping[str, Any], frequency: str,
+                                        quiet_hours: Mapping[str, Any], expected_version: int | None = None) -> dict[str, Any]:
+        return self._db().update_notification_preferences(context, recipient_id=actor_id, channels=channels,
+                                                          frequency=frequency, quiet_hours=quiet_hours,
+                                                          expected_version=expected_version, actor_id=actor_id)
     def list_audit_page(self, context: Any, **filters: Any) -> dict[str, Any]:
         return self._db().list_audit_page(context, **filters)
     def report_history(self, context: Any) -> dict[str, Any]:

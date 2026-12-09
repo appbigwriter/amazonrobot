@@ -33,6 +33,9 @@ MIGRATION = "001_custom_amazonrobot.sql"
 CONNECT_TIMEOUT_SECONDS = 10
 STATEMENT_TIMEOUT_MS = 15_000
 LOCK_TIMEOUT_MS = 5_000
+_NOTIFICATION_CHANNELS = ("internal", "email", "sms", "webhook")
+_NOTIFICATION_FREQUENCIES = ("immediate", "digest", "off")
+_NOTIFICATION_SEVERITIES = ("info", "notice", "warning", "critical")
 
 
 def _migration_path() -> Path:
@@ -725,6 +728,140 @@ class PostgresPersistence:
                 payload = {"scope": [operation_id, account_id, marketplace_id], "filter": filter_hash, "occurred_at": last["occurred_at"].isoformat(), "id": str(last["id"])}
                 next_cursor = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii").rstrip("=")
             return {"items": [self._response(row) for row in rows], "next_cursor": next_cursor, "coverage": "complete"}
+
+    def create_notification(self, context: Any, *, event: Mapping[str, Any], recipient_id: str,
+                            idempotency_key: str | None = None, notification_id: UUID | None = None) -> dict[str, Any]:
+        """Persist an internal notification after rechecking its context.
+
+        This method only creates an in-app record. It never sends an external
+        message. Repeated events and idempotency keys return their first row.
+        """
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(event, Mapping) or not isinstance(recipient_id, str) or not recipient_id.strip():
+            raise DomainError("notification_invalid", "Evento e destinatário são obrigatórios.")
+        from .notifications import NotificationError, create_notification as validate_notification
+        supplied = dict(event)
+        supplied.update({"operation_id": operation_id, "account_id": account_id,
+                         "marketplace_id": marketplace_id, "recipient_ids": [recipient_id]})
+        try:
+            normalized = validate_notification(supplied, context={"operation_id": operation_id,
+                                                                    "account_id": account_id,
+                                                                    "marketplace_id": marketplace_id})
+        except NotificationError as exc:
+            raise DomainError(exc.code, "Evento de notificação inválido.") from None
+        notification_id = notification_id or uuid4()
+        with self._scoped(context) as cur:
+            columns = "id,operation_id,account_id,marketplace_id,recipient_id,event_id,event_type,severity,title,object_ref,occurred_at,read,read_at,delivery_status,delivery_attempts,group_key,evidence_refs,version,idempotency_key,created_at"
+            if idempotency_key:
+                prior = cur.execute(f"SELECT {columns} FROM {SCHEMA}.notifications WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
+                if prior:
+                    if prior["account_id"] != account_id or prior["marketplace_id"] != marketplace_id or prior["recipient_id"] != recipient_id:
+                        raise DomainError("idempotency_scope_conflict", "Chave de notificação já pertence a outro contexto.")
+                    return self._response(prior)
+            prior = cur.execute(f"SELECT {columns} FROM {SCHEMA}.notifications WHERE id=%s OR (operation_id=%s AND account_id=%s AND marketplace_id=%s AND recipient_id=%s AND event_id=%s)", (str(notification_id), operation_id, account_id, marketplace_id, recipient_id, normalized["event_id"])).fetchone()
+            if prior:
+                if prior["operation_id"] != operation_id or prior["account_id"] != account_id or prior["marketplace_id"] != marketplace_id or prior["recipient_id"] != recipient_id:
+                    raise DomainError("notification_scope_denied", "Notificação não pertence ao contexto autorizado.")
+                return self._response(prior)
+            row = cur.execute(f"INSERT INTO {SCHEMA}.notifications(id,operation_id,account_id,marketplace_id,recipient_id,event_id,event_type,severity,title,object_ref,occurred_at,read,read_at,delivery_status,delivery_attempts,group_key,evidence_refs,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING {columns}", (notification_id, operation_id, account_id, marketplace_id, recipient_id, normalized["event_id"], normalized["event_type"], normalized["severity"], normalized["title"], normalized["object_ref"], normalized["occurred_at"], normalized["read"], normalized.get("read_at"), normalized["delivery_status"], normalized["delivery_attempts"], normalized["group_key"], Jsonb(normalized.get("evidence_refs", [])), idempotency_key)).fetchone()
+            assert row is not None
+            return self._response(row)
+
+    def list_notifications(self, context: Any, *, recipient_id: str, unread_only: bool = False,
+                           severity: str | None = None, event_type: str | None = None,
+                           cursor: int = 0, limit: int = 50) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(recipient_id, str) or not recipient_id.strip():
+            raise DomainError("recipient_required", "Destinatário é obrigatório.")
+        if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
+            raise DomainError("cursor_invalid", "Cursor inválido.")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise DomainError("invalid_limit", "O limite deve estar entre 1 e 100.")
+        if severity is not None and severity not in _NOTIFICATION_SEVERITIES:
+            raise DomainError("severity_invalid", "Gravidade inválida.")
+        predicates = ["operation_id=%s", "account_id=%s", "marketplace_id=%s", "recipient_id=%s"]
+        values: list[Any] = [operation_id, account_id, marketplace_id, recipient_id]
+        if unread_only:
+            predicates.append("NOT read")
+        if severity is not None:
+            predicates.append("severity=%s")
+            values.append(severity)
+        if event_type is not None:
+            if not isinstance(event_type, str) or not event_type.strip():
+                raise DomainError("event_type_invalid", "Tipo de evento inválido.")
+            predicates.append("event_type=%s")
+            values.append(event_type)
+        where = " AND ".join(predicates)
+        columns = "id,operation_id,account_id,marketplace_id,recipient_id,event_id,event_type,severity,title,object_ref,occurred_at,read,read_at,delivery_status,delivery_attempts,group_key,evidence_refs,version,idempotency_key,created_at"
+        with self._scoped(context) as cur:
+            total = cur.execute(f"SELECT count(*) AS total FROM {SCHEMA}.notifications WHERE {where}", values).fetchone()["total"]
+            rows = cur.execute(f"SELECT {columns} FROM {SCHEMA}.notifications WHERE {where} ORDER BY occurred_at DESC,id DESC OFFSET %s LIMIT %s", [*values, cursor, limit]).fetchall()
+            next_cursor = cursor + len(rows) if cursor + len(rows) < total else None
+            return {"items": [self._response(row) for row in rows], "next_cursor": next_cursor, "total": total}
+
+    def mark_notification_read(self, context: Any, notification_id: UUID | str, *, recipient_id: str,
+                               expected_version: int | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        columns = "id,operation_id,account_id,marketplace_id,recipient_id,event_id,event_type,severity,title,object_ref,occurred_at,read,read_at,delivery_status,delivery_attempts,group_key,evidence_refs,version,idempotency_key,created_at"
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT {columns} FROM {SCHEMA}.notifications WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND recipient_id=%s", (str(notification_id), operation_id, account_id, marketplace_id, recipient_id)).fetchone()
+            if not row:
+                raise DomainError("notification_not_found", "Notificação não encontrada no contexto autorizado.")
+            if expected_version is not None and row["version"] != expected_version:
+                raise ConflictError()
+            if row["read"]:
+                return self._response(row)
+            version_clause = " AND version=%s" if expected_version is not None else ""
+            params: list[Any] = [str(notification_id), operation_id, account_id, marketplace_id, recipient_id]
+            if expected_version is not None:
+                params.append(expected_version)
+            updated = cur.execute(f"UPDATE {SCHEMA}.notifications SET read=true,read_at=now(),version=version+1 WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND recipient_id=%s{version_clause} RETURNING {columns}", params).fetchone()
+            if not updated:
+                raise ConflictError()
+            return self._response(updated)
+
+    def get_notification_preferences(self, context: Any, *, recipient_id: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(recipient_id, str) or not recipient_id.strip():
+            raise DomainError("recipient_required", "Destinatário é obrigatório.")
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT operation_id,account_id,marketplace_id,recipient_id,channels,requested_channels,frequency,quiet_hours,pending_reasons,version,updated_by,updated_at FROM {SCHEMA}.notification_preferences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND recipient_id=%s", (operation_id, account_id, marketplace_id, recipient_id)).fetchone()
+            if row:
+                return self._response(row)
+            defaults = {"internal": True, "email": False, "sms": False, "webhook": False}
+            return {"operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id,
+                    "recipient_id": recipient_id, "channels": defaults, "requested_channels": defaults,
+                    "frequency": "immediate", "quiet_hours": {}, "pending_reasons": [], "version": 0,
+                    "updated_by": None, "updated_at": None}
+
+    def update_notification_preferences(self, context: Any, *, recipient_id: str,
+                                        channels: Mapping[str, Any], frequency: str = "immediate",
+                                        quiet_hours: Mapping[str, Any] | None = None,
+                                        expected_version: int | None = None, actor_id: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(recipient_id, str) or not recipient_id.strip() or not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("recipient_required", "Destinatário e ator são obrigatórios.")
+        if not isinstance(channels, Mapping) or set(channels) - set(_NOTIFICATION_CHANNELS) or any(not isinstance(value, bool) for value in channels.values()):
+            raise DomainError("notification_channels_invalid", "Canais devem ser um mapa booleano conhecido.")
+        if frequency not in _NOTIFICATION_FREQUENCIES:
+            raise DomainError("notification_frequency_invalid", "Frequência inválida.")
+        if quiet_hours is not None and not isinstance(quiet_hours, Mapping):
+            raise DomainError("quiet_hours_invalid", "Janela de silêncio inválida.")
+        requested = {name: bool(channels.get(name, False)) for name in _NOTIFICATION_CHANNELS}
+        effective = dict(requested)
+        pending: list[dict[str, str]] = []
+        for channel in _NOTIFICATION_CHANNELS[1:]:
+            if requested[channel]:
+                effective[channel] = False
+                pending.append({"channel": channel, "reason": "destination_configuration_and_recipient_authorization"})
+        with self._scoped(context) as cur:
+            current = cur.execute(f"SELECT version FROM {SCHEMA}.notification_preferences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND recipient_id=%s", (operation_id, account_id, marketplace_id, recipient_id)).fetchone()
+            current_version = int(current["version"]) if current else 0
+            if expected_version is not None and expected_version != current_version:
+                raise ConflictError()
+            row = cur.execute(f"INSERT INTO {SCHEMA}.notification_preferences(operation_id,account_id,marketplace_id,recipient_id,channels,requested_channels,frequency,quiet_hours,pending_reasons,version,updated_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (operation_id,account_id,marketplace_id,recipient_id) DO UPDATE SET channels=EXCLUDED.channels,requested_channels=EXCLUDED.requested_channels,frequency=EXCLUDED.frequency,quiet_hours=EXCLUDED.quiet_hours,pending_reasons=EXCLUDED.pending_reasons,version=custom_amazonrobot.notification_preferences.version+1,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING operation_id,account_id,marketplace_id,recipient_id,channels,requested_channels,frequency,quiet_hours,pending_reasons,version,updated_by,updated_at", (operation_id, account_id, marketplace_id, recipient_id, Jsonb(effective), Jsonb(requested), frequency, Jsonb(dict(quiet_hours or {})), Jsonb(pending), current_version + 1, actor_id)).fetchone()
+            assert row is not None
+            return self._response(row)
 
     def get_checkpoint(self, context: Any, provider: str) -> dict[str, Any] | None:
         operation_id, account_id, marketplace_id = _context_values(context)

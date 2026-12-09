@@ -198,6 +198,36 @@ class ExecutionExportPayload(BaseModel):
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
+class NotificationCreatePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    event_id: str = Field(min_length=1, max_length=200)
+    event_type: str = Field(min_length=1, max_length=200)
+    severity: Literal['info', 'notice', 'warning', 'critical'] = 'notice'
+    title: str = Field(min_length=1, max_length=500)
+    object_ref: str = Field(min_length=1, max_length=500)
+    occurred_at: str = Field(min_length=1, max_length=80)
+    recipient_id: str | None = Field(default=None, min_length=1, max_length=200)
+    evidence_refs: list[str] = Field(default_factory=list, max_length=100)
+    group_key: str | None = Field(default=None, max_length=300)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class NotificationPreferencesPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    channels: dict[str, bool] = Field(default_factory=lambda: {"internal": True})
+    frequency: Literal['immediate', 'digest', 'off'] = 'immediate'
+    quiet_hours: dict[str, Any] = Field(default_factory=dict)
+    expected_version: int | None = Field(default=None, ge=0)
+
+
+class NotificationReadPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int | None = Field(default=None, ge=1)
+
+
 class DiagnosticPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -424,6 +454,59 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         principal = authorities.load().principals[actor]
         for proposal in result['proposals']:
             proposal['can_decide'] = bool(principal.roles & {'admin', 'approver'}) and proposal['status'] == 'draft'
+        return result
+
+    @application.get("/api/notifications")
+    def notifications(operation_id: str, account_id: str, marketplace_id: str,
+                      unread: bool = False, severity: str | None = None,
+                      event_type: str | None = None, cursor: int = Query(default=0, ge=0),
+                      limit: int = Query(default=50, ge=1, le=100), currency: str = "USD", timezone: str = "UTC",
+                      credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, _access = context_auth(context, None, "read", credentials)
+        return store.list_notifications(context, actor_id=actor, unread_only=unread,
+                                        severity=severity, event_type=event_type,
+                                        cursor=cursor, limit=limit)
+
+    @application.post("/api/notifications", status_code=201)
+    def create_notification(body: NotificationCreatePayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        recipient = body.recipient_id or actor
+        event = {"event_id": body.event_id, "event_type": body.event_type, "severity": body.severity,
+                 "title": body.title, "object_ref": body.object_ref, "occurred_at": body.occurred_at,
+                 "evidence_refs": body.evidence_refs, "group_key": body.group_key}
+        result = store.create_notification(body.context, event=event, recipient_id=recipient,
+                                           idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='notification:create',
+                                 object_type='notification', object_id=result['id'], result='recorded',
+                                 metadata={'recipient_id': recipient, 'event_type': body.event_type})
+        return result
+
+    @application.post("/api/notifications/{notification_id}/read")
+    def read_notification(notification_id: str, body: NotificationReadPayload,
+                          credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "read", credentials)
+        return store.mark_notification_read(body.context, notification_id, actor_id=actor,
+                                            expected_version=body.expected_version)
+
+    @application.get("/api/notifications/preferences")
+    def notification_preferences(operation_id: str, account_id: str, marketplace_id: str,
+                                 currency: str = "USD", timezone: str = "UTC",
+                                 credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, _access = context_auth(context, None, "read", credentials)
+        return store.get_notification_preferences(context, actor_id=actor)
+
+    @application.put("/api/notifications/preferences")
+    def update_notification_preferences(body: NotificationPreferencesPayload,
+                                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.update_notification_preferences(body.context, actor_id=actor, channels=body.channels,
+                                                       frequency=body.frequency, quiet_hours=body.quiet_hours,
+                                                       expected_version=body.expected_version)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='notification:preferences',
+                                 object_type='notification_preference', object_id=actor, result='recorded',
+                                 metadata={'version': result['version'], 'pending_reasons': result['pending_reasons']})
         return result
 
     @application.get("/api/products")
