@@ -430,6 +430,15 @@ describe('cliente API da UI', () => {
     expect(calls[2].input).toContain('/exports/export-1?account_id=a1');
   });
 
+  it('cria exportação de relatório com escopo e idempotência', async () => {
+    let body: Record<string, unknown> = {};
+    const client = new ApiClient('/api', async (_input: RequestInfo | URL, init?: RequestInit) => { body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>; return new Response(JSON.stringify({ id: 'report-export-1', kind: 'reports', checksum: 'd'.repeat(64), expires_at: '2026-12-09T13:00:00Z' }), { status: 201 }); });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    const created = await client.createReportExport(context, { report_id: 'ev-r1', context: { operation_id: 'op-1', account_id: 'a1', marketplace_id: 'br' }, period: { from: '2026-12-01', to: '2026-12-02' } }, 300, 'report-export-key');
+    expect(created).toMatchObject({ id: 'report-export-1', kind: 'reports', checksum: 'd'.repeat(64) });
+    expect(body).toMatchObject({ ttl_seconds: 300, idempotency_key: 'report-export-key', report: { report_id: 'ev-r1' }, context: { operation_id: 'op-1' } });
+  });
+
   it('converte validação FastAPI 422 em mensagem legível com localização', async () => {
     const client = new ApiClient('/api', async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'inputs', 'price'], msg: 'valor inválido', type: 'value_error' }] }), { status: 422 }));
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject({ status: 422, message: 'valor inválido (body.inputs.price)' });

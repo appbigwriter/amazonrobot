@@ -936,6 +936,7 @@
       "criteria_checked": [
         "Execution snapshot is created by the authorized server contract with stable idempotency and downloaded by returned export ID.",
         "Snapshot metadata is read before payload delivery; identifier/checksum and server expiry are validated, with delivery blocked on mismatch or expiry.",
+        "Operational comparison export uses POST /api/exports/reports with idempotency and re-reads server metadata before downloading the scoped payload.",
         "Report history export is available only with an active authorized context and contains scoped metadata, not raw report content.",
         "Readback failure preserves previous history as stale and offers retry without presenting it as current."
       ],
