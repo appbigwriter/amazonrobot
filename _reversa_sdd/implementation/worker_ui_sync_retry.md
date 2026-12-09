@@ -16,6 +16,7 @@ Fechamento frontend dos contratos de sincronização Amazon e das tentativas rep
 - Status de integração é apresentado como configuração/estado reportado, não como confirmação de saúde; OpenAI mostra “Configurado” e a confirmação ocorre ao usar o assistente.
 - Importação de página descarta resposta tardia após troca de contexto/status, evitando progresso de uma conta em outra.
 - Cadastro de produto invalida a intenção visual ao trocar contexto e não limpa formulário nem atualiza a lista de outra conta quando a resposta chega tarde.
+- Diagnóstico e conversa limpam resultado pendente ao trocar contexto e descartam respostas tardias, mantendo perguntas/análises no escopo original.
 
 ## Evidências
 
