@@ -741,7 +741,8 @@
         "app/ui/components.tsx"
       ],
       "criteria_checked": [
-        "Proposal list and local diff dialog exist; no server decision."
+        "Proposal list and local diff dialog exist; no server decision.",
+        "Revision evidence is rendered with explicit access state and never treated as confirmed when unavailable."
       ],
       "remaining": [
         "Review dialog is local/read-only; decision submission and revocation remain."
@@ -756,10 +757,12 @@
       "accepted": false,
       "evidence_paths": [
         "app/web/src/main.tsx",
-        "app/ui/components.tsx"
+        "app/ui/components.tsx",
+        "_reversa_sdd/implementation/worker_ui_proposal_review.md"
       ],
       "criteria_checked": [
-        "Proposal list and local diff dialog exist; no server decision."
+        "Proposal list and local diff dialog exist; no server decision.",
+        "Before/after comparison includes the factual evidence base, payload hash and server-authoritative caveat."
       ],
       "remaining": [
         "Review dialog is local/read-only; decision submission and revocation remain."

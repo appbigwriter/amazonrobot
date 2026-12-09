@@ -129,6 +129,7 @@ tr:focus-visible { outline: 3px solid #6ab8bd; outline-offset: -3px; }
 .dialog h2 { margin: 7px 0 0; }
 .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 24px 0; }
 .compare-grid section { background: #f4f7fa; border-radius: 8px; padding: 14px; }
+.comparison-evidence { margin: 18px 0; padding: 14px; border: 1px solid #dce5ee; border-radius: 10px; background: #fbfcfd; }
 .compare-grid h3 { margin-top: 0; }
 .compare-grid p { line-height: 1.5; border-bottom: 1px solid #dce5ee; padding-bottom: 10px; }
 .comparison-value { white-space: pre-wrap; overflow-wrap: anywhere; }
