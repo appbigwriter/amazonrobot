@@ -56,6 +56,13 @@ export function dashboardIntegrationStatusMessage(loading: boolean, stale: boole
   return null;
 }
 
+/** Routes recovery to the product import screen without mutating from the dashboard. */
+export function dashboardIntegrationAction(syncStatus: string, hasMore: boolean): 'Continuar importação' | 'Revisar importação' | null {
+  if (hasMore) return 'Continuar importação';
+  if (syncStatus === 'failed') return 'Revisar importação';
+  return null;
+}
+
 export function dashboardResponseState(hasContent: boolean, integrationsFailed: boolean): DataState {
   if (integrationsFailed) return 'partial';
   return hasContent ? 'ready' : 'empty';

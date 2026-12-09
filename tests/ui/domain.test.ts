@@ -18,7 +18,7 @@ import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { parseAppLocation, routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
 import { contextNoticeLive, contextNoticeRole, contextPermissionLabel } from '../../app/ui/context';
-import { dashboardCanRefresh, dashboardIntegrationEmptyState, dashboardIntegrationIsStale, dashboardIntegrationStatusKind, dashboardIntegrationStatusLabel, dashboardIntegrationStatusMessage, dashboardMetricAreaState, dashboardMetricEmptyMessage, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardQueueState, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
+import { dashboardCanRefresh, dashboardIntegrationAction, dashboardIntegrationEmptyState, dashboardIntegrationIsStale, dashboardIntegrationStatusKind, dashboardIntegrationStatusLabel, dashboardIntegrationStatusMessage, dashboardMetricAreaState, dashboardMetricEmptyMessage, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardQueueState, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -56,6 +56,9 @@ describe('contratos de UI', () => {
     expect(dashboardIntegrationStatusMessage(true, true)).toContain('em andamento');
     expect(dashboardIntegrationStatusMessage(false, true)).toContain('falhou');
     expect(dashboardIntegrationStatusMessage(false, false)).toBeNull();
+    expect(dashboardIntegrationAction('partial', true)).toBe('Continuar importação');
+    expect(dashboardIntegrationAction('failed', false)).toBe('Revisar importação');
+    expect(dashboardIntegrationAction('completed', false)).toBeNull();
     expect(dashboardResponseState(false, true)).toBe('partial');
     expect(dashboardResponseState(false, false)).toBe('empty');
     expect(dashboardResponseState(true, false)).toBe('ready');
