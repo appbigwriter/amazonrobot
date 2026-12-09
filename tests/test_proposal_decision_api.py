@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from uuid import uuid4
+from datetime import datetime, timezone
 
 import pytest
 from dotenv import dotenv_values
@@ -34,6 +35,11 @@ def test_reject_and_request_changes_are_version_bound_and_idempotent():
             case = client.post("/api/cases", json={"context": scope, "report": "listing", "hypothesis": "facts"}, headers=operator).json()
             original_payload = {"title": "Original"}
             original = client.post("/api/proposals", json={"context": scope, "case_id": case["id"], "offer_id": "product-1", "desired": original_payload}, headers=operator).json()
+            evidence = db.create_evidence(scope, source_type="text/plain", source_ref="facts.txt", checksum="facts-decision-1", classification="operator", observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc))
+            attached = client.post(f"/api/proposals/{original['id']}/attachments", json={"context": scope, "revision_id": 1, "evidence_ids": [evidence["id"]]}, headers=operator)
+            assert attached.status_code == 200 and attached.json()["attached_count"] == 1
+            listed_attachments = client.get(f"/api/proposals/{original['id']}/attachments", params={**scope, "revision_id": 1}, headers=operator)
+            assert listed_attachments.status_code == 200 and listed_attachments.json()["items"][0]["evidence_id"] == evidence["id"]
             reject_body = {"context": scope, "revision_id": "1", "payload_hash": canonical_payload_hash(original_payload), "reason": "The evidence does not support this change.", "idempotency_key": "reject-once"}
             rejected = client.post(f"/api/proposals/{original['id']}/reject", json=reject_body, headers=reviewer)
             assert rejected.status_code == 200, rejected.text
@@ -49,7 +55,9 @@ def test_reject_and_request_changes_are_version_bound_and_idempotent():
             with db._scoped(scope) as cur:
                 cur.execute("DELETE FROM custom_amazonrobot.idempotency_keys WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
                 cur.execute("DELETE FROM custom_amazonrobot.approval_decisions WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+                cur.execute("DELETE FROM custom_amazonrobot.proposal_evidence_refs WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
                 cur.execute("DELETE FROM custom_amazonrobot.proposals WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+                cur.execute("DELETE FROM custom_amazonrobot.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
                 cur.execute("DELETE FROM custom_amazonrobot.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
                 cur.execute("DELETE FROM custom_amazonrobot.audit_events WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
         db.close()
