@@ -60,6 +60,8 @@ class MetricDictionary:
         if any(not isinstance(value, str) or not value.strip() for value in fields):
             raise ValueError("metric_definition_invalid")
         definition = self.definitions.get(name.strip())
+        if definition is not None and not isinstance(definition, MetricDefinition):
+            raise ValueError("metric_definition_invalid")
         normalized = tuple(value.strip() for value in fields)
         if not definition or (definition.numerator.strip(), definition.denominator.strip(), definition.scope.strip()) != normalized[1:]:
             raise ValueError("incompatible_metric_definition")

@@ -120,6 +120,9 @@ def test_metric_dictionary_normalizes_keys_and_validates_compatibility():
         dictionary.require_compatible("orders_per_click", numerator="orders", denominator="sessions", scope="same_period")
     with pytest.raises(ValueError, match="metric_definition_invalid"):
         dictionary.require_compatible([], numerator="orders", denominator="clicks", scope="same_period")
+    dictionary.definitions["broken"] = {"name": "broken"}
+    with pytest.raises(ValueError, match="metric_definition_invalid"):
+        dictionary.require_compatible("broken", numerator="orders", denominator="clicks", scope="same_period")
 
 
 def test_compare_rejects_invalid_result_shapes_and_values():
