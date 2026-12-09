@@ -14,7 +14,7 @@ export function StateView({ state, children, onRetry }: { state: 'loading' | 'em
   return <div ref={stateRef} tabIndex={state === 'error' ? -1 : undefined} className={`state state-${state}`} role={state === 'error' ? 'alert' : 'status'}>
     <span className="state-dot" aria-hidden="true" /> <span>{messages[state]}</span>
     {children}
-    {onRetry && state === 'error' && <button className="button button-subtle" onClick={onRetry}>Tentar novamente</button>}
+    {onRetry && (state === 'error' || state === 'stale' || state === 'partial') && <button className="button button-subtle" onClick={onRetry}>{state === 'error' ? 'Tentar novamente' : 'Atualizar'}</button>}
   </div>;
 }
 
