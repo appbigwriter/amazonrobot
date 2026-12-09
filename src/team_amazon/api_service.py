@@ -1436,8 +1436,11 @@ class WorkerPlatform:
                          {'items': page['items'], 'marketplace_id': settings.marketplace_id},
                          idempotency_key=f'amazon-import:{cursor_hash}:{page_hash}')
             pagination = page.get('pagination') or {}
-            more = bool(pagination.get('nextToken'))
-            self._db().save_checkpoint(context, provider, next_token=pagination.get('nextToken'),
+            next_token = pagination.get('nextToken')
+            if cursor is not None and next_token == cursor:
+                raise DomainError('amazon_cursor_not_advanced', 'A paginação Amazon não avançou o cursor.')
+            more = bool(next_token)
+            self._db().save_checkpoint(context, provider, next_token=next_token,
                 status='partial' if more else 'completed', items_seen=items_seen + len(products))
             return {'status': 'partial' if more else 'completed', 'imported_count': len(products), 'products': products,
                     'message': 'Página importada da Amazon.' + (' Há mais páginas a importar.' if more else ''), 'has_more': more}

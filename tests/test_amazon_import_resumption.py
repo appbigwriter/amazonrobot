@@ -75,6 +75,13 @@ class ResumingAmazonProvider(AmazonProvider):
                 "pagination": {}}
 
 
+class StalledCursorProvider(AmazonProvider):
+    def search_listings(self, page_token=None):
+        assert page_token == "opaque-page-2"
+        return {"items": [{"sku": "SKU-2", "summaries": [{"marketplaceId": "market", "itemName": "Stalled"}]}],
+                "pagination": {"nextToken": "opaque-page-2"}}
+
+
 class MalformedPageProvider(AmazonProvider):
     def search_listings(self, page_token=None):
         return {"items": {"sku": "SKU-1"}, "pagination": {}}
@@ -164,4 +171,22 @@ def test_import_resumes_saved_cursor_and_completes_page(monkeypatch):
     assert result["imported_count"] == 1
     assert repository.checkpoint["next_token"] is None
     assert repository.checkpoint["items_seen"] == 21
+
+
+def test_import_rejects_stalled_cursor_and_preserves_checkpoint(monkeypatch):
+    configure(monkeypatch)
+    monkeypatch.setattr(service, "AmazonReadClient", StalledCursorProvider)
+    repository = ImportRepository()
+    repository.checkpoint = {
+        "next_token": "opaque-page-2", "status": "partial", "items_seen": 20,
+        "last_error_code": None,
+    }
+
+    with pytest.raises(DomainError) as error:
+        WorkerPlatform(repository).import_amazon(CONTEXT)
+
+    assert error.value.code == "amazon_cursor_not_advanced"
+    assert repository.checkpoint["status"] == "failed"
+    assert repository.checkpoint["next_token"] == "opaque-page-2"
+    assert repository.checkpoint["items_seen"] == 20
 
