@@ -2118,6 +2118,19 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                 metadata={'error_code': error_code},
             )
             raise
+        except DomainError as exc:
+            error_code = _safe_amazon_error_code(getattr(exc, 'code', None), 'amazon_category_requirements_failed')
+            store._db().append_audit(
+                context,
+                actor_id=actor,
+                actor_type='human',
+                action='amazon:category-requirements',
+                object_type='product_category_requirements',
+                object_id=product_id,
+                result='failed',
+                metadata={'error_code': error_code},
+            )
+            raise
         store._db().append_audit(
             context,
             actor_id=actor,

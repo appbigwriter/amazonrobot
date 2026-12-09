@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from team_amazon.amazon_schema import AmazonSchemaError
 from team_amazon.api import create_app
 from team_amazon.api_service import WorkerPlatform
+from team_amazon.contracts import DomainError
 
 
 SCOPE = {
@@ -94,3 +95,17 @@ def test_category_requirements_route_sanitizes_schema_connector_errors(monkeypat
     event = next(item for item in backend.audit if item["action"] == "amazon:category-requirements")
     assert event["result"] == "failed"
     assert event["metadata"] == {"error_code": "amazon_schema_missing_access"}
+
+
+def test_category_requirements_route_audits_provider_validation_domain_error(monkeypatch):
+    headers = _auth(monkeypatch)
+    backend = RequirementsBackend()
+    platform = RequirementsPlatform(backend, error=DomainError("amazon_listing_identity_mismatch", "invalid fixture"))
+    with TestClient(create_app(platform)) as client:
+        response = client.get("/api/products/product-1/requirements",
+                              params=SCOPE, headers=headers)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "amazon_listing_identity_mismatch"
+    event = next(item for item in backend.audit if item["action"] == "amazon:category-requirements")
+    assert event["result"] == "failed"
+    assert event["metadata"] == {"error_code": "amazon_listing_identity_mismatch"}
