@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 164, 'pending_review': 28}
+Total: 192 stories. Contagem: {'partial': 165, 'pending_review': 27}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -112,7 +112,7 @@ Total: 192 stories. Contagem: {'partial': 164, 'pending_review': 28}
 | S12 | US-47-03 | Salvar rascunho e resolver conflito | partial |
 | S12 | US-14-01 | Buscar e filtrar produtos | partial |
 | S12 | US-14-02 | Exibir ficha e identificadores | partial |
-| S12 | US-22-02 | Gerenciar usuários e escopos | pending_review |
+| S12 | US-22-02 | Gerenciar usuários e escopos | partial |
 | S12 | US-48-03 | Solicitar transição e reatribuição | partial |
 | S13 | US-13-01 | Abrir e localizar casos | partial |
 | S13 | US-13-02 | Relacionar hipóteses e evidências | partial |

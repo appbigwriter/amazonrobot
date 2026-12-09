@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 164,
-    "pending_review": 28
+    "partial": 165,
+    "pending_review": 27
   },
   "stories": [
     {
@@ -3683,10 +3683,14 @@
         "US-47-02",
         "US-47-03"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "_reversa_sdd/implementation/worker_ui_authorized_contexts.md"
+      ],
       "remaining": [
-        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+        "Real user/role administration endpoint and browser verification remain."
       ]
     },
     {
