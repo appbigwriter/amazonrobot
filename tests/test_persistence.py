@@ -131,6 +131,10 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             listed_exports = persistence.list_exports(context, kind="executions")
             assert listed_exports["items"][0]["id"] == exported["id"]
             assert persistence.list_exports(other_context, kind="executions")["items"] == []
+            with pytest.raises(DomainError, match="limite"):
+                persistence.list_exports(context, kind="executions", limit=101)
+            with pytest.raises(DomainError, match="Cursor"):
+                persistence.list_exports(context, kind="executions", cursor=-1)
             second_export = persistence.create_export(
                 context, kind="executions", payload={"items": [], "coverage": "partial"},
                 actor_id="operator", idempotency_key="export-two")
