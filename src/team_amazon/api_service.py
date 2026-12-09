@@ -437,7 +437,12 @@ class WorkerPlatform:
                           'native_limit_verified': budget.get('native_limit_verified'),
                           'baseline_linked': bool(metadata.get('baseline_linked', False)),
                           'costs_linked': bool(metadata.get('costs_linked', False)),
-                          'cost_evidence_count': len(cost_refs)})
+                          'cost_evidence_count': len(cost_refs),
+                          'evaluation_result': metadata.get('result'),
+                          'evaluation_decision': metadata.get('decision'),
+                          'evaluation_missing_data': [str(item) for item in metadata.get('missing_data', [])
+                                                      if isinstance(item, str)],
+                          'causal_claim': bool(metadata.get('causal_claim', False))})
         if page_result is None:
             items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
         return {'test_id': test_id, 'items': items, 'total': total, 'next_cursor': next_cursor,

@@ -24,7 +24,9 @@ class AdsHistoryBackend:
                                        "containment": "propose_authorized_review"},
                           "budget_source": "persisted_envelope", "budget_envelope": {"envelope_ref": "ads-daily", "native_limit_verified": False}}},
             {"id": "ev-evaluate", "source_type": "operator:ads-evaluation", "collected_at": "2026-12-09T10:02:00Z",
-             "metadata": {"test_id": "test-1", "status": "inconclusive", "version": "v1",
+             "metadata": {"test_id": "test-1", "status": "inconclusive", "result": "inconclusive",
+                          "decision": "collect_more_data_or_review", "missing_data": ["sample_size"],
+                          "causal_claim": False, "version": "v1",
                           "baseline_linked": True, "costs_linked": True, "cost_evidence_refs": ["cost-1"]}},
         ]
 
@@ -64,6 +66,10 @@ def test_ads_history_is_contextual_and_excludes_raw_operational_payloads(monkeyp
     assert body["items"][2]["baseline_linked"] is True
     assert body["items"][2]["costs_linked"] is True
     assert body["items"][2]["cost_evidence_count"] == 1
+    assert body["items"][2]["evaluation_result"] == "inconclusive"
+    assert body["items"][2]["evaluation_decision"] == "collect_more_data_or_review"
+    assert body["items"][2]["evaluation_missing_data"] == ["sample_size"]
+    assert body["items"][2]["causal_claim"] is False
     assert "budget" not in body["items"][0]
     assert "metrics" not in body["items"][1]
     assert "stop_evaluation" not in body["items"][1]
