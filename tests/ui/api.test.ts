@@ -187,6 +187,29 @@ describe('cliente API da UI', () => {
     expect(restarted.hasMore).toBe(true);
   });
 
+  it('consulta o dossiê persistido do produto sem inventar atributos', async () => {
+    let requestUrl = '';
+    const client = new ApiClient('/api', async (input: RequestInfo | URL) => {
+      requestUrl = String(input);
+      return new Response(JSON.stringify({ id: 'p1', name: 'Produto', asin: 'B0001', sku: 'SKU-1', state: 'observed', currency: 'BRL', attributes: { color: 'azul' }, observed: { source: 'operator' }, archived: false, version: 2, updated_at: '2026-12-09T10:00:00Z' }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    const dossier = await client.productDetail(context, 'p1');
+    expect(requestUrl).toContain('/products/p1?');
+    expect(requestUrl).toContain('operation_id=op-1');
+    expect(dossier).toMatchObject({ product: { id: 'p1', asin: 'B0001', sku: 'SKU-1' }, version: 2, currency: 'BRL' });
+    expect(dossier.attributes).toEqual({ color: 'azul' });
+    expect(dossier.observed).toEqual({ source: 'operator' });
+  });
+
+  it('preserva a decisão server-authoritative da proposta', async () => {
+    const client = new ApiClient('/api', async () => new Response(JSON.stringify({ proposals: [{ proposal_id: 'proposal-1', revision: 2, status: 'draft', payload_hash: 'a'.repeat(64), can_decide: false, before: { title: 'Antes' }, after: { title: 'Depois' } }] }), { status: 200 }));
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'admin' as const };
+    const dashboard = await client.dashboard(context);
+    expect(dashboard.proposals[0].canDecide).toBe(false);
+    expect(dashboard.proposals[0].status).toBe('draft');
+  });
+
   it('converte validação FastAPI 422 em mensagem legível com localização', async () => {
     const client = new ApiClient('/api', async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'inputs', 'price'], msg: 'valor inválido', type: 'value_error' }] }), { status: 422 }));
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject({ status: 422, message: 'valor inválido (body.inputs.price)' });

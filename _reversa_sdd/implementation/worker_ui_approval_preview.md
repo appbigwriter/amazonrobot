@@ -10,9 +10,12 @@
 - Valores `before`/`after` com arrays ou objetos são renderizados como JSON
   legível; o modal recebe foco e fecha com Escape.
 - Revisores/administradores veem a aprovação somente para rascunhos. O cliente
-  chama `POST /api/proposals/{id}/approve` com contexto, `revision_id` e
-  `payload_hash`; o servidor revalida competência, contexto e revisão.
+  combina o papel da sessão com `can_decide=true` retornado pelo servidor. O
+  cliente chama `POST /api/proposals/{id}/approve` com contexto, `revision_id`
+  e `payload_hash`; o servidor revalida competência, contexto e revisão.
 - O resultado informa que a decisão não publica nada na Amazon.
+- Timeout/falha retryable mantém a decisão como desconhecida e bloqueia nova
+  submissão até recarregar o estado.
 
 ## Prévia de relatório
 
@@ -25,7 +28,7 @@
 ## Evidência
 
 - `npm run build`: sucesso.
-- `npm test -- --run`: 2 arquivos / 14 testes passando.
+- `npm test -- --run`: 2 arquivos / 22 testes passando.
 - Testes verificam proposta selecionada via cliente de aprovação, hash/contexto,
   preview, checksum, período objeto e duplicata.
 

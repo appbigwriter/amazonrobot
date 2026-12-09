@@ -10,7 +10,7 @@ import { ReportImportPanel } from './ReportImportPanel';
 import { TaskBoard } from './TaskBoard';
 import { ProductRequirementsPanel } from './ProductRequirementsPanel';
 import { EconomicPanel } from './EconomicPanel';
-import { ConversationConnected, DiagnosticPanelConnected, ProductManagerConnected } from './ConnectedActions';
+import { ConversationConnected, DiagnosticPanelConnected, ProductDossierConnected, ProductManagerConnected } from './ConnectedActions';
 
 type Route = { path: string; label: string; group: string };
 const routes: Route[] = [
@@ -60,8 +60,24 @@ function App() {
   async function loadData(context = active) {
     if (!context || demoEnabled || !session) return;
     setDataState('loading');
-    try { const [next, integrations] = await Promise.all([api.dashboard(context), api.integrationStatus(context)]); setData(next); setIntegrationStatus(integrations); setDataState(next.metrics.length || next.products.length || next.cases.length || next.tasks.length || next.proposals.length ? 'ready' : 'empty'); }
-    catch (error) { setDataState(error instanceof ApiError && error.status === 403 ? 'forbidden' : 'error'); setConnectionNotice(error instanceof ApiError ? error.message : 'Não foi possível consultar os dados.'); }
+    const [dashboardResult, integrationsResult] = await Promise.allSettled([api.dashboard(context), api.integrationStatus(context)]);
+    const dashboardFailed = dashboardResult.status === 'rejected';
+    const integrationsFailed = integrationsResult.status === 'rejected';
+    const hasExistingData = data.metrics.length > 0 || data.products.length > 0 || data.cases.length > 0 || data.tasks.length > 0 || data.proposals.length > 0;
+    if (!dashboardFailed) {
+      const next = dashboardResult.value;
+      setData(next);
+      setDataState(next.metrics.length || next.products.length || next.cases.length || next.tasks.length || next.proposals.length ? integrationsFailed ? 'partial' : 'ready' : integrationsFailed ? 'stale' : 'empty');
+    } else {
+      const error = dashboardResult.reason;
+      setDataState(error instanceof ApiError && error.status === 403 ? 'forbidden' : hasExistingData ? 'stale' : 'error');
+      setConnectionNotice(error instanceof ApiError ? error.message : 'Não foi possível consultar os dados.');
+    }
+    if (!integrationsFailed) setIntegrationStatus(integrationsResult.value);
+    else {
+      const error = integrationsResult.reason;
+      setConnectionNotice(error instanceof ApiError ? `Dados principais consultados, mas conexões não foram atualizadas: ${error.message}` : 'Dados principais consultados, mas conexões não foram atualizadas.');
+    }
   }
   useEffect(() => { if (session && active) void loadData(active); }, [session, active]);
   async function changeContext(next: OperationContext) { if (demoEnabled) { setActive(next); return; } if (!session) throw new Error('Sessão ausente.'); const previous = active; try { await api.dashboard(next); setActive(next); setDataState('loading'); } catch (error) { setActive(previous); throw error; } }
@@ -88,8 +104,9 @@ function QueuePanel({ title, cases = [], tasks = [], proposals = [], empty }: { 
 
 function Page({ route, active, data, integrationStatus, state, api, connected, demoEnabled, onReload, onNavigate }: { route: Route; active: OperationContext | null; data: OperationalData; integrationStatus: IntegrationStatus | null; state: DataState; api: ApiClient; connected: boolean; demoEnabled: boolean; onReload: () => void; onNavigate: (path: string) => void }) {
   const [selectedProduct, setSelectedProduct] = useState<ProductRow | null>(null); const [compareOpen, setCompareOpen] = useState(false); const [selectedProposal, setSelectedProposal] = useState<ProposalRevision | null>(null);
+  useEffect(() => { setSelectedProduct(null); setCompareOpen(false); setSelectedProposal(null); }, [active?.id]);
   const content: Record<string, React.ReactNode> = {
-    '/produtos': <div className="stack"><AmazonImportButtonV2 active={active} api={api} connected={connected} syncStatus={integrationStatus?.amazon} onReload={onReload} /><ProductManagerConnected active={active} products={data.products} evidence={data.evidence} state={state} connected={connected} api={api} onSelect={setSelectedProduct} onReload={onReload} selected={selectedProduct} onClose={() => setSelectedProduct(null)} /></div>,
+    '/produtos': <div className="stack"><AmazonImportButtonV2 active={active} api={api} connected={connected} syncStatus={integrationStatus?.amazon} onReload={onReload} /><ProductManagerConnected active={active} products={data.products} evidence={data.evidence} state={state} connected={connected} api={api} onSelect={setSelectedProduct} onReload={onReload} selected={selectedProduct} onClose={() => setSelectedProduct(null)} /><ProductDossierConnected active={active} selected={selectedProduct} api={api} connected={connected} /></div>,
     '/diagnosticos': <DiagnosticPanelConnected active={active} products={data.products} api={api} connected={connected} demoEnabled={demoEnabled} />,
     '/aprovacoes': <ProposalPanel proposals={data.proposals} connected={connected} onCompare={(proposal) => { setSelectedProposal(proposal); setCompareOpen(true); }} />,
     '/conversa': <ConversationConnected active={active} api={api} connected={connected} demoEnabled={demoEnabled} onNavigate={onNavigate} />,
@@ -103,7 +120,7 @@ function Page({ route, active, data, integrationStatus, state, api, connected, d
     '/notificacoes': <Workspace title="Notificações" description="Avisos só abrem após revalidar acesso atual." items={connected ? ['Notificações ainda não disponíveis'] : ['Sem conexão · nenhum aviso lido']} />,
     '/onboarding': <Workspace title="Onboarding e entrevista" description="Lacunas permanecem explícitas; concluir não confirma saúde." items={connected ? ['Operação autenticada; progresso pronto para ser salvo'] : ['Conecte uma chave de acesso para salvar progresso']} />,
   };
-  const canApprove = Boolean(connected && active && (active.permission === 'approve' || active.permission === 'admin') && selectedProposal?.status === 'draft');
+  const canApprove = Boolean(connected && active && selectedProposal?.canDecide && (active.permission === 'approve' || active.permission === 'admin') && selectedProposal?.status === 'draft');
   return <><div className="page-heading"><div><span className="eyebrow">{route.label}</span><h1>{route.label}</h1><p>{active ? `Contexto ${active.accountName} · ${active.marketplaceName}.` : 'Selecione um contexto autorizado.'}</p></div>{active && <PermissionAction context={active} required="operate">Nova ação</PermissionAction>}</div>{content[route.path] ?? <Workspace title={route.label} description="Área em preparação." items={[]} />}{compareOpen && selectedProposal && <VersionComparator revision={selectedProposal} canApprove={canApprove} onApprove={async (proposal) => { if (!active) return; await api.approveProposal(active, proposal.proposalId, proposal.revision, proposal.payloadHash); setCompareOpen(false); setSelectedProposal(null); onReload(); }} onClose={() => { setCompareOpen(false); setSelectedProposal(null); }} />}</>;
 }
 

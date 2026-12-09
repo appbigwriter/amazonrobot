@@ -91,6 +91,9 @@ th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid #edf1f4;
 th { color: #526a82; background: #f8fafc; font-size: .76rem; }
 tr:focus-visible { outline: 3px solid #6ab8bd; outline-offset: -3px; }
 .evidence-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.dossier-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin-top: 14px; }
+.dossier-grid > div { border: 1px solid #dce5ee; border-radius: 10px; padding: 12px; background: #fbfcfd; }
+.dossier-json { white-space: pre-wrap; overflow: auto; max-height: 180px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 8px 0 0; }
 .evidence-card { padding: 18px; }
 .evidence-heading { display: flex; justify-content: space-between; gap: 8px; }
 .evidence-card h3 { margin: 12px 0 6px; }
@@ -107,4 +110,4 @@ mark { background: #c9f1dc; border-radius: 4px; padding: 2px 4px; }
 .dialog-foot { align-items: center; border-top: 1px solid #e4ebf1; padding-top: 16px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 1050px) { .app-shell { grid-template-columns: 1fr; } .sidebar { padding: 12px 18px; position: sticky; top: 0; z-index: 2; } .sidebar nav { display: flex; overflow-x: auto; } .nav-section, .sidebar-footer { display: none; } .nav-link { white-space: nowrap; } .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 700px) { .topbar, .page-heading, .table-toolbar, .table-footer { align-items: stretch; flex-direction: column; } .context-control { min-width: 0; grid-template-columns: 1fr; } .context-meta { justify-self: start; } .cards-grid, .two-column, .evidence-list, .compare-grid, .integration-grid, .task-board-grid { grid-template-columns: 1fr; } .table-toolbar input { width: 100%; } }
+@media (max-width: 700px) { .topbar, .page-heading, .table-toolbar, .table-footer { align-items: stretch; flex-direction: column; } .context-control { min-width: 0; grid-template-columns: 1fr; } .context-meta { justify-self: start; } .cards-grid, .two-column, .evidence-list, .dossier-grid, .compare-grid, .integration-grid, .task-board-grid { grid-template-columns: 1fr; } .table-toolbar input { width: 100%; } }

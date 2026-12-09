@@ -371,7 +371,7 @@
         "tests/ui/domain.test.ts"
       ],
       "criteria_checked": [
-        "Product table, selection and evidence details exist locally."
+        "Product table and server-backed dossier expose identifiers, version, state, attributes and observed data locally."
       ],
       "remaining": [
         "Product plan/history/module linkage and browser verification remain."
@@ -1362,7 +1362,7 @@
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Selected revision approval envelope and role gate exist locally."
+        "Selected revision approval envelope, role gate and server-returned can_decide flag are combined locally."
       ],
       "remaining": [
         "Server response, audit/revocation and browser keyboard/recovery acceptance remain."
@@ -1395,7 +1395,7 @@
       "npm test -- --run"
     ],
     "result": "pass",
-    "tests": "2 arquivos / 20 testes",
+    "tests": "2 arquivos / 22 testes",
     "browser_smoke": "pending_environment_no_controlled_browser"
   }
 }

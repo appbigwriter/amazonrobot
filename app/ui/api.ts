@@ -44,6 +44,7 @@ export interface VerificationResult { status: string; evidenceId: string | null;
 export interface DiagnosticResult { status: string; caseId?: string; facts: string[]; hypotheses: string[]; missingData: string[]; proposals: ProposalRevision[]; tasks: ApiTask[]; message?: string; }
 export interface ConversationResult { status: string; message: string; caseId?: string; taskId?: string; proposalId?: string; references?: EvidenceRef[]; missingData?: string[]; }
 export interface AmazonImportResult { status: string; importedCount: number; hasMore: boolean; products: ProductRow[]; message?: string; }
+export interface ProductDossier { product: ProductRow; operationId: string | null; accountId: string | null; marketplaceId: string | null; currency: string | null; attributes: Record<string, unknown>; observed: Record<string, unknown>; archived: boolean; version: number; createdAt: string | null; updatedAt: string | null; }
 export interface ListingDraft { productId: string; title: string; bulletPoints: string[]; description: string; backendSearchTerms: string; missingData: string[]; reviewWarnings: string[]; }
 export interface ProductRequirements { status: string; productId: string; productType: string | null; requiredFields: string[]; missingFields: string[]; schemaVersion: string | null; evidenceId: string | null; checkedAt: string | null; validationScope: string | null; warnings: string[]; }
 export interface EconomicInputs { price: string; unitCost: string; fees: string; shipping: string; taxes: string; packaging: string; currency: 'USD' | 'BRL'; observedOn: string; unit: 'per_item'; }
@@ -105,6 +106,13 @@ function normalizeProduct(value: unknown): ProductRow | null {
   if (!id) return null;
   const status = stringValue(item.state ?? item.status, 'unknown');
   return { id, name: stringValue(item.name ?? item.title, id), asin: stringValue(item.asin, '—'), sku: stringValue(item.sku, '—'), state: status === 'observed' || status === 'proposed' ? status : 'unknown', lastObserved: typeof item.last_observed === 'string' ? item.last_observed : typeof item.observed_at === 'string' ? item.observed_at : null, marketplaceId: stringValue(item.marketplace_id ?? item.marketplaceId, '—') };
+}
+
+function normalizeProductDossier(value: unknown): ProductDossier | null {
+  const item = record(value);
+  const product = normalizeProduct(item.product ?? item);
+  if (!product) return null;
+  return { product, operationId: typeof item.operation_id === 'string' ? item.operation_id : null, accountId: typeof item.account_id === 'string' ? item.account_id : null, marketplaceId: typeof item.marketplace_id === 'string' ? item.marketplace_id : null, currency: typeof item.currency === 'string' ? item.currency : null, attributes: record(item.attributes), observed: record(item.observed), archived: Boolean(item.archived), version: Number(item.version ?? 1), createdAt: typeof item.created_at === 'string' ? item.created_at : null, updatedAt: typeof item.updated_at === 'string' ? item.updated_at : null };
 }
 
 function normalizeEvidence(value: unknown): EvidenceRef | null {
@@ -187,6 +195,8 @@ export class ApiClient {
   async integrationStatus(context: OperationContext): Promise<IntegrationStatus> { const payload = record(await this.request<unknown>(`/integrations/status${this.scope(context)}`)); const amazon = record(payload.amazon); const openai = record(payload.openai); const database = record(payload.database); return { amazon: { configured: Boolean(amazon.configured), mode: stringValue(amazon.mode, 'unknown'), lastImportAt: typeof amazon.last_import_at === 'string' ? amazon.last_import_at : null, syncStatus: stringValue(amazon.sync_status, 'not_started'), hasMore: Boolean(amazon.has_more), itemsSeen: Number(amazon.items_seen ?? 0), lastErrorCode: typeof amazon.last_error_code === 'string' ? amazon.last_error_code : null }, openai: { configured: Boolean(openai.configured) }, database: { connected: Boolean(database.connected) } }; }
 
   async products(context: OperationContext, search = ''): Promise<ProductRow[]> { const payload = record(await this.request<unknown>(`/products${this.scope(context)}&search=${encodeURIComponent(search)}`)); return array(payload.items ?? payload.products ?? payload).map(normalizeProduct).filter((item): item is ProductRow => Boolean(item)); }
+
+  async productDetail(context: OperationContext, productId: string): Promise<ProductDossier> { const payload = await this.request<unknown>(`/products/${encodeURIComponent(productId)}${this.scope(context)}`); const dossier = normalizeProductDossier(payload); if (!dossier) throw new ApiError('O serviço não retornou um dossiê de produto válido.', 502, 'invalid_response'); return dossier; }
 
   async recommendations(context: OperationContext, productId: string): Promise<ProductRecommendation[]> { const query = `?operation_id=${encodeURIComponent(context.id)}&account_id=${encodeURIComponent(context.accountId)}&marketplace_id=${encodeURIComponent(context.marketplaceId)}`; const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/recommendations${query}`)); return array(payload.recommendations).map((value) => { const item = record(value); return { area: stringValue(item.area, 'unknown'), status: stringValue(item.status, 'unknown'), rationale: array(item.rationale).map(String), blockers: array(item.blockers).map(String), requiredEvidence: array(item.required_evidence ?? item.requiredEvidence).map(String), evidenceRefs: array(item.evidence_refs ?? item.evidenceRefs).map(String), nextStep: stringValue(item.next_step ?? item.nextStep, 'Aguardando próxima avaliação'), sideEffects: array(item.side_effects ?? item.sideEffects).map(String) }; }); }
 

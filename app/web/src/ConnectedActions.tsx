@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
-import type { ApiTask, ConversationResult, DiagnosticResult, OperationalData } from '../../ui/api';
+import type { ApiTask, ConversationResult, DiagnosticResult, OperationalData, ProductDossier } from '../../ui/api';
 import type { OperationContext, ProductRow } from '../../ui/domain';
 import { ContextSelector, DataTable, EvidenceViewer, StateView } from '../../ui/components';
 import { contextKey } from '../../ui/domain';
@@ -21,4 +21,20 @@ export function ConversationConnected({ active, api, connected, demoEnabled, onN
   const [text, setText] = useState(''); const [result, setResult] = useState<ConversationResult | null>(null); const [sending, setSending] = useState(false); const requestRef = useRef<{ key: string; id: string } | null>(null);
   async function send(event: React.FormEvent) { event.preventDefault(); const value = text.trim(); if (!value || !active) return; if (!connected) { setResult({ status: 'not_sent', message: demoEnabled ? 'Demonstração ativa: pergunta não enviada.' : 'Sem conexão: pergunta não enviada.' }); return; } const key = `${contextKey(active)}\0${value}`; if (!requestRef.current || requestRef.current.key !== key) requestRef.current = { key, id: crypto.randomUUID() }; setSending(true); try { setResult(await api.conversation(active, value, requestRef.current.id)); requestRef.current = null; setText(''); } catch (error) { setResult({ status: 'error', message: error instanceof ApiError ? error.message : 'Não foi possível enviar a pergunta.' }); } finally { setSending(false); } }
   return <div className="two-column"><section className="panel"><div className="panel-heading"><div><h2>Conversa contextual</h2><p className="muted">{active ? `${active.accountName} · ${active.marketplaceName}` : 'Sem contexto ativo'}</p></div><span className={`status-chip status-${connected ? 'ready' : 'empty'}`}>{connected ? 'Conectado' : 'Não enviado'}</span></div>{result && <div className="state state-pending" role="status"><strong>{result.status}:</strong>&nbsp;{result.message}</div>}<form onSubmit={(event) => void send(event)} style={{ marginTop: 18 }}><label htmlFor="question">Pergunte sobre o contexto</label><textarea id="question" value={text} onChange={(event) => setText(event.target.value)} rows={4} style={{ width: '100%', margin: '8px 0 10px', border: '1px solid #b7c8d8', borderRadius: 8, padding: 10 }} placeholder="Ex.: quais fontes estão pendentes?" /><button className="button button-primary" disabled={!active || sending}>{sending ? 'Enviando…' : 'Enviar pergunta'}</button></form></section><section className="panel"><h2>Próximos passos</h2><p className="muted">{result?.references?.length ? 'Resposta trouxe referências autorizadas.' : 'Sem resposta até uma fonte retornar conteúdo.'}</p><button className="button button-subtle" onClick={() => onNavigate('/configuracoes')}>Ver fontes e permissões</button></section></div>;
+}
+
+export function ProductDossierConnected({ active, selected, api, connected }: { active: OperationContext | null; selected: ProductRow | null; api: ApiClient; connected: boolean }) {
+  const [dossier, setDossier] = useState<ProductDossier | null>(null);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    setDossier(null); setMessage(''); setStatus('idle');
+    if (!active || !selected || !connected) return () => { cancelled = true; };
+    setStatus('loading');
+    void api.productDetail(active, selected.id).then((value) => { if (!cancelled) { setDossier(value); setStatus('idle'); } }).catch((error) => { if (!cancelled) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o dossiê do produto.'); } });
+    return () => { cancelled = true; };
+  }, [active?.id, connected, selected?.id, api]);
+  if (!selected) return null;
+  return <section className="panel" aria-busy={status === 'loading'}><div className="panel-heading"><div><h2>Dossiê persistido</h2><p className="muted">Detalhes retornados pelo contexto autorizado para {selected.name}.</p></div>{dossier && <span className="status-chip status-ready">Versão {dossier.version}</span>}</div>{status === 'loading' && <StateView state="loading">Consultando o dossiê atual…</StateView>}{status === 'error' && <StateView state="error" onRetry={() => { setStatus('loading'); if (active) void api.productDetail(active, selected.id).then((value) => { setDossier(value); setStatus('idle'); setMessage(''); }).catch((error) => { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o dossiê do produto.'); }); }}>{message}</StateView>}{!connected && <StateView state="empty">Conecte uma chave de acesso para consultar o dossiê persistido.</StateView>}{dossier && <div className="dossier-grid"><div><strong>Identificadores</strong><p>ASIN: {dossier.product.asin} · SKU: {dossier.product.sku}</p><p>Situação: {dossier.product.state} · marketplace: {dossier.product.marketplaceId}</p></div><div><strong>Observação</strong><pre className="dossier-json">{Object.keys(dossier.observed).length ? JSON.stringify(dossier.observed, null, 2) : 'Nenhuma observação retornada.'}</pre></div><div><strong>Atributos</strong><pre className="dossier-json">{Object.keys(dossier.attributes).length ? JSON.stringify(dossier.attributes, null, 2) : 'Nenhum atributo retornado.'}</pre></div><div><strong>Rastreabilidade</strong><p>Versão {dossier.version} · atualizado em {dossier.updatedAt ?? 'não informado'} · moeda {dossier.currency ?? 'não informada'}</p></div></div>}</section>;
 }
