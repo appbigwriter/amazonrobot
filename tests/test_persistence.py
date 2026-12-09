@@ -170,6 +170,8 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             assert len(second_page["items"]) == 1 and second_page["next_cursor"] is None
             with pytest.raises(DomainError, match="Cursor"):
                 persistence.list_audit_page(context, limit=1, result="denied", object_type="product", cursor=page["next_cursor"])
+            with pytest.raises(DomainError, match="limite"):
+                persistence.list_audit_page(context, limit=101)
             assert persistence.list_audit_page(other_context, limit=1)["items"] == []
             assert evidence["checksum"] == "fixture-checksum"
             assert proposal["revision"] == 1
