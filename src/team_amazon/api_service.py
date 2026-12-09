@@ -317,6 +317,20 @@ class WorkerPlatform:
                             'mode': 'assisted|simulated', 'external_execution': False}, 'items': items}
         return self._db().create_export(context, kind='executions', payload=payload, actor_id=actor_id,
                                         ttl_seconds=ttl_seconds, idempotency_key=idempotency_key)
+    def create_report_export(self, context: Any, *, report: Mapping[str, Any], actor_id: str,
+                             ttl_seconds: int = 900, idempotency_key: str | None = None) -> dict[str, Any]:
+        if not isinstance(report, Mapping) or not report.get('report_id') or not report.get('period'):
+            raise DomainError('report_export_invalid', 'Exportação exige report_id e período.')
+        scope = {'operation_id': context.operation_id, 'account_id': context.account_id,
+                 'marketplace_id': context.marketplace_id}
+        supplied_context = report.get('context')
+        if supplied_context is not None and any(str(supplied_context.get(key)) != value for key, value in scope.items()):
+            raise DomainError('report_export_scope_conflict', 'Relatório não pertence ao contexto autorizado.')
+        payload = {'schema': 'team_amazon.report_export.v1', 'context': scope,
+                   'definitions': {'coverage': 'complete|partial', 'causal_claim': False,
+                                   'external_mutation': False}, 'report': Redactor.value(dict(report))}
+        return self._db().create_export(context, kind='reports', payload=payload, actor_id=actor_id,
+                                        ttl_seconds=ttl_seconds, idempotency_key=idempotency_key)
     def get_export(self, context: Any, export_id: str) -> dict[str, Any] | None:
         return self._db().get_export(context, export_id)
     def get_export_metadata(self, context: Any, export_id: str) -> dict[str, Any] | None:

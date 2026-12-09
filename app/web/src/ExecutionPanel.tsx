@@ -58,8 +58,18 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
     if (!active || !connected || !items.length) return;
     if (!exportKeyRef.current) exportKeyRef.current = crypto.randomUUID();
     setExportState('loading'); setMessage('Preparando snapshot autorizado…');
-    try { const created = await api.createExecutionExport(active, 900, exportKeyRef.current!); const metadata = await api.getExecutionExportMetadata(active, created.id); if (metadata.checksum !== created.checksum) throw new ApiError('Checksum do snapshot mudou antes do download; nada foi baixado.', 409, 'export_checksum_mismatch'); const exported = await api.getExecutionExport(active, created.id); const blob = new Blob([JSON.stringify(exported.payload, null, 2)], { type: 'application/json;charset=utf-8' }); if (typeof URL.createObjectURL !== 'function') throw new Error('download_unavailable'); const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `team-amazon-executions-${created.id}.json`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 0); setExportState('idle'); setMessage(`Snapshot ${created.id} validado (${metadata.itemCount} item(ns), cobertura ${metadata.coverage}); expira em ${metadata.expiresAt ?? 'prazo não informado'}.`); }
-    catch (error) { setExportState('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar o snapshot de execução.'); }
+    try {
+      const created = await api.createExecutionExport(active, 900, exportKeyRef.current!);
+      const metadata = await api.getExecutionExportMetadata(active, created.id);
+      const expiresAt = metadata.expiresAt ? Date.parse(metadata.expiresAt) : NaN;
+      if (metadata.id !== created.id || metadata.checksum !== created.checksum) throw new ApiError('Os metadados do snapshot não conferem; nada foi baixado.', 409, 'export_checksum_mismatch');
+      if (metadata.expiresAt && (!Number.isFinite(expiresAt) || expiresAt <= Date.now())) throw new ApiError('O snapshot autorizado expirou antes do download; gere uma nova exportação.', 410, 'export_expired');
+      const exported = await api.getExecutionExport(active, created.id);
+      const blob = new Blob([JSON.stringify(exported.payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      if (typeof URL.createObjectURL !== 'function') throw new Error('download_unavailable');
+      const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `team-amazon-executions-${created.id}.json`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 0);
+      setExportState('idle'); setMessage(`Snapshot ${created.id} validado (${metadata.itemCount} item(ns), cobertura ${metadata.coverage}); expira em ${metadata.expiresAt ?? 'prazo não informado'}.`);
+    } catch (error) { setExportState('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar o snapshot de execução.'); }
   }
 
   if (!proposal) return <section className="panel"><h2>Execução assistida</h2><StateView state="empty">Selecione uma proposta aprovada para consultar execuções.</StateView></section>;

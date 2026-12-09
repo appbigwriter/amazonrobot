@@ -286,6 +286,14 @@ class ExecutionExportPayload(BaseModel):
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
+class ReportExportPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    report: dict[str, Any]
+    ttl_seconds: int = Field(default=900, ge=30, le=3600)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class NotificationCreatePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -1181,6 +1189,16 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         actor, _access = context_auth(body.context, None, "read", credentials)
         export = store.create_execution_export(body.context, actor_id=actor, ttl_seconds=body.ttl_seconds,
                                                idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='export:create',
+                                 object_type='export', object_id=export['id'], result='recorded',
+                                 metadata={'kind': export['kind'], 'expires_at': export['expires_at']})
+        return export
+
+    @application.post("/api/exports/reports", status_code=201)
+    def create_report_export(body: ReportExportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "read", credentials)
+        export = store.create_report_export(body.context, report=body.report, actor_id=actor,
+                                            ttl_seconds=body.ttl_seconds, idempotency_key=body.idempotency_key)
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='export:create',
                                  object_type='export', object_id=export['id'], result='recorded',
                                  metadata={'kind': export['kind'], 'expires_at': export['expires_at']})
