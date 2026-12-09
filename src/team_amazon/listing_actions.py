@@ -100,6 +100,7 @@ def prepare_assisted_publication(proposal: Mapping[str, Any], *, context: Mappin
         raise ListingActionError("publication_evidence_required")
     return {"status": "pending_external", "mode": "assisted", "proposal_id": proposal.get("proposal_id"),
             "product_id": proposal.get("product_id"), "marketplace_id": proposal.get("marketplace_id"),
+            "base_version": proposal.get("expected_base_version", proposal.get("base_version")),
             "actor_id": actor_id, "authorization_ref": authorization_ref, "correlation_id": correlation_id,
             "changes": deepcopy(changes), "verify_after": True, "publication_status": "not_sent",
             "external_mutation": "not_executed"}
