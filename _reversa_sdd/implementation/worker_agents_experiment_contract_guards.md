@@ -31,6 +31,7 @@ textuais não vazios são pré-requisitos de qualquer autorização.
 
 `evaluate_experiment` exige identidade, versão e design válidos antes de
 classificar resultado, impedindo avaliação favorável de mapas incompletos.
+Design textual é normalizado antes de decidir causalidade observacional.
 
 Drafts usam cópia profunda de `guardrails` e `decision_rules`, evitando que a
 mutação do payload original altere um plano já preparado.

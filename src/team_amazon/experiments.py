@@ -175,6 +175,7 @@ def evaluate_experiment(experiment: Mapping[str, Any], *, sample_count: int, evi
     design = experiment.get("design")
     if not isinstance(design, str) or design.strip() not in DESIGNS:
         raise ExperimentError("experiment_design_invalid")
+    design = design.strip()
     if isinstance(sample_count, bool) or not isinstance(sample_count, int) or sample_count < 0:
         raise ExperimentError("sample_count_invalid")
     refs = _refs(evidence_refs)
@@ -206,7 +207,7 @@ def evaluate_experiment(experiment: Mapping[str, Any], *, sample_count: int, evi
     else:
         result = "unfavorable"
         decision = "stop_or_revise"
-    causal_claim = experiment.get("design") == "controlled" and not deviation and not missing
+    causal_claim = design == "controlled" and not deviation and not missing
     return {"status": "evaluated", "result": result, "decision": decision,
             "experiment_id": experiment_id, "version": version,
             "evidence_refs": refs, "sample_count": sample_count, "decision_rules": deepcopy(rules),
