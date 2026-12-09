@@ -238,8 +238,13 @@ class WorkerPlatform:
         evidence = self._record(context, 'operator:ads-evaluation', payload)
         return {**payload, 'evidence_id': evidence['id']}
 
-    def limited_test_history(self, context: Any, test_id: str) -> dict[str, Any]:
+    def limited_test_history(self, context: Any, test_id: str, *, limit: int = 50,
+                             cursor: int = 0) -> dict[str, Any]:
         """Return a safe phase timeline for one context-bound Ads test."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise DomainError('invalid_limit', 'O limite deve estar entre 1 e 100.')
+        if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
+            raise DomainError('cursor_invalid', 'Cursor inválido.')
         records = [e for e in self._db().list_evidences(context)
                    if e['source_type'] in {'operator:limited-test', 'operator:ads-monitoring', 'operator:ads-evaluation'}
                    and isinstance(e.get('metadata'), Mapping)
@@ -256,7 +261,10 @@ class WorkerPlatform:
                           'status': metadata.get('status') or adjustment.get('status') or stop.get('status'),
                           'version': metadata.get('version') or metadata.get('test_version')})
         items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
-        return {'test_id': test_id, 'items': items, 'external_mutation': 'not_executed'}
+        page = items[cursor:cursor + limit]
+        next_cursor = cursor + len(page) if cursor + len(page) < len(items) else None
+        return {'test_id': test_id, 'items': page, 'next_cursor': next_cursor,
+                'external_mutation': 'not_executed'}
 
     def custom_readiness(self, context: Any, product_id: str, *, personalization_need: bool,
                          regional_availability: str, product_suitability: str,

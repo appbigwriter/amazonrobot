@@ -45,7 +45,23 @@ def test_ads_history_is_contextual_and_excludes_raw_operational_payloads(monkeyp
     assert body["items"][1]["status"] == "blocked"
     assert "budget" not in body["items"][0]
     assert "metrics" not in body["items"][1]
+    assert body["next_cursor"] is None
     assert any(event["action"] == "ads:limited-test-history" for event in backend.audit)
+
+    first_page = client.get("/api/ads/limited-tests/test-1/history",
+                            params={**SCOPE, "limit": 2}, headers=headers)
+    assert first_page.status_code == 200, first_page.text
+    assert len(first_page.json()["items"]) == 2
+    assert first_page.json()["next_cursor"] == 2
+    second_page = client.get("/api/ads/limited-tests/test-1/history",
+                             params={**SCOPE, "limit": 2, "cursor": 2}, headers=headers)
+    assert second_page.status_code == 200, second_page.text
+    assert len(second_page.json()["items"]) == 1
+    assert second_page.json()["next_cursor"] is None
+
+    invalid_limit = client.get("/api/ads/limited-tests/test-1/history",
+                               params={**SCOPE, "limit": 101}, headers=headers)
+    assert invalid_limit.status_code == 422
 
     denied = client.get("/api/ads/limited-tests/test-1/history",
                         params={**SCOPE, "account_id": "foreign-account"}, headers=headers)
