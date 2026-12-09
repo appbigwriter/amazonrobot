@@ -6,6 +6,7 @@
 - Erros, stale e forbidden do carregamento ou do detalhe recebem foco para recuperação por teclado; a abertura do detalhe mantém retorno ao botão de origem e Escape.
 - A lista é anunciada como região viva, preservando o histórico server-authoritative e o cursor opaco.
 - O filtro de correlação usa `correlation_id` server-side e reinicia o cursor, permitindo rastrear uma requisição sem misturar eventos de outros fluxos.
+- Carregamentos e detalhes usam contadores de requisição; respostas antigas após troca de contexto ou seleção rápida são descartadas.
 
 ## Evidências
 

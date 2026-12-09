@@ -20,16 +20,21 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   const detailRef = useRef<HTMLElement | null>(null);
   const originRef = useRef<HTMLButtonElement | null>(null);
   const messageRef = useRef<HTMLDivElement | null>(null);
+  const loadRequestRef = useRef(0);
+  const detailRequestRef = useRef(0);
 
   async function load(reset: boolean) {
+    const requestId = ++loadRequestRef.current;
     if (!active || !connected) return;
     setStatus('loading'); setMessage('');
     try {
       const next = await api.auditPage(active, { limit: 25, cursor: reset ? undefined : page.nextCursor ?? undefined, result: resultFilter || undefined, objectType: objectType || undefined, correlationId: correlationId.trim() || undefined });
+      if (requestId !== loadRequestRef.current) return;
       setPage((current) => reset ? next : { ...next, items: [...current.items, ...next.items] });
       if (reset) setSelected(null);
       setStatus('idle');
     } catch (error) {
+      if (requestId !== loadRequestRef.current) return;
       const apiError = error instanceof ApiError ? error : null;
       if (apiError?.status === 403) setStatus('forbidden');
       else if (page.items.length > 0) setStatus('stale');
@@ -39,7 +44,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   }
 
   useEffect(() => {
-    setPage({ items: [], nextCursor: null, coverage: 'unknown' }); setSelected(null); setDetailStatus('idle'); setStatus('idle');
+    loadRequestRef.current += 1; detailRequestRef.current += 1; setPage({ items: [], nextCursor: null, coverage: 'unknown' }); setSelected(null); setDetailStatus('idle'); setStatus('idle');
     void load(true);
   }, [active?.id, connected]);
 
@@ -52,7 +57,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || !selected) return;
-      event.preventDefault(); setSelected(null); setDetailStatus('idle');
+      event.preventDefault(); detailRequestRef.current += 1; setSelected(null); setDetailStatus('idle');
       setTimeout(() => originRef.current?.focus(), 0);
     }
     document.addEventListener('keydown', closeOnEscape);
@@ -61,12 +66,13 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
 
   async function open(eventId: string, trigger: HTMLButtonElement) {
     if (!active) return;
+    const requestId = ++detailRequestRef.current;
     originRef.current = trigger; setDetailStatus('loading'); setMessage('');
-    try { setSelected(await api.auditDetail(active, eventId)); setDetailStatus('idle'); }
-    catch (error) { const apiError = error instanceof ApiError ? error : null; setDetailStatus(apiError?.status === 403 ? 'forbidden' : 'error'); setMessage(apiError?.message ?? 'Não foi possível consultar o evento.'); }
+    try { const next = await api.auditDetail(active, eventId); if (requestId !== detailRequestRef.current) return; setSelected(next); setDetailStatus('idle'); }
+    catch (error) { if (requestId !== detailRequestRef.current) return; const apiError = error instanceof ApiError ? error : null; setDetailStatus(apiError?.status === 403 ? 'forbidden' : 'error'); setMessage(apiError?.message ?? 'Não foi possível consultar o evento.'); }
   }
 
-  function closeDetail() { setSelected(null); setDetailStatus('idle'); setTimeout(() => originRef.current?.focus(), 0); }
+  function closeDetail() { detailRequestRef.current += 1; setSelected(null); setDetailStatus('idle'); setTimeout(() => originRef.current?.focus(), 0); }
   function applyFilters(event: React.FormEvent) { event.preventDefault(); void load(true); }
   const showItems = status !== 'error' && status !== 'forbidden';
 
