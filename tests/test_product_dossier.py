@@ -77,7 +77,7 @@ def test_append_history_requires_optimistic_version_and_preserves_prior_events()
                              expected_version=1)
     assert updated["history"]["version"] == 2
     assert [event["event_id"] for event in updated["history"]["events"]] == ["evt-2"]
-    with pytest.raises(ProductDossierError, match="history_version_conflict"):
+    with pytest.raises(ProductDossierError, match="dossier_version_conflict"):
         append_history(updated, {"event_id": "evt-3", "kind": "x"}, expected_version=1)
     with pytest.raises(ProductDossierError, match="history_event_duplicate"):
         append_history(updated, {"event_id": "evt-2", "kind": "x"}, expected_version=2)
@@ -172,3 +172,16 @@ def test_product_fact_conflict_resolution_rejects_unlinked_evidence_or_index():
     with pytest.raises(ProductDossierError, match="conflict_evidence_not_linked"):
         resolve_product_fact_conflict(current, attribute="weight", selected_fact_index=0, rationale="x",
                                       evidence_refs=["other"], expected_version=1)
+
+
+def test_dossier_history_rejects_stale_top_level_version_after_fact_resolution():
+    current = build_product_dossier(product(facts=[
+        {"attribute": "weight", "value": "1 kg", "status": "observed", "evidence_refs": ["ev-a"]},
+        {"attribute": "weight", "value": "2 kg", "status": "observed", "evidence_refs": ["ev-b"]},
+    ]), context=CONTEXT, modules=modules(), cases=[])
+    resolved = resolve_product_fact_conflict(current, attribute="weight", selected_fact_index=0,
+                                              rationale="Fonte recente", evidence_refs=["ev-a"], expected_version=1)
+    with pytest.raises(ProductDossierError, match="dossier_version_conflict"):
+        append_history(resolved, {"event_id": "evt-stale", "kind": "x"}, expected_version=1)
+    updated = append_history(resolved, {"event_id": "evt-current", "kind": "fact_reviewed"}, expected_version=2)
+    assert updated["version"] == 3 and updated["history"]["version"] == 3

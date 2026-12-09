@@ -298,6 +298,8 @@ def append_history(dossier: Mapping[str, Any], event: Mapping[str, Any], *, expe
         raise ProductDossierError("history_inputs_required")
     if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
         raise ProductDossierError("history_version_invalid")
+    if dossier.get("version", expected_version) != expected_version:
+        raise ProductDossierError("dossier_version_conflict")
     history = dossier.get("history")
     if not isinstance(history, Mapping) or history.get("version") != expected_version:
         raise ProductDossierError("history_version_conflict")
@@ -363,6 +365,8 @@ def resolve_product_fact_conflict(dossier: Mapping[str, Any], *, attribute: str,
     result["fact_conflicts"] = conflicts
     result["missing_data"] = [item for item in result.get("missing_data", []) if item != f"fact_conflict:{attribute}"]
     result["version"] = expected_version + 1
+    if isinstance(result.get("history"), Mapping):
+        result["history"] = {**result["history"], "version": expected_version + 1}
     if result.get("status") == "waiting_data" and not result["missing_data"]:
         result["status"] = "observed"
     return result
