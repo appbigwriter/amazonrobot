@@ -54,7 +54,7 @@ export function NotificationsPanel({ active, api, connected }: { active: Operati
     try { const [page, prefs] = await Promise.all([api.notifications(active, { unread: unreadOnly, severity: severityFilter || undefined, eventType: eventTypeFilter.trim() || undefined, limit: 50, cursor: reset ? undefined : nextCursor ?? undefined }), api.notificationPreferences(active)]); setItems((current) => reset ? page.items : [...current, ...page.items]); setNextCursor(page.nextCursor); setPreferences(prefs); setPreferenceDraft({ channels: Object.fromEntries(Object.keys(channelLabels).map((channel) => [channel, Boolean(prefs.requestedChannels[channel] ?? prefs.channels[channel])])), frequency: prefs.frequency }); setStatus('idle'); }
     catch (error) { focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar notificações.'); }
   }
-  useEffect(() => { setItems([]); setNextCursor(null); setPreferences(null); setPreferenceDraft(null); void load(false, true); }, [active?.id, connected, unreadOnly]);
+  useEffect(() => { setItems([]); setNextCursor(null); setPreferences(null); setPreferenceDraft(null); setSeverityFilter(''); setEventTypeFilter(''); void load(false, true); }, [active?.id, connected, unreadOnly]);
   function applyFilters(event: React.FormEvent<HTMLFormElement>) { event.preventDefault(); setItems([]); setNextCursor(null); void load(true, true); }
 
   async function markRead(item: NotificationItem) {
