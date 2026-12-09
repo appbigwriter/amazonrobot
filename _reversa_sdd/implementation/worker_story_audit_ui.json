@@ -882,12 +882,21 @@
       "spec": "SPEC-21",
       "title": "Comparar resultados e limitações",
       "sprint": "S21",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/ui/api.ts",
+        "app/web/src/ReportHistoryPanel.tsx",
+        "tests/ui/api.test.ts",
+        "app/ui/report.ts"
+      ],
+      "criteria_checked": [
+        "Operational comparison is submitted to POST /api/reports/compare with scoped context, period, metric, observations and evidence references.",
+        "Server status, coverage, limitations and causal_claim are rendered without upgrading inconclusive results to success.",
+        "Local metadata comparison keeps visible row, period, checksum and warning deltas."
+      ],
       "remaining": [
-        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+        "Browser verification and a native end-to-end flow with persisted metric observations remain."
       ]
     },
     {

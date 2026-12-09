@@ -309,6 +309,18 @@ describe('cliente API da UI', () => {
     expect(calls[1]).toContain('object_type=proposal');
   });
 
+  it('envia comparação operacional ao servidor e preserva limitações', async () => {
+    let body: Record<string, unknown> = {};
+    const client = new ApiClient('/api', async (_input: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(JSON.stringify({ status: 'inconclusive', report_id: 'ev-r1', context: { account_id: 'a1' }, period: { from: '2026-12-01', to: '2026-12-02' }, metric_ref: 'orders', quality: { status: 'inconclusive' }, comparison: { classification: 'inconclusive', missing_data: ['currency'] }, evidence_refs: ['ev-r1'], coverage: 'partial', limitations: ['missing currency'], causal_claim: false, external_mutation: 'not_executed' }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    const result = await client.compareReports(context, { reportId: 'ev-r1', period: { from: '2026-12-01', to: '2026-12-02' }, baseline: { orders: 1 }, current: { orders: 2 }, metricRef: 'orders', evidenceRefs: ['ev-r1'] });
+    expect(result).toMatchObject({ status: 'inconclusive', metricRef: 'orders', coverage: 'partial', causalClaim: false, limitations: ['missing currency'] });
+    expect(body).toMatchObject({ report_id: 'ev-r1', metric_ref: 'orders', evidence_refs: ['ev-r1'], context: { operation_id: 'op-1' } });
+  });
+
   it('prepara, envia e reconcilia execução assistida por versão', async () => {
     const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
     const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {
