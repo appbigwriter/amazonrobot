@@ -13,13 +13,14 @@ Incremento conectado aos contratos `POST /api/executions/prepare`, `GET /api/exe
 - Reconciliação aceita `confirmed`, `partial`, `unknown` e `failed`, preservando estado desconhecido sem sucesso fictício.
 - Estados loading/empty/error/retry/saving e permissões operador/admin.
 - Consultas e mutações descartam respostas antigas após trocar proposta/contexto, mantendo o histórico server-authoritative atual.
+- O histórico, readback e exportação reiniciam pelo escopo contextual completo, evitando reutilizar execução de outra conta ou marketplace.
 
 ## Evidências
 
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       27 passed (27)
+Tests       69 passed (69)
 
 npm run build
 tsc -b && vite build

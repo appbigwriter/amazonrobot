@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { ApiExecution } from '../../ui/api';
+import { contextKey } from '../../ui/domain';
 import type { OperationContext, ProposalRevision } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../ui/execution';
@@ -22,6 +23,7 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
   const exportKeyRef = useRef<string | undefined>(undefined);
   const loadRequestRef = useRef(0);
   const exportRequestRef = useRef(0);
+  const scopeKey = active ? contextKey(active) : '';
   const current = items.find((item) => item.id === selectedId) ?? items[items.length - 1];
   const visibleItems = filterExecutions(items, statusFilter);
   const canOperate = Boolean(connected && active && (active.permission === 'operate' || active.permission === 'admin'));
@@ -35,7 +37,7 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
     try { const value = await api.executions(active, proposal.proposalId); if (requestId !== loadRequestRef.current) return; setItems(value); setSelectedId(value.find((item) => item.id === selectedId)?.id ?? value[value.length - 1]?.id ?? ''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); setMessage(''); }
     catch (error) { if (requestId !== loadRequestRef.current) return; if (items.length > 0) { setStatus('idle'); setHistoryStale(true); setMessage(error instanceof ApiError ? `A leitura mais recente falhou: ${error.message}. O histórico exibido pode estar desatualizado.` : 'A leitura mais recente falhou. O histórico exibido pode estar desatualizado.'); } else { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar execuções.'); } }
   }
-  useEffect(() => { loadRequestRef.current += 1; exportRequestRef.current += 1; exportKeyRef.current = undefined; setItems([]); setSelectedId(''); setStatusFilter('all'); setMessage(''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); requestRef.current = {}; void reloadHistory(); }, [active?.id, connected, proposal?.proposalId, api]);
+  useEffect(() => { loadRequestRef.current += 1; exportRequestRef.current += 1; exportKeyRef.current = undefined; setItems([]); setSelectedId(''); setStatusFilter('all'); setMessage(''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); requestRef.current = {}; void reloadHistory(); }, [scopeKey, connected, proposal?.proposalId, api]);
 
   async function prepare() {
     if (!active || !proposal || !canOperate || proposal.status !== 'approved') return;
