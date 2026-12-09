@@ -3236,7 +3236,8 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/web/src/main.tsx",
-        "app/ui/components.tsx"
+        "app/ui/components.tsx",
+        "_reversa_sdd/implementation/worker_ui_proposal_review.md"
       ],
       "remaining": [
         "Review dialog is local/read-only; decision submission and revocation remain."
