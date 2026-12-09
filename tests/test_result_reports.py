@@ -62,3 +62,10 @@ def test_scope_mismatch_is_not_combined():
 def test_report_shape_errors_are_stable(kwargs, code):
     with pytest.raises(ResultReportError, match=code):
         build_comparison_report(**kwargs)
+
+
+def test_report_validates_metric_and_confounders_before_quality_gate():
+    with pytest.raises(ResultReportError, match="report_metric_required"):
+        report(metric_ref="", current=observation(status="missing", value=None))
+    with pytest.raises(ResultReportError, match="report_confounders_invalid"):
+        report(confounders=[""], current=observation(status="missing", value=None))

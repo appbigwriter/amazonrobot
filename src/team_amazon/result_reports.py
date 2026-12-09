@@ -31,6 +31,10 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
         raise ResultReportError("report_period_required")
     if not isinstance(baseline, Mapping) or not isinstance(current, Mapping):
         raise ResultReportError("report_observations_required")
+    metric_ref = _text(metric_ref, "report_metric_required")
+    if not isinstance(confounders, list) or any(not isinstance(item, str) or not item.strip() for item in confounders):
+        raise ResultReportError("report_confounders_invalid")
+    confounders = list(dict.fromkeys(item.strip() for item in confounders))
     if not isinstance(evidence_refs, list) or any(not isinstance(ref, str) or not ref.strip() for ref in evidence_refs):
         raise ResultReportError("report_evidence_invalid")
     observations = [baseline, current]
