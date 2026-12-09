@@ -1806,8 +1806,23 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     @application.post('/api/amazon/import')
     def import_amazon(body: AmazonImportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         context = body.context
-        context_auth(context, None, 'import', credentials)
-        return store.import_amazon(context, restart=body.restart)
+        actor, _access = context_auth(context, None, 'import', credentials)
+        result = store.import_amazon(context, restart=body.restart)
+        store._db().append_audit(
+            context,
+            actor_id=actor,
+            actor_type='human',
+            action='amazon:listings-import',
+            object_type='amazon_import',
+            object_id=context.operation_id,
+            result=result.get('status', 'recorded'),
+            metadata={
+                'restart': body.restart,
+                'imported_count': result.get('imported_count', 0),
+                'has_more': bool(result.get('has_more', False)),
+            },
+        )
+        return result
 
     @application.post('/api/reports/import')
     def import_report(body: ReportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:

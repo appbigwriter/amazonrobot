@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from team_amazon.api import create_app
+from team_amazon.api_service import WorkerPlatform
+
+
+SCOPE = {
+    "operation_id": "amazon-import-api-op",
+    "account_id": "amazon-import-account",
+    "marketplace_id": "amazon-import-market",
+}
+
+
+class ImportBackend:
+    def __init__(self):
+        self.audit = []
+
+    def append_audit(self, _context, **kwargs):
+        self.audit.append(kwargs)
+
+
+class ImportPlatform(WorkerPlatform):
+    def __init__(self, backend: ImportBackend):
+        super().__init__(backend)
+        self.calls = []
+
+    def import_amazon(self, context, restart=False):
+        self.calls.append((context, restart))
+        return {
+            "status": "partial", "imported_count": 2, "has_more": True,
+            "products": [{"id": "p-1"}], "message": "fixture page",
+        }
+
+
+def _auth(monkeypatch):
+    monkeypatch.setenv("AUTHORITY_OPERATOR_TOKEN", "amazon-import-token")
+    monkeypatch.setenv("AUTHORITY_OPERATOR_OPERATIONS", SCOPE["operation_id"])
+    monkeypatch.setenv("AUTHORITY_OPERATOR_ACCOUNTS", SCOPE["account_id"])
+    monkeypatch.setenv("AUTHORITY_OPERATOR_MARKETPLACES", SCOPE["marketplace_id"])
+    return {"Authorization": "Bearer amazon-import-token"}
+
+
+def test_amazon_import_audits_safe_summary_and_restart(monkeypatch):
+    headers = _auth(monkeypatch)
+    backend = ImportBackend()
+    platform = ImportPlatform(backend)
+    with TestClient(create_app(platform)) as client:
+        response = client.post("/api/amazon/import",
+                               json={"context": SCOPE, "restart": True}, headers=headers)
+    assert response.status_code == 200, response.text
+    assert platform.calls[0][0].account_id == SCOPE["account_id"]
+    assert platform.calls[0][1] is True
+    event = next(event for event in backend.audit if event["action"] == "amazon:listings-import")
+    assert event["action"] == "amazon:listings-import"
+    assert event["object_type"] == "amazon_import"
+    assert event["result"] == "partial"
+    assert event["metadata"] == {"restart": True, "imported_count": 2, "has_more": True}
+    assert "products" not in event["metadata"]
+
+
+def test_amazon_import_denies_foreign_context_before_service(monkeypatch):
+    headers = _auth(monkeypatch)
+    backend = ImportBackend()
+    platform = ImportPlatform(backend)
+    with TestClient(create_app(platform)) as client:
+        response = client.post("/api/amazon/import", json={
+            "context": {**SCOPE, "account_id": "foreign-account"},
+        }, headers=headers)
+    assert response.status_code == 403
+    assert platform.calls == []
+    assert backend.audit == []
