@@ -53,8 +53,20 @@ def test_rejected_is_distinct_from_unconfirmed_timeout():
 def test_partial_application_and_stale_base_are_explicit():
     partial = reconcile(observed={"base_version": "facts-v1", "fields": {"title": "Antigo"}})
     assert partial["status"] == "partial" and partial["missing_fields"] == ["title"]
+    assert partial["pending_fields"] == ["title"] and partial["missing_evidence"] == ["title"]
     stale = reconcile(observed={"base_version": "facts-v2", "fields": {"title": "Novo"}})
     assert stale["status"] == "stale" and stale["next_action"] == "prepare_new_diff"
+    assert stale["missing_data"] == ["base_version_revalidation"]
+
+
+def test_partial_readback_preserves_field_evidence_and_confirmation_remains_pending():
+    result = reconcile(observed={"base_version": "facts-v1", "fields": {"title": "Antigo"},
+                                 "evidence_refs": ["readback-1"],
+                                 "field_evidence": {"title": ["readback-title"]}})
+    assert result["status"] == "partial" and result["confirmation"] == "not_confirmed"
+    assert result["evidence_refs"] == ["readback-1"]
+    assert result["field_evidence"] == {"title": ["readback-title"]}
+    assert result["missing_evidence"] == []
 
 
 def test_idempotency_key_deduplicates_without_new_attempt():
@@ -66,6 +78,8 @@ def test_idempotency_key_deduplicates_without_new_attempt():
 @pytest.mark.parametrize("kwargs,code", [
     ({"provider_status": "sent"}, "provider_status_invalid"),
     ({"observed_at": "yesterday"}, "observed_at_invalid"),
+    ({"observed": {"base_version": "facts-v1", "fields": {"title": "Antigo"},
+                    "field_evidence": {"title": [""]}}}, "field_evidence_refs_invalid"),
 ])
 def test_reconciliation_inputs_have_sanitized_codes(kwargs, code):
     with pytest.raises(PublicationReconciliationError, match=code):

@@ -29,6 +29,33 @@ def _timestamp(value: Any) -> str:
     return text
 
 
+def _refs(value: Any, code: str = "evidence_refs_invalid") -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, (list, tuple, set)):
+        raise PublicationReconciliationError(code)
+    result: list[str] = []
+    for item in value:
+        if not isinstance(item, str) or not item.strip():
+            raise PublicationReconciliationError(code)
+        if item.strip() not in result:
+            result.append(item.strip())
+    return result
+
+
+def _field_evidence(value: Any) -> dict[str, list[str]]:
+    if value is None:
+        return {}
+    if not isinstance(value, Mapping):
+        raise PublicationReconciliationError("field_evidence_invalid")
+    result: dict[str, list[str]] = {}
+    for field, refs in value.items():
+        if not isinstance(field, str) or not field.strip():
+            raise PublicationReconciliationError("field_evidence_field_invalid")
+        result[field.strip()] = _refs(refs, "field_evidence_refs_invalid")
+    return result
+
+
 def reconcile_publication(handoff: Mapping[str, Any], *, provider_status: str,
                           observed: Mapping[str, Any] | None, observed_at: str,
                           idempotency_key: str, attempt_id: str,
@@ -54,23 +81,27 @@ def reconcile_publication(handoff: Mapping[str, Any], *, provider_status: str,
     result: dict[str, Any] = {"attempt_id": attempt_id, "idempotency_key": idempotency_key,
                               "provider_status": provider_status, "observed_at": observed_at,
                               "proposal_id": handoff.get("proposal_id"), "dispatch_status": provider_status,
-                              "external_mutation": "not_executed", "confirmation": "unknown", "missing_fields": []}
+                              "external_mutation": "not_executed", "confirmation": "unknown", "missing_fields": [],
+                              "pending_fields": [], "evidence_refs": [], "field_evidence": {},
+                              "missing_data": []}
     if provider_status == "rejected":
         result.update({"status": "rejected", "confirmation": "not_confirmed", "next_action": "review_provider_reason"})
         return result
     if provider_status in {"timeout", "unknown"}:
         result.update({"status": "unknown", "next_action": "reconcile_provider_before_retry",
-                       "retry": "idempotency_reconcile_first"})
+                       "retry": "idempotency_reconcile_first", "missing_data": ["confirmation_readback"]})
         return result
     # Accepted by a provider is only a dispatch fact.  Confirmation requires a
     # later read of the same base and every proposed value.
     if not isinstance(observed, Mapping):
         result.update({"status": "awaiting_confirmation", "next_action": "read_listing_again",
-                       "retry": False})
+                       "retry": False, "missing_data": ["confirmation_readback"]})
         return result
+    result["evidence_refs"] = _refs(observed.get("evidence_refs"))
+    result["field_evidence"] = _field_evidence(observed.get("field_evidence"))
     if observed.get("base_version") != handoff.get("base_version"):
         result.update({"status": "stale", "confirmation": "not_confirmed",
-                       "next_action": "prepare_new_diff"})
+                       "next_action": "prepare_new_diff", "missing_data": ["base_version_revalidation"]})
         return result
     observed_fields = observed.get("fields", {})
     if not isinstance(observed_fields, Mapping):
@@ -83,7 +114,9 @@ def reconcile_publication(handoff: Mapping[str, Any], *, provider_status: str,
         if observed_fields.get(field) != change.get("to"):
             mismatches.append(field)
     if mismatches:
+        missing_evidence = [field for field in mismatches if not result["field_evidence"].get(field)]
         result.update({"status": "partial", "confirmation": "not_confirmed", "missing_fields": mismatches,
+                       "pending_fields": mismatches, "missing_evidence": missing_evidence,
                        "next_action": "review_partial_application"})
         return result
     result.update({"status": "confirmed", "confirmation": "observed", "next_action": "close_after_audit",
