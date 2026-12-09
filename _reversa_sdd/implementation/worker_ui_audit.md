@@ -7,7 +7,7 @@ Supabase no cliente.
 
 ## Resultado verificável
 
-`npm run build` passou e `npm test -- --run` passou com 1 arquivo e 6 testes.
+`npm run build` passou e `npm test -- --run` passou com 2 arquivos e 20 testes.
 O bundle foi produzido pelo Vite. O primeiro `npm install` encontrou um erro
 transitório `ENOTEMPTY` no `node_modules`; uma nova execução concluiu.
 
@@ -26,9 +26,9 @@ transitório `ENOTEMPTY` no `node_modules`; uma nova execução concluiu.
 | SPEC-23 | Conversa contextual e chave de idempotência local | Persistência de caso/tarefa no domínio |
 | SPEC-39 | Seletor de conta/marketplace, troca pendente, recusa e requestId | Revogação/runtime real |
 | SPEC-40 | Zero ≠ ausente, origem, período, definição e stale | Adaptador SPEC-05 |
-| SPEC-41 | Filtro, ordenação, paginação, seleção explícita e IDs estáveis | Cursor/consulta concorrente de API |
-| SPEC-42 | Origem/revisão, indisponível, proibido, quarentena e solicitação de download | Autorização/download real |
-| SPEC-43 | Comparador modal, hash/revisão, evidência e ação bloqueada por competência | Decisão versionada persistida |
+| SPEC-41 | Filtro, ordenação, paginação, seleção explícita, IDs estáveis, anúncio de seleção/ordenação e abertura por teclado | Cursor/consulta concorrente de API e smoke browser |
+| SPEC-42 | Origem/revisão, indisponível com última observação, proibido, quarentena, trecho focável e solicitação de download | Autorização/download real |
+| SPEC-43 | Comparador modal, hash/revisão, retorno de foco, ação bloqueada por competência e estado desconhecido após falha retryable | Reconciliação server-side e decisão persistida |
 
 ## Testes de contrato local
 

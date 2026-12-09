@@ -22,8 +22,8 @@
   "counts": {
     "stories": 60,
     "accepted": 0,
-    "partial": 54,
-    "pending_review": 6
+    "partial": 55,
+    "pending_review": 5
   },
   "stories": [
     {
@@ -210,10 +210,19 @@
       "id": "US-03-04",
       "spec": "SPEC-03",
       "title": "Retomar sincronização e preservar completude",
-      "status": "pending_review",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_tested": [],
+      "evidence_paths": [
+        "tests/test_sync_service.py::test_sync_resumes_failed_checkpoint_and_preserves_cursor_on_failure",
+        "tests/test_sync_service.py::test_sync_persists_before_advancing_and_deduplicates_page_skus",
+        "tests/test_sync_checkpoint.py::test_checkpoint_is_scoped_and_failure_preserves_cursor"
+      ],
+      "criteria_tested": [
+        "Retomada usa o cursor persistido.",
+        "Checkpoint só avança depois da persistência da página.",
+        "Falha preserva o último cursor e registra status failed.",
+        "SKUs repetidos na mesma página não são persistidos duas vezes."
+      ],
       "remaining": [
         "Official Amazon access, cursor resume and real source coverage are pending."
       ]

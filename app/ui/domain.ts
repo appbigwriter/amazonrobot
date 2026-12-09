@@ -145,6 +145,16 @@ export function shouldCreateIntent(existingKeys: Set<string>, key: string): bool
   return true;
 }
 
+export type DecisionApprovalState = 'idle' | 'loading' | 'approved' | 'error' | 'unknown';
+
+export function decisionCanSubmit(canApprove: boolean, revisionStatus: string, state: DecisionApprovalState): boolean {
+  return canApprove && revisionStatus === 'draft' && state !== 'loading' && state !== 'approved' && state !== 'unknown';
+}
+
+export function decisionFailureState(retryable: boolean): Extract<DecisionApprovalState, 'error' | 'unknown'> {
+  return retryable ? 'unknown' : 'error';
+}
+
 export type WorkflowStatus = 'detected' | 'investigating' | 'prepared' | 'awaiting_approval' | 'executing' | 'verifying' | 'completed' | 'blocked';
 
 export function canAdvanceWorkflow(from: WorkflowStatus, to: WorkflowStatus, hasEvidence: boolean): { allowed: boolean; reason?: string } {

@@ -1377,13 +1377,15 @@
       "accepted": false,
       "evidence_paths": [
         "app/ui/components.tsx",
-        "app/web/src/main.tsx"
+        "app/web/src/main.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
       ],
       "criteria_checked": [
-        "Version diff dialog and focus-on-open exist locally."
+        "Version diff dialog returns focus to its opener and retryable approval failures remain unknown without local success."
       ],
       "remaining": [
-        "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
+        "Server reconciliation and browser keyboard/recovery acceptance remain."
       ]
     }
   ],
@@ -1393,7 +1395,7 @@
       "npm test -- --run"
     ],
     "result": "pass",
-    "tests": "2 arquivos / 12 testes",
+    "tests": "2 arquivos / 20 testes",
     "browser_smoke": "pending_environment_no_controlled_browser"
   }
 }

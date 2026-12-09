@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, idempotencyKey, metricDisplay, nextTableQuery, shouldCreateIntent, uniqueRowIds } from '../../app/ui/domain';
+import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionCanSubmit, decisionFailureState, idempotencyKey, metricDisplay, nextTableQuery, shouldCreateIntent, uniqueRowIds } from '../../app/ui/domain';
 import { contexts } from '../../app/ui/fixtures';
 
 describe('contratos de UI', () => {
@@ -34,5 +34,13 @@ describe('contratos de UI', () => {
   it('exige evidência para concluir workflow', () => {
     expect(canAdvanceWorkflow('verifying', 'completed', false).allowed).toBe(false);
     expect(canAdvanceWorkflow('verifying', 'completed', true).allowed).toBe(true);
+  });
+
+  it('mantém decisão desconhecida após falha repetível e bloqueia duplicata', () => {
+    expect(decisionFailureState(true)).toBe('unknown');
+    expect(decisionFailureState(false)).toBe('error');
+    expect(decisionCanSubmit(true, 'draft', 'idle')).toBe(true);
+    expect(decisionCanSubmit(true, 'draft', 'loading')).toBe(false);
+    expect(decisionCanSubmit(true, 'draft', 'unknown')).toBe(false);
   });
 });
