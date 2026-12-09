@@ -17,7 +17,7 @@ import { approvalDecisionClass, approvalDecisionLabel } from '../../app/ui/appro
 import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
-import { contextPermissionLabel } from '../../app/ui/context';
+import { contextNoticeLive, contextNoticeRole, contextPermissionLabel } from '../../app/ui/context';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -149,6 +149,13 @@ describe('contratos de UI', () => {
   it('não expõe permissões desconhecidas como se fossem válidas', () => {
     expect(contextPermissionLabel('read')).toBe('Leitura');
     expect(contextPermissionLabel('unexpected')).toBe('Permissão desconhecida');
+  });
+
+  it('anuncia recusa de contexto assertivamente e validação sem interromper', () => {
+    expect(contextNoticeRole('error')).toBe('alert');
+    expect(contextNoticeLive('error')).toBe('assertive');
+    expect(contextNoticeRole('pending')).toBe('status');
+    expect(contextNoticeLive('pending')).toBe('polite');
   });
 
   it('normaliza estado da proposta sem exibir código cru', () => {

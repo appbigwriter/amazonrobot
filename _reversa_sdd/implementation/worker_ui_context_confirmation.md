@@ -11,6 +11,7 @@ Endurecimento do seletor contextual para US-22-04/US-39-01.
 - Troca recusada mantém o contexto anterior; troca confirmada atualiza o contexto e filtros dependentes.
 - Respostas tardias de uma troca pendente são ignoradas quando o contexto ativo muda antes da confirmação.
 - A recusa server-authoritative recebe foco programático para que teclado e tecnologia assistiva percebam a falha sem perder o contexto anterior.
+- A recusa usa `role="alert"`/`aria-live="assertive"`; validação e confirmação continuam anúncios polidos para não interromper a navegação.
 - Teste unitário cobre ausência de confirmação e resposta nula.
 
 ## Evidências
@@ -18,7 +19,7 @@ Endurecimento do seletor contextual para US-22-04/US-39-01.
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       68 passed (68)
+Tests       69 passed (69)
 
 npm run build
 tsc -b && vite build

@@ -5,6 +5,7 @@ import type { ContextSwitchState, EvidenceRef, MetricValue, OperationContext, Pr
 import { contexts, evidence, metrics, products, proposal } from './fixtures';
 import { ApiError } from './api';
 import { proposalStatusClass, proposalStatusLabel } from './proposal';
+import { contextNoticeLive, contextNoticeRole } from './context';
 
 export function StateView({ state, children, onRetry }: { state: 'loading' | 'empty' | 'error' | 'stale' | 'forbidden' | 'partial'; children?: ReactNode; onRetry?: () => void }) {
   const messages = { loading: 'Carregando dados…', empty: 'Ainda não há dados para este contexto.', error: 'Não foi possível consultar este bloco.', stale: 'Dados desatualizados — confirme antes de decidir.', forbidden: 'Sem permissão para exibir este conteúdo.', partial: 'Dados parciais — algumas fontes ainda faltam.' };
@@ -44,7 +45,7 @@ export function ContextSelector({ active, options = contexts, onChange }: { acti
     <select id={selectId} value={state.requested ? contextKey(state.requested) : state.active ? contextKey(state.active) : ''} onChange={(event) => void handleChange(event.target.value)} disabled={state.status === 'pending' || available.length === 0} aria-describedby={`${selectId}-status`}>
       {available.length === 0 ? <option value="">Nenhum contexto autorizado</option> : available.map((item) => <option key={contextKey(item)} value={contextKey(item)}>{item.accountName} · {item.marketplaceName}</option>)}
     </select>
-    <span ref={noticeRef} id={`${selectId}-status`} className="context-status" aria-live="polite" tabIndex={state.status === 'error' ? -1 : undefined}>{state.status === 'pending' ? 'Validando…' : notice}</span>
+    <span ref={noticeRef} id={`${selectId}-status`} className="context-status" role={contextNoticeRole(state.status)} aria-live={contextNoticeLive(state.status)} tabIndex={state.status === 'error' ? -1 : undefined}>{state.status === 'pending' ? 'Validando…' : notice}</span>
     <span className="context-meta">{state.active ? `${state.active.currency} · ${state.active.timezone}` : 'Sem contexto ativo'}</span>
   </div>;
 }
