@@ -8,8 +8,10 @@ import { proposalStatusClass, proposalStatusLabel } from './proposal';
 import { contextNoticeLive, contextNoticeRole } from './context';
 
 export function StateView({ state, children, onRetry }: { state: 'loading' | 'empty' | 'error' | 'stale' | 'forbidden' | 'partial'; children?: ReactNode; onRetry?: () => void }) {
+  const stateRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { if (state === 'error') stateRef.current?.focus(); }, [state]);
   const messages = { loading: 'Carregando dados…', empty: 'Ainda não há dados para este contexto.', error: 'Não foi possível consultar este bloco.', stale: 'Dados desatualizados — confirme antes de decidir.', forbidden: 'Sem permissão para exibir este conteúdo.', partial: 'Dados parciais — algumas fontes ainda faltam.' };
-  return <div className={`state state-${state}`} role={state === 'error' ? 'alert' : 'status'}>
+  return <div ref={stateRef} tabIndex={state === 'error' ? -1 : undefined} className={`state state-${state}`} role={state === 'error' ? 'alert' : 'status'}>
     <span className="state-dot" aria-hidden="true" /> <span>{messages[state]}</span>
     {children}
     {onRetry && state === 'error' && <button className="button button-subtle" onClick={onRetry}>Tentar novamente</button>}

@@ -12,13 +12,14 @@ Incremento SPEC-14 usando o endpoint existente `GET /api/products/{product_id}`.
 - Dossiê sem atributos/observações mostra ausência explícita, sem inventar valores.
 - Carga inicial e retry usam guarda de requisição para não aplicar resposta de produto/contexto anterior.
 - Ao perder conexão, o dossiê e seus estados transitórios deixam de ser renderizados e o aviso offline recebe foco.
+- Blocos de erro reutilizados pelo dossiê agora recebem foco automaticamente, mantendo retry acessível sem depender de seletor específico.
 
 ## Evidências
 
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       21 passed (21)
+Tests       69 passed (69)
 
 npm run build
 tsc -b && vite build
