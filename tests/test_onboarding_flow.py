@@ -2,7 +2,8 @@ import pytest
 
 from team_amazon.onboarding_flow import (OnboardingError, add_onboarding_product, add_onboarding_source,
                                          create_onboarding_session, next_onboarding_questions, prepare_diagnostic,
-                                         resolve_onboarding_contradiction, save_onboarding_answer)
+                                         record_diagnostic_preparation, resolve_onboarding_contradiction,
+                                         save_onboarding_answer)
 
 
 def session(**context):
@@ -116,3 +117,26 @@ def test_contradiction_resolution_rejects_uncited_source_and_stale_revision():
     with pytest.raises(OnboardingError, match="session_revision_conflict"):
         resolve_onboarding_contradiction(current, field="objective", value="catalog", source_type="provided",
                                          source_ref="form-1", expected_revision=2)
+
+
+def test_diagnostic_preparation_receipt_replays_idempotently_without_creating_tasks():
+    current = complete_session()
+    prepared = prepare_diagnostic(current, command_id="cmd-replay", access_available=True)
+    assert prepared["deduplicated"] is False
+    recorded = record_diagnostic_preparation(current, prepared=prepared, expected_revision=3)
+    assert recorded["revision"] == 4 and recorded["diagnostic_commands"][0]["command_id"] == "cmd-replay"
+    replay = prepare_diagnostic(recorded, command_id="cmd-replay", access_available=False)
+    assert replay["deduplicated"] is True and replay["status"] == "ready_to_start"
+    assert replay["tasks_created"] is False
+    repeated_record = record_diagnostic_preparation(recorded, prepared=replay, expected_revision=4)
+    assert repeated_record == recorded
+
+
+def test_diagnostic_preparation_rejects_stale_or_foreign_receipts():
+    current = complete_session()
+    prepared = prepare_diagnostic(current, command_id="cmd-1", access_available=True)
+    with pytest.raises(OnboardingError, match="session_revision_conflict"):
+        record_diagnostic_preparation(current, prepared=prepared, expected_revision=1)
+    foreign = dict(prepared, context={"operation_id": "other", "account_id": "acct-1", "marketplace_id": "mkt-1"})
+    with pytest.raises(OnboardingError, match="diagnostic_context_mismatch"):
+        record_diagnostic_preparation(current, prepared=foreign, expected_revision=3)

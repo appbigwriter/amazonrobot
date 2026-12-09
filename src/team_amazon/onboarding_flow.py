@@ -193,19 +193,65 @@ def prepare_diagnostic(session: Mapping[str, Any], *, command_id: str, access_av
     if not isinstance(session, Mapping):
         raise OnboardingError("session_required")
     command_id = _text(command_id, "command_id_required")
+    raw_commands = session.get("diagnostic_commands", [])
+    if not isinstance(raw_commands, list):
+        raise OnboardingError("diagnostic_commands_invalid")
+    prior = next((item for item in raw_commands
+                  if isinstance(item, Mapping) and item.get("command_id") == command_id), None)
+    if prior is not None:
+        return {"status": prior.get("status"), "command_id": command_id,
+                "missing_data": list(prior.get("missing_data", [])),
+                **({"alternative": prior["alternative"]} if prior.get("alternative") else {}),
+                **({"context": deepcopy(prior["context"])} if prior.get("context") else {}),
+                **({"products": deepcopy(prior["products"])} if prior.get("products") else {}),
+                "tasks_created": False, "deduplicated": True, "external_mutation": "not_executed"}
     missing = _missing(session)
     if session.get("contradictions"):
         missing.append("contradiction_resolution")
     if not access_available:
         return {"status": "waiting_data", "command_id": command_id, "missing_data": list(dict.fromkeys([*missing, "source_access"])),
-                "alternative": "assisted_import", "tasks_created": False, "external_mutation": "not_executed"}
+                "alternative": "assisted_import", "tasks_created": False, "deduplicated": False, "external_mutation": "not_executed"}
     if missing:
         return {"status": "waiting_data", "command_id": command_id, "missing_data": list(dict.fromkeys(missing)),
-                "tasks_created": False, "external_mutation": "not_executed"}
+                "tasks_created": False, "deduplicated": False, "external_mutation": "not_executed"}
     return {"status": "ready_to_start", "command_id": command_id, "missing_data": [],
             "context": dict(session["context"]), "products": deepcopy(session["products"]),
-            "tasks_created": False, "external_mutation": "not_executed"}
+            "tasks_created": False, "deduplicated": False, "external_mutation": "not_executed"}
+
+
+def record_diagnostic_preparation(session: Mapping[str, Any], *, prepared: Mapping[str, Any],
+                                  expected_revision: int) -> dict[str, Any]:
+    """Persist a local preparation receipt; repeated command IDs remain one receipt."""
+    if not isinstance(session, Mapping):
+        raise OnboardingError("session_required")
+    if not isinstance(prepared, Mapping):
+        raise OnboardingError("prepared_diagnostic_required")
+    if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1:
+        raise OnboardingError("expected_revision_invalid")
+    if session.get("revision") != expected_revision:
+        raise OnboardingError("session_revision_conflict")
+    command_id = _text(prepared.get("command_id"), "command_id_required")
+    commands = list(session.get("diagnostic_commands", []))
+    if any(not isinstance(item, Mapping) for item in commands):
+        raise OnboardingError("diagnostic_commands_invalid")
+    existing = next((item for item in commands if isinstance(item, Mapping) and item.get("command_id") == command_id), None)
+    if existing is not None:
+        return deepcopy(dict(session))
+    status = prepared.get("status")
+    if status not in {"waiting_data", "ready_to_start"}:
+        raise OnboardingError("prepared_diagnostic_status_invalid")
+    if status == "ready_to_start" and prepared.get("context") != session.get("context"):
+        raise OnboardingError("diagnostic_context_mismatch")
+    receipt = {"command_id": command_id, "status": status,
+               "missing_data": list(prepared.get("missing_data", [])),
+               "alternative": prepared.get("alternative"), "context": deepcopy(prepared.get("context")),
+               "products": deepcopy(prepared.get("products", []))}
+    result = deepcopy(dict(session))
+    result["diagnostic_commands"] = [*commands, receipt]
+    result["revision"] = expected_revision + 1
+    return result
 
 
 __all__ = ["OnboardingError", "create_onboarding_session", "save_onboarding_answer", "add_onboarding_product",
-           "add_onboarding_source", "resolve_onboarding_contradiction", "next_onboarding_questions", "prepare_diagnostic"]
+           "add_onboarding_source", "resolve_onboarding_contradiction", "next_onboarding_questions", "prepare_diagnostic",
+           "record_diagnostic_preparation"]
