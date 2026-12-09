@@ -261,8 +261,11 @@ def update_case_task(case: Mapping[str, Any], *, task_id: str, target_status: st
         selected["reason"] = reason_text
     if target_status == "completed":
         selected["completion_evidence_refs"] = refs
+        selected["verified"] = False
     for dependent in tasks:
-        if dependent.get("status") == "blocked" and all(by_id.get(dep, {}).get("status") == "completed" for dep in dependent.get("depends_on", [])):
+        if dependent.get("status") == "blocked" and all(by_id.get(dep, {}).get("status") == "completed"
+                                                         and by_id.get(dep, {}).get("verified") is True
+                                                         for dep in dependent.get("depends_on", [])):
             dependent["status"] = "ready"
             dependent["unblocked_by"] = task_id
     result = deepcopy(dict(case))
@@ -273,6 +276,61 @@ def update_case_task(case: Mapping[str, Any], *, task_id: str, target_status: st
                                                                     task_id=task_id, from_status=current_status,
                                                                     to_status=target_status, reason=reason_text,
                                                                     evidence_refs=refs)]
+    return result
+
+
+def verify_case_task(case: Mapping[str, Any], *, task_id: str, observed_status: str,
+                     criterion_met: bool | None, evidence_refs: Sequence[str],
+                     expected_version: int, actor_id: str, correlation_id: str) -> dict[str, Any]:
+    """Record independent task readback; only confirmed criteria release dependents."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    if case.get("status") in _TERMINAL:
+        raise CaseLifecycleError("case_terminal")
+    task_id = _text(task_id, "task_id_required")
+    actor_id = _text(actor_id, "actor_id_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if observed_status not in {"confirmed", "partial", "unknown"}:
+        raise CaseLifecycleError("verification_status_invalid")
+    if isinstance(criterion_met, bool) is False and criterion_met is not None:
+        raise CaseLifecycleError("criterion_result_invalid")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise CaseLifecycleError("case_version_invalid")
+    if case.get("version") != expected_version:
+        raise CaseLifecycleError("concurrent_update")
+    refs = _strings(evidence_refs, "evidence_refs_invalid")
+    _ensure_usable_evidence(case, refs)
+    if observed_status in {"confirmed", "partial"} and not refs:
+        raise CaseLifecycleError("verification_evidence_required")
+    if observed_status == "confirmed" and criterion_met is not True:
+        raise CaseLifecycleError("criterion_not_confirmed")
+    tasks = deepcopy(case.get("tasks", []))
+    if not isinstance(tasks, list) or any(not isinstance(item, Mapping) for item in tasks):
+        raise CaseLifecycleError("tasks_invalid")
+    selected = next((item for item in tasks if item.get("task_id") == task_id), None)
+    if selected is None:
+        raise CaseLifecycleError("task_not_found")
+    if selected.get("status") != "completed":
+        raise CaseLifecycleError("task_not_completed")
+    selected["verified"] = observed_status == "confirmed"
+    selected["verification_status"] = observed_status
+    selected["verification_evidence_refs"] = refs
+    selected["criterion_met"] = criterion_met
+    by_id = {item.get("task_id"): item for item in tasks}
+    for dependent in tasks:
+        if dependent.get("status") == "blocked" and all(by_id.get(dep, {}).get("status") == "completed"
+                                                         and by_id.get(dep, {}).get("verified") is True
+                                                         for dep in dependent.get("depends_on", [])):
+            dependent["status"] = "ready"
+            dependent["unblocked_by"] = task_id
+    result = deepcopy(dict(case))
+    result["tasks"] = tasks
+    result["version"] = expected_version + 1
+    result["events"] = [*deepcopy(case.get("events", [])), _event("TaskVerificationRecorded", correlation_id=correlation_id,
+                                                                    actor_id=actor_id, case_id=case.get("case_id"),
+                                                                    task_id=task_id, observed_status=observed_status,
+                                                                    criterion_met=criterion_met, evidence_refs=refs)]
+    result["verification_missing_data"] = ["verification_readback"] if observed_status == "unknown" else []
     return result
 
 
@@ -584,7 +642,7 @@ def close_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str,
     tasks = case.get("tasks", [])
     if not isinstance(tasks, list) or any(not isinstance(task, Mapping) for task in tasks):
         raise CaseLifecycleError("tasks_invalid")
-    if any(task.get("status") != "completed" for task in tasks):
+    if any(task.get("status") != "completed" or task.get("verified") is not True for task in tasks):
         raise CaseLifecycleError("tasks_pending")
     result = transition_case(case, target_status="completed", expected_version=expected_version,
                              actor_id=actor_id, correlation_id=correlation_id,
@@ -625,7 +683,7 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
     return result
 
 
-__all__ = ["CaseLifecycleError", "open_case", "add_case_task", "update_case_task", "prioritize_case_task",
+__all__ = ["CaseLifecycleError", "open_case", "add_case_task", "update_case_task", "verify_case_task", "prioritize_case_task",
            "record_case_recurrence", "prepare_recurrence_follow_up", "paginate_case_timeline", "prepare_case_dispatch",
            "record_finding", "link_case_evidence",
            "transition_case", "close_case", "reopen_case"]

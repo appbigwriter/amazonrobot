@@ -4,6 +4,7 @@ from team_amazon.case_lifecycle import (CaseLifecycleError, add_case_task, close
                                         open_case, paginate_case_timeline, prepare_case_dispatch,
                                         prepare_recurrence_follow_up, prioritize_case_task, record_case_recurrence,
                                         record_finding, reopen_case, transition_case, update_case_task)
+from team_amazon.case_lifecycle import verify_case_task
 
 
 CONTEXT = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
@@ -174,8 +175,13 @@ def test_task_completion_with_evidence_releases_blocked_dependent():
     completed = update_case_task(started, task_id="task-a", target_status="completed", expected_version=4,
                                  actor_id="operator-1", correlation_id="corr-done", evidence_refs=["ev-a"])
     assert completed["tasks"][0]["completion_evidence_refs"] == ["ev-a"]
-    assert completed["tasks"][1]["status"] == "ready"
+    assert completed["tasks"][1]["status"] == "blocked"
     assert completed["events"][-1]["kind"] == "TaskTransitioned"
+    verified = verify_case_task(completed, task_id="task-a", observed_status="confirmed", criterion_met=True,
+                                evidence_refs=["ev-a-verify"], expected_version=5, actor_id="reviewer-1",
+                                correlation_id="corr-verify")
+    assert verified["tasks"][0]["verified"] is True and verified["tasks"][1]["status"] == "ready"
+    assert verified["events"][-1]["kind"] == "TaskVerificationRecorded"
 
 
 def test_task_transition_rejects_pending_dependency_missing_evidence_and_stale_version():
@@ -202,6 +208,30 @@ def test_task_blocking_requires_reason_and_terminal_case_rejects_updates():
     with pytest.raises(CaseLifecycleError, match="case_terminal"):
         update_case_task(closed, task_id="task-a", target_status="in_progress", expected_version=2,
                          actor_id="ops", correlation_id="corr")
+
+
+def test_task_verification_keeps_unknown_or_partial_pending_and_requires_readback():
+    planned = add_case_task(case(), task_id="task-a", title="A", assignee="ops", criterion="A", correlation_id="corr-a")
+    completed = update_case_task(planned, task_id="task-a", target_status="completed", expected_version=2,
+                                 actor_id="ops", correlation_id="corr-done", evidence_refs=["ev-a"])
+    with pytest.raises(CaseLifecycleError, match="verification_evidence_required"):
+        verify_case_task(completed, task_id="task-a", observed_status="partial", criterion_met=False,
+                         evidence_refs=[], expected_version=3, actor_id="reviewer", correlation_id="corr")
+    unknown = verify_case_task(completed, task_id="task-a", observed_status="unknown", criterion_met=None,
+                               evidence_refs=[], expected_version=3, actor_id="reviewer", correlation_id="corr-unknown")
+    assert unknown["tasks"][0]["verified"] is False
+    assert unknown["verification_missing_data"] == ["verification_readback"]
+
+
+def test_close_requires_verified_tasks_and_verification_conflicts_fail():
+    pending = case(status="verification", version=1, tasks=[{"task_id": "task-1", "status": "completed", "verified": False}])
+    with pytest.raises(CaseLifecycleError, match="tasks_pending"):
+        close_case(pending, expected_version=1, actor_id="reviewer", correlation_id="corr-close",
+                   resolution_summary="Critério", evidence_refs=["ev-final"])
+    completed = case(status="completed", version=2, tasks=[])
+    with pytest.raises(CaseLifecycleError, match="case_terminal"):
+        verify_case_task(completed, task_id="task-1", observed_status="confirmed", criterion_met=True,
+                         evidence_refs=["ev"], expected_version=2, actor_id="reviewer", correlation_id="corr")
 
 
 def test_task_prioritization_is_bounded_auditable_and_does_not_dispatch():
