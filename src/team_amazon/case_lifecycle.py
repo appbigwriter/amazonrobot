@@ -437,7 +437,8 @@ def prioritize_case_task(case: Mapping[str, Any], *, task_id: str, expected_vers
 
 def record_case_recurrence(case: Mapping[str, Any], *, recurrence_key: str, reason: str,
                            evidence_refs: Sequence[str], expected_version: int,
-                           actor_id: str, correlation_id: str) -> dict[str, Any]:
+                           actor_id: str, correlation_id: str,
+                           strict_evidence: bool = False) -> dict[str, Any]:
     """Record a recurrence once; never auto-reopens or dispatches a correction."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
@@ -453,6 +454,8 @@ def record_case_recurrence(case: Mapping[str, Any], *, recurrence_key: str, reas
     refs = _strings(evidence_refs, "evidence_refs_invalid")
     if not refs:
         raise CaseLifecycleError("recurrence_evidence_required")
+    if _strict_evidence_flag(strict_evidence):
+        validate_case_evidence_refs(case, refs)
     _ensure_usable_evidence(case, refs)
     recurrences = deepcopy(case.get("recurrences", []))
     if not isinstance(recurrences, list) or any(not isinstance(item, Mapping) for item in recurrences):

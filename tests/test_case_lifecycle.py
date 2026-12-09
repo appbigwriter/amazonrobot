@@ -356,6 +356,24 @@ def test_recurrence_is_evidence_bound_idempotent_and_does_not_auto_reopen():
                                actor_id="operator-1", correlation_id="corr")
 
 
+def test_strict_recurrence_requires_locally_linked_evidence():
+    current = case(status="completed", version=1)
+    with pytest.raises(CaseLifecycleError, match="evidence_not_linked"):
+        record_case_recurrence(current, recurrence_key="strict", reason="Retorno observado",
+                               evidence_refs=["unknown"], expected_version=1, actor_id="operator-1",
+                               correlation_id="corr-strict", strict_evidence=True)
+    linked = link_case_evidence(current, hypothesis_id="hyp-1",
+                                evidence={"evidence_id": "recurrence-proof", "source_type": "text/csv",
+                                          "source_ref": "upload/recurrence", "observed_at": "2026-12-09T10:00:00Z",
+                                          "status": "active"},
+                                correlation_id="corr-link", actor_id="operator-1")
+    recorded = record_case_recurrence(linked, recurrence_key="strict", reason="Retorno observado",
+                                      evidence_refs=["recurrence-proof"], expected_version=2,
+                                      actor_id="operator-1", correlation_id="corr-strict",
+                                      strict_evidence=True)
+    assert recorded["recurrences"][0]["evidence_refs"] == ["recurrence-proof"]
+
+
 def test_recurrence_follow_up_is_planned_idempotently_without_reopening_or_creating_task():
     current = case(status="completed", version=1)
     recorded = record_case_recurrence(current, recurrence_key="low-traffic", reason="Voltou",
