@@ -65,6 +65,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - O card de conexões reutiliza os rótulos de sincronização compartilhados e mantém o código de erro sanitizado visível mesmo quando existe uma importação anterior; falha não é ocultada por timestamp antigo.
 - Sincronização Amazon parcial ou falha oferece navegação para Produtos (“Continuar importação”/“Revisar importação”); o dashboard não executa mutação nem presume completude.
 - Falha 403 da consulta de integrações agora aparece como “Acesso negado”/estado `forbidden`, separada de `stale`; um snapshot anterior não é tratado como autorizado para nova decisão.
+- O cartão Amazon explicita cobertura parcial, checkpoint pendente e falha de sincronização; o operador não precisa inferir completude apenas do selo de status.
 
 ## Evidências
 

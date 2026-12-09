@@ -18,7 +18,7 @@ import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { parseAppLocation, routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
 import { contextNoticeLive, contextNoticeRole, contextPermissionLabel } from '../../app/ui/context';
-import { dashboardCanRefresh, dashboardIntegrationAction, dashboardIntegrationEmptyState, dashboardIntegrationIsForbidden, dashboardIntegrationIsStale, dashboardIntegrationStatusKind, dashboardIntegrationStatusLabel, dashboardIntegrationStatusMessage, dashboardMetricAreaState, dashboardMetricEmptyMessage, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardQueueState, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
+import { dashboardCanRefresh, dashboardIntegrationAction, dashboardIntegrationEmptyState, dashboardIntegrationIsForbidden, dashboardIntegrationIsStale, dashboardIntegrationStatusKind, dashboardIntegrationStatusLabel, dashboardIntegrationStatusMessage, dashboardIntegrationSyncMessage, dashboardMetricAreaState, dashboardMetricEmptyMessage, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardQueueState, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -62,6 +62,10 @@ describe('contratos de UI', () => {
     expect(dashboardIntegrationAction('partial', true)).toBe('Continuar importação');
     expect(dashboardIntegrationAction('failed', false)).toBe('Revisar importação');
     expect(dashboardIntegrationAction('completed', false)).toBeNull();
+    expect(dashboardIntegrationSyncMessage('partial', true)).toContain('pendentes');
+    expect(dashboardIntegrationSyncMessage('partial', false)).toContain('Cobertura parcial');
+    expect(dashboardIntegrationSyncMessage('failed', false)).toContain('não pode ser considerada completa');
+    expect(dashboardIntegrationSyncMessage('completed', false)).toBeNull();
     expect(dashboardResponseState(false, true)).toBe('partial');
     expect(dashboardResponseState(false, false)).toBe('empty');
     expect(dashboardResponseState(true, false)).toBe('ready');

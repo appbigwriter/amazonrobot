@@ -67,6 +67,13 @@ export function dashboardIntegrationAction(syncStatus: string, hasMore: boolean)
   return null;
 }
 
+export function dashboardIntegrationSyncMessage(syncStatus: string, hasMore: boolean): string | null {
+  if (hasMore) return 'Cobertura parcial; há registros pendentes no checkpoint do servidor.';
+  if (syncStatus === 'partial') return 'Cobertura parcial; confirme os registros antes de decidir.';
+  if (syncStatus === 'failed') return 'A sincronização falhou; a coleção não pode ser considerada completa.';
+  return null;
+}
+
 export function dashboardResponseState(hasContent: boolean, integrationsFailed: boolean): DataState {
   if (integrationsFailed) return 'partial';
   return hasContent ? 'ready' : 'empty';
