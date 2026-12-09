@@ -312,14 +312,21 @@ class WorkerPlatform:
         if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
             raise DomainError('cursor_invalid', 'Cursor inválido.')
         self.get_product(context, product_id)
-        records = [e for e in self._db().list_evidences(context)
+        repository = self._db()
+        page_lookup = getattr(repository, 'list_evidences_metadata_page', None)
+        page_result = (page_lookup(context, source_types=('operator:custom-readiness',),
+                                    metadata_key='product_id', metadata_value=product_id,
+                                    limit=limit, cursor=cursor, status='active')
+                       if callable(page_lookup) else None)
+        records = page_result['items'] if page_result is not None else [e for e in repository.list_evidences(context)
                    if e.get('source_type') == 'operator:custom-readiness'
                    and e.get('status', 'active') == 'active'
-                   and isinstance(e.get('metadata'), Mapping)]
+                   and isinstance(e.get('metadata'), Mapping)
+                   and e.get('metadata', {}).get('product_id') == product_id]
         items: list[dict[str, Any]] = []
         for evidence in records:
             metadata = evidence['metadata']
-            if metadata.get('product_id') != product_id:
+            if page_result is None and metadata.get('product_id') != product_id:
                 continue
             eligibility = metadata.get('eligibility')
             eligibility_view = eligibility if isinstance(eligibility, Mapping) else {}
@@ -338,10 +345,16 @@ class WorkerPlatform:
             })
         if not items:
             raise DomainError('custom_readiness_not_found', 'Nenhuma avaliação Custom encontrada no contexto autorizado.')
-        items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
-        page = items[cursor:cursor + limit]
-        next_cursor = cursor + len(page) if cursor + len(page) < len(items) else None
-        return {'product_id': product_id, 'items': page, 'next_cursor': next_cursor,
+        if page_result is None:
+            items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
+            total = len(items)
+            page = items[cursor:cursor + limit]
+            next_cursor = cursor + len(page) if cursor + len(page) < total else None
+        else:
+            total = page_result['total']
+            next_cursor = page_result['next_cursor']
+            page = items
+        return {'product_id': product_id, 'items': page, 'total': total, 'next_cursor': next_cursor,
                 'external_mutation': 'not_executed'}
 
     def prepare_custom_proposal(self, context: Any, product_id: str, *, proposal_id: str,

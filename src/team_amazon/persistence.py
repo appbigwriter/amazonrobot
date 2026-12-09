@@ -417,7 +417,8 @@ class PostgresPersistence:
 
     def list_evidences_metadata_page(self, context: Any, *, source_types: tuple[str, ...],
                                      metadata_key: str, metadata_value: str,
-                                     limit: int = 50, cursor: int = 0) -> dict[str, Any]:
+                                     limit: int = 50, cursor: int = 0,
+                                     status: str | None = None) -> dict[str, Any]:
         """Read a bounded evidence timeline filtered by one JSON metadata value."""
         operation_id, account_id, marketplace_id = _context_values(context)
         if not source_types or any(not isinstance(value, str) or not value.strip() for value in source_types):
@@ -429,13 +430,19 @@ class PostgresPersistence:
         if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
             raise DomainError("cursor_invalid", "Cursor inválido.")
         source_values = [value.strip() for value in source_types]
-        predicates = "operation_id=%s AND account_id=%s AND marketplace_id=%s AND source_type=ANY(%s) AND metadata->>%s=%s"
-        params = (operation_id, account_id, marketplace_id, source_values, metadata_key.strip(), metadata_value)
+        predicates = ["operation_id=%s", "account_id=%s", "marketplace_id=%s", "source_type=ANY(%s)", "metadata->>%s=%s"]
+        params: list[Any] = [operation_id, account_id, marketplace_id, source_values, metadata_key.strip(), metadata_value]
+        if status is not None:
+            if not isinstance(status, str) or not status.strip():
+                raise DomainError("evidence_status_invalid", "Status de evidência inválido.")
+            predicates.append("status=%s")
+            params.append(status.strip())
+        where = " AND ".join(predicates)
         columns = "id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version"
         with self._scoped(context) as cur:
-            total = cur.execute(f"SELECT count(*) AS total FROM {SCHEMA}.evidences WHERE {predicates}", params).fetchone()["total"]
+            total = cur.execute(f"SELECT count(*) AS total FROM {SCHEMA}.evidences WHERE {where}", params).fetchone()["total"]
             rows = cur.execute(
-                f"SELECT {columns} FROM {SCHEMA}.evidences WHERE {predicates} ORDER BY collected_at,id OFFSET %s LIMIT %s",
+                f"SELECT {columns} FROM {SCHEMA}.evidences WHERE {where} ORDER BY collected_at,id OFFSET %s LIMIT %s",
                 (*params, cursor, limit)).fetchall()
         next_cursor = cursor + len(rows) if cursor + len(rows) < total else None
         return {"items": [self._response(row) for row in rows], "next_cursor": next_cursor,
