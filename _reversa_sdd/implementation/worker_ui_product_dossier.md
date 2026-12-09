@@ -10,6 +10,7 @@ Incremento SPEC-14 usando o endpoint existente `GET /api/products/{product_id}`.
 - A seleção de produto abre uma seção “Dossiê persistido” com loading, vazio/offline, erro/retry e dados JSON seguros para atributos/observações.
 - Troca de contexto limpa produto e proposta selecionados antes de consultar o novo contexto.
 - Dossiê sem atributos/observações mostra ausência explícita, sem inventar valores.
+- Carga inicial e retry usam guarda de requisição para não aplicar resposta de produto/contexto anterior.
 
 ## Evidências
 
