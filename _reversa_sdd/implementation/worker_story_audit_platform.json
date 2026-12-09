@@ -22,8 +22,8 @@
   "counts": {
     "stories": 60,
     "accepted": 0,
-    "partial": 55,
-    "pending_review": 5
+    "partial": 56,
+    "pending_review": 4
   },
   "stories": [
     {
@@ -427,7 +427,8 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope"
+        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
       ],
       "criteria_tested": [
         "At least one positive/negative local invariant is executable."
@@ -440,12 +441,18 @@
       "id": "US-07-02",
       "spec": "SPEC-07",
       "title": "Vincular aprovação à revisão",
-      "status": "pending_review",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_tested": [],
+      "evidence_paths": [
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+      ],
+      "criteria_tested": [
+        "Persisted decision stores exact revision, canonical payload hash and actor.",
+        "Repeated command key is idempotent; changed payload/revision is rejected.",
+        "Decision is isolated by operation/account/marketplace context."
+      ],
       "remaining": [
-        "Approval hash binding, external budget source and policy lifecycle are pending."
+        "Approver competence/policy evaluation and external budget source remain pending."
       ]
     },
     {
@@ -471,13 +478,15 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope"
+        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Revocation is recorded as an immutable decision with actor and reason.",
+        "Revoked approval changes proposal state and is isolated by context."
       ],
       "remaining": [
-        "Approval hash binding, external budget source and policy lifecycle are pending."
+        "Dispatch worker revalidation and external action reconciliation remain pending."
       ]
     },
     {

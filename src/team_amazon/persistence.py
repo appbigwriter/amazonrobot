@@ -70,6 +70,13 @@ def _json(value: Any) -> Any:
     return json.loads(json.dumps(value, default=str))
 
 
+def _payload_hash(value: Mapping[str, Any]) -> tuple[dict[str, Any], str]:
+    """Return a JSON-safe payload and its stable, order-independent hash."""
+    normalized = _json(value)
+    encoded = json.dumps(normalized, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8")
+    return normalized, hashlib.sha256(encoded).hexdigest()
+
+
 class PostgresPersistence:
     """Context-bound CRUD and optimistic versioning for the custom schema."""
 
@@ -382,6 +389,101 @@ class PostgresPersistence:
             if not row:
                 raise ConflictError("Proposta desatualizada ou fora do contexto.")
             return self._response(row)
+
+    def _record_approval_in_cur(self, cur: Any, *, operation_id: str, account_id: str, marketplace_id: str, proposal_id: UUID | str, revision: int, payload: Mapping[str, Any], actor_id: str, decision: str, reason: str | None, command_key: str, decision_id: UUID) -> dict[str, Any]:
+        normalized, payload_hash = _payload_hash(payload)
+        existing = cur.execute(
+            f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,decision,actor_id,reason,command_key,created_at FROM {SCHEMA}.approval_decisions WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND command_key=%s",
+            (operation_id, account_id, marketplace_id, command_key),
+        ).fetchone()
+        if existing:
+            if existing["proposal_id"] != UUID(str(proposal_id)) or existing["revision"] != revision or existing["payload_hash"] != payload_hash or existing["decision"] != decision:
+                raise ConflictError("Chave de decisão já foi usada para outro conteúdo.")
+            return self._response(existing)
+
+        proposal = cur.execute(
+            f"SELECT id,revision,payload,status FROM {SCHEMA}.proposals WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s",
+            (str(proposal_id), operation_id, account_id, marketplace_id),
+        ).fetchone()
+        if not proposal or proposal["revision"] != revision or proposal["payload"] != normalized:
+            raise ConflictError("Proposta desatualizada ou fora do contexto.")
+
+        latest = cur.execute(
+            f"SELECT decision,payload_hash FROM {SCHEMA}.approval_decisions WHERE proposal_id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND revision=%s ORDER BY created_at DESC,id DESC LIMIT 1",
+            (str(proposal_id), operation_id, account_id, marketplace_id, revision),
+        ).fetchone()
+        if latest:
+            if latest["payload_hash"] != payload_hash or latest["decision"] == "revoked" or (decision != "revoked" and latest["decision"] != "revoked"):
+                raise ConflictError("Decisão exige nova revisão da proposta.")
+            if decision != "revoked" or latest["decision"] != "approved":
+                raise ConflictError("A decisão não é aplicável ao estado atual.")
+        elif decision == "revoked" or proposal["status"] != "draft":
+            raise ConflictError("Proposta não está disponível para decisão.")
+
+        row = cur.execute(
+            f"INSERT INTO {SCHEMA}.approval_decisions(id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,decision,actor_id,reason,command_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (operation_id,account_id,marketplace_id,command_key) DO NOTHING RETURNING id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,decision,actor_id,reason,command_key,created_at",
+            (decision_id, str(proposal_id), operation_id, account_id, marketplace_id, revision, Jsonb(normalized), payload_hash, decision, actor_id, reason, command_key),
+        ).fetchone()
+        if not row:
+            existing = cur.execute(
+                f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,decision,actor_id,reason,command_key,created_at FROM {SCHEMA}.approval_decisions WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND command_key=%s",
+                (operation_id, account_id, marketplace_id, command_key),
+            ).fetchone()
+            if not existing:
+                raise ConflictError("Não foi possível confirmar a decisão.")
+            if existing["proposal_id"] != UUID(str(proposal_id)) or existing["revision"] != revision or existing["payload_hash"] != payload_hash or existing["decision"] != decision:
+                raise ConflictError("Chave de decisão já foi usada para outro conteúdo.")
+            return self._response(existing)
+
+        new_status = {"approved": "approved", "rejected": "rejected", "changes_requested": "changes_requested", "revoked": "revoked"}[decision]
+        updated = cur.execute(
+            f"UPDATE {SCHEMA}.proposals SET status=%s WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND revision=%s AND payload=%s RETURNING id",
+            (new_status, str(proposal_id), operation_id, account_id, marketplace_id, revision, Jsonb(normalized)),
+        ).fetchone()
+        if not updated:
+            raise ConflictError("Proposta foi alterada antes de registrar a decisão.")
+        return self._response(row)
+
+    def record_approval(self, context: Any, proposal_id: UUID | str, *, revision: int, payload: Mapping[str, Any], actor_id: str, decision: str, reason: str | None = None, idempotency_key: str | None = None, decision_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(revision, int) or isinstance(revision, bool) or revision < 1:
+            raise DomainError("invalid_revision", "revision deve ser inteiro positivo.")
+        if decision not in {"approved", "rejected", "changes_requested"}:
+            raise DomainError("invalid_decision", "Decisão de aprovação inválida.")
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("actor_required", "A decisão precisa identificar o aprovador.")
+        normalized, payload_hash = _payload_hash(payload)
+        command_key = idempotency_key or hashlib.sha256(f"{proposal_id}:{revision}:{decision}:{payload_hash}:{actor_id}".encode("utf-8")).hexdigest()
+        with self._scoped(context) as cur:
+            return self._record_approval_in_cur(cur, operation_id=operation_id, account_id=account_id, marketplace_id=marketplace_id, proposal_id=proposal_id, revision=revision, payload=normalized, actor_id=actor_id.strip(), decision=decision, reason=reason, command_key=command_key, decision_id=decision_id or uuid4())
+
+    def revoke_approval(self, context: Any, proposal_id: UUID | str, *, revision: int, actor_id: str, reason: str, idempotency_key: str | None = None, decision_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("actor_required", "A revogação precisa identificar o gestor.")
+        if not isinstance(reason, str) or not reason.strip():
+            raise DomainError("reason_required", "A revogação precisa informar o motivo.")
+        with self._scoped(context) as cur:
+            proposal = cur.execute(
+                f"SELECT revision,payload,status FROM {SCHEMA}.proposals WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s",
+                (str(proposal_id), operation_id, account_id, marketplace_id),
+            ).fetchone()
+            if not proposal or proposal["revision"] != revision or proposal["status"] != "approved":
+                raise ConflictError("Aprovação não está disponível para revogação.")
+            normalized, payload_hash = _payload_hash(proposal["payload"])
+            command_key = idempotency_key or hashlib.sha256(f"revoke:{proposal_id}:{revision}:{payload_hash}:{actor_id}".encode("utf-8")).hexdigest()
+            return self._record_approval_in_cur(cur, operation_id=operation_id, account_id=account_id, marketplace_id=marketplace_id, proposal_id=proposal_id, revision=revision, payload=normalized, actor_id=actor_id.strip(), decision="revoked", reason=reason.strip(), command_key=command_key, decision_id=decision_id or uuid4())
+
+    def list_approvals(self, context: Any, *, proposal_id: UUID | str | None = None) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            params: list[Any] = [operation_id, account_id, marketplace_id]
+            where = "operation_id=%s AND account_id=%s AND marketplace_id=%s"
+            if proposal_id is not None:
+                where += " AND proposal_id=%s"
+                params.append(str(proposal_id))
+            rows = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,decision,actor_id,reason,command_key,created_at FROM {SCHEMA}.approval_decisions WHERE {where} ORDER BY created_at,id", params).fetchall()
+            return [self._response(row) for row in rows]
 
     def append_audit(self, context: Any, *, actor_id: str, actor_type: str, action: str, object_type: str, object_id: str, result: str, correlation_id: str | None = None, metadata: Mapping[str, Any] | None = None, event_id: UUID | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
