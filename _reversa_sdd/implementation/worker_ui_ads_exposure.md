@@ -20,7 +20,7 @@ Elementos SPEC-46 / US-46-01 e US-46-02, reutilizados na rota de crescimento. A 
 
 ```text
 npm test -- --run
-Test Files  2 passed (44 tests passed)
+Test Files  2 passed (69 tests passed)
 
 npm run build
 tsc -b && vite build

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { AdsExposurePreviewResult } from '../../ui/api';
+import { contextKey } from '../../ui/domain';
 import type { OperationContext } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 import { exposureStatusClass, exposureStatusLabel } from '../../ui/exposure';
@@ -18,10 +19,11 @@ export function AdsExposurePanel({ active, api, connected }: { active: Operation
   const requestRef = useRef(0);
   const offlineRef = useRef<HTMLDivElement | null>(null);
   const wasConnectedRef = useRef(connected);
+  const scopeKey = active ? contextKey(active) : '';
   const update = (key: keyof FormState, value: string | boolean) => setForm((current) => ({ ...current, [key]: value }));
   useEffect(() => { if (result) resultRef.current?.focus(); }, [result]);
   useEffect(() => { if (status === 'error' || status === 'forbidden') messageRef.current?.focus(); }, [status]);
-  useEffect(() => { requestRef.current += 1; setForm(initialForm); setResult(null); setStatus('idle'); setMessage(''); if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [active?.id, connected]);
+  useEffect(() => { requestRef.current += 1; setForm(initialForm); setResult(null); setStatus('idle'); setMessage(''); if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [scopeKey, connected]);
 
   async function preview(event: React.FormEvent) {
     event.preventDefault();
