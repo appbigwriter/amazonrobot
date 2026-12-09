@@ -17,6 +17,12 @@ def test_series_rejects_non_finite_values_without_mutating_state():
     with pytest.raises(ValueError, match="metric_value_invalid"):
         series.put("2026-02", float("nan"))
     assert series.values == {"2026-01": Decimal("2")}
+    with pytest.raises(ValueError, match="metric_period_invalid"):
+        series.put("", 3)
+    with pytest.raises(ValueError, match="metric_period_invalid"):
+        series.put(None, 3)
+    series.put(" 2026-02 ", 4)
+    assert series.values["2026-02"] == Decimal("4")
 
 
 def test_compare_blocks_different_metric_names():

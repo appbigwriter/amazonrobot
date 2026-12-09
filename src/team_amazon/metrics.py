@@ -74,6 +74,9 @@ class MetricSeries:
     values: dict[str, Decimal | None] = field(default_factory=dict)
 
     def put(self, period: str, value: Decimal | int | float | None) -> None:
+        if not isinstance(period, str) or not period.strip():
+            raise ValueError("metric_period_invalid")
+        period = period.strip()
         self.values[period] = None if value is None else _finite_decimal(value)
 
     def average(self) -> Decimal | None:
