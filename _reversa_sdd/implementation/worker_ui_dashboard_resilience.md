@@ -17,6 +17,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Avisos `partial` e `stale` do dashboard agora oferecem recuperação explícita (`Atualizar`); estados `forbidden` continuam sem prometer retry que não muda autorização.
 - O cabeçalho também diferencia consulta em andamento, dados parciais, último snapshot, acesso negado e erro; não chama um snapshot desatualizado de “dados atualizados”.
 - Filas exibidas durante a demonstração recebem `Exemplo local`; o rótulo `Persistido` fica reservado às respostas server-authoritative.
+- Estados vazios no modo demonstração informam ausência de exemplos persistidos, sem solicitar conexão ou sugerir que a sessão local esteja desconectada.
 
 ## Evidências
 
