@@ -353,6 +353,9 @@ class AdsExposurePayload(BaseModel):
     current_policy_revision: str | None = None
     spend_age_seconds: int | None = Field(default=None, ge=0)
     tolerance_seconds: int = Field(default=3600, ge=0, le=31_536_000)
+    budget_envelope_ref: str | None = Field(default=None, min_length=1, max_length=200)
+    budget_period_start: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
+    budget_period_end: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
 
 
 class LimitedTestPayload(BaseModel):
@@ -935,7 +938,9 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             policy_revision=body.policy_revision, observed_spend_status=body.observed_spend_status,
             native_limit_verified=body.native_limit_verified,
             current_policy_revision=body.current_policy_revision or body.policy_revision,
-            spend_age_seconds=body.spend_age_seconds, tolerance_seconds=body.tolerance_seconds)
+            spend_age_seconds=body.spend_age_seconds, tolerance_seconds=body.tolerance_seconds,
+            budget_envelope_ref=body.budget_envelope_ref, budget_period_start=body.budget_period_start,
+            budget_period_end=body.budget_period_end)
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='ads:exposure-preview',
                                  object_type='ads_exposure', object_id=body.context.operation_id,
                                  result=result['freshness']['status'],
@@ -945,6 +950,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                            'snapshot_status': result['snapshot'].get('status'),
                                            'native_limit_verified': body.native_limit_verified,
                                            'containment': result['freshness'].get('containment'),
+                                           'budget_source': result.get('source'),
+                                           'budget_envelope_ref': (result.get('budget_envelope') or {}).get('envelope_ref'),
                                            'spend_age_seconds': body.spend_age_seconds,
                                            'calculated_at': body.calculated_at})
         return result

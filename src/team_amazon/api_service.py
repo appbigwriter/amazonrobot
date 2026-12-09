@@ -99,9 +99,38 @@ class WorkerPlatform:
                              calculated_at: str, policy_revision: str,
                              observed_spend_status: str, native_limit_verified: bool,
                              current_policy_revision: str, spend_age_seconds: int | None,
-                             tolerance_seconds: int) -> dict[str, Any]:
+                             tolerance_seconds: int, budget_envelope_ref: str | None = None,
+                             budget_period_start: str | None = None,
+                             budget_period_end: str | None = None) -> dict[str, Any]:
         scope = {'operation_id': context.operation_id, 'account_id': context.account_id,
                  'marketplace_id': context.marketplace_id}
+        budget_source = 'operator_input'
+        budget_context: dict[str, Any] | None = None
+        if budget_envelope_ref is not None:
+            if not budget_period_start or not budget_period_end:
+                raise DomainError('budget_period_required', 'Envelope persistido exige período completo.')
+            envelope = self.get_budget_envelope(context, envelope_ref=budget_envelope_ref,
+                                                period_start=budget_period_start, period_end=budget_period_end,
+                                                currency=context.currency)
+            budget_source = 'persisted_envelope'
+            limit = envelope['limit_amount']
+            observed_spend = envelope.get('observed_spend')
+            observed_spend_status = envelope.get('observed_spend_status', 'unknown')
+            native_limit_verified = bool(envelope.get('native_limit_verified', False))
+            policy_revision = envelope['policy_revision']
+            safety_margin = envelope['safety_margin']
+            spend_age_seconds = envelope.get('spend_age_seconds')
+            tolerance_seconds = int(envelope['spend_tolerance_seconds'])
+            calculated_at = envelope.get('observed_spend_at') or calculated_at
+            reservations = ([{'ref': f'budget:{budget_envelope_ref}:reserved',
+                              'amount': envelope['reserved'], 'kind': 'persisted'}]
+                            if envelope.get('reserved') not in (None, '0', '0.000000') else [])
+            pending_estimates = ([{'ref': f'budget:{budget_envelope_ref}:pending',
+                                   'amount': envelope['pending_estimate'], 'kind': 'persisted'}]
+                                 if envelope.get('pending_estimate') not in (None, '0', '0.000000') else [])
+            budget_context = {'envelope_ref': budget_envelope_ref, 'version': envelope['version'],
+                              'monitoring_status': envelope.get('monitoring_status'),
+                              'native_limit_verified': native_limit_verified}
         snapshot = build_envelope_snapshot(scope=scope, currency=context.currency, period=period,
                                            limit=limit, observed_spend=observed_spend,
                                            pending_estimates=pending_estimates, reservations=reservations,
@@ -113,7 +142,7 @@ class WorkerPlatform:
                                      spend_age_seconds=spend_age_seconds,
                                      tolerance_seconds=tolerance_seconds)
         return {'snapshot': _serialize_exposure(snapshot), 'freshness': _serialize_exposure(freshness),
-                'source': 'operator_input', 'external_mutation': False,
+                'source': budget_source, 'budget_envelope': budget_context, 'external_mutation': False,
                 'formula': snapshot['formula']}
 
     def ads_exposure_history(self, context: Any, *, limit: int = 50,

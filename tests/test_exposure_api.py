@@ -31,6 +31,17 @@ class AuditSink:
         return {"items": page, "next_cursor": next_cursor, "coverage": "complete"}
 
 
+class PersistedExposureSink(AuditSink):
+    def get_budget_envelope(self, _context, **_kwargs):
+        return {"envelope_ref": "ads-daily", "version": 3, "limit_amount": "80.000000",
+                "observed_spend": "20.000000", "pending_estimate": "2.000000",
+                "reserved": "5.000000", "safety_margin": "1.000000",
+                "policy_revision": "policy-persisted", "observed_spend_status": "known",
+                "observed_spend_at": "2026-12-09T11:59:50+00:00", "spend_age_seconds": 10,
+                "spend_tolerance_seconds": 60, "native_limit_verified": True,
+                "monitoring_status": "current"}
+
+
 def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
     scope = {"operation_id": "exposure-op", "account_id": "exposure-account", "marketplace_id": "A2Q3Y263D00KWC"}
     monkeypatch.setenv("AUTHORITY_READER_TOKEN", "exposure-reader-token")
@@ -107,3 +118,31 @@ def test_ads_exposure_history_service_rejects_unbounded_or_blank_cursor():
     with pytest.raises(DomainError) as invalid_cursor:
         platform.ads_exposure_history(object(), cursor=" ")
     assert invalid_cursor.value.code == "cursor_invalid"
+
+
+def test_ads_exposure_preview_can_use_persisted_budget_without_trusting_client_values(monkeypatch):
+    scope = {"operation_id": "exposure-persisted-op", "account_id": "exposure-persisted-account", "marketplace_id": "A2Q3Y263D00KWC"}
+    monkeypatch.setenv("AUTHORITY_READER_TOKEN", "exposure-persisted-token")
+    monkeypatch.setenv("AUTHORITY_READER_OPERATIONS", scope["operation_id"])
+    monkeypatch.setenv("AUTHORITY_READER_ACCOUNTS", scope["account_id"])
+    monkeypatch.setenv("AUTHORITY_READER_MARKETPLACES", scope["marketplace_id"])
+    body = {"context": scope, "period": {"from": "2026-12-01", "to": "2026-12-31"},
+            "limit": "999", "observed_spend": "1", "pending_estimates": [], "reservations": [],
+            "safety_margin": "0", "calculated_at": "2026-12-09T12:00:00Z", "policy_revision": "client-policy",
+            "current_policy_revision": "policy-persisted", "native_limit_verified": False,
+            "spend_age_seconds": 0, "tolerance_seconds": 3600, "budget_envelope_ref": "ads-daily",
+            "budget_period_start": "2026-12-09", "budget_period_end": "2026-12-09"}
+    backend = PersistedExposureSink()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.post("/api/ads/exposure/preview", json=body,
+                               headers={"Authorization": "Bearer exposure-persisted-token"})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["source"] == "persisted_envelope"
+    assert result["budget_envelope"]["envelope_ref"] == "ads-daily"
+    assert result["snapshot"]["limit"] == "80.000000"
+    assert result["snapshot"]["observed_spend"] == "20.000000"
+    assert result["snapshot"]["available_exposure"] == "52.000000"
+    assert result["freshness"]["status"] == "current"
+    preview_audit = next(event for event in backend.events if event["action"] == "ads:exposure-preview")
+    assert preview_audit["metadata"]["budget_source"] == "persisted_envelope"
