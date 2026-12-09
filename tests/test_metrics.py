@@ -41,6 +41,10 @@ def test_margin_rejects_invalid_costs_but_keeps_missing_cost_estimate():
         calculate_margin(100, [("cost", 20)])
     estimated = calculate_margin(100, {"cost": 20}, required_costs=("cost", "shipping"))
     assert estimated.status == "estimated" and estimated.value == Decimal("80")
+    with pytest.raises(ValueError, match="cost_name_invalid"):
+        calculate_margin(100, {1: 20})
+    with pytest.raises(ValueError, match="required_costs_invalid"):
+        calculate_margin(100, {"cost": 20}, required_costs=("",))
 
 
 def test_metric_dictionary_rejects_invalid_or_conflicting_definitions():

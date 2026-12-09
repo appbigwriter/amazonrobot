@@ -111,6 +111,11 @@ def calculate_margin(revenue: Decimal | int | float | None, costs: dict[str, Dec
         return MetricResult("margin", None, "unavailable", "revenue-costs", {"revenue": None}, ("missing_revenue",))
     if not isinstance(costs, dict):
         raise ValueError("costs_invalid")
+    if any(not isinstance(name, str) or not name.strip() for name in costs):
+        raise ValueError("cost_name_invalid")
+    if not isinstance(required_costs, tuple) or any(not isinstance(name, str) or not name.strip() for name in required_costs):
+        raise ValueError("required_costs_invalid")
+    required_costs = tuple(dict.fromkeys(name.strip() for name in required_costs))
     numeric_revenue = _finite_decimal(revenue)
     missing = tuple(name for name in required_costs if costs.get(name) is None)
     numeric_costs = {name: _finite_decimal(value) for name, value in costs.items() if value is not None}
