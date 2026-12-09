@@ -542,10 +542,12 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Persisted pause barrier blocks new prepare/send operations while allowing state inspection.",
+        "Resumption increments the fencing generation and does not claim external cancellation."
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
@@ -767,10 +769,12 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Pause API exposes status, version and fencing generation in the authorized context.",
+        "Execution attempts are visibly blocked while the barrier is active."
       ],
       "remaining": [
         "Browser keyboard announcements and external in-flight reconciliation are pending."
@@ -783,10 +787,12 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Authorized pause request persists a requested barrier and confirmation is versioned.",
+        "Repeated state recovery uses the persisted barrier rather than a client-only flag."
       ],
       "remaining": [
         "Browser keyboard announcements and external in-flight reconciliation are pending."
@@ -799,10 +805,12 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Resume requires the expected version and increments the fencing generation.",
+        "Resume does not automatically dispatch a previously retained proposal."
       ],
       "remaining": [
         "Browser keyboard announcements and external in-flight reconciliation are pending."
@@ -815,10 +823,12 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Stale execution attempts are rejected by the persisted pause barrier.",
+        "Context and optimistic version predicates prevent cross-context or stale state changes."
       ],
       "remaining": [
         "Browser keyboard announcements and external in-flight reconciliation are pending."

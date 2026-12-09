@@ -132,6 +132,8 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         assert listed_executions.status_code == 200 and listed_executions.json()['items'][0]['status'] == 'confirmed'
         pause_requested = restarted.post('/api/pause/request', json={'context': scope, 'reason': 'Review external action'}, headers=reviewer)
         assert pause_requested.status_code == 200 and pause_requested.json()['status'] == 'requested'
+        repeated_pause = restarted.post('/api/pause/request', json={'context': scope, 'reason': 'Review external action'}, headers=reviewer)
+        assert repeated_pause.status_code == 200 and repeated_pause.json()['version'] == pause_requested.json()['version']
         pause_confirmed = restarted.post('/api/pause/confirm', json={'context': scope, 'expected_version': pause_requested.json()['version']}, headers=reviewer)
         assert pause_confirmed.status_code == 200 and pause_confirmed.json()['status'] == 'paused'
         blocked_prepare = restarted.post('/api/executions/prepare', json={

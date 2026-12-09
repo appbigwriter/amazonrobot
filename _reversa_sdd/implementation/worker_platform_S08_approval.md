@@ -15,6 +15,8 @@ Incremento backend para as histórias US-07-02 (vincular aprovação à revisão
 - Exposto `GET /api/reports/history` com resumo dos relatórios persistidos (período, checksum, contagem, cobertura e avisos), sem retornar o CSV bruto.
 - Adicionada a tabela `executions` e CRUD contextual para preparação, envio assistido e reconciliação (`prepared`, `sent_assisted`, `unknown`, `partial`, `confirmed`, `failed`), com versionamento, idempotência e referência externa.
 - Expostos `POST /api/executions/prepare`, `GET /api/executions`, `POST /api/executions/{id}/send` e `POST /api/executions/{id}/reconcile`; nenhum endpoint chama Amazon.
+- Adicionada a barreira persistida `pause_barriers` com estado `running/requested/paused`, versão otimista e geração de fencing; `prepare_execution`/`send_execution` travam a mesma linha antes de aceitar trabalho.
+- Expostos `GET /api/pause`, `POST /api/pause/request`, `POST /api/pause/confirm` e `POST /api/pause/resume`; solicitações repetidas são idempotentes e retomadas incrementam a geração.
 - Adicionada a tabela `custom_amazonrobot.approval_decisions`, com RLS FORCE, política de contexto explícita e nenhum grant para `anon`/`PUBLIC`.
 - Decisões persistem revisão, payload JSON exato, hash canônico SHA-256, ator, motivo, chave de comando e timestamp.
 - `PostgresPersistence.record_approval(...)` valida contexto, revisão e payload antes de gravar; comandos repetidos com a mesma chave são idempotentes e uma chave reutilizada para outro conteúdo é rejeitada.
@@ -59,6 +61,7 @@ Resultados:
 - Persistência + API + histórico: `9 passed in 24.81s`.
 - Detalhe protegido + histórico de relatórios: `4 passed in 17.04s`.
 - Execução PostgreSQL + vertical: `4 passed in 17.82s`.
+- Barreira de pausa PostgreSQL + vertical: `4 passed in 21.85s`.
 - Suíte completa após reaplicação da migração: `146 passed in 15.67s` (342 warnings de depreciação do FastAPI).
 - A relação decisão→proposta usa `ON DELETE CASCADE` apenas para teardown/remoção explícita; updates e revogações preservam a trilha imutável.
 - Nenhum segredo foi impresso ou registrado.
@@ -74,6 +77,7 @@ Resultados:
 - O histórico HTTP confirma página seguinte sem repetição e rejeição de cursor com filtro divergente; detalhes de referências protegidas e exportação permanecem pendentes.
 - O vertical também confirma detalhe permitido, referência inexistente negada e resumo de relatório sem CSV bruto; exportação assíncrona/arquivo expirável continua pendente.
 - O vertical confirma preparação vinculada à aprovação, envio idempotente, timeout desconhecido, confirmação posterior, referência externa e histórico; despacho Amazon real e pausa/fencing continuam pendentes.
+- O vertical confirma solicitação repetida sem nova versão, confirmação, bloqueio de prepare/send durante pausa e retomada com nova geração; fencing distribuído entre múltiplos processos e cancelamento externo continuam fora do modo assistido.
 
 ## Auto-revisão
 
