@@ -39,6 +39,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Ações das filas agora carregam seleção profunda (`case_id`, `task_id`, `proposal_id` e revisão) na URL; a rota preserva query strings, o caso inicia no item solicitado, a tarefa recebe foco no cartão correspondente e a aprovação abre a revisão server-authoritative correspondente quando retornada.
 - Ações repetidas das filas têm `aria-label` contextual com título/identificador e revisão, tornando os links profundos distinguíveis para teclado e leitor de tela.
 - Timestamps do snapshot e da última importação passam por formatação segura; valores inválidos são sinalizados como horário não reconhecido e nunca viram “Invalid Date”.
+- Cartões de métricas reutilizam a mesma formatação segura para o horário de atualização exibido na definição/origem.
 
 ## Evidências
 

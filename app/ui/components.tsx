@@ -6,6 +6,7 @@ import { contexts, evidence, metrics, products, proposal } from './fixtures';
 import { ApiError } from './api';
 import { proposalStatusClass, proposalStatusLabel } from './proposal';
 import { contextNoticeLive, contextNoticeRole } from './context';
+import { formatDashboardTimestamp } from './dashboard';
 
 export function StateView({ state, children, onRetry, focusOnChange = false }: { state: 'loading' | 'empty' | 'error' | 'stale' | 'forbidden' | 'partial'; children?: ReactNode; onRetry?: () => void; focusOnChange?: boolean }) {
   const stateRef = useRef<HTMLDivElement | null>(null);
@@ -62,7 +63,7 @@ export function MetricCard({ metric }: { metric: MetricValue }) {
     <div className="metric-meta">{metric.unit} · {metric.period}</div>
       {metric.coverage && <p className="metric-note">Cobertura: {metric.coverage}</p>}
     {metric.note && <p className="metric-note">{metric.note}</p>}
-    <details><summary>Definição e origem</summary><p>{metric.definition}</p><p>{metric.source ?? 'Origem não disponível.'}{metric.updatedAt ? ` · atualizado em ${new Date(metric.updatedAt).toLocaleString('pt-BR')}` : ''}</p></details>
+    <details><summary>Definição e origem</summary><p>{metric.definition}</p><p>{metric.source ?? 'Origem não disponível.'}{metric.updatedAt ? ` · atualizado em ${formatDashboardTimestamp(metric.updatedAt)}` : ''}</p></details>
   </article>;
 }
 
