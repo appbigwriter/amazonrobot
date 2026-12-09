@@ -37,6 +37,7 @@ def test_currency_mismatch_blocks_aggregate_with_limitation():
     result = report(current=observation(value=12, currency="USD"))
     assert result["status"] == "inconclusive"
     assert "incompatible_currency" in result["comparison"]["missing_data"]
+    assert "incompatible_currency" in result["missing_data"]
     assert result["comparison"]["causal_claim"] is False
 
 

@@ -16,6 +16,9 @@ antes de compor o envelope final.
 O envelope também propaga `status_counts` e `observation_count` para consumo
 direto da UI/exportação.
 
+`missing_data` é exposto diretamente para que um relatório inconclusivo mostre
+suas lacunas sem interpretar `limitations`.
+
 ## Verificação
 
 - `python -m pytest -q tests/test_result_reports.py tests/test_analysis_quality.py tests/test_metric_quality.py tests/test_metrics.py tests/test_platform_runtime.py`

@@ -85,6 +85,7 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
             "source_refs": list(quality["source_refs"]), "observed_at": list(quality["observed_at"]),
             "statuses": list(quality["statuses"]), "status_counts": dict(quality["status_counts"]),
             "observation_count": quality["observation_count"],
+            "missing_data": list(quality["missing_data"]),
             "limitations": ["observed_difference_is_not_causal", *quality["missing_data"]],
             "causal_claim": False, "export_scope": deepcopy(normalized_context), "external_mutation": "not_executed"}
 
