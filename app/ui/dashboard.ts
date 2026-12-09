@@ -24,6 +24,14 @@ export function dashboardCanRefresh(connected: boolean, state: DataState): boole
   return connected && state !== 'loading';
 }
 
+export function dashboardQueueEmpty(state: DataState, connected: boolean, demoEnabled: boolean, kind: 'cases' | 'tasks'): string {
+  if (demoEnabled) return kind === 'cases' ? 'A demonstração não inclui casos persistidos.' : 'A demonstração não inclui tarefas persistidas.';
+  if (state === 'forbidden') return 'Sem permissão para confirmar esta fila neste contexto.';
+  if (state === 'stale') return 'A consulta falhou; a fila não pode ser confirmada agora.';
+  if (!connected) return kind === 'cases' ? 'Conecte uma chave de acesso para listar casos.' : 'Conecte uma chave de acesso para listar tarefas e propostas.';
+  return kind === 'cases' ? 'Nenhum caso persistido neste contexto.' : 'Nenhuma tarefa ou proposta persistida.';
+}
+
 export function formatDashboardTimestamp(value: string | null): string | null {
   if (!value) return null;
   const parsed = new Date(value);
