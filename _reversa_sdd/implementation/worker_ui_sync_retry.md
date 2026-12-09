@@ -14,6 +14,7 @@ Fechamento frontend dos contratos de sincronização Amazon e das tentativas rep
 - Conversa mantém UUID por contexto + pergunta pendente, sem pré-marcar intenções antes da resposta; uma falha pode ser reenviada e uma pergunta bem-sucedida cria nova intenção se repetida depois.
 - Erros FastAPI/Pydantic 422 são apresentados com mensagem e localização legíveis, sem `[object Object]`.
 - Status de integração é apresentado como configuração/estado reportado, não como confirmação de saúde; OpenAI mostra “Configurado” e a confirmação ocorre ao usar o assistente.
+- Importação de página descarta resposta tardia após troca de contexto/status, evitando progresso de uma conta em outra.
 
 ## Evidências
 
