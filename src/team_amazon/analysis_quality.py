@@ -27,7 +27,8 @@ def _refs(value: Any, code: str = "metric_refs_invalid") -> list[str]:
     if not isinstance(value, (list, tuple, set)):
         raise AnalysisQualityError(code)
     refs: list[str] = []
-    for ref in value:
+    items = sorted(value, key=str) if isinstance(value, set) else value
+    for ref in items:
         if not isinstance(ref, str) or not ref.strip():
             raise AnalysisQualityError(code)
         clean = ref.strip()

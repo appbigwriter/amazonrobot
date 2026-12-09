@@ -107,6 +107,15 @@ def test_change_merges_observation_evidence_refs_and_validates_them():
         )
 
 
+def test_reference_sets_are_sorted_for_reproducible_outputs():
+    baseline = establish_baseline(
+        baseline_ref="base", period={"from": "2026-11-01", "to": "2026-11-30", "timezone": "UTC"},
+        metric_refs={"orders", "sessions"}, history_available=True, event_refs={"event-2", "event-1"},
+    )
+    assert baseline["metric_refs"] == ["orders", "sessions"]
+    assert baseline["event_refs"] == ["event-1", "event-2"]
+
+
 def test_compatible_change_is_observed_only_and_currency_scope_mismatch_blocks():
     result = evaluate_change(baseline={"value": Decimal("100"), "currency": "BRL", "scope": "a"}, current={"value": Decimal("120"), "currency": "BRL", "scope": "a"}, metric_ref="orders", confounders=[], evidence_refs=["ev"])
     assert result["classification"] == "supported"
