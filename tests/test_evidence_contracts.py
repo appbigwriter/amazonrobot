@@ -132,3 +132,38 @@ def test_retrieve_context_page_keeps_scope_pending_and_validates_bounds():
     with pytest.raises(DomainError) as bad_limit:
         store.retrieve_context_page("op", "p1", limit=101)
     assert bad_limit.value.code == "evidence_limit_invalid"
+
+
+def test_list_evidence_page_is_operation_scoped_metadata_only():
+    store = EvidenceStore()
+    store.attach("e2", "op", "application/json", "b.json", b"secret")
+    store.attach("e1", "op", "text/csv", "a.csv", b"csv")
+    store.attach("foreign", "other", "application/json", "x.json", b"x")
+
+    first = store.list_evidence_page("op", cursor=0, limit=1)
+    assert first["total"] == 2
+    assert first["items"][0]["id"] == "e1"
+    assert first["next_cursor"] == 1
+    assert first["external_content"] is False
+    assert "content" not in first["items"][0]
+
+    second = store.list_evidence_page("op", cursor=1, limit=1, status="active")
+    assert second["items"][0]["id"] == "e2"
+    assert second["next_cursor"] is None
+    assert store.list_evidence_page("other")["total"] == 1
+
+
+def test_list_evidence_page_validates_status_and_bounds():
+    store = EvidenceStore()
+    with pytest.raises(DomainError) as operation_error:
+        store.list_evidence_page("")
+    assert operation_error.value.code == "operation_id_invalid"
+    with pytest.raises(DomainError) as status_error:
+        store.list_evidence_page("op", status="pending")
+    assert status_error.value.code == "evidence_status_invalid"
+    with pytest.raises(DomainError) as bad_cursor:
+        store.list_evidence_page("op", cursor=-1)
+    assert bad_cursor.value.code == "evidence_cursor_invalid"
+    with pytest.raises(DomainError) as bad_limit:
+        store.list_evidence_page("op", limit=101)
+    assert bad_limit.value.code == "evidence_limit_invalid"

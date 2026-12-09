@@ -129,6 +129,29 @@ class EvidenceStore:
                 "next_cursor": cursor + limit if cursor + limit < len(facts) else None,
                 "total_facts": len(facts), "coverage": "scoped_evidence"}
 
+    def list_evidence_page(self, operation_id: str, *, cursor: int = 0, limit: int = 25,
+                           status: str | None = None) -> dict:
+        """List scoped metadata only; no stored bytes or cross-operation rows."""
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise DomainError("operation_id_invalid", "Operação de evidência inválida.")
+        if isinstance(cursor, bool) or not isinstance(cursor, int) or cursor < 0:
+            raise DomainError("evidence_cursor_invalid", "Cursor de evidência inválido.")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise DomainError("evidence_limit_invalid", "Limite de evidência inválido.")
+        if status is not None and status not in {"active", "archived", "discarded"}:
+            raise DomainError("evidence_status_invalid", "Status de evidência inválido.")
+        items = [item for item in self.evidence.values() if item.operation_id == operation_id
+                 and (status is None or item.status == status)]
+        items.sort(key=lambda item: item.id)
+        page = items[cursor:cursor + limit]
+        metadata = [{"id": item.id, "source_type": item.source_type, "source_ref": item.source_ref,
+                     "observed_at": item.observed_at, "collected_at": item.collected_at,
+                     "classification": item.classification, "checksum": item.checksum,
+                     "access_scope": item.access_scope, "status": item.status} for item in page]
+        return {"items": metadata, "cursor": cursor,
+                "next_cursor": cursor + limit if cursor + limit < len(items) else None,
+                "total": len(items), "coverage": "operation_metadata", "external_content": False}
+
     def archive(self, evidence_id: str) -> Evidence:
         if not isinstance(evidence_id, str) or not evidence_id.strip():
             raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
