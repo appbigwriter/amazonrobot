@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -99,8 +100,8 @@ def draft_experiment(*, experiment_id: str, hypothesis: str, design: str, popula
     status = "ready" if not missing else "draft"
     return {"experiment_id": experiment_id, "version": version, "hypothesis": hypothesis, "design": design.strip(),
             "population": population, "intervention_proposal_ref": intervention_proposal_ref,
-            "primary_metric": primary_metric, "guardrails": [dict(item) for item in guardrails],
-            "baseline_ref": baseline_ref, "decision_rules": [dict(item) for item in decision_rules],
+            "primary_metric": primary_metric, "guardrails": deepcopy(guardrails),
+            "baseline_ref": baseline_ref, "decision_rules": deepcopy(decision_rules),
             "budget_policy_ref": budget_policy_ref, "evidence_refs": refs, "status": status,
             "missing_data": missing, "result": None, "external_mutation": "not_executed"}
 

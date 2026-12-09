@@ -99,6 +99,13 @@ def test_experiment_normalizes_refs_and_population():
     assert result["intervention_proposal_ref"] == "prop-1"
     assert result["budget_policy_ref"] == "policy-1"
     assert result["evidence_refs"] == ["ev-2", "ev-1"]
+    source_guardrails = [{"name": "max_cost", "meta": {"unit": "BRL"}}]
+    source_rules = [{"if": "positive", "then": {"action": "maintain"}}]
+    isolated = draft_experiment(**experiment(guardrails=source_guardrails, decision_rules=source_rules))
+    source_guardrails[0]["meta"]["unit"] = "USD"
+    source_rules[0]["then"]["action"] = "stop"
+    assert isolated["guardrails"][0]["meta"]["unit"] == "BRL"
+    assert isolated["decision_rules"][0]["then"]["action"] == "maintain"
 
 
 @pytest.mark.parametrize("kwargs,code", [
