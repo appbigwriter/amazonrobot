@@ -468,4 +468,14 @@ describe('cliente API da UI', () => {
     expect(result).toMatchObject({ item: { id: 'n1', deliveryStatus: 'unknown', version: 4 }, reconciliation: { status: 'unknown', retry: 'reconcile_first' } });
     expect(request).toMatchObject({ provider_status: null, expected_version: 3, context: { operation_id: 'op-1' } });
   });
+
+  it('preserva cursor de notificações para paginação server-side', async () => {
+    const client = new ApiClient('/api', async (input: RequestInfo | URL) => {
+      expect(String(input)).toContain('cursor=25');
+      return new Response(JSON.stringify({ items: [], next_cursor: null, total: 25 }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    const page = await client.notifications(context, { cursor: 25, limit: 50 });
+    expect(page).toMatchObject({ nextCursor: null, total: 25 });
+  });
 });

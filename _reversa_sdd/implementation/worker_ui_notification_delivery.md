@@ -7,10 +7,12 @@
 - Motivo server-authoritative de supressão (por exemplo, canal não configurado) é apresentado na própria linha e na mensagem com foco recuperável.
 - Contrato cliente normaliza `content`, destinatário, canal e razão sem expor credenciais ou dados de provider.
 - Operador/admin pode reconciliar um retorno já observado (`accepted`, `delivered`, `failed`, `suppressed`, `expired` ou timeout desconhecido) com `expected_version`; `unknown` permanece inconclusivo e recomenda reconciliação antes de repetir.
+- O histórico usa o `next_cursor` retornado pelo servidor e oferece “Carregar notificações anteriores” sem loop automático ou duplicação local.
 
 ## Evidências
 
 - Teste de API valida contexto, canal e resposta `suppressed` sem envio.
+- Teste de API cobre preservação do cursor de paginação.
 - Teste de domínio cobre estados `suppressed` e `expired`/desconhecido.
 - `npm test -- --run` e `npm run build` executados após a alteração.
 

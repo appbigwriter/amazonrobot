@@ -32,6 +32,7 @@ function NotificationRow({ item, saving, canPrepare, onRead, onPrepare, onReconc
 export function NotificationsPanel({ active, api, connected }: { active: OperationContext | null; api: ApiClient; connected: boolean }) {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
+  const [nextCursor, setNextCursor] = useState<number | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'saving' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -42,14 +43,14 @@ export function NotificationsPanel({ active, api, connected }: { active: Operati
   const focusMessageRef = useRef(false);
   const focusListRef = useRef(false);
 
-  async function load(focus = false) {
+  async function load(focus = false, reset = true) {
     if (!active || !connected) return;
     if (focus) focusListRef.current = true;
     setStatus('loading'); setMessage('');
-    try { const [page, prefs] = await Promise.all([api.notifications(active, { unread: unreadOnly, limit: 50 }), api.notificationPreferences(active)]); setItems(page.items); setPreferences(prefs); setStatus('idle'); }
+    try { const [page, prefs] = await Promise.all([api.notifications(active, { unread: unreadOnly, limit: 50, cursor: reset ? undefined : nextCursor ?? undefined }), api.notificationPreferences(active)]); setItems((current) => reset ? page.items : [...current, ...page.items]); setNextCursor(page.nextCursor); setPreferences(prefs); setStatus('idle'); }
     catch (error) { focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar notificações.'); }
   }
-  useEffect(() => { setItems([]); setPreferences(null); void load(); }, [active?.id, connected, unreadOnly]);
+  useEffect(() => { setItems([]); setNextCursor(null); setPreferences(null); void load(false, true); }, [active?.id, connected, unreadOnly]);
 
   async function markRead(item: NotificationItem) {
     if (!active || item.read) return;
@@ -86,6 +87,7 @@ export function NotificationsPanel({ active, api, connected }: { active: Operati
     {!connected ? <StateView state="empty">Conecte uma chave de acesso para consultar notificações.</StateView> : status === 'loading' && !preferences ? <StateView state="loading">Consultando notificações persistidas…</StateView> : status === 'error' && !preferences ? <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => void load(true)}>{message}</StateView></div> : <>
       <div className="filter-row"><label className="inline-check"><input type="checkbox" checked={unreadOnly} onChange={(event) => setUnreadOnly(event.target.checked)} disabled={status === 'saving'} /> Somente não lidas</label><span className="muted">{items.filter((item) => !item.read).length} não lida(s) · {groups.length} grupo(s)</span></div>
       {items.length === 0 ? <div ref={messageRef} tabIndex={-1}><StateView state="empty">Nenhuma notificação encontrada neste contexto.</StateView></div> : <ol ref={listRef} tabIndex={-1} aria-live="polite" className="notification-list">{groups.map((group) => <li key={group.key} className="notification-group"><div className="panel-heading"><strong>{group.key === group.items[0].id ? 'Aviso individual' : `Grupo ${group.key}`}</strong><span className="status-chip status-empty">{group.items.length} aviso(s)</span></div><ol>{group.items.map((item) => <NotificationRow item={item} saving={status === 'saving'} canPrepare={canConfigure} onRead={markRead} onPrepare={prepareDelivery} onReconcile={reconcileDelivery} key={item.id} />)}</ol></li>)}</ol>}
+      {nextCursor !== null && <button className="button button-subtle" onClick={() => void load(true, false)} disabled={status === 'loading' || status === 'saving'}>{status === 'loading' ? 'Carregando…' : 'Carregar notificações anteriores'}</button>}
       {preferences && <form className="panel notification-preferences" onSubmit={(event) => void savePreferences(event)}><h3>Preferências</h3><p className="muted">Canais externos não são enviados nesta aplicação; quando solicitados, o servidor os mantém como pendentes até configuração e autorização.</p><div className="channel-grid">{Object.entries(channelLabels).map(([channel, label]) => <label key={channel}><input type="checkbox" name={channel} defaultChecked={Boolean(preferences.requestedChannels[channel] ?? preferences.channels[channel])} disabled={!canConfigure || status === 'saving'} /> {label}{channel !== 'internal' && <small> · configuração pendente</small>}</label>)}</div><label>Frequência<select name="frequency" defaultValue={preferences.frequency} disabled={!canConfigure || status === 'saving'}><option value="immediate">Imediata</option><option value="digest">Resumo</option><option value="off">Desativada</option></select></label><button className="button button-primary" disabled={!canConfigure || status === 'saving'}>{status === 'saving' ? 'Salvando…' : 'Salvar preferências'}</button>{!canConfigure && <p className="muted">Somente operador/admin pode alterar preferências; o servidor revalida a autorização.</p>}</form>}
       {message && <div ref={messageRef} tabIndex={-1}><p className="connection-notice" role={status === 'error' ? 'alert' : 'status'}>{message}</p></div>}
     </>}
