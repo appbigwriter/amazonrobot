@@ -16,11 +16,12 @@
   avisos e estados sem transformar divisão por zero em margem falsa.
 - A tela informa que o cálculo é estimativa dos custos declarados, não lucro,
   não confirma início de Ads e não publica alterações.
+- A troca de conta ou marketplace invalida snapshot e campos pelo escopo contextual completo; custos nunca atravessam contextos autorizados.
 
 ## Evidência
 
 - `npm run build`: sucesso.
-- `npm test -- --run`: 2 arquivos / 17 testes passando.
+- `npm test -- --run`: 2 arquivos / 69 testes passando.
 - Teste verifica envelope de custos explícitos, strings decimais e normalização
   do resultado econômico.
 

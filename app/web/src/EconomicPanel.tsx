@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { EconomicInputs, EconomicSnapshot } from '../../ui/api';
+import { contextKey } from '../../ui/domain';
 import type { OperationContext, ProductRow } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 import { economicsStatusClass, economicsStatusLabel } from '../../ui/economics';
@@ -20,8 +21,9 @@ export function EconomicPanel({ active, products, api, connected, onReload }: { 
   const offlineRef = useRef<HTMLDivElement | null>(null);
   const wasConnectedRef = useRef(connected);
   const contextCurrency = active?.currency === 'USD' || active?.currency === 'BRL' ? active.currency : null;
+  const scopeKey = active ? contextKey(active) : '';
   const canWrite = Boolean(connected && active && contextCurrency && (active.permission === 'operate' || active.permission === 'admin'));
-  useEffect(() => { requestRef.current += 1; const currency = active?.currency === 'USD' ? 'USD' : 'BRL'; setInputs(emptyInputs(currency)); setSnapshot(null); setMessage(''); setStatus('idle'); if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [active?.id, active?.currency, connected]);
+  useEffect(() => { requestRef.current += 1; const currency = active?.currency === 'USD' ? 'USD' : 'BRL'; setInputs(emptyInputs(currency)); setSnapshot(null); setMessage(''); setStatus('idle'); if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [scopeKey, active?.currency, connected]);
   useEffect(() => { requestRef.current += 1; setSnapshot(null); setInputs((current) => emptyInputs(current.currency)); setMessage(productId ? 'Custos não são transferidos entre produtos; informe-os novamente.' : ''); }, [productId]);
   useEffect(() => { if (snapshot && status === 'idle') resultRef.current?.focus(); else if (status === 'error' || status === 'forbidden' || (status === 'idle' && message && !snapshot)) messageRef.current?.focus(); }, [snapshot, status, message]);
   function update(field: keyof EconomicInputs, value: string) { setInputs((current) => ({ ...current, [field]: value })); setSnapshot(null); }
