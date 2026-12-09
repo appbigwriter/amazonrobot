@@ -456,6 +456,14 @@ def test_strict_recurrence_follow_up_revalidates_retention_state():
                                            next_action="Revalidar", expected_version=3, actor_id="manager",
                                            correlation_id="corr-follow-up", strict_evidence=True)
     assert planned["recurrences"][0]["follow_up"]["status"] == "planned"
+    repeated = prepare_recurrence_follow_up(planned, recurrence_key="follow-up-strict", owner_id="operator-2",
+                                            next_action="Revalidar", expected_version=4, actor_id="manager",
+                                            correlation_id="corr-follow-up-retry", strict_evidence=True)
+    assert repeated["deduplicated_follow_up"] is True
+    with pytest.raises(CaseLifecycleError, match="recurrence_follow_up_payload_conflict"):
+        prepare_recurrence_follow_up(planned, recurrence_key="follow-up-strict", owner_id="different-owner",
+                                     next_action="Outra ação", expected_version=4, actor_id="manager",
+                                     correlation_id="corr-follow-up-conflict", strict_evidence=True)
 
 
 def test_strict_duplicate_recurrence_remains_idempotent_after_evidence_retention_change():

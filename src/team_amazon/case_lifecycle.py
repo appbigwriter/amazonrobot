@@ -533,6 +533,11 @@ def prepare_recurrence_follow_up(case: Mapping[str, Any], *, recurrence_key: str
         raise CaseLifecycleError("recurrence_not_found")
     strict = _strict_evidence_flag(strict_evidence)
     if recurrence.get("follow_up") is not None:
+        if strict:
+            existing_follow_up = recurrence["follow_up"]
+            if (existing_follow_up.get("owner_id") != owner_id
+                    or existing_follow_up.get("next_action") != next_action):
+                raise CaseLifecycleError("recurrence_follow_up_payload_conflict")
         result = deepcopy(dict(case))
         result["deduplicated_follow_up"] = True
         return result
