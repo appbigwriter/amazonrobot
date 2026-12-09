@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { IntegrationStatus } from '../../ui/api';
+import { contextKey } from '../../ui/domain';
 import type { OperationContext } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 import { integrationConfigLabel, integrationSyncClass, integrationSyncLabel } from '../../ui/integration';
@@ -15,6 +16,7 @@ export function IntegrationStatusPanel({ active, api, connected, initial }: { ac
   const requestRef = useRef(0);
   const loadedRef = useRef(false);
   const wasConnectedRef = useRef(connected);
+  const scopeKey = active ? contextKey(active) : '';
 
   async function load() {
     if (!active || !connected) return;
@@ -33,7 +35,7 @@ export function IntegrationStatusPanel({ active, api, connected, initial }: { ac
     requestRef.current += 1; loadedRef.current = false; setStatus(null); setState('idle'); setMessage('');
     if (!connected && wasConnectedRef.current) offlineRef.current?.focus();
     wasConnectedRef.current = connected;
-  }, [active?.id, connected]);
+  }, [scopeKey, connected]);
   useEffect(() => { if (connected && initial) setStatus(initial); }, [connected, initial]);
   useEffect(() => { if (loadedRef.current && state === 'idle' && status) resultRef.current?.focus(); }, [state, status]);
   useEffect(() => { if (state === 'error' || state === 'stale' || state === 'forbidden') messageRef.current?.focus(); }, [state]);

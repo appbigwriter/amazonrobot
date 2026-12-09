@@ -6,6 +6,7 @@
 - O resumo das integrações é anunciado como região viva e permanece navegável por teclado sem mover foco durante a abertura inicial.
 - Estados de sincronização desconhecidos são apresentados como “Estado de sincronização desconhecido”; a configuração permanece distinta de disponibilidade e não expõe credenciais.
 - Troca de contexto ou desconexão invalida consultas anteriores e limpa o snapshot; o estado offline recebe foco e não mostra a última integração como se fosse atual.
+- A invalidação usa o escopo contextual completo, incluindo conta e marketplace autorizados, antes de aceitar qualquer novo snapshot.
 
 ## Evidências
 
