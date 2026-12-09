@@ -3,7 +3,7 @@ import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionC
 import { contexts } from '../../app/ui/fixtures';
 import { comparisonReportFilename, comparisonReportJson, compareReports, reportHistoryCsv, reportHistoryFilename } from '../../app/ui/report';
 import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../app/ui/execution';
-import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryLabel } from '../../app/ui/notifications';
+import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryLabel, notificationSeverityClass, notificationSeverityLabel } from '../../app/ui/notifications';
 import { auditCoverageClass, auditCoverageLabel } from '../../app/ui/audit';
 import { exposureStatusClass, exposureStatusLabel } from '../../app/ui/exposure';
 import { readinessStatusClass, readinessStatusLabel } from '../../app/ui/readiness';
@@ -72,6 +72,12 @@ describe('contratos de UI', () => {
     expect(notificationDeliveryClass('pending')).toBe('status-pending');
     expect(notificationDeliveryClass('failed')).toBe('status-error');
     expect(notificationDeliveryLabel('unexpected')).toBe('unexpected');
+  });
+
+  it('normaliza severidade desconhecida sem expor valor cru', () => {
+    expect(notificationSeverityLabel('unexpected')).toBe('Severidade desconhecida');
+    expect(notificationSeverityClass('unexpected', false)).toBe('status-stale');
+    expect(notificationSeverityClass('critical', true)).toBe('status-error');
   });
 
   it('não declara auditoria completa quando a cobertura é desconhecida', () => {

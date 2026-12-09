@@ -40,3 +40,14 @@ export function notificationDeliveryClass(status: string): 'status-ready' | 'sta
   if (status === 'unknown') return 'status-stale';
   return 'status-empty';
 }
+
+export function notificationSeverityLabel(severity: string): string {
+  const labels: Record<string, string> = { info: 'Informativo', notice: 'Aviso', warning: 'Atenção', critical: 'Crítico' };
+  return labels[severity] ?? 'Severidade desconhecida';
+}
+
+export function notificationSeverityClass(severity: string, read: boolean): 'status-error' | 'status-stale' | 'status-empty' {
+  if (severity === 'critical') return 'status-error';
+  if (!read) return 'status-stale';
+  return 'status-empty';
+}
