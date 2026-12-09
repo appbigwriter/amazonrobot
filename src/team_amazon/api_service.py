@@ -638,6 +638,36 @@ class WorkerPlatform:
         except NotificationError as exc:
             raise DomainError('notification_delivery_invalid', 'A preparação de entrega não é válida.') from exc
         return {**result, 'configured': configured, 'external_mutation': 'not_executed'}
+
+    def notification_delivery_history(self, context: Any, notification_id: str, *,
+                                      limit: int = 50, cursor: str | None = None) -> dict[str, Any]:
+        """Return redacted delivery preparation/reconciliation events for one notification."""
+        try:
+            page = self._db().list_audit_page(
+                context, limit=limit, cursor=cursor, object_type='notification', object_id=notification_id)
+        except AttributeError as exc:
+            raise DomainError('notification_delivery_history_unavailable',
+                              'O histórico de entrega ainda não está disponível neste repositório.') from exc
+        actions = {'notification:delivery-preview', 'notification:delivery-reconcile'}
+        items: list[dict[str, Any]] = []
+        for event in page.get('items', []):
+            if event.get('action') not in actions:
+                continue
+            metadata = event.get('metadata') if isinstance(event.get('metadata'), Mapping) else {}
+            items.append({
+                'event_id': event.get('id'),
+                'action': event.get('action'),
+                'result': event.get('result'),
+                'occurred_at': event.get('occurred_at'),
+                'channel': metadata.get('channel'),
+                'provider_status': metadata.get('provider_status'),
+                'version': metadata.get('version'),
+            })
+        return {'notification_id': notification_id, 'items': items,
+                'next_cursor': page.get('next_cursor'),
+                'coverage': page.get('coverage', 'complete'),
+                'external_mutation': 'not_executed'}
+
     def get_notification_preferences(self, context: Any, *, actor_id: str) -> dict[str, Any]:
         return self._db().get_notification_preferences(context, recipient_id=actor_id)
     def update_notification_preferences(self, context: Any, *, actor_id: str,

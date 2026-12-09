@@ -27,6 +27,14 @@ class NotificationBackend:
     def append_audit(self, _context, **kwargs):
         self.audit.append(kwargs)
 
+    def list_audit_page(self, _context, *, limit=50, cursor=None, object_type=None,
+                        object_id=None, **_filters):
+        events = [dict(event, id=f"audit-{index}", occurred_at=f"2026-12-09T10:0{index}:00Z")
+                  for index, event in enumerate(self.audit)
+                  if (object_type is None or event.get("object_type") == object_type)
+                  and (object_id is None or event.get("object_id") == object_id)]
+        return {"items": events[:limit], "next_cursor": None, "coverage": "complete"}
+
     def list_notifications(self, _context, *, recipient_id, unread_only=False,
                            severity=None, event_type=None, delivery_status=None, cursor=0, limit=50):
         if recipient_id != self.item["recipient_id"]:
@@ -76,6 +84,12 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert internal.json()["external_mutation"] == "not_executed"
     assert any(item["action"] == "notification:delivery-preview" and item["result"] == "pending"
                for item in backend.audit)
+
+    delivery_history = client.get("/api/notifications/notification-1/delivery-history",
+                                  headers=headers, params=SCOPE)
+    assert delivery_history.status_code == 200, delivery_history.text
+    assert delivery_history.json()["items"][0]["action"] == "notification:delivery-preview"
+    assert any(item["action"] == "notification:delivery-history" for item in backend.audit)
 
     email = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
                         json={"context": SCOPE, "channel": "email"})

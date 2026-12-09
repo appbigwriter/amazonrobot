@@ -883,12 +883,12 @@ class PostgresPersistence:
             row = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,actor_id,actor_type,action,object_type,object_id,result,correlation_id,metadata,occurred_at FROM {SCHEMA}.audit_events WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(event_id), operation_id, account_id, marketplace_id)).fetchone()
             return self._response(row) if row else None
 
-    def list_audit_page(self, context: Any, *, limit: int = 50, cursor: str | None = None, result: str | None = None, object_type: str | None = None, correlation_id: str | None = None) -> dict[str, Any]:
+    def list_audit_page(self, context: Any, *, limit: int = 50, cursor: str | None = None, result: str | None = None, object_type: str | None = None, object_id: str | None = None, correlation_id: str | None = None) -> dict[str, Any]:
         """Return a stable, context-bound audit page with an opaque cursor."""
         operation_id, account_id, marketplace_id = _context_values(context)
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
             raise DomainError("invalid_limit", "O limite deve estar entre 1 e 100.")
-        filter_key = json.dumps({"result": result, "object_type": object_type, "correlation_id": correlation_id}, sort_keys=True, separators=(",", ":"))
+        filter_key = json.dumps({"result": result, "object_type": object_type, "object_id": object_id, "correlation_id": correlation_id}, sort_keys=True, separators=(",", ":"))
         filter_hash = hashlib.sha256(filter_key.encode("utf-8")).hexdigest()
         cursor_values: tuple[datetime, str] | None = None
         if cursor:
@@ -910,6 +910,9 @@ class PostgresPersistence:
             if object_type is not None:
                 predicates.append("object_type=%s")
                 params.append(object_type)
+            if object_id is not None:
+                predicates.append("object_id=%s")
+                params.append(object_id)
             if correlation_id is not None:
                 predicates.append("correlation_id=%s")
                 params.append(correlation_id)

@@ -852,6 +852,20 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  metadata={'version': result['version']})
         return result
 
+    @application.get("/api/notifications/{notification_id}/delivery-history")
+    def notification_delivery_history(notification_id: str, operation_id: str, account_id: str,
+                                      marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                                      limit: int = Query(default=50, ge=1, le=100),
+                                      cursor: str | None = None,
+                                      credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, _access = context_auth(context, None, "read", credentials)
+        result = store.notification_delivery_history(context, notification_id, limit=limit, cursor=cursor)
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='notification:delivery-history',
+                                 object_type='notification', object_id=notification_id, result='recorded',
+                                 metadata={'count': len(result['items']), 'limit': limit})
+        return result
+
     @application.post("/api/notifications/{notification_id}/delivery-preview")
     def notification_delivery_preview(notification_id: str, body: NotificationDeliveryPayload,
                                       credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
