@@ -42,6 +42,8 @@ def test_notifications_and_preferences_are_scoped_and_versioned():
             item = db.create_notification(context, event=event, recipient_id="operator-1", idempotency_key="notification-once")
             repeated = db.create_notification(context, event={**event, "title": "Should not replace"}, recipient_id="operator-1", idempotency_key="notification-once")
             assert repeated["id"] == item["id"] and repeated["title"] == item["title"]
+            assert db.get_notification(context, item["id"], recipient_id="operator-1")["id"] == item["id"]
+            assert db.get_notification(foreign, item["id"], recipient_id="operator-1") is None
             assert db.list_notifications(foreign, recipient_id="operator-1")["items"] == []
             assert db.list_notifications(context, recipient_id="operator-1", unread_only=True)["total"] == 1
             delivery = db.create_notification(context, event={**event, "event_id": "approval-delivery"},
