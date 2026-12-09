@@ -59,6 +59,13 @@ def test_budget_reservation_is_atomic_idempotent_and_unknown_is_retained():
                 observed_spend_status="known", observed_spend_at=datetime.now(timezone.utc),
                 spend_tolerance_seconds=3600, native_limit_verified=True, expected_version=4, actor_id="finance-1")
             assert current["monitoring_status"] == "current" and current["increase_blocked"] is False
+            unverified = db.update_budget_observation(scope, envelope_ref="ads-daily", period_start="2026-12-09",
+                period_end="2026-12-09", currency="USD", observed_spend="10", pending_estimate="5",
+                observed_spend_status="known", observed_spend_at=datetime.now(timezone.utc),
+                spend_tolerance_seconds=3600, native_limit_verified=False, expected_version=5, actor_id="finance-1")
+            assert unverified["monitoring_status"] == "current"
+            assert unverified["increase_blocked"] is True
+            assert unverified["containment"] == "review_policy"
             first = db.reserve_budget(scope, **envelope, amount="60", reservation_ref="campaign-a", idempotency_key="budget-once")
             repeated = db.reserve_budget(scope, **envelope, amount="99", reservation_ref="changed", idempotency_key="budget-once")
             assert repeated["id"] == first["id"]

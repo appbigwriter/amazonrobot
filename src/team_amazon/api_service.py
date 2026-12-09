@@ -142,6 +142,12 @@ class WorkerPlatform:
         freshness = assess_freshness(snapshot, current_policy_revision=current_policy_revision,
                                      spend_age_seconds=spend_age_seconds,
                                      tolerance_seconds=tolerance_seconds)
+        if not native_limit_verified:
+            freshness = {**freshness,
+                         'reasons': list(dict.fromkeys([*freshness.get('reasons', []),
+                                                        'native_limit_unverified'])),
+                         'increase_blocked': True,
+                         'containment': 'review_policy'}
         return {'snapshot': _serialize_exposure(snapshot), 'freshness': _serialize_exposure(freshness),
                 'source': budget_source, 'budget_envelope': budget_context, 'external_mutation': False,
                 'formula': snapshot['formula']}
