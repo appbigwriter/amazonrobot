@@ -12,6 +12,7 @@ Incremento conectado aos contratos `POST /api/executions/prepare`, `GET /api/exe
 - Envio usa `expected_version` e chave idempotente; texto informa que é modo assistido.
 - Reconciliação aceita `confirmed`, `partial`, `unknown` e `failed`, preservando estado desconhecido sem sucesso fictício.
 - Estados loading/empty/error/retry/saving e permissões operador/admin.
+- Consultas e mutações descartam respostas antigas após trocar proposta/contexto, mantendo o histórico server-authoritative atual.
 
 ## Evidências
 

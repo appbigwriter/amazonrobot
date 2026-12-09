@@ -20,42 +20,49 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
   const [exportState, setExportState] = useState<'idle' | 'loading' | 'error'>('idle');
   const requestRef = useRef<{ prepare?: { key: string; id: string }; send?: { key: string; id: string } }>({});
   const exportKeyRef = useRef<string | undefined>(undefined);
+  const loadRequestRef = useRef(0);
+  const exportRequestRef = useRef(0);
   const current = items.find((item) => item.id === selectedId) ?? items[items.length - 1];
   const visibleItems = filterExecutions(items, statusFilter);
   const canOperate = Boolean(connected && active && (active.permission === 'operate' || active.permission === 'admin'));
 
   async function reloadHistory() {
+    const requestId = ++loadRequestRef.current;
     if (!active || !proposal || !connected) return;
     setStatus('loading'); setMessage('');
-    try { const value = await api.executions(active, proposal.proposalId); setItems(value); setSelectedId(value.find((item) => item.id === selectedId)?.id ?? value[value.length - 1]?.id ?? ''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); setMessage(''); }
-    catch (error) { if (items.length > 0) { setStatus('idle'); setHistoryStale(true); setMessage(error instanceof ApiError ? `A leitura mais recente falhou: ${error.message}. O histórico exibido pode estar desatualizado.` : 'A leitura mais recente falhou. O histórico exibido pode estar desatualizado.'); } else { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar execuções.'); } }
+    try { const value = await api.executions(active, proposal.proposalId); if (requestId !== loadRequestRef.current) return; setItems(value); setSelectedId(value.find((item) => item.id === selectedId)?.id ?? value[value.length - 1]?.id ?? ''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); setMessage(''); }
+    catch (error) { if (requestId !== loadRequestRef.current) return; if (items.length > 0) { setStatus('idle'); setHistoryStale(true); setMessage(error instanceof ApiError ? `A leitura mais recente falhou: ${error.message}. O histórico exibido pode estar desatualizado.` : 'A leitura mais recente falhou. O histórico exibido pode estar desatualizado.'); } else { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar execuções.'); } }
   }
-  useEffect(() => { setItems([]); setSelectedId(''); setStatusFilter('all'); setMessage(''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); requestRef.current = {}; void reloadHistory(); }, [active?.id, connected, proposal?.proposalId, api]);
+  useEffect(() => { loadRequestRef.current += 1; exportRequestRef.current += 1; exportKeyRef.current = undefined; setItems([]); setSelectedId(''); setStatusFilter('all'); setMessage(''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); requestRef.current = {}; void reloadHistory(); }, [active?.id, connected, proposal?.proposalId, api]);
 
   async function prepare() {
     if (!active || !proposal || !canOperate || proposal.status !== 'approved') return;
+    const requestId = loadRequestRef.current;
     const key = `${active.id}\0${proposal.proposalId}\0${proposal.revision}\0prepare`;
     if (!requestRef.current.prepare || requestRef.current.prepare.key !== key) requestRef.current.prepare = { key, id: crypto.randomUUID() };
     setStatus('saving'); setMessage('Preparando execução assistida…');
-    try { const execution = await api.prepareExecution(active, proposal.proposalId, proposal.revision, proposal.after, requestRef.current.prepare.id, 'assisted'); setItems((currentItems) => [...currentItems.filter((item) => item.id !== execution.id), execution]); setSelectedId(execution.id); requestRef.current.prepare = undefined; setStatus('idle'); setHistoryStale(false); setMessage('Execução preparada; nenhuma chamada Amazon foi feita.'); }
-    catch (error) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar a execução.'); }
+    try { const execution = await api.prepareExecution(active, proposal.proposalId, proposal.revision, proposal.after, requestRef.current.prepare.id, 'assisted'); if (requestId !== loadRequestRef.current) return; setItems((currentItems) => [...currentItems.filter((item) => item.id !== execution.id), execution]); setSelectedId(execution.id); requestRef.current.prepare = undefined; setStatus('idle'); setHistoryStale(false); setMessage('Execução preparada; nenhuma chamada Amazon foi feita.'); }
+    catch (error) { if (requestId !== loadRequestRef.current) return; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar a execução.'); }
   }
   async function send() {
     if (!active || !current || !canOperate || current.status !== 'prepared') return;
+    const requestId = loadRequestRef.current;
     const key = `${active.id}\0${current.id}\0send`;
     if (!requestRef.current.send || requestRef.current.send.key !== key) requestRef.current.send = { key, id: crypto.randomUUID() };
     setStatus('saving'); setMessage('Enviando em modo assistido…');
-    try { const execution = await api.sendExecution(active, current.id, current.version, requestRef.current.send.id); setItems((currentItems) => [...currentItems.filter((item) => item.id !== execution.id), execution]); setSelectedId(execution.id); requestRef.current.send = undefined; setStatus('idle'); setHistoryStale(false); setMessage('Envio assistido registrado; reconciliação ainda é necessária.'); onReload(); }
-    catch (error) { if (error instanceof ApiError && error.retryable) { setStatus('idle'); setHistoryStale(true); setMessage('O resultado do envio é desconhecido. Atualize o status antes de decidir; uma nova tentativa reutiliza a mesma chave idempotente.'); } else { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível enviar a execução.'); } }
+    try { const execution = await api.sendExecution(active, current.id, current.version, requestRef.current.send.id); if (requestId !== loadRequestRef.current) return; setItems((currentItems) => [...currentItems.filter((item) => item.id !== execution.id), execution]); setSelectedId(execution.id); requestRef.current.send = undefined; setStatus('idle'); setHistoryStale(false); setMessage('Envio assistido registrado; reconciliação ainda é necessária.'); onReload(); }
+    catch (error) { if (requestId !== loadRequestRef.current) return; if (error instanceof ApiError && error.retryable) { setStatus('idle'); setHistoryStale(true); setMessage('O resultado do envio é desconhecido. Atualize o status antes de decidir; uma nova tentativa reutiliza a mesma chave idempotente.'); } else { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível enviar a execução.'); } }
   }
   async function reconcile() {
     if (!active || !current || !canOperate || reconcileBlocked || !['sent_assisted', 'unknown', 'partial'].includes(current.status)) return;
+    const requestId = loadRequestRef.current;
     setStatus('saving'); setMessage('Registrando reconciliação…');
-    try { const execution = await api.reconcileExecution(active, current.id, current.version, outcome, externalReference.trim() || undefined, { source: 'operator_ui' }); setItems((currentItems) => [...currentItems.filter((item) => item.id !== execution.id), execution]); setSelectedId(execution.id); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); setMessage('Reconciliação registrada; o resultado permanece no histórico.'); onReload(); }
-    catch (error) { if (error instanceof ApiError && error.retryable) { setStatus('idle'); setHistoryStale(true); setReconcileBlocked(true); setMessage('A reconciliação não foi confirmada. Atualize o status antes de tentar novamente; nenhuma conclusão foi presumida.'); } else { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível reconciliar a execução.'); } }
+    try { const execution = await api.reconcileExecution(active, current.id, current.version, outcome, externalReference.trim() || undefined, { source: 'operator_ui' }); if (requestId !== loadRequestRef.current) return; setItems((currentItems) => [...currentItems.filter((item) => item.id !== execution.id), execution]); setSelectedId(execution.id); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); setMessage('Reconciliação registrada; o resultado permanece no histórico.'); onReload(); }
+    catch (error) { if (requestId !== loadRequestRef.current) return; if (error instanceof ApiError && error.retryable) { setStatus('idle'); setHistoryStale(true); setReconcileBlocked(true); setMessage('A reconciliação não foi confirmada. Atualize o status antes de tentar novamente; nenhuma conclusão foi presumida.'); } else { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível reconciliar a execução.'); } }
   }
   async function exportHistory() {
     if (!active || !connected || !items.length) return;
+    const requestId = ++exportRequestRef.current;
     if (!exportKeyRef.current) exportKeyRef.current = crypto.randomUUID();
     setExportState('loading'); setMessage('Preparando snapshot autorizado…');
     try {
@@ -65,11 +72,12 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
       if (metadata.id !== created.id || metadata.checksum !== created.checksum) throw new ApiError('Os metadados do snapshot não conferem; nada foi baixado.', 409, 'export_checksum_mismatch');
       if (metadata.expiresAt && (!Number.isFinite(expiresAt) || expiresAt <= Date.now())) throw new ApiError('O snapshot autorizado expirou antes do download; gere uma nova exportação.', 410, 'export_expired');
       const exported = await api.getExecutionExport(active, created.id);
+      if (requestId !== exportRequestRef.current) return;
       const blob = new Blob([JSON.stringify(exported.payload, null, 2)], { type: 'application/json;charset=utf-8' });
       if (typeof URL.createObjectURL !== 'function') throw new Error('download_unavailable');
       const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `team-amazon-executions-${created.id}.json`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 0);
       setExportState('idle'); setMessage(`Snapshot ${created.id} validado (${metadata.itemCount} item(ns), cobertura ${metadata.coverage}); expira em ${metadata.expiresAt ?? 'prazo não informado'}.`);
-    } catch (error) { setExportState('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar o snapshot de execução.'); }
+    } catch (error) { if (requestId !== exportRequestRef.current) return; setExportState('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar o snapshot de execução.'); }
   }
 
   if (!proposal) return <section className="panel"><h2>Execução assistida</h2><StateView state="empty">Selecione uma proposta aprovada para consultar execuções.</StateView></section>;
