@@ -1,6 +1,7 @@
 import pytest
 
-from team_amazon.programs_support import ProgramSupportError, assess_program, prepare_support_dossier, record_support_event
+from team_amazon.programs_support import (ProgramSupportError, assess_program, compare_programs,
+                                          prepare_support_dossier, record_support_event, review_support_dossier)
 
 
 def program(**overrides):
@@ -65,3 +66,43 @@ def test_program_contract_rejects_or_blocks_invalid_inputs(kwargs, code):
 def test_support_event_sent_requires_external_reference():
     with pytest.raises(ProgramSupportError, match="external_reference_required"):
         record_support_event({"case_id": "case"}, send_status="sent", observed_at="2026-12-09T10:00:00Z")
+
+
+def test_program_matrix_is_context_bound_and_orders_suitable_before_conditional():
+    first = assess_program(**program(program="Custom"))
+    second = assess_program(**program(program="A+", eligibility="pending"))
+    matrix = compare_programs([second, first], account_id="acct-1", marketplace_id="mkt-1", need=program()["need"])
+    assert matrix["status"] == "ready"
+    assert matrix["options"][0]["program"] == "Custom"
+    assert matrix["recommended_assessment_id"] == "assess-1"
+    assert matrix["enrollment_requested"] is False
+
+
+def test_program_matrix_rejects_foreign_marketplace_instead_of_relabeling_availability():
+    item = assess_program(**program(local_marketplace_id="other"))
+    matrix = compare_programs([item], account_id="acct-1", marketplace_id="mkt-1", need=program()["need"])
+    assert matrix["status"] == "inconclusive"
+    assert matrix["options"][0]["availability"] == "unavailable"
+    assert "local_marketplace_validation" in matrix["missing_data"]
+
+
+def test_support_review_requires_authorization_before_approval_and_keeps_redaction():
+    draft = prepare_support_dossier(case_id="case-1", account_id="acct-1", marketplace_id="mkt-1",
+                                    recipient="support", channel="portal", body="token=secret issue",
+                                    evidence_refs=["ev-1"])
+    pending = review_support_dossier(draft, context={"account_id": "acct-1", "marketplace_id": "mkt-1"},
+                                     reviewer_id="reviewer-1", approved=True)
+    assert pending["review_status"] == "pending_authorization"
+    assert pending["missing_data"] == ["authorization_ref"]
+    assert pending["send_status"] == "not_requested" and "secret" not in pending["body"]
+
+
+def test_authorized_support_review_is_still_pending_dispatch_not_sent():
+    draft = prepare_support_dossier(case_id="case-1", account_id="acct-1", marketplace_id="mkt-1",
+                                    recipient="support", channel="portal", body="Issue", evidence_refs=["ev-1"],
+                                    authorization_ref="auth-1")
+    reviewed = review_support_dossier(draft, context={"account_id": "acct-1", "marketplace_id": "mkt-1"},
+                                      reviewer_id="reviewer-1", approved=True)
+    assert reviewed["review_status"] == "approved"
+    assert reviewed["send_status"] == "pending"
+    assert reviewed["external_mutation"] == "not_executed"

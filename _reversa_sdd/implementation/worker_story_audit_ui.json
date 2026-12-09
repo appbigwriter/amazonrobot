@@ -1022,15 +1022,14 @@
       "accepted": false,
       "evidence_paths": [
         "app/web/src/NotificationsPanel.tsx",
-        "app/ui/notifications.ts",
         "app/ui/api.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Operational attention events are read from the authorized audit timeline and shown with explicit non-notification disclosure."
+        "Persisted notifications are read from the authorized context, can be marked read with expected_version, and expose versioned preferences."
       ],
       "remaining": [
-        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+        "Advanced grouping, delivery/access tracking, external channel delivery and browser verification remain."
       ]
     },
     {

@@ -472,6 +472,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def create_notification(body: NotificationCreatePayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, "prepare", credentials)
         recipient = body.recipient_id or actor
+        if recipient != actor:
+            raise AuthorizationError("recipient_scope_denied")
         event = {"event_id": body.event_id, "event_type": body.event_type, "severity": body.severity,
                  "title": body.title, "object_ref": body.object_ref, "occurred_at": body.occurred_at,
                  "evidence_refs": body.evidence_refs, "group_key": body.group_key}

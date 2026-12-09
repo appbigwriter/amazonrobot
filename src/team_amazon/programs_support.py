@@ -20,6 +20,7 @@ ELIGIBILITY = {"confirmed", "pending", "not_eligible", "unknown"}
 AVAILABILITY = {"available", "unavailable", "unknown"}
 RECOMMENDATIONS = {"suitable", "conditional", "unsuitable", "inconclusive"}
 SEND_STATES = {"not_requested", "pending", "sent", "unknown"}
+_RECOMMENDATION_ORDER = {"suitable": 0, "conditional": 1, "inconclusive": 2, "unsuitable": 3}
 
 
 def _text(value: Any, code: str) -> str:
@@ -128,4 +129,75 @@ def record_support_event(dossier: Mapping[str, Any], *, send_status: str, observ
     return result
 
 
-__all__ = ["ProgramSupportError", "assess_program", "prepare_support_dossier", "record_support_event"]
+def compare_programs(assessments: list[Mapping[str, Any]], *, account_id: str,
+                     marketplace_id: str, need: str) -> dict[str, Any]:
+    """Build a context-bound program matrix without enrolling anything."""
+    if not isinstance(assessments, list) or any(not isinstance(item, Mapping) for item in assessments):
+        raise ProgramSupportError("assessments_invalid")
+    account_id = _text(account_id, "account_id_required")
+    marketplace_id = _text(marketplace_id, "marketplace_id_required")
+    need = _text(need, "need_required")
+    options: list[dict[str, Any]] = []
+    missing: list[str] = []
+    for item in assessments:
+        if item.get("account_id") != account_id or item.get("marketplace_id") != marketplace_id:
+            raise ProgramSupportError("assessment_context_mismatch")
+        if item.get("need") != need:
+            raise ProgramSupportError("assessment_need_mismatch")
+        recommendation = item.get("recommendation")
+        if recommendation not in RECOMMENDATIONS:
+            raise ProgramSupportError("recommendation_invalid")
+        if item.get("missing_data"):
+            missing.extend(str(ref) for ref in item["missing_data"] if isinstance(ref, str))
+        options.append({"assessment_id": item.get("assessment_id"), "program": item.get("program"),
+                        "recommendation": recommendation, "availability": item.get("availability"),
+                        "eligibility": item.get("eligibility"), "requirements": list(item.get("requirements", [])),
+                        "evidence_refs": list(item.get("evidence_refs", [])), "economics_ref": item.get("economics_ref"),
+                        "missing_data": list(item.get("missing_data", []))})
+    options.sort(key=lambda item: (_RECOMMENDATION_ORDER[item["recommendation"]], str(item.get("program", ""))))
+    recommended = next((item for item in options if item["recommendation"] in {"suitable", "conditional"}), None)
+    ready_option = next((item for item in options if item["recommendation"] == "suitable" and not item["missing_data"]), None)
+    return {"status": "ready" if ready_option is not None else "inconclusive",
+            "account_id": account_id, "marketplace_id": marketplace_id, "need": need,
+            "options": options, "recommended_assessment_id": recommended.get("assessment_id") if recommended else None,
+            "missing_data": list(dict.fromkeys(missing)), "enrollment_requested": False,
+            "external_mutation": "not_executed"}
+
+
+def review_support_dossier(dossier: Mapping[str, Any], *, context: Mapping[str, Any],
+                           reviewer_id: str, approved: bool = False) -> dict[str, Any]:
+    """Review a support draft while keeping approval and dispatch separate."""
+    if not isinstance(dossier, Mapping) or not isinstance(context, Mapping):
+        raise ProgramSupportError("support_review_required")
+    reviewer_id = _text(reviewer_id, "reviewer_id_required")
+    if dossier.get("account_id") != context.get("account_id") or dossier.get("marketplace_id") != context.get("marketplace_id"):
+        raise ProgramSupportError("support_context_mismatch")
+    refs = _refs(dossier.get("evidence_refs"))
+    if not refs:
+        raise ProgramSupportError("support_evidence_required")
+    body = dossier.get("body")
+    if not isinstance(body, str) or not body.strip():
+        raise ProgramSupportError("support_body_required")
+    if len(body) > 20_000:
+        raise ProgramSupportError("support_body_too_large")
+    attachments = dossier.get("attachments", [])
+    if not isinstance(attachments, list) or any(not isinstance(item, str) or not item.strip() for item in attachments):
+        raise ProgramSupportError("support_attachments_invalid")
+    authorization_ref = dossier.get("authorization_ref")
+    if authorization_ref is not None:
+        authorization_ref = _text(authorization_ref, "authorization_ref_invalid")
+    result = dict(dossier)
+    result.update({"body": Redactor.text(body), "evidence_refs": refs,
+                   "attachments": list(dict.fromkeys(attachments)), "reviewed_by": reviewer_id,
+                   "review_status": "approved" if approved and authorization_ref else "pending_authorization",
+                   "authorization_ref": authorization_ref, "send_status": "pending" if authorization_ref else "not_requested",
+                   "external_mutation": "not_executed"})
+    if approved and not authorization_ref:
+        result["missing_data"] = ["authorization_ref"]
+    else:
+        result["missing_data"] = []
+    return result
+
+
+__all__ = ["ProgramSupportError", "assess_program", "prepare_support_dossier", "record_support_event",
+           "compare_programs", "review_support_dossier"]

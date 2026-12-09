@@ -315,6 +315,28 @@ describe('cliente API da UI', () => {
     expect(calls[3].body).toMatchObject({ expected_version: 3 });
   });
 
+  it('consulta notificações persistidas, marca leitura e salva preferências versionadas', async () => {
+    const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
+    const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input: String(input), body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {} });
+      if (String(input).includes('/notifications/preferences') && init?.method === 'PUT') return new Response(JSON.stringify({ channels: { internal: true, email: false }, requested_channels: { internal: true, email: true }, frequency: 'digest', quiet_hours: {}, pending_reasons: [{ channel: 'email', reason: 'pending' }], version: 2 }), { status: 200 });
+      if (String(input).includes('/notifications/preferences')) return new Response(JSON.stringify({ channels: { internal: true }, requested_channels: { internal: true, email: false }, frequency: 'immediate', quiet_hours: {}, pending_reasons: [], version: 1 }), { status: 200 });
+      if (String(input).includes('/read')) return new Response(JSON.stringify({ id: 'n1', event_id: 'ev-1', event_type: 'approval_pending', severity: 'warning', title: 'Revisão', object_ref: 'proposal:p1', read: true, read_at: '2026-12-09T12:00:00Z', delivery_status: 'internal', version: 2 }), { status: 200 });
+      return new Response(JSON.stringify({ items: [{ id: 'n1', event_id: 'ev-1', event_type: 'approval_pending', severity: 'warning', title: 'Revisão', object_ref: 'proposal:p1', read: false, delivery_status: 'internal', delivery_attempts: 0, evidence_refs: ['ev-1'], version: 1 }], next_cursor: null, total: 1 }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const page = await client.notifications(context, { unread: true, limit: 10 });
+    const read = await client.markNotificationRead(context, 'n1', 1);
+    const prefs = await client.notificationPreferences(context);
+    const saved = await client.updateNotificationPreferences(context, { channels: { internal: true, email: true }, frequency: 'digest', quietHours: {}, expectedVersion: prefs.version });
+    expect(page).toMatchObject({ total: 1, items: [{ id: 'n1', read: false, evidenceRefs: ['ev-1'] }] });
+    expect(read).toMatchObject({ id: 'n1', read: true, version: 2 });
+    expect(saved).toMatchObject({ frequency: 'digest', version: 2, pendingReasons: [{ channel: 'email' }] });
+    expect(calls[0].input).toContain('unread=true');
+    expect(calls[1].body).toMatchObject({ expected_version: 1, context: { operation_id: 'op-1' } });
+    expect(calls[3].body).toMatchObject({ frequency: 'digest', expected_version: 1, channels: { email: true } });
+  });
+
   it('converte validação FastAPI 422 em mensagem legível com localização', async () => {
     const client = new ApiClient('/api', async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'inputs', 'price'], msg: 'valor inválido', type: 'value_error' }] }), { status: 422 }));
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject({ status: 422, message: 'valor inválido (body.inputs.price)' });
