@@ -254,10 +254,19 @@ class WorkerPlatform:
                                 pricing_rules: list[Mapping[str, Any]], production_handoff: str,
                                 captured: Mapping[str, Any], production: Mapping[str, Any],
                                 costs_validated: bool, logistics_validated: bool,
+                                cost_evidence_refs: list[str], logistics_evidence_refs: list[str],
                                 rule_version: str | None, actor: str,
                                 idempotency_key: str | None = None) -> dict[str, Any]:
         """Prepare a versioned Custom proposal and persist its review dossier only."""
         self.get_product(context, product_id)
+        available_evidence = {str(item['id']) for item in self._db().list_evidences(context)}
+        if costs_validated is True and not cost_evidence_refs:
+            raise DomainError('custom_validation_evidence_required', 'Custos validados exigem evidência contextual.')
+        if logistics_validated is True and not logistics_evidence_refs:
+            raise DomainError('custom_validation_evidence_required', 'Logística validada exige evidência contextual.')
+        referenced = set(cost_evidence_refs) | set(logistics_evidence_refs)
+        if not referenced.issubset(available_evidence):
+            raise DomainError('evidence_scope_denied', 'A validação Custom referencia evidência fora do contexto autorizado.')
         try:
             model = build_custom_model(options, pricing_rules=pricing_rules,
                                        production_handoff=production_handoff)
@@ -273,6 +282,8 @@ class WorkerPlatform:
         except (CustomReadinessError, CustomFlowError, CustomProposalError) as exc:
             raise DomainError('custom_proposal_invalid', 'A proposta Custom não pode ser preparada.') from exc
         payload = {'proposal': proposal, 'model': model, 'flow': flow, 'prepared_by': actor,
+                   'cost_evidence_refs': list(cost_evidence_refs),
+                   'logistics_evidence_refs': list(logistics_evidence_refs),
                    'external_mutation': 'not_executed'}
         evidence = self._record(context, 'operator:custom-proposal', payload,
                                 idempotency_key=idempotency_key)

@@ -423,6 +423,8 @@ class CustomProposalPayload(BaseModel):
     production: dict[str, Any]
     costs_validated: bool = False
     logistics_validated: bool = False
+    cost_evidence_refs: list[str] = Field(default_factory=list, max_length=100)
+    logistics_evidence_refs: list[str] = Field(default_factory=list, max_length=100)
     rule_version: str | None = Field(default=None, max_length=200)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
@@ -1138,7 +1140,10 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             options=body.options, pricing_rules=body.pricing_rules,
             production_handoff=body.production_handoff, captured=body.captured,
             production=body.production, costs_validated=body.costs_validated,
-            logistics_validated=body.logistics_validated, rule_version=body.rule_version,
+            logistics_validated=body.logistics_validated,
+            cost_evidence_refs=body.cost_evidence_refs,
+            logistics_evidence_refs=body.logistics_evidence_refs,
+            rule_version=body.rule_version,
             actor=actor, idempotency_key=body.idempotency_key)
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='custom:proposal-prepare',
                                  object_type='custom_proposal', object_id=body.proposal_id,

@@ -19,9 +19,16 @@ class MemoryBackend:
 
     def __init__(self) -> None:
         self.products = {"product-1": {"id": "product-1", "name": "Custom mug", "sku": "CUSTOM-1"}}
-        self.evidences: list[dict] = []
+        self.evidences: list[dict] = [
+            {"id": "costs-1", "operation_id": SCOPE["operation_id"], "account_id": SCOPE["account_id"],
+             "marketplace_id": SCOPE["marketplace_id"], "source_type": "manual:costs", "checksum": "costs-checksum",
+             "collected_at": "2026-12-09T09:00:00Z", "metadata": {}},
+            {"id": "logistics-1", "operation_id": SCOPE["operation_id"], "account_id": SCOPE["account_id"],
+             "marketplace_id": SCOPE["marketplace_id"], "source_type": "manual:logistics", "checksum": "logistics-checksum",
+             "collected_at": "2026-12-09T09:01:00Z", "metadata": {}},
+        ]
         self.audit: list[dict] = []
-        self.next_id = 1
+        self.next_id = 3
 
     def get_product(self, context, product_id):
         product = self.products.get(product_id)
@@ -87,6 +94,8 @@ def _proposal_body(**overrides):
         "production": {"text": "hello", "color": "red"},
         "costs_validated": True,
         "logistics_validated": True,
+        "cost_evidence_refs": ["costs-1"],
+        "logistics_evidence_refs": ["logistics-1"],
         "rule_version": "custom-rule-v1",
         "idempotency_key": "custom-proposal-request-1",
     }
@@ -195,4 +204,11 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
         "regional_availability": "available", "product_suitability": "suitable",
         "eligibility": {"status": "pending"}})
     assert denied.status_code == 403
+
+    missing_validation = client.post("/api/products/product-1/custom/proposals", headers=operator,
+                                     json={**_proposal_body(), "proposal_id": "custom-proposal-missing-proof",
+                                           "idempotency_key": "custom-proposal-missing-proof",
+                                           "cost_evidence_refs": [], "logistics_evidence_refs": []})
+    assert missing_validation.status_code == 400
+    assert missing_validation.json()["error"]["code"] == "custom_validation_evidence_required"
 
