@@ -465,6 +465,9 @@ def record_case_recurrence(case: Mapping[str, Any], *, recurrence_key: str, reas
         raise CaseLifecycleError("recurrences_invalid")
     existing = next((item for item in recurrences if item.get("recurrence_key") == recurrence_key), None)
     if existing is not None:
+        existing_refs = _strings(existing.get("evidence_refs", []), "evidence_refs_invalid")
+        if existing_refs != refs:
+            raise CaseLifecycleError("recurrence_payload_conflict")
         result = deepcopy(dict(case))
         result["deduplicated_recurrence"] = True
         result["duplicate_recurrence_of"] = existing.get("recurrence_id")

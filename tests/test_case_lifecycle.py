@@ -377,6 +377,10 @@ def test_recurrence_is_evidence_bound_idempotent_and_does_not_auto_reopen():
                                       evidence_refs=["ev-recurrence"], expected_version=2, actor_id="operator-1",
                                       correlation_id="corr-recurrence-2")
     assert repeated["deduplicated_recurrence"] is True and repeated["version"] == 2
+    with pytest.raises(CaseLifecycleError, match="recurrence_payload_conflict"):
+        record_case_recurrence(recorded, recurrence_key="low-traffic-2026-12", reason="Duplicado",
+                               evidence_refs=["different-evidence"], expected_version=2,
+                               actor_id="operator-1", correlation_id="corr-recurrence-3")
     with pytest.raises(CaseLifecycleError, match="recurrence_evidence_required"):
         record_case_recurrence(recorded, recurrence_key="new", reason="Sem fonte", evidence_refs=[], expected_version=2,
                                actor_id="operator-1", correlation_id="corr")
