@@ -146,6 +146,7 @@ def consolidate_case_result(*, case: Mapping[str, Any], outcome_status: str,
             "evidence_refs": refs, "limitations": limits, "follow_up": follow_up_view,
             "learning": normalized_learning, "version": expected_version + 1,
             "correlation_id": correlation_id, "authorization_required": True,
+            "evidence_validation": "strict" if strict_evidence else "legacy",
             "external_mutation": "not_executed"}
 
 

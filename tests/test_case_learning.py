@@ -78,7 +78,7 @@ def test_strict_learning_requires_linked_usable_scoped_evidence():
                                                  "operation_id": "op-1", "account_id": "acct-1",
                                                  "marketplace_id": "mkt-1"}]}
     result = consolidate_case_result(**base(case=linked_case, strict_evidence=True))
-    assert result["result_known"] is True
+    assert result["result_known"] is True and result["evidence_validation"] == "strict"
     with pytest.raises(CaseLearningError, match="evidence_not_linked"):
         consolidate_case_result(**base(case=CASE, strict_evidence=True))
     archived = {**linked_case, "evidence_links": [{**linked_case["evidence_links"][0], "status": "archived"}]}
