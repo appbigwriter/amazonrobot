@@ -7,6 +7,7 @@
 - A lista é anunciada como região viva, preservando o histórico server-authoritative e o cursor opaco.
 - O filtro de correlação usa `correlation_id` server-side e reinicia o cursor, permitindo rastrear uma requisição sem misturar eventos de outros fluxos.
 - Carregamentos e detalhes usam contadores de requisição; respostas antigas após troca de contexto ou seleção rápida são descartadas.
+- Resultado, tipo de objeto e correlação são limpos ao trocar contexto, e a primeira leitura usa filtros vazios explicitamente.
 
 ## Evidências
 

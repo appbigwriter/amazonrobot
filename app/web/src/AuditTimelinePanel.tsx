@@ -23,12 +23,12 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   const loadRequestRef = useRef(0);
   const detailRequestRef = useRef(0);
 
-  async function load(reset: boolean) {
+  async function load(reset: boolean, filterOverride?: { result?: string; objectType?: string; correlationId?: string }) {
     const requestId = ++loadRequestRef.current;
     if (!active || !connected) return;
     setStatus('loading'); setMessage('');
     try {
-      const next = await api.auditPage(active, { limit: 25, cursor: reset ? undefined : page.nextCursor ?? undefined, result: resultFilter || undefined, objectType: objectType || undefined, correlationId: correlationId.trim() || undefined });
+      const next = await api.auditPage(active, { limit: 25, cursor: reset ? undefined : page.nextCursor ?? undefined, result: (filterOverride?.result ?? resultFilter) || undefined, objectType: (filterOverride?.objectType ?? objectType) || undefined, correlationId: (filterOverride?.correlationId ?? correlationId).trim() || undefined });
       if (requestId !== loadRequestRef.current) return;
       setPage((current) => reset ? next : { ...next, items: [...current.items, ...next.items] });
       if (reset) setSelected(null);
@@ -44,8 +44,8 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   }
 
   useEffect(() => {
-    loadRequestRef.current += 1; detailRequestRef.current += 1; setPage({ items: [], nextCursor: null, coverage: 'unknown' }); setSelected(null); setDetailStatus('idle'); setStatus('idle');
-    void load(true);
+    loadRequestRef.current += 1; detailRequestRef.current += 1; setPage({ items: [], nextCursor: null, coverage: 'unknown' }); setSelected(null); setDetailStatus('idle'); setStatus('idle'); setResultFilter(''); setObjectType(''); setCorrelationId('');
+    void load(true, { result: '', objectType: '', correlationId: '' });
   }, [active?.id, connected]);
 
   useEffect(() => {
