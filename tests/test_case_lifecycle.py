@@ -232,7 +232,7 @@ def test_strict_evidence_flag_integrates_with_task_completion_and_verification()
     verified = verify_case_task(completed, task_id="task-a", observed_status="confirmed", criterion_met=True,
                                 evidence_refs=["linked-task"], expected_version=5, actor_id="reviewer",
                                 correlation_id="corr-verify", strict_evidence=True)
-    assert verified["tasks"][0]["verified"] is True
+    assert verified["tasks"][0]["verified"] is True and verified["evidence_validation"] == "strict"
 
 
 def test_auxiliary_case_mutations_support_optimistic_version_checks():

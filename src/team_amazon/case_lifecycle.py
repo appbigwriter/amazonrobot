@@ -319,7 +319,8 @@ def update_case_task(case: Mapping[str, Any], *, task_id: str, target_status: st
     if case.get("version") != expected_version:
         raise CaseLifecycleError("concurrent_update")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
-    if _strict_evidence_flag(strict_evidence):
+    strict = _strict_evidence_flag(strict_evidence)
+    if strict:
         validate_case_evidence_refs(case, refs)
     _ensure_usable_evidence(case, refs)
     tasks = deepcopy(case.get("tasks", []))
@@ -360,6 +361,7 @@ def update_case_task(case: Mapping[str, Any], *, task_id: str, target_status: st
                                                                     task_id=task_id, from_status=current_status,
                                                                     to_status=target_status, reason=reason_text,
                                                                     evidence_refs=refs)]
+    result["evidence_validation"] = "strict" if strict else "legacy"
     return result
 
 
@@ -385,7 +387,8 @@ def verify_case_task(case: Mapping[str, Any], *, task_id: str, observed_status: 
     if case.get("version") != expected_version:
         raise CaseLifecycleError("concurrent_update")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
-    if _strict_evidence_flag(strict_evidence):
+    strict = _strict_evidence_flag(strict_evidence)
+    if strict:
         validate_case_evidence_refs(case, refs)
     _ensure_usable_evidence(case, refs)
     if observed_status in {"confirmed", "partial"} and not refs:
@@ -419,6 +422,7 @@ def verify_case_task(case: Mapping[str, Any], *, task_id: str, observed_status: 
                                                                     task_id=task_id, observed_status=observed_status,
                                                                     criterion_met=criterion_met, evidence_refs=refs)]
     result["verification_missing_data"] = ["verification_readback"] if observed_status == "unknown" else []
+    result["evidence_validation"] = "strict" if strict else "legacy"
     return result
 
 
@@ -494,6 +498,7 @@ def record_case_recurrence(case: Mapping[str, Any], *, recurrence_key: str, reas
         result = deepcopy(dict(case))
         result["deduplicated_recurrence"] = True
         result["duplicate_recurrence_of"] = existing.get("recurrence_id")
+        result["evidence_validation"] = "strict" if strict else "legacy"
         return result
     if strict:
         validate_case_evidence_refs(case, refs)
@@ -506,6 +511,7 @@ def record_case_recurrence(case: Mapping[str, Any], *, recurrence_key: str, reas
     result["recurrences"] = recurrences
     result["version"] = expected_version + 1
     result["deduplicated_recurrence"] = False
+    result["evidence_validation"] = "strict" if strict else "legacy"
     result["events"] = [*deepcopy(case.get("events", [])), _event("CaseRecurrenceRecorded", correlation_id=correlation_id,
                                                                     actor_id=actor_id, case_id=case.get("case_id"),
                                                                     recurrence_id=recurrence_id, evidence_refs=refs)]
@@ -544,6 +550,7 @@ def prepare_recurrence_follow_up(case: Mapping[str, Any], *, recurrence_key: str
                 raise CaseLifecycleError("recurrence_follow_up_payload_conflict")
         result = deepcopy(dict(case))
         result["deduplicated_follow_up"] = True
+        result["evidence_validation"] = "strict" if strict else "legacy"
         return result
     if strict:
         evidence_check = validate_case_evidence_refs(case, recurrence.get("evidence_refs", []))
@@ -555,6 +562,7 @@ def prepare_recurrence_follow_up(case: Mapping[str, Any], *, recurrence_key: str
     result["recurrences"] = recurrences
     result["version"] = expected_version + 1
     result["deduplicated_follow_up"] = False
+    result["evidence_validation"] = "strict" if strict else "legacy"
     result["events"] = [*deepcopy(case.get("events", [])), _event("RecurrenceFollowUpPrepared", correlation_id=correlation_id,
                                                                     actor_id=actor_id, case_id=case.get("case_id"),
                                                                     recurrence_key=recurrence_key, owner_id=owner_id,
@@ -811,7 +819,8 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
     correlation_id = _text(correlation_id, "correlation_id_required")
     reason = _text(reason, "reopen_reason_required")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
-    if _strict_evidence_flag(strict_evidence):
+    strict = _strict_evidence_flag(strict_evidence)
+    if strict:
         validate_case_evidence_refs(case, refs)
     _ensure_usable_evidence(case, refs)
     if not refs:
@@ -822,6 +831,7 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
     result["version"] = expected_version + 1
     result["reopened_from"] = expected_version
     result["recurrence"] = {"reason": reason, "evidence_refs": refs}
+    result["evidence_validation"] = "strict" if strict else "legacy"
     result["events"] = [*deepcopy(case.get("events", [])), _event("CaseReopened", correlation_id=correlation_id,
                                                                     actor_id=actor_id, case_id=case.get("case_id"),
                                                                     reason=reason, evidence_refs=refs)]
