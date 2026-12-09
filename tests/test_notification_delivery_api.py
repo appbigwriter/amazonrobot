@@ -91,6 +91,10 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert delivery_history.json()["items"][0]["action"] == "notification:delivery-preview"
     assert any(item["action"] == "notification:delivery-history"
                and item["object_type"] == "notification_delivery_history" for item in backend.audit)
+    foreign_delivery_history = client.get("/api/notifications/notification-1/delivery-history",
+                                           headers=headers,
+                                           params={**SCOPE, "account_id": "foreign-account"})
+    assert foreign_delivery_history.status_code == 403
 
     email = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
                         json={"context": SCOPE, "channel": "email"})

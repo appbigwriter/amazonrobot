@@ -74,6 +74,9 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
         assert second_page.status_code == 200, second_page.text
         assert second_page.json()["items"][0]["calculated_at"] == "2026-12-09T13:00:00Z"
         assert second_page.json()["next_cursor"] is None
+        foreign_history = client.get("/api/ads/exposure/history",
+                                     params={**scope, "account_id": "foreign-account"}, headers=headers)
+        assert foreign_history.status_code == 403
 
         duplicate = client.post("/api/ads/exposure/preview", json={**body, "reservations": [{"ref": "same", "amount": "1"}], "pending_estimates": [{"ref": "same", "amount": "1"}]}, headers=headers)
         assert duplicate.status_code == 400 and duplicate.json()["error"]["code"] == "duplicate_exposure_ref"
