@@ -64,13 +64,16 @@ def test_diagnostic_waits_for_missing_data_and_access_with_assisted_alternative(
     current = session()
     waiting = prepare_diagnostic(current, command_id="cmd-1", access_available=True)
     assert waiting["status"] == "waiting_data" and waiting["tasks_created"] is False
+    assert set(waiting["blocking_reasons"]) == set(waiting["missing_data"])
     assisted = prepare_diagnostic(complete_session(), command_id="cmd-2", access_available=False)
     assert assisted["status"] == "waiting_data" and assisted["alternative"] == "assisted_import"
+    assert assisted["blocking_reasons"] == ["source_access"]
 
 
 def test_complete_dossier_prepares_diagnostic_without_external_changes():
     result = prepare_diagnostic(complete_session(), command_id="cmd-1", access_available=True)
     assert result["status"] == "ready_to_start"
+    assert result["blocking_reasons"] == []
     assert result["tasks_created"] is False and result["external_mutation"] == "not_executed"
 
 

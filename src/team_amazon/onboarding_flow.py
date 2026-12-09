@@ -206,6 +206,7 @@ def prepare_diagnostic(session: Mapping[str, Any], *, command_id: str, access_av
     if prior is not None:
         return {"status": prior.get("status"), "command_id": command_id,
                 "missing_data": list(prior.get("missing_data", [])),
+                "blocking_reasons": list(prior.get("blocking_reasons", prior.get("missing_data", []))),
                 **({"alternative": prior["alternative"]} if prior.get("alternative") else {}),
                 **({"context": deepcopy(prior["context"])} if prior.get("context") else {}),
                 **({"products": deepcopy(prior["products"])} if prior.get("products") else {}),
@@ -215,11 +216,14 @@ def prepare_diagnostic(session: Mapping[str, Any], *, command_id: str, access_av
         missing.append("contradiction_resolution")
     if not access_available:
         return {"status": "waiting_data", "command_id": command_id, "missing_data": list(dict.fromkeys([*missing, "source_access"])),
+                "blocking_reasons": list(dict.fromkeys([*missing, "source_access"])),
                 "alternative": "assisted_import", "tasks_created": False, "deduplicated": False, "external_mutation": "not_executed"}
     if missing:
         return {"status": "waiting_data", "command_id": command_id, "missing_data": list(dict.fromkeys(missing)),
+                "blocking_reasons": list(dict.fromkeys(missing)),
                 "tasks_created": False, "deduplicated": False, "external_mutation": "not_executed"}
     return {"status": "ready_to_start", "command_id": command_id, "missing_data": [],
+            "blocking_reasons": [],
             "context": dict(session["context"]), "products": deepcopy(session["products"]),
             "tasks_created": False, "deduplicated": False, "external_mutation": "not_executed"}
 
@@ -244,6 +248,7 @@ def record_diagnostic_preparation(session: Mapping[str, Any], *, prepared: Mappi
     if status == "ready_to_start" and prepared.get("context") != session.get("context"):
         raise OnboardingError("diagnostic_context_mismatch")
     incoming = {"status": status, "missing_data": list(prepared.get("missing_data", [])),
+                "blocking_reasons": list(prepared.get("blocking_reasons", prepared.get("missing_data", []))),
                 "alternative": prepared.get("alternative"), "context": deepcopy(prepared.get("context")),
                 "products": deepcopy(prepared.get("products", []))}
     commands = list(session.get("diagnostic_commands", []))
