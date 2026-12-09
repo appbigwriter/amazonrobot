@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -47,6 +47,18 @@ def _period(value: Any, code: str) -> dict[str, str]:
     if end_date < start_date:
         raise AdsExposureReportError(code)
     return {"from": start, "to": end}
+
+
+def _timestamp(value: Any) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise AdsExposureReportError("observed_at_invalid")
+    try:
+        datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise AdsExposureReportError("observed_at_invalid") from None
+    return value.strip()
 
 
 def build_ads_exposure_report(*, report_id: str, context: Mapping[str, Any], currency: str,
@@ -97,8 +109,9 @@ def build_ads_exposure_report(*, report_id: str, context: Mapping[str, Any], cur
         else:
             known_spend += spend
         known_reserved += reserved
+        observed_at = _timestamp(campaign.get("observed_at"))
         normalized.append({"campaign_id": campaign_id, "status": status, "observed_spend": spend,
-                           "reserved": reserved, "observed_at": campaign.get("observed_at"),
+                           "reserved": reserved, "observed_at": observed_at,
                            "source_ref": campaign.get("source_ref")})
     status = "ready" if not unknown_ids and not stale_ids else "partial"
     return {"status": status, "report_id": report_id, "context": dict(context), "currency": currency,

@@ -64,6 +64,13 @@ def test_report_rejects_non_iso_period_dates():
         report(period={"from": "2026-99-99", "to": "2026-99-99"})
 
 
+def test_report_rejects_invalid_campaign_observation_timestamp():
+    rows = campaigns()
+    rows[0] = {**rows[0], "observed_at": "not-a-timestamp"}
+    with pytest.raises(AdsExposureReportError, match="observed_at_invalid"):
+        report(campaigns=rows)
+
+
 def test_foreign_campaign_context_is_rejected_not_hidden():
     rows = campaigns()
     rows[0] = {**rows[0], "account_id": "other"}
