@@ -9,6 +9,8 @@ def test_calculate_rejects_non_finite_and_boolean_values():
     for value in (True, float("nan"), float("inf"), "not-a-number"):
         with pytest.raises(ValueError, match="metric_value_invalid"):
             calculate("sessions", value, 10)
+    with pytest.raises(ValueError, match="metric_name_invalid"):
+        calculate(" ", 1, 2)
 
 
 def test_series_rejects_non_finite_values_without_mutating_state():

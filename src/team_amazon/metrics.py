@@ -85,6 +85,9 @@ class MetricSeries:
 
 
 def calculate(name: str, numerator: Decimal | int | float | None, denominator: Decimal | int | float | None, *, scope: str = "", source: str = "") -> MetricResult:
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("metric_name_invalid")
+    name = name.strip()
     if numerator is None or denominator is None:
         return MetricResult(name, None, "unavailable", f"{name}=numerator/denominator", {"numerator": numerator, "denominator": denominator}, ("missing_input",))
     n, d = _finite_decimal(numerator), _finite_decimal(denominator)
