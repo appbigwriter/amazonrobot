@@ -61,11 +61,14 @@ describe('contratos de UI', () => {
     expect(dashboardMetricState('forbidden', true)).toBe('forbidden');
     expect(dashboardMetricAreaState('loading')).toBe('loading');
     expect(dashboardMetricAreaState('ready')).toBe('empty');
+    expect(dashboardMetricAreaState('stale')).toBe('stale');
+    expect(dashboardMetricAreaState('partial')).toBe('partial');
     expect(dashboardQueueState('error')).toBe('error');
     expect(dashboardQueueState('ready')).toBe('empty');
     expect(dashboardQueueEmpty('error', true, false, 'cases')).toContain('Não foi possível');
     expect(dashboardMetricEmptyMessage('error', true, false)).toContain('falhou');
     expect(dashboardMetricEmptyMessage('forbidden', true, false)).toContain('não autoriza');
+    expect(dashboardMetricEmptyMessage('stale', true, false)).toContain('não podem ser confirmados');
   });
 
   it('não apresenta data inválida como horário factual', () => {

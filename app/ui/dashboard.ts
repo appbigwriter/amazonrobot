@@ -55,8 +55,8 @@ export function dashboardMetricState(metricState: DataState, snapshotStale: bool
   return snapshotStale && metricState === 'ready' ? 'stale' : metricState;
 }
 
-export function dashboardMetricAreaState(state: DataState): 'loading' | 'error' | 'forbidden' | 'empty' {
-  if (state === 'loading' || state === 'error' || state === 'forbidden') return state;
+export function dashboardMetricAreaState(state: DataState): 'loading' | 'error' | 'forbidden' | 'partial' | 'stale' | 'empty' {
+  if (state === 'loading' || state === 'error' || state === 'forbidden' || state === 'partial' || state === 'stale') return state;
   return 'empty';
 }
 
@@ -69,6 +69,8 @@ export function dashboardMetricEmptyMessage(state: DataState, connected: boolean
   if (state === 'loading') return 'Consultando indicadores do servidor…';
   if (state === 'error') return 'A consulta de indicadores falhou; tente novamente.';
   if (state === 'forbidden') return 'Este contexto não autoriza a leitura dos indicadores.';
+  if (state === 'partial') return 'Indicadores parciais; algumas fontes ainda não foram confirmadas.';
+  if (state === 'stale') return 'A consulta falhou; os indicadores não podem ser confirmados agora.';
   if (!connected) return 'Nenhum dado local está ativo.';
   return 'Não há indicadores disponíveis para este contexto.';
 }
