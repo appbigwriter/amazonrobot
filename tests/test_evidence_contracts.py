@@ -261,3 +261,29 @@ def test_retention_summary_validates_operation_scope():
     with pytest.raises(DomainError) as operation_error:
         store.retention_summary("")
     assert operation_error.value.code == "operation_id_invalid"
+
+
+def test_retention_mutations_can_require_operation_scope_before_state_change():
+    store = EvidenceStore()
+    store.attach("e1", "op", "application/json", "facts.json", b"payload")
+    with pytest.raises(DomainError) as archive_error:
+        store.archive("e1", operation_id="other")
+    assert archive_error.value.code == "evidence_scope_denied"
+    with pytest.raises(DomainError) as discard_error:
+        store.request_discard("e1", operation_id="other", retention_expired=True, policy_approved=True)
+    assert discard_error.value.code == "evidence_scope_denied"
+    assert store.get_evidence_metadata("op", "e1")["evidence"]["status"] == "active"
+    assert store.archive("e1", operation_id="op").status == "archived"
+    assert store.request_discard("e1", operation_id="op", retention_expired=True,
+                                 policy_approved=True)["status"] == "discarded"
+
+
+def test_retention_mutations_validate_optional_operation_ids():
+    store = EvidenceStore()
+    store.attach("e1", "op", "application/json", "facts.json", b"payload")
+    with pytest.raises(DomainError) as archive_error:
+        store.archive("e1", operation_id="")
+    assert archive_error.value.code == "operation_id_invalid"
+    with pytest.raises(DomainError) as discard_error:
+        store.request_discard("e1", operation_id=[], retention_expired=True, policy_approved=True)
+    assert discard_error.value.code == "operation_id_invalid"

@@ -240,12 +240,16 @@ class EvidenceStore:
                 "facts_blocked_by_retention": blocked_facts,
                 "coverage": "operation_retention", "external_content": False}
 
-    def archive(self, evidence_id: str) -> Evidence:
+    def archive(self, evidence_id: str, *, operation_id: str | None = None) -> Evidence:
         if not isinstance(evidence_id, str) or not evidence_id.strip():
             raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
+        if operation_id is not None and (not isinstance(operation_id, str) or not operation_id.strip()):
+            raise DomainError("operation_id_invalid", "Operação de evidência inválida.")
         if evidence_id not in self.evidence:
             raise DomainError("evidence_not_found", "A evidência não foi encontrada.")
         item = self.evidence[evidence_id]
+        if operation_id is not None and item.operation_id != operation_id:
+            raise DomainError("evidence_scope_denied", "A evidência está fora do escopo da operação.")
         if item.status == "discarded":
             raise DomainError("evidence_discarded", "A evidência já foi descartada.")
         if item.status == "archived":
@@ -255,13 +259,18 @@ class EvidenceStore:
         self._record_lifecycle(item, "active", "archived", "archive_requested")
         return archived
 
-    def request_discard(self, evidence_id: str, *, retention_expired: bool, policy_approved: bool) -> dict:
+    def request_discard(self, evidence_id: str, *, retention_expired: bool, policy_approved: bool,
+                        operation_id: str | None = None) -> dict:
         """Never silently delete; keep a minimum tombstone/reference."""
         if not isinstance(evidence_id, str) or not evidence_id.strip():
             raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
+        if operation_id is not None and (not isinstance(operation_id, str) or not operation_id.strip()):
+            raise DomainError("operation_id_invalid", "Operação de evidência inválida.")
         if evidence_id not in self.evidence:
             raise DomainError("evidence_not_found", "A evidência não foi encontrada.")
         item = self.evidence[evidence_id]
+        if operation_id is not None and item.operation_id != operation_id:
+            raise DomainError("evidence_scope_denied", "A evidência está fora do escopo da operação.")
         if item.status == "discarded":
             return {"status": "discarded", "evidence_id": evidence_id, "checksum": item.checksum}
         if not retention_expired or not policy_approved:
