@@ -140,6 +140,9 @@ class WorkerPlatform:
                 'policy_revision': metadata.get('policy_revision'),
                 'increase_blocked': bool(metadata.get('increase_blocked', True)),
                 'observed_spend_status': metadata.get('observed_spend_status'),
+                'snapshot_status': metadata.get('snapshot_status'),
+                'native_limit_verified': bool(metadata.get('native_limit_verified', False)),
+                'containment': metadata.get('containment'),
                 'spend_age_seconds': metadata.get('spend_age_seconds'),
                 'calculated_at': metadata.get('calculated_at'),
             })

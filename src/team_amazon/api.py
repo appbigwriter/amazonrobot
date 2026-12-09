@@ -935,6 +935,9 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  metadata={'policy_revision': body.policy_revision,
                                            'increase_blocked': result['freshness'].get('increase_blocked', True),
                                            'observed_spend_status': body.observed_spend_status,
+                                           'snapshot_status': result['snapshot'].get('status'),
+                                           'native_limit_verified': body.native_limit_verified,
+                                           'containment': result['freshness'].get('containment'),
                                            'spend_age_seconds': body.spend_age_seconds,
                                            'calculated_at': body.calculated_at})
         return result

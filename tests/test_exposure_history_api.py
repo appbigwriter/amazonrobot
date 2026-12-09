@@ -53,6 +53,9 @@ def test_ads_exposure_history_roundtrip_is_scoped_and_redacted():
             item = history.json()["items"][0]
             assert item["policy_revision"] == "policy-v1"
             assert item["increase_blocked"] is True
+            assert item["snapshot_status"] == "estimated"
+            assert item["native_limit_verified"] is True
+            assert item["containment"] == "review_policy"
             assert item["spend_age_seconds"] == 301
             assert "observed_spend" not in item
             foreign = client.get("/api/ads/exposure/history",

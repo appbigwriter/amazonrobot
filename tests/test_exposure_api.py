@@ -62,6 +62,9 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
         assert history.json()["items"][0]["policy_revision"] == "policy-v1"
         assert history.json()["items"][0]["increase_blocked"] is True
         assert history.json()["items"][0]["observed_spend_status"] == "known"
+        assert history.json()["items"][0]["snapshot_status"] == "estimated"
+        assert history.json()["items"][0]["native_limit_verified"] is True
+        assert history.json()["items"][0]["containment"] == "review_policy"
         assert history.json()["items"][0]["spend_age_seconds"] == 301
         assert history.json()["items"][0]["calculated_at"] == "2026-12-09T12:00:00Z"
         assert any(event["action"] == "ads:exposure-history"
