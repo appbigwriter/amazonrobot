@@ -333,6 +333,15 @@ describe('cliente API da UI', () => {
     expect(body).toMatchObject({ observed_spend: '50.00', observed_spend_status: 'known', native_limit_verified: false, context: { operation_id: 'op-1' } });
   });
 
+  it('consulta consumo atribuído e mantém custo ausente como indisponível', async () => {
+    let input = '';
+    const client = new ApiClient('/api', async (request: RequestInfo | URL) => { input = String(request); return new Response(JSON.stringify({ items: [{ id: 'usage-1', task_id: 'task-1', agent_id: 'agent-1', units: '12', currency: 'BRL', cost: null, cost_status: 'unknown', period: '2026-12', cost_available: false, external_mutation: false }], summary: { units: '12', total_cost: null, currency: 'BRL', cost_status: 'unknown', cost_available: false, missing_cost_count: 1, cost_domain: 'ai', ads_excluded: true }, permissions: { actor: 'operator-1', scope: { account_id: 'a1' } }, external_mutation: false }), { status: 200 }); });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    const page = await client.usage(context, { taskId: 'task-1', period: '2026-12', limit: 100 });
+    expect(page).toMatchObject({ summary: { costAvailable: false, missingCostCount: 1, adsExcluded: true }, items: [{ taskId: 'task-1', cost: null, costAvailable: false }] });
+    expect(input).toContain('/usage?operation_id=op-1&account_id=a1&marketplace_id=br&task_id=task-1&period=2026-12&limit=100');
+  });
+
   it('prepara, envia e reconcilia execução assistida por versão', async () => {
     const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
     const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -714,12 +714,22 @@
       "spec": "SPEC-19",
       "title": "Consultar permissões e consumo",
       "sprint": "S15",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/ui/api.ts",
+        "app/web/src/UsagePanel.tsx",
+        "app/web/src/main.tsx",
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_usage_permissions.md"
+      ],
+      "criteria_checked": [
+        "Context-scoped usage and effective permission scope are read from GET /api/usage.",
+        "Units, cost status, missing costs, AI cost domain and explicit Ads exclusion are visible.",
+        "Unknown cost remains unavailable rather than being presented as free; 403 and stale readback states are explicit."
+      ],
       "remaining": [
-        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+        "Role administration, elevation denial evidence and browser verification remain."
       ]
     },
     {

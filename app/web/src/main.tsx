@@ -20,6 +20,7 @@ import { ReadinessPanel } from './ReadinessPanel';
 import { PauseControlPanel } from './PauseControlPanel';
 import { NotificationsPanel } from './NotificationsPanel';
 import { AdsExposurePanel } from './AdsExposurePanel';
+import { UsagePanel } from './UsagePanel';
 
 type Route = { path: string; label: string; group: string };
 const routes: Route[] = [
@@ -122,7 +123,7 @@ function Page({ route, active, authorizedContexts, data, integrationStatus, stat
     '/diagnosticos': <DiagnosticPanelConnected active={active} products={data.products} api={api} connected={connected} demoEnabled={demoEnabled} />,
     '/aprovacoes': <div className="stack"><ProposalPanel proposals={data.proposals} connected={connected} onCompare={(proposal) => { setSelectedProposal(proposal); setCompareOpen(true); }} /><ApprovalHistoryPanel active={active} proposal={selectedProposal} api={api} connected={connected} onReload={onReload} /><ExecutionPanel active={active} proposal={selectedProposal} api={api} connected={connected} onReload={onReload} /></div>,
     '/conversa': <ConversationConnected active={active} api={api} connected={connected} demoEnabled={demoEnabled} onNavigate={onNavigate} />,
-    '/equipe': <div className="stack"><CaseLifecyclePanel active={active} cases={data.cases} api={api} connected={connected} onReload={onReload} /><TaskBoard active={active} tasks={data.tasks} cases={data.cases} evidence={data.evidence} api={api} connected={connected} onReload={onReload} /></div>,
+    '/equipe': <div className="stack"><CaseLifecyclePanel active={active} cases={data.cases} api={api} connected={connected} onReload={onReload} /><TaskBoard active={active} tasks={data.tasks} cases={data.cases} evidence={data.evidence} api={api} connected={connected} onReload={onReload} /><UsagePanel active={active} api={api} connected={connected} /></div>,
     '/relatorios': <div className="stack"><ReportImportPanel active={active} api={api} connected={connected} onReload={onReload} /><ReportHistoryPanel active={active} api={api} connected={connected} /></div>,
     '/listings': <div className="stack"><ListingStudio active={active} products={data.products} api={api} connected={connected} /><ProductRequirementsPanel active={active} products={data.products} api={api} connected={connected} /></div>,
     '/crescimento': <div className="stack"><ReadinessPanel title="Recomendações de crescimento" area="ads" active={active} products={data.products} api={api} connected={connected} /><AdsExposurePanel active={active} api={api} connected={connected} /></div>,
