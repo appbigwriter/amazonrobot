@@ -102,6 +102,16 @@ def test_empty_access_token_is_invalid_and_not_cached():
         client.get_listing('sku')
 
 
+@pytest.mark.parametrize('expires_in', [None, True, 1.5, 0, -1, '3600'])
+def test_invalid_token_expiry_is_not_cached(expires_in):
+    def handle(request):
+        return httpx.Response(200, json={'access_token': 'token', 'expires_in': expires_in})
+    client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),
+                              httpx.Client(transport=httpx.MockTransport(handle)))
+    with pytest.raises(AmazonReadError, match='invalid_token_response'):
+        client.get_listing('sku')
+
+
 @pytest.mark.parametrize('item,code', [
     ({'sku': 'sku', 'summaries': {'marketplaceId': 'market'}}, 'invalid_summary_shape'),
     ({'sku': 'sku', 'summaries': [{'marketplaceId': 'other'}]}, 'marketplace_mismatch'),

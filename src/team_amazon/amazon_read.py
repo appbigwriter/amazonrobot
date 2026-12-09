@@ -159,10 +159,13 @@ class AmazonReadClient:
         try:
             body = response.json()
             access_token = body['access_token']
-            if not isinstance(access_token, str) or not access_token.strip():
+            expires_in = body['expires_in']
+            if (not isinstance(access_token, str) or not access_token.strip()
+                    or isinstance(expires_in, bool) or not isinstance(expires_in, int)
+                    or expires_in <= 0):
                 raise ValueError()
             self._token = access_token
-            self._expires = time.monotonic() + max(0, int(body['expires_in']) - 60)
+            self._expires = time.monotonic() + max(0, expires_in - 60)
         except (ValueError, KeyError, TypeError):
             raise AmazonReadError('amazon_invalid_token_response') from None
         return self._token
