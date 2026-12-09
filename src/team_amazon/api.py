@@ -1532,10 +1532,13 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                    currency: str = "USD", timezone: str = "UTC",
                    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
-        context_auth(context, None, "read", credentials)
+        actor, _access = context_auth(context, None, "read", credentials)
         export = store.get_export(context, export_id)
         if not export:
             raise HTTPException(status_code=404, detail={"code": "export_not_found"})
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='export:download',
+                                 object_type='export', object_id=export_id, result='recorded',
+                                 metadata={'kind': export['kind'], 'expires_at': export['expires_at']})
         return JSONResponse(content=export, headers={
             'Cache-Control': 'no-store, max-age=0',
             'Content-Disposition': f'attachment; filename="team-amazon-{export["kind"]}-{export["id"]}.json"',
