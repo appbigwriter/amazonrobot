@@ -28,7 +28,9 @@ def test_favorable_evaluation_creates_version_bound_decision_record():
                                         reviewer_id="reviewer-1", decision="maintain", rationale="Métrica compatível")
     assert result["status"] == "closed"
     assert result["experiment_id"] == "exp-1" and result["version"] == "v1"
-    assert result["evidence_refs"] == ["ev-result"]
+    # Decision records retain both the original design provenance and the
+    # evaluation receipt; dropping the design reference would break auditability.
+    assert result["evidence_refs"] == ["ev-design", "ev-result"]
     assert result["external_mutation"] == "not_executed"
 
 
