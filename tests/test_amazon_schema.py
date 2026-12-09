@@ -34,6 +34,9 @@ def test_definition_download_is_read_only_and_does_not_forward_oauth():
             return httpx.Response(200, json={"access_token": "token", "expires_in": 3600})
         if request.url.path.startswith("/definitions/"):
             assert request.headers["x-amz-access-token"] == "token"
+            assert request.headers.get("authorization") is None
+            assert request.headers.get("cookie") is None
+            assert request.headers.get("proxy-authorization") is None
             assert request.url.params["sellerId"] == "seller"
             assert request.url.params["marketplaceIds"] == "market"
             assert request.url.params["productTypeVersion"] == "LATEST"

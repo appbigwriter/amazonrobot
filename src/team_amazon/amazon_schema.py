@@ -31,6 +31,9 @@ _SENSITIVE_DOWNLOAD_HEADERS = {
     "authorization", "proxy-authorization", "cookie", "x-amz-access-token",
     "x-amz-security-token",
 }
+_SENSITIVE_DEFINITION_HEADERS = {
+    "authorization", "proxy-authorization", "cookie", "x-amz-security-token",
+}
 
 
 def _schema_document_url(value: Any) -> str:
@@ -116,12 +119,16 @@ class AmazonSchemaClient:
                 if exc.status in {401, 403}:
                     raise AmazonSchemaError("amazon_schema_missing_access", exc.status) from None
                 raise AmazonSchemaError("amazon_schema_auth_failed", exc.status) from None
-            response = self.reader.client.get(
-                self.settings.endpoint + path,
+            request = self.reader.client.build_request(
+                "GET", self.settings.endpoint + path,
                 headers={"x-amz-access-token": token, "user-agent": "TeamAmazon/0.1",
                          "accept": "application/json"},
                 params=params,
             )
+            for header in tuple(request.headers):
+                if header.lower() in _SENSITIVE_DEFINITION_HEADERS:
+                    del request.headers[header]
+            response = self.reader.client.send(request, auth=None, follow_redirects=False)
         except AmazonSchemaError:
             raise
         except httpx.HTTPError:
