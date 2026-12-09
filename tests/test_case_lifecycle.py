@@ -382,6 +382,16 @@ def test_terminal_case_cannot_reclassify_hypothesis_without_reopen():
                            evidence_refs=["ev-new"], correlation_id="corr", actor_id="analyst")
 
 
+def test_terminal_case_dispatch_projection_never_exposes_work():
+    for status in ("completed", "cancelled"):
+        plan = prepare_case_dispatch(case(status=status, version=2, tasks=[
+            {"task_id": "task-ready", "status": "ready", "depends_on": []},
+        ]), correlation_id="corr")
+        assert plan["status"] == "terminal"
+        assert plan["dispatchable_task_ids"] == []
+        assert plan["authorization_required"] is False
+
+
 def test_task_verification_keeps_unknown_or_partial_pending_and_requires_readback():
     planned = add_case_task(case(), task_id="task-a", title="A", assignee="ops", criterion="A", correlation_id="corr-a")
     completed = update_case_task(planned, task_id="task-a", target_status="completed", expected_version=2,

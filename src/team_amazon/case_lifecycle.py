@@ -618,6 +618,12 @@ def prepare_case_dispatch(case: Mapping[str, Any], *, correlation_id: str,
     scope = _context(case.get("context"))
     correlation_id = _text(correlation_id, "correlation_id_required")
     strict = _strict_evidence_flag(strict_evidence)
+    if case.get("status") in _TERMINAL:
+        return {"status": "terminal", "case_id": case_id, "context": scope,
+                "dispatchable_task_ids": [], "blocked_task_ids": [], "blocked": [],
+                "missing_data": [], "correlation_id": correlation_id,
+                "evidence_validation": "strict" if strict else "legacy",
+                "authorization_required": False, "external_mutation": "not_executed"}
     tasks = case.get("tasks", [])
     if not isinstance(tasks, list) or any(not isinstance(item, Mapping) for item in tasks):
         raise CaseLifecycleError("tasks_invalid")
