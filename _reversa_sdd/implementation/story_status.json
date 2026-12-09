@@ -1753,7 +1753,7 @@
         "app/web/src/CaseLifecyclePanel.tsx"
       ],
       "remaining": [
-        "Timeline and browser verification remain."
+        "Server-side object-id filtering, full pagination and browser verification remain."
       ]
     },
     {
