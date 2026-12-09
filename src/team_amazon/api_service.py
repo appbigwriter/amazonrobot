@@ -38,6 +38,7 @@ from .pilot_gate import PilotGateError, qualify_pilot
 from .offer_readiness import OfferReadinessError, assess_offer
 from .pricing_scenarios import PricingScenarioError, simulate_price_scenarios
 from .offer_readiness import compare_logistics
+from .limited_test import LimitedTestError, prepare_limited_test
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -102,6 +103,50 @@ class WorkerPlatform:
         return {'snapshot': _serialize_exposure(snapshot), 'freshness': _serialize_exposure(freshness),
                 'source': 'operator_input', 'external_mutation': False,
                 'formula': snapshot['formula']}
+
+    def prepare_limited_test(self, context: Any, product_id: str, *, test_id: str, region: str,
+                             objective: str, targeting: list[Mapping[str, Any]], budget: Mapping[str, Any],
+                             duration: str, stop_rules: list[str], product_evidence_refs: list[str],
+                             actor: str, idempotency_key: str | None = None) -> dict[str, Any]:
+        """Build a bounded Ads proposal from server-side product/economic facts."""
+        product = self.get_product(context, product_id)
+        available = {str(item['id']) for item in self._db().list_evidences(context)}
+        if any(ref not in available for ref in product_evidence_refs):
+            raise DomainError('evidence_scope_denied', 'Aptidão referencia evidência fora do contexto autorizado.')
+        readiness = self.offer_readiness(context, product_id, region=region)
+        product_readiness = {'status': 'ready' if readiness.get('status') == 'ready' else readiness.get('status'),
+                             'evidence_refs': list(product_evidence_refs)}
+        records = [e for e in self._db().list_evidences(context)
+                   if e['source_type'] == 'operator:economics' and e['metadata'].get('product_id') == product_id]
+        economic_model: dict[str, Any] = {'status': 'pending', 'cost_version': '', 'evidence_refs': []}
+        if records:
+            latest = max(records, key=lambda e: e['collected_at'])
+            metadata = latest['metadata']
+            model_result = metadata.get('result') or {}
+            valid_until = (metadata.get('inputs') or {}).get('valid_until')
+            valid = bool(valid_until and str(valid_until) >= datetime.now(timezone.utc).date().isoformat())
+            economic_model = {'status': 'ready_for_review' if model_result.get('status') == 'calculated' and valid else 'pending',
+                              'cost_version': str(metadata.get('economic_version', '')),
+                              'evidence_refs': [str(latest['id'])], 'valid_until': valid_until,
+                              'missing_costs': list(model_result.get('missing_costs') or [])}
+        observed = product.get('observed') or {}
+        inventory = observed.get('inventory') if isinstance(observed.get('inventory'), Mapping) else None
+        if inventory is None:
+            quantities = [item.get('quantity') for item in observed.get('fulfillmentAvailability', [])
+                          if isinstance(item, Mapping) and item.get('quantity') is not None]
+            inventory = {'status': 'observed', 'units': sum(quantities)} if quantities else {'status': 'unknown'}
+        try:
+            result = prepare_limited_test(test_id=test_id, account_id=context.account_id,
+                marketplace_id=context.marketplace_id, product_id=product_id,
+                product_readiness=product_readiness, economic_model=economic_model,
+                inventory=inventory, objective=objective, targeting=targeting, budget=budget,
+                duration=duration, stop_rules=stop_rules)
+        except LimitedTestError as exc:
+            raise DomainError('limited_test_invalid', 'Teste limitado inválido.') from exc
+        payload = {**result, 'product_evidence_refs': list(product_evidence_refs),
+                   'economic_evidence_refs': economic_model['evidence_refs'], 'prepared_by': actor}
+        evidence = self._record(context, 'operator:limited-test', payload)
+        return {**payload, 'evidence_id': evidence['id']}
 
     def get_budget_envelope(self, context: Any, *, envelope_ref: str, period_start: str,
                             period_end: str, currency: str) -> dict[str, Any]:

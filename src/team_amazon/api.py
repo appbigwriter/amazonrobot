@@ -342,6 +342,21 @@ class AdsExposurePayload(BaseModel):
     tolerance_seconds: int = Field(default=3600, ge=0, le=31_536_000)
 
 
+class LimitedTestPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    product_id: str = Field(min_length=1, max_length=200)
+    test_id: str = Field(min_length=1, max_length=200)
+    region: str = Field(min_length=1, max_length=100)
+    objective: str = Field(min_length=1, max_length=1000)
+    targeting: list[dict[str, Any]] = Field(min_length=1, max_length=20)
+    budget: dict[str, Any]
+    duration: str = Field(min_length=1, max_length=100)
+    stop_rules: list[str] = Field(min_length=1, max_length=20)
+    product_evidence_refs: list[str] = Field(default_factory=list, max_length=100)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class BudgetReservationPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -756,6 +771,16 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             native_limit_verified=body.native_limit_verified,
             current_policy_revision=body.current_policy_revision or body.policy_revision,
             spend_age_seconds=body.spend_age_seconds, tolerance_seconds=body.tolerance_seconds)
+
+    @application.post("/api/ads/limited-tests", status_code=201)
+    def prepare_limited_test(body: LimitedTestPayload,
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.prepare_limited_test(body.context, body.product_id,
+            test_id=body.test_id, region=body.region, objective=body.objective,
+            targeting=body.targeting, budget=body.budget, duration=body.duration,
+            stop_rules=body.stop_rules, product_evidence_refs=body.product_evidence_refs,
+            actor=actor, idempotency_key=body.idempotency_key)
 
     @application.get("/api/budgets/{envelope_ref}/reservations")
     def budget_reservations(envelope_ref: str, operation_id: str, account_id: str, marketplace_id: str,
