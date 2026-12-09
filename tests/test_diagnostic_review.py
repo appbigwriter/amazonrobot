@@ -98,6 +98,44 @@ def test_contradiction_resolution_requires_known_fact_and_evidence():
                               evidence_refs=["ev-status"], expected_version=1, correlation_id="corr")
 
 
+def test_strict_hypothesis_resolution_requires_readback_status_and_marks_mode():
+    current = review()
+    with pytest.raises(DiagnosticReviewError, match="evidence_status_unknown"):
+        resolve_hypothesis(current, hypothesis_id="hyp-1", classification="confirmed",
+                           explanation="Readback ausente", evidence_refs=["ev-status"],
+                           expected_version=1, correlation_id="corr-strict", strict_evidence=True)
+
+    current = review(evidence_records={"ev-status": {"status": "archived"}})
+    with pytest.raises(DiagnosticReviewError, match="evidence_not_usable"):
+        resolve_hypothesis(current, hypothesis_id="hyp-1", classification="confirmed",
+                           explanation="Fonte arquivada", evidence_refs=["ev-status"],
+                           expected_version=1, correlation_id="corr-strict", strict_evidence=True)
+
+    current = review(evidence_records={
+        "ev-status": {"status": "validated", "context": CASE["context"]},
+    })
+    resolved = resolve_hypothesis(current, hypothesis_id="hyp-1", classification="confirmed",
+                                  explanation="Readback verificável", evidence_refs=["ev-status"],
+                                  expected_version=1, correlation_id="corr-strict", strict_evidence=True)
+    assert resolved["evidence_validation"] == "strict"
+
+
+def test_strict_contradiction_resolution_rejects_foreign_readback_scope():
+    current = review(evidence_records={
+        "ev-status": {"status": "active", "context": {**CASE["context"], "account_id": "other"}},
+    })
+    with pytest.raises(DiagnosticReviewError, match="evidence_scope_denied"):
+        resolve_contradiction(
+            review(facts=[
+                {"fact_id": "fact-1", "name": "status", "value": "A", "evidence_refs": ["ev-status"]},
+                {"fact_id": "fact-2", "name": "status", "value": "B", "evidence_refs": ["ev-status"]},
+            ], evidence_records=current["evidence_records"]),
+            field="status", selected_fact_id="fact-1", rationale="Escopo inválido",
+            evidence_refs=["ev-status"], expected_version=1, correlation_id="corr-strict",
+            strict_evidence=True,
+        )
+
+
 def test_inconclusive_review_gets_idempotent_follow_up_without_resolution_claim():
     current = review(facts=[])
     planned = prepare_diagnostic_follow_up(current, follow_up_key="missing-facts", owner_id="operator-1",
