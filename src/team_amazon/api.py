@@ -1203,8 +1203,12 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                 marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
                                 credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
-        context_auth(context, None, "read", credentials)
-        return store.custom_proposal_history(context, product_id, proposal_id)
+        actor, _access = context_auth(context, None, "read", credentials)
+        result = store.custom_proposal_history(context, product_id, proposal_id)
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='custom:proposal-history',
+                                 object_type='custom_proposal', object_id=proposal_id, result='recorded',
+                                 metadata={'product_id': product_id, 'count': len(result['items'])})
+        return result
 
     @application.patch("/api/products/{product_id}")
     def update_product(product_id: str, body: ProductPatch, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

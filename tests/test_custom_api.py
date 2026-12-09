@@ -184,6 +184,8 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     assert {item["source_type"] for item in history_body["items"]} >= {
         "operator:custom-proposal", "operator:custom-proposal-revision",
         "operator:custom-proposal-approval", "operator:custom-activation-check"}
+    assert any(item["action"] == "custom:proposal-history" and item["metadata"]["count"] >= 4
+               for item in backend.audit)
     product_denied = client.get("/api/products/other-product/custom/proposals/custom-proposal-1/history",
                                 headers=operator, params=SCOPE)
     assert product_denied.status_code == 404
