@@ -35,6 +35,7 @@ from .security import Redactor
 from .approval_service import ApprovalService
 from .exposure import assess_freshness, build_envelope_snapshot
 from .pilot_gate import PilotGateError, qualify_pilot
+from .offer_readiness import OfferReadinessError, assess_offer
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -136,6 +137,30 @@ class WorkerPlatform:
         row = self._db().get_product(context, product_id)
         if not row: raise DomainError("product_not_found", "Produto não encontrado no contexto atual.")
         return row
+    def offer_readiness(self, context: Any, product_id: str, *, region: str) -> dict[str, Any]:
+        """Assess only the last persisted snapshot; never infer delivery or stock."""
+        product = self.get_product(context, product_id)
+        if not isinstance(region, str) or not region.strip():
+            raise DomainError('offer_region_required', 'A região consultada é obrigatória.')
+        observed = product.get('observed') or {}
+        observed_at = observed.get('observed_at')
+        if not observed_at:
+            return {'status': 'pending', 'offer_id': product.get('sku') or product_id,
+                    'marketplace_id': context.marketplace_id, 'observed_at': None,
+                    'availability': 'unknown', 'stock': {'status': 'unknown', 'units': None},
+                    'capacity': {'units_per_period': None, 'period': None, 'source_ref': None},
+                    'delivery_context': {'region': region.strip(), 'shipping_cost': None, 'promise': None},
+                    'constraints': [], 'missing_data': ['offer_snapshot', 'observed_at'],
+                    'external_mutation': 'not_executed'}
+        delivery = observed.get('delivery_context') if isinstance(observed.get('delivery_context'), Mapping) else {}
+        facts = {**observed, 'offer_id': observed.get('offer_id') or product.get('sku') or product_id,
+                 'marketplace_id': context.marketplace_id,
+                 'delivery_context': {**delivery, 'region': region.strip()}}
+        try:
+            result = assess_offer(facts)
+        except OfferReadinessError as exc:
+            raise DomainError('offer_snapshot_invalid', 'O snapshot de oferta não pode ser avaliado com segurança.') from exc
+        return {**result, 'product_id': product_id, 'currency': product.get('currency') or context.currency}
     def create_product(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_product(context, name=kwargs["name"], asin=kwargs.get("asin"), sku=kwargs.get("sku"), currency=kwargs.get("currency"), attributes=kwargs.get("attributes"), observed=kwargs.get("observed"), idempotency_key=kwargs.get("idempotency_key"))
     def update_product(self, context: Any, product_id: str, *, expected_version: int = 1, name: str | None = None) -> dict[str, Any]: return self._db().update_product(context, product_id, expected_version=expected_version, name=name)
     def archive_product(self, context: Any, product_id: str, *, expected_version: int = 1) -> dict[str, Any]: return self._db().archive_product(context, product_id, expected_version=expected_version)

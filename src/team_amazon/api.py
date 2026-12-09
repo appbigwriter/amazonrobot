@@ -867,6 +867,15 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "read", credentials)
         return store.get_product(query_context(operation_id, account_id, marketplace_id, currency, timezone), product_id)
 
+    @application.get("/api/products/{product_id}/offer-readiness")
+    def offer_readiness(product_id: str, operation_id: str, account_id: str, marketplace_id: str,
+                        region: str = Query(min_length=1, max_length=100), currency: str = "USD",
+                        timezone: str = "UTC",
+                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        return store.offer_readiness(context, product_id, region=region)
+
     @application.patch("/api/products/{product_id}")
     def update_product(product_id: str, body: ProductPatch, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context_auth(body.context, None, "prepare", credentials)
