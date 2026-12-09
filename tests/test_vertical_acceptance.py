@@ -30,6 +30,9 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
     monkeypatch.setenv('AUTHORITY_OPERATOR_OPERATIONS', scope['operation_id'])
     monkeypatch.setenv('AUTHORITY_OPERATOR_ACCOUNTS', scope['account_id'])
     monkeypatch.setenv('AUTHORITY_OPERATOR_MARKETPLACES', scope['marketplace_id'])
+    monkeypatch.setenv('AUTHORITY_REVIEWER_OPERATIONS', scope['operation_id'])
+    monkeypatch.setenv('AUTHORITY_REVIEWER_ACCOUNTS', scope['account_id'])
+    monkeypatch.setenv('AUTHORITY_REVIEWER_MARKETPLACES', scope['marketplace_id'])
     operator = {'Authorization': 'Bearer vertical-operator-token'}
     viewer = {'Authorization': 'Bearer vertical-viewer-token'}
     db = PostgresPersistence(dsn)

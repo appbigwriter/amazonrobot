@@ -19,7 +19,13 @@ def test_human_verification_and_task_completion_are_contextual_and_audited(monke
     scope = {'operation_id': 'task-http-test-' + str(uuid4()), 'account_id': 'test-seller', 'marketplace_id': 'test-market'}
     for key, value in {'DATABASE_URL': dsn, 'CONTROL_TOWER_PROJECT_ID': scope['operation_id'],
                        'AMAZON_SP_API_SELLER_ID': scope['account_id'], 'AMAZON_MARKETPLACE_ID': scope['marketplace_id'],
-                       'AUTHORITY_OPERATOR_TOKEN': 'task-operator', 'AUTHORITY_REVIEWER_TOKEN': 'task-reviewer'}.items():
+                       'AUTHORITY_OPERATOR_TOKEN': 'task-operator', 'AUTHORITY_REVIEWER_TOKEN': 'task-reviewer',
+                       'AUTHORITY_OPERATOR_OPERATIONS': scope['operation_id'],
+                       'AUTHORITY_OPERATOR_ACCOUNTS': scope['account_id'],
+                       'AUTHORITY_OPERATOR_MARKETPLACES': scope['marketplace_id'],
+                       'AUTHORITY_REVIEWER_OPERATIONS': scope['operation_id'],
+                       'AUTHORITY_REVIEWER_ACCOUNTS': scope['account_id'],
+                       'AUTHORITY_REVIEWER_MARKETPLACES': scope['marketplace_id']}.items():
         monkeypatch.setenv(key, value)
     operator = {'Authorization': 'Bearer task-operator'}
     reviewer = {'Authorization': 'Bearer task-reviewer'}
