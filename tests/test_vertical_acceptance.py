@@ -18,7 +18,8 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
     dsn = cfg.get('DATABASE_URL')
     if not dsn:
         pytest.skip('DATABASE_URL not configured')
-    scope = {'operation_id': 'vertical-test-' + str(uuid4()), 'account_id': 'test-seller', 'marketplace_id': 'test-market'}
+    # Amazon import is fail-closed for marketplaces without a local contract.
+    scope = {'operation_id': 'vertical-test-' + str(uuid4()), 'account_id': 'test-seller', 'marketplace_id': 'A2Q3Y263D00KWC'}
     monkeypatch.setenv('DATABASE_URL', dsn)
     monkeypatch.setenv('CONTROL_TOWER_PROJECT_ID', scope['operation_id'])
     monkeypatch.setenv('AMAZON_SP_API_SELLER_ID', scope['account_id'])
