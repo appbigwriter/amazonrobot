@@ -122,6 +122,14 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     assert readiness.status_code == 200, readiness.text
     assert readiness.json()["status"] == "eligible_for_review"
     assert readiness.json()["external_mutation"] == "not_executed"
+    readiness_history = client.get("/api/products/product-1/custom/readiness/history",
+                                   headers=operator, params=SCOPE)
+    assert readiness_history.status_code == 200, readiness_history.text
+    readiness_history_body = readiness_history.json()
+    assert readiness_history_body["external_mutation"] == "not_executed"
+    assert readiness_history_body["items"][0]["evidence_id"] == readiness.json()["evidence_id"]
+    assert readiness_history_body["items"][0]["evidence_refs"] == ["eligibility-1"]
+    assert any(item["action"] == "custom:readiness-history" for item in backend.audit)
     foreign_readiness = client.post("/api/products/product-1/custom/readiness", headers=operator, json={
         "context": SCOPE, "personalization_need": True, "regional_availability": "available",
         "product_suitability": "suitable",

@@ -1131,6 +1131,18 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  metadata={'evidence_id': result['evidence_id']})
         return result
 
+    @application.get("/api/products/{product_id}/custom/readiness/history")
+    def custom_readiness_history(product_id: str, operation_id: str, account_id: str,
+                                 marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                                 credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, _access = context_auth(context, None, "read", credentials)
+        result = store.custom_readiness_history(context, product_id)
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='custom:readiness-history',
+                                 object_type='product', object_id=product_id, result='recorded',
+                                 metadata={'count': len(result['items'])})
+        return result
+
     @application.post("/api/products/{product_id}/custom/proposals", status_code=201)
     def custom_proposal(product_id: str, body: CustomProposalPayload,
                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

@@ -253,6 +253,39 @@ class WorkerPlatform:
         evidence = self._record(context, 'operator:custom-readiness', result)
         return {**result, 'evidence_id': evidence['id']}
 
+    def custom_readiness_history(self, context: Any, product_id: str) -> dict[str, Any]:
+        """Return a redacted, context-bound timeline of readiness assessments."""
+        self.get_product(context, product_id)
+        records = [e for e in self._db().list_evidences(context)
+                   if e.get('source_type') == 'operator:custom-readiness'
+                   and e.get('status', 'active') == 'active'
+                   and isinstance(e.get('metadata'), Mapping)]
+        items: list[dict[str, Any]] = []
+        for evidence in records:
+            metadata = evidence['metadata']
+            if metadata.get('product_id') != product_id:
+                continue
+            eligibility = metadata.get('eligibility')
+            eligibility_view = eligibility if isinstance(eligibility, Mapping) else {}
+            refs = eligibility_view.get('evidence_refs', [])
+            rules = eligibility_view.get('rule_refs', [])
+            items.append({
+                'evidence_id': evidence['id'],
+                'source_type': evidence['source_type'],
+                'collected_at': evidence['collected_at'],
+                'status': metadata.get('status'),
+                'reason': metadata.get('reason'),
+                'missing_data': list(metadata.get('missing_data', [])) if isinstance(metadata.get('missing_data'), list) else [],
+                'eligibility_status': eligibility_view.get('status'),
+                'evidence_refs': list(refs) if isinstance(refs, list) else [],
+                'rule_refs': list(rules) if isinstance(rules, list) else [],
+            })
+        if not items:
+            raise DomainError('custom_readiness_not_found', 'Nenhuma avaliação Custom encontrada no contexto autorizado.')
+        items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
+        return {'product_id': product_id, 'items': items, 'next_cursor': None,
+                'external_mutation': 'not_executed'}
+
     def prepare_custom_proposal(self, context: Any, product_id: str, *, proposal_id: str,
                                 model_version: str, options: list[Mapping[str, Any]],
                                 pricing_rules: list[Mapping[str, Any]], production_handoff: str,
