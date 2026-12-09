@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS custom_amazonrobot.evidences (
 CREATE TABLE IF NOT EXISTS custom_amazonrobot.proposals (
     id uuid PRIMARY KEY,
     case_id uuid NOT NULL REFERENCES custom_amazonrobot.cases(id),
+    supersedes_id uuid REFERENCES custom_amazonrobot.proposals(id),
     operation_id text NOT NULL,
     account_id text NOT NULL,
     marketplace_id text NOT NULL,
@@ -302,6 +303,7 @@ CREATE TABLE IF NOT EXISTS custom_amazonrobot.budget_reservations (
 
 -- Additive guards for a schema that may already contain an earlier scaffold.
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+ALTER TABLE custom_amazonrobot.proposals ADD COLUMN IF NOT EXISTS supersedes_id uuid;
 ALTER TABLE custom_amazonrobot.executions ADD COLUMN IF NOT EXISTS pause_generation bigint NOT NULL DEFAULT 0;
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS asin text;
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS sku text;
@@ -320,6 +322,7 @@ CREATE INDEX IF NOT EXISTS cases_scope_idx ON custom_amazonrobot.cases(operation
 CREATE INDEX IF NOT EXISTS tasks_scope_idx ON custom_amazonrobot.tasks(operation_id, account_id, marketplace_id);
 CREATE INDEX IF NOT EXISTS evidences_scope_idx ON custom_amazonrobot.evidences(operation_id, account_id, marketplace_id);
 CREATE INDEX IF NOT EXISTS proposals_scope_idx ON custom_amazonrobot.proposals(operation_id, account_id, marketplace_id);
+CREATE INDEX IF NOT EXISTS proposals_supersedes_idx ON custom_amazonrobot.proposals(operation_id, account_id, marketplace_id, supersedes_id);
 CREATE INDEX IF NOT EXISTS approval_decisions_scope_idx ON custom_amazonrobot.approval_decisions(operation_id, account_id, marketplace_id, proposal_id, revision, created_at);
 CREATE INDEX IF NOT EXISTS executions_scope_idx ON custom_amazonrobot.executions(operation_id, account_id, marketplace_id, created_at);
 CREATE INDEX IF NOT EXISTS pause_barriers_scope_idx ON custom_amazonrobot.pause_barriers(operation_id, account_id, marketplace_id, status);

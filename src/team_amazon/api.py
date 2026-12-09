@@ -131,6 +131,14 @@ class ProposalPayload(BaseModel):
     desired: dict[str, Any]
 
 
+class ProposalRevisionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_revision: int = Field(ge=1)
+    desired: dict[str, Any]
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class ProposalApprovalPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -721,6 +729,19 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def create_proposal(body: ProposalPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context_auth(body.context, None, "prepare", credentials)
         return store.create_proposal(body.context, case_id=body.case_id, offer_id=body.offer_id, desired=body.desired)
+
+    @application.post("/api/proposals/{proposal_id}/revision", status_code=201)
+    def create_proposal_revision(proposal_id: str, body: ProposalRevisionPayload,
+                                 credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.create_proposal_revision(body.context, proposal_id,
+                                                 expected_revision=body.expected_revision,
+                                                 payload=body.desired,
+                                                 idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='proposal:revision',
+                                 object_type='proposal', object_id=result['id'], result='recorded',
+                                 metadata={'supersedes_id': result['supersedes_id'], 'revision': result['revision']})
+        return result
 
     @application.post("/api/proposals/{proposal_id}/approve")
     def approve_proposal(proposal_id: str, body: ProposalApprovalPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

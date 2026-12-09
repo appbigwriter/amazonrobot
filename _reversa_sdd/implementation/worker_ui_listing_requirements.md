@@ -1,28 +1,29 @@
-# Worker UI · requisitos de categoria no Studio
+# Worker UI — requisitos de categoria para listing
 
-**Data:** 8 de dezembro de 2026  
-**Status:** consulta read-only conectada ao contrato do servidor.
+## Escopo
 
-## Entregue
+Melhoria do painel de requisitos em `/listings` usando `GET /api/products/{id}/requirements`.
 
-- Studio agora oferece consulta de requisitos por produto em
-  `GET /api/products/{id}/requirements` com contexto na query.
-- Renderiza tipo de produto, campos obrigatórios, faltantes, versão do schema,
-  evidência, horário, escopo de validação e avisos retornados.
-- Explicita que o resultado cobre apenas campos obrigatórios de nível principal;
-  não é validação completa nem publicação.
-- Estados de conexão, loading, erro/retry e acesso negado permanecem honestos;
-  nenhuma categoria ou campo é inventado quando a fonte não responde.
-- Cards de integração agora usam “Configurado”/“Somente leitura” sem sugerir
-  saúde validada; Assistente informa que a confirmação ocorre ao usá-lo.
+## Implementado
 
-## Evidência
+- Troca de contexto e produto limpa imediatamente os requisitos anteriores para evitar mistura entre produtos.
+- Estados loading, erro com retry, vazio, indisponível e forbidden explícitos.
+- Status `requirements_available` exibe tipo, schema, escopo, timestamp, evidência, campos obrigatórios, faltantes e avisos.
+- Status desconhecido/forbidden não inventa campos nem trata ausência como validação concluída.
+- Disclosure preservado: consulta cobre apenas campos obrigatórios de nível principal; não valida schema completo nem publica listing.
 
-- `npm run build`: sucesso.
-- `npm test -- --run`: 2 arquivos / 16 testes passando.
-- Teste verifica query contextual e normalização do contrato de requisitos.
+## Evidências
 
-## Pendências
+```text
+npm test -- --run
+Test Files  2 passed (2)
+Tests       33 passed (33)
 
-- Smoke browser não executado por indisponibilidade de navegador controlável.
-- Aceite externo depende da fonte Amazon autorizada e do servidor em execução.
+npm run build
+tsc -b && vite build
+✓ built
+```
+
+## Limites
+
+Submissão/publicação de versão e smoke browser continuam fora do escopo.

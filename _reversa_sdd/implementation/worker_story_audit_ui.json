@@ -436,7 +436,8 @@
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Listing draft request and review fields exist locally."
+        "Listing draft request and review fields exist locally.",
+        "Category requirements reset on product/context change and explicit unavailable/forbidden states avoid invented fields."
       ],
       "remaining": [
         "Version submission/publication/confirmation are intentionally unavailable."
@@ -455,7 +456,8 @@
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Listing draft request and review fields exist locally."
+        "Listing draft request and review fields exist locally.",
+        "Category requirements reset on product/context change and explicit unavailable/forbidden states avoid invented fields."
       ],
       "remaining": [
         "Version submission/publication/confirmation are intentionally unavailable."

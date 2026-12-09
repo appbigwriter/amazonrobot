@@ -149,6 +149,10 @@ class WorkerPlatform:
     def create_task(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_task(context, case_id=kwargs["case_id"], title=kwargs["title"], assignee=kwargs["assignee"], criterion=kwargs["criterion"], priority=kwargs.get("priority", 0), depends_on=list(kwargs.get("depends_on", ())), idempotency_key=kwargs.get("idempotency_key"))
     def list_proposals(self, context: Any) -> list[dict[str, Any]]: return self._db().list_proposals(context)  # type: ignore[attr-defined]
     def create_proposal(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_proposal(context, case_id=kwargs["case_id"], offer_ref=kwargs["offer_id"], revision=1, payload=kwargs["desired"], idempotency_key=kwargs.get("idempotency_key"))
+    def create_proposal_revision(self, context: Any, proposal_id: str, *, expected_revision: int,
+                                 payload: Mapping[str, Any], idempotency_key: str | None = None) -> dict[str, Any]:
+        return self._db().create_proposal_revision(context, proposal_id, expected_revision=expected_revision,
+                                                   payload=payload, idempotency_key=idempotency_key)
     def approve_proposal(self, context: Any, proposal_id: str, revision_id: str, *, payload_hash: str,
                          actor_id: str = "system", reason: str | None = None,
                          idempotency_key: str | None = None) -> dict[str, Any]:

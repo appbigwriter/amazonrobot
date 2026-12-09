@@ -406,8 +406,39 @@ class PostgresPersistence:
     def list_proposals(self, context: Any) -> list[dict[str, Any]]:
         operation_id, account_id, marketplace_id = _context_values(context)
         with self._scoped(context) as cur:
-            rows = cur.execute(f"SELECT id,case_id,operation_id,account_id,marketplace_id,offer_ref,revision,payload,status,created_at FROM {SCHEMA}.proposals WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id", (operation_id, account_id, marketplace_id)).fetchall()
+            rows = cur.execute(f"SELECT id,case_id,supersedes_id,operation_id,account_id,marketplace_id,offer_ref,revision,payload,status,created_at FROM {SCHEMA}.proposals WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id", (operation_id, account_id, marketplace_id)).fetchall()
             return [self._response(row) for row in rows]
+
+    def create_proposal_revision(self, context: Any, proposal_id: UUID | str, *, expected_revision: int,
+                                 payload: Mapping[str, Any], idempotency_key: str | None = None,
+                                 revision_id: UUID | None = None) -> dict[str, Any]:
+        """Create an immutable proposal revision linked to its predecessor."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(expected_revision, int) or isinstance(expected_revision, bool) or expected_revision < 1:
+            raise DomainError("invalid_revision", "expected_revision deve ser inteiro positivo.")
+        if not isinstance(payload, Mapping):
+            raise DomainError("proposal_payload_required", "Proposta exige payload estruturado.")
+        normalized, payload_hash = _payload_hash(payload)
+        revision_id = revision_id or uuid4()
+        with self._scoped(context) as cur:
+            predecessor = cur.execute(f"SELECT id,case_id,offer_ref,revision,status FROM {SCHEMA}.proposals WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s FOR UPDATE", (str(proposal_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not predecessor:
+                raise DomainError("proposal_not_found", "Proposta não encontrada no contexto autorizado.")
+            if predecessor["revision"] != expected_revision:
+                raise ConflictError("Proposta foi alterada; recarregue a revisão atual.")
+            next_revision = expected_revision + 1
+            response = {"id": str(revision_id), "case_id": str(predecessor["case_id"]), "supersedes_id": str(predecessor["id"]),
+                        "operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id,
+                        "offer_ref": predecessor["offer_ref"], "revision": next_revision, "payload": normalized,
+                        "payload_hash": payload_hash, "status": "draft"}
+            existing = self._claim_idempotency(cur, operation_id, account_id, marketplace_id, idempotency_key, "proposal", revision_id, response)
+            if existing:
+                return existing
+            row = cur.execute(f"INSERT INTO {SCHEMA}.proposals(id,case_id,supersedes_id,operation_id,account_id,marketplace_id,offer_ref,revision,payload,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,case_id,supersedes_id,operation_id,account_id,marketplace_id,offer_ref,revision,payload,status,created_at", (revision_id, str(predecessor["case_id"]), str(predecessor["id"]), operation_id, account_id, marketplace_id, predecessor["offer_ref"], next_revision, Jsonb(normalized), idempotency_key)).fetchone()
+            assert row is not None
+            result = self._response(row)
+            result["payload_hash"] = payload_hash
+            return result
 
     def approve_proposal(self, context: Any, proposal_id: UUID | str, *, revision: int, expected_status: str = "draft", expected_payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
