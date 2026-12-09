@@ -52,6 +52,7 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
     confounders = list(dict.fromkeys(item.strip() for item in confounders))
     if not isinstance(evidence_refs, list) or any(not isinstance(ref, str) or not ref.strip() for ref in evidence_refs):
         raise ResultReportError("report_evidence_invalid")
+    evidence_refs = list(dict.fromkeys(ref.strip() for ref in evidence_refs))
     observations = [baseline, current]
     try:
         # Baseline/current are intentionally different windows; all other

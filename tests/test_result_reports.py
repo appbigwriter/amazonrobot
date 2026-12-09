@@ -87,6 +87,11 @@ def test_report_context_and_export_scope_are_independent_copies():
     assert nested["export_scope"]["product_ids"] == ["p-1"]
 
 
+def test_report_normalizes_explicit_evidence_refs():
+    result = report(evidence_refs=[" ev-report ", "ev-report", "ev-extra"])
+    assert result["evidence_refs"] == ["ev-observed", "ev-report", "ev-extra"]
+
+
 def test_report_validates_metric_and_confounders_before_quality_gate():
     with pytest.raises(ResultReportError, match="report_metric_required"):
         report(metric_ref="", current=observation(status="missing", value=None))
