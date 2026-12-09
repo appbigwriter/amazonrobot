@@ -330,6 +330,13 @@ class NotificationDeliveryPayload(BaseModel):
     channel: Literal['internal', 'email', 'sms', 'webhook'] = 'internal'
 
 
+class NotificationDeliveryReconcilePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    provider_status: Literal['accepted', 'delivered', 'failed', 'suppressed', 'expired', 'unknown', 'timeout'] | None = None
+    expected_version: int | None = Field(default=None, ge=1)
+
+
 class AdsExposurePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -834,6 +841,19 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         actor, _access = context_auth(body.context, None, "prepare", credentials)
         return store.prepare_notification_delivery(body.context, notification_id,
                                                    actor_id=actor, channel=body.channel)
+
+    @application.post("/api/notifications/{notification_id}/delivery-reconcile")
+    def reconcile_notification_delivery(notification_id: str, body: NotificationDeliveryReconcilePayload,
+                                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.reconcile_notification_delivery(body.context, notification_id,
+            actor_id=actor, provider_status=body.provider_status,
+            expected_version=body.expected_version)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='notification:delivery-reconcile',
+                                 object_type='notification', object_id=notification_id,
+                                 result=result['reconciliation']['status'],
+                                 metadata={'provider_status': body.provider_status, 'version': result['version']})
+        return result
 
     @application.get("/api/notifications/preferences")
     def notification_preferences(operation_id: str, account_id: str, marketplace_id: str,

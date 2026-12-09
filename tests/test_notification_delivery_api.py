@@ -35,6 +35,16 @@ class NotificationBackend:
     def get_notification_preferences(self, _context, *, recipient_id):
         return {"recipient_id": recipient_id, "channels": {"internal": True, "email": False}, "version": 1}
 
+    def reconcile_notification_delivery(self, _context, notification_id, *, recipient_id,
+                                        provider_status, expected_version=None):
+        assert notification_id == self.item["id"] and recipient_id == "operator"
+        status = "unknown" if provider_status in (None, "unknown", "timeout") else ("delivered" if provider_status in {"accepted", "delivered"} else provider_status)
+        return {**self.item, "id": notification_id, "delivery_status": status,
+                "delivery_attempts": self.item["delivery_attempts"] + 1,
+                "version": self.item["version"] + 1,
+                "reconciliation": {"status": status, "retry": "reconcile_first" if status == "unknown" else False,
+                                    "notification_id": notification_id}}
+
 
 def _configure() -> None:
     os.environ.update({
@@ -63,6 +73,12 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert email.json()["status"] == "suppressed"
     assert email.json()["reason"] == "channel_not_configured"
     assert email.json()["content"] is None
+
+    reconciled = client.post("/api/notifications/notification-1/delivery-reconcile", headers=headers,
+                             json={"context": SCOPE, "provider_status": "timeout", "expected_version": 1})
+    assert reconciled.status_code == 200, reconciled.text
+    assert reconciled.json()["delivery_status"] == "unknown"
+    assert reconciled.json()["reconciliation"]["retry"] == "reconcile_first"
 
     denied = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
                          json={"context": {**SCOPE, "account_id": "foreign-account"}, "channel": "internal"})

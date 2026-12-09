@@ -1016,6 +1016,33 @@ class PostgresPersistence:
                 raise ConflictError()
             return self._response(updated)
 
+    def reconcile_notification_delivery(self, context: Any, notification_id: UUID | str, *, recipient_id: str,
+                                        provider_status: str | None, expected_version: int | None = None) -> dict[str, Any]:
+        """Persist a provider outcome after recipient/context and version checks."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        from .notifications import NotificationError, reconcile_delivery
+        try:
+            reconciliation = reconcile_delivery({'notification_id': str(notification_id)},
+                                                provider_status=provider_status,
+                                                idempotency_supported=True)
+        except NotificationError as exc:
+            raise DomainError('notification_delivery_invalid', 'Estado de entrega inválido.') from None
+        columns = "id,operation_id,account_id,marketplace_id,recipient_id,event_id,event_type,severity,title,object_ref,occurred_at,read,read_at,delivery_status,delivery_attempts,group_key,evidence_refs,version,idempotency_key,created_at"
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT {columns} FROM {SCHEMA}.notifications WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND recipient_id=%s", (str(notification_id), operation_id, account_id, marketplace_id, recipient_id)).fetchone()
+            if not row:
+                raise DomainError("notification_not_found", "Notificação não encontrada no contexto autorizado.")
+            if expected_version is not None and row["version"] != expected_version:
+                raise ConflictError()
+            version_clause = " AND version=%s" if expected_version is not None else ""
+            params: list[Any] = [reconciliation["status"], str(notification_id), operation_id, account_id, marketplace_id, recipient_id]
+            if expected_version is not None:
+                params.append(expected_version)
+            updated = cur.execute(f"UPDATE {SCHEMA}.notifications SET delivery_status=%s,delivery_attempts=delivery_attempts+1,version=version+1 WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND recipient_id=%s{version_clause} RETURNING {columns}", params).fetchone()
+            if not updated:
+                raise ConflictError()
+            return {**self._response(updated), 'reconciliation': reconciliation}
+
     def get_notification_preferences(self, context: Any, *, recipient_id: str) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         if not isinstance(recipient_id, str) or not recipient_id.strip():

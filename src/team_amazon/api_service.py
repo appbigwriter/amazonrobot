@@ -509,6 +509,12 @@ class WorkerPlatform:
                                expected_version: int | None = None) -> dict[str, Any]:
         return self._db().mark_notification_read(context, notification_id, recipient_id=actor_id,
                                                   expected_version=expected_version)
+    def reconcile_notification_delivery(self, context: Any, notification_id: str, *, actor_id: str,
+                                        provider_status: str | None,
+                                        expected_version: int | None = None) -> dict[str, Any]:
+        return self._db().reconcile_notification_delivery(
+            context, notification_id, recipient_id=actor_id,
+            provider_status=provider_status, expected_version=expected_version)
     def prepare_notification_delivery(self, context: Any, notification_id: str, *, actor_id: str,
                                       channel: str) -> dict[str, Any]:
         """Prepare a delivery after recipient/context recheck; never dispatches."""
