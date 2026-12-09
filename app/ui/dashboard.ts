@@ -54,6 +54,11 @@ export function dashboardMetricState(metricState: DataState, snapshotStale: bool
   return snapshotStale && metricState === 'ready' ? 'stale' : metricState;
 }
 
+export function dashboardMetricAreaState(state: DataState): 'loading' | 'error' | 'forbidden' | 'empty' {
+  if (state === 'loading' || state === 'error' || state === 'forbidden') return state;
+  return 'empty';
+}
+
 export function formatDashboardTimestamp(value: string | null): string | null {
   if (!value) return null;
   const parsed = new Date(value);
