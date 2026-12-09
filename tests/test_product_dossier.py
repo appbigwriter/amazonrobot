@@ -131,3 +131,14 @@ def test_dossier_factual_missing_evidence_or_invalid_status_stays_pending_or_rej
     with pytest.raises(ProductDossierError, match="fact_status_invalid"):
         build_product_dossier(product(facts=[{"attribute": "weight", "value": "1", "status": "healthy"}]),
                               context=CONTEXT, modules=modules(), cases=[])
+
+
+def test_dossier_preserves_conflicting_facts_and_exposes_pending_resolution():
+    result = build_product_dossier(product(facts=[
+        {"attribute": "weight", "value": "1 kg", "status": "observed", "evidence_refs": ["ev-a"]},
+        {"attribute": "weight", "value": "2 kg", "status": "observed", "evidence_refs": ["ev-b"]},
+    ]), context=CONTEXT, modules=modules(), cases=[])
+    assert result["facts"][0]["value"] == "1 kg" and result["facts"][1]["value"] == "2 kg"
+    assert result["fact_conflicts"][0]["attribute"] == "weight"
+    assert set(result["fact_conflicts"][0]["evidence_refs"]) == {"ev-a", "ev-b"}
+    assert "fact_conflict:weight" in result["missing_data"]

@@ -205,9 +205,9 @@ def _cases(raw: Any, context: Mapping[str, str]) -> tuple[list[dict[str, Any]], 
     return result, missing
 
 
-def _facts(raw: Any) -> tuple[list[dict[str, Any]], list[str]]:
+def _facts(raw: Any) -> tuple[list[dict[str, Any]], list[str], list[dict[str, Any]]]:
     if raw is None:
-        return [], ["facts"]
+        return [], ["facts"], []
     if not isinstance(raw, list):
         raise ProductDossierError("facts_must_be_list")
     result: list[dict[str, Any]] = []
@@ -234,7 +234,24 @@ def _facts(raw: Any) -> tuple[list[dict[str, Any]], list[str]]:
                        "value": deepcopy(item.get("value")), "unit": item.get("unit"),
                        "origin": item.get("origin", item.get("source_ref")), "status": status,
                        "evidence_refs": normalized_refs})
-    return result, missing
+    conflicts: list[dict[str, Any]] = []
+    by_attribute: dict[str, list[dict[str, Any]]] = {}
+    for index, fact in enumerate(result):
+        if fact["attribute"] is not None:
+            by_attribute.setdefault(fact["attribute"], []).append({"index": index, **fact})
+    for attribute, candidates in by_attribute.items():
+        values: list[Any] = []
+        for candidate in candidates:
+            if not any(candidate["value"] == value for value in values):
+                values.append(deepcopy(candidate["value"]))
+        if len(values) > 1 or any(candidate["status"] == "disputed" for candidate in candidates):
+            conflict = {"attribute": attribute, "fact_indexes": [candidate["index"] for candidate in candidates],
+                        "values": values, "evidence_refs": list(dict.fromkeys(
+                            ref for candidate in candidates for ref in candidate["evidence_refs"])),
+                        "status": "unresolved"}
+            conflicts.append(conflict)
+            missing.append(f"fact_conflict:{attribute}")
+    return result, list(dict.fromkeys(missing)), conflicts
 
 
 def build_product_dossier(product: Mapping[str, Any], *, context: Mapping[str, Any],
@@ -256,7 +273,7 @@ def build_product_dossier(product: Mapping[str, Any], *, context: Mapping[str, A
     plan_view, plan_missing = _plan(plan)
     history_view, history_state, history_missing = _history(history)
     cases_view, cases_missing = _cases(cases, requested)
-    facts_view, facts_missing = _facts(product.get("facts"))
+    facts_view, facts_missing, fact_conflicts = _facts(product.get("facts"))
     supplied_modules = modules or {}
     if not isinstance(supplied_modules, Mapping):
         raise ProductDossierError("modules_must_be_object")
@@ -267,6 +284,7 @@ def build_product_dossier(product: Mapping[str, Any], *, context: Mapping[str, A
                    "asin": product.get("asin"), "sku": product.get("sku")}
     return {"status": "waiting_data" if missing else "observed", "product_id": product_id,
             "context": requested, "identifiers": identifiers, "offers": offers, "facts": facts_view,
+            "fact_conflicts": fact_conflicts,
             "plan": plan_view, "history": {"state": history_state, "version": 1,
                                              "events": history_view, "missing_data": history_missing},
             "cases": cases_view,
