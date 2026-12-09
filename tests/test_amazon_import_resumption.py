@@ -9,7 +9,7 @@ from team_amazon.api_service import WorkerPlatform
 from team_amazon.contracts import DomainError
 
 
-CONTEXT = SimpleNamespace(operation_id="import-resume-op", account_id="seller", marketplace_id="market", currency="USD")
+CONTEXT = SimpleNamespace(operation_id="import-resume-op", account_id="seller", marketplace_id="A2Q3Y263D00KWC", currency="USD")
 
 
 class ImportRepository:
@@ -47,7 +47,7 @@ class AmazonProvider:
 
     def search_listings(self, page_token=None):
         assert page_token is None
-        return {"items": [{"sku": "SKU-1", "summaries": [{"marketplaceId": "market", "itemName": "Item"}]}],
+        return {"items": [{"sku": "SKU-1", "summaries": [{"marketplaceId": "A2Q3Y263D00KWC", "itemName": "Item"}]}],
                 "pagination": {"nextToken": "opaque-page-2"}}
 
     def close(self):
@@ -61,7 +61,7 @@ class MissingSummaryProvider(AmazonProvider):
 
 class ConflictingAsinProvider(AmazonProvider):
     def search_listings(self, page_token=None):
-        return {"items": [{"sku": "SKU-1", "summaries": [{"marketplaceId": "market", "asin": "ASIN-NEW"}]}],
+        return {"items": [{"sku": "SKU-1", "summaries": [{"marketplaceId": "A2Q3Y263D00KWC", "asin": "ASIN-NEW"}]}],
                 "pagination": {}}
 
 
@@ -71,14 +71,14 @@ class ResumingAmazonProvider(AmazonProvider):
     def search_listings(self, page_token=None):
         self.tokens.append(page_token)
         assert page_token == "opaque-page-2"
-        return {"items": [{"sku": "SKU-2", "summaries": [{"marketplaceId": "market", "itemName": "Resumed"}]}],
+        return {"items": [{"sku": "SKU-2", "summaries": [{"marketplaceId": "A2Q3Y263D00KWC", "itemName": "Resumed"}]}],
                 "pagination": {}}
 
 
 class StalledCursorProvider(AmazonProvider):
     def search_listings(self, page_token=None):
         assert page_token == "opaque-page-2"
-        return {"items": [{"sku": "SKU-2", "summaries": [{"marketplaceId": "market", "itemName": "Stalled"}]}],
+        return {"items": [{"sku": "SKU-2", "summaries": [{"marketplaceId": "A2Q3Y263D00KWC", "itemName": "Stalled"}]}],
                 "pagination": {"nextToken": "opaque-page-2"}}
 
 
@@ -92,7 +92,7 @@ def configure(monkeypatch):
     monkeypatch.setenv("AMAZON_SP_API_CLIENT_SECRET", "secret")
     monkeypatch.setenv("AMAZON_SP_API_REFRESH_TOKEN", "refresh")
     monkeypatch.setenv("AMAZON_SP_API_SELLER_ID", "seller")
-    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", "market")
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", "A2Q3Y263D00KWC")
     monkeypatch.setenv("AMAZON_SP_API_ENDPOINT", "https://sellingpartnerapi-na.amazon.com")
     monkeypatch.setattr(service, "AmazonReadClient", AmazonProvider)
 
@@ -189,4 +189,21 @@ def test_import_rejects_stalled_cursor_and_preserves_checkpoint(monkeypatch):
     assert repository.checkpoint["status"] == "failed"
     assert repository.checkpoint["next_token"] == "opaque-page-2"
     assert repository.checkpoint["items_seen"] == 20
+
+
+def test_import_rejects_unsupported_marketplace_before_provider_call(monkeypatch):
+    configure(monkeypatch)
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", "unsupported-market")
+    unsupported = SimpleNamespace(**{**CONTEXT.__dict__, "marketplace_id": "unsupported-market"})
+
+    class ShouldNotBeCalled:
+        def __init__(self, _settings):
+            pytest.fail("provider should not be created")
+
+    monkeypatch.setattr(service, "AmazonReadClient", ShouldNotBeCalled)
+    repository = ImportRepository()
+    with pytest.raises(DomainError) as error:
+        WorkerPlatform(repository).import_amazon(unsupported)
+    assert error.value.code == "unsupported_marketplace"
+    assert repository.checkpoint is None
 

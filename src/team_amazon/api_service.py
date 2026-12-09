@@ -27,7 +27,7 @@ from .persistence import PostgresPersistence
 from .amazon_read import AmazonReadClient, AmazonReadError, AmazonSettings
 from .listing_ai import generate_listing, ListingAIError
 from .workflow import Workflow
-from .marketplace import UnknownMarketplace, listing_language
+from .marketplace import UnknownMarketplace, listing_language, marketplace_defaults
 from .report_import import parse_business_report
 from .result_reports import ResultReportError, build_comparison_report
 from .interview_ai import advise_operation
@@ -1387,6 +1387,10 @@ class WorkerPlatform:
         settings = AmazonSettings.from_env(os.environ)
         if context.account_id != settings.seller_id or context.marketplace_id != settings.marketplace_id:
             raise DomainError('amazon_context_mismatch', 'A conta Amazon não corresponde ao contexto autorizado.')
+        try:
+            marketplace_defaults(context.marketplace_id)
+        except UnknownMarketplace:
+            raise DomainError('unsupported_marketplace', 'O marketplace não possui contrato local validado.') from None
         provider = 'amazon:listings'
         checkpoint = self._db().get_checkpoint(context, provider)
         cursor = checkpoint.get('next_token') if checkpoint and not restart and checkpoint['status'] in {'partial', 'failed'} else None
