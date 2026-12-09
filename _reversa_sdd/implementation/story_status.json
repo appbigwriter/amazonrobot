@@ -3343,7 +3343,9 @@
         "app/web/src/ExecutionPanel.tsx",
         "app/ui/execution.ts",
         "app/web/src/main.tsx",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "tests/ui/domain.test.ts",
+        "_reversa_sdd/implementation/worker_ui_execution_readback.md"
       ],
       "remaining": [
         "Browser verification remains."
