@@ -84,6 +84,9 @@ def test_strict_learning_requires_linked_usable_scoped_evidence():
     archived = {**linked_case, "evidence_links": [{**linked_case["evidence_links"][0], "status": "archived"}]}
     with pytest.raises(CaseLearningError, match="evidence_not_usable"):
         consolidate_case_result(**base(case=archived, strict_evidence=True))
+    malformed = {**linked_case, "evidence_links": [{**linked_case["evidence_links"][0], "status": "unknown"}]}
+    with pytest.raises(CaseLearningError, match="evidence_status_invalid"):
+        consolidate_case_result(**base(case=malformed, strict_evidence=True))
     with pytest.raises(CaseLearningError, match="evidence_scope_denied"):
         consolidate_case_result(**base(case={**linked_case, "evidence_links": [{**linked_case["evidence_links"][0],
                                                                                    "operation_id": "other"}]},

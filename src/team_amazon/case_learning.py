@@ -18,6 +18,7 @@ class CaseLearningError(ValueError):
 _CONTEXT_KEYS = ("operation_id", "account_id", "marketplace_id")
 _OUTCOME_STATES = {"confirmed", "unknown", "partial"}
 _CONFIDENCE = {"observed", "supported", "limited"}
+_EVIDENCE_STATES = {"active", "validated", "quarantined", "archived", "discarded"}
 
 
 def _text(value: Any, code: str) -> str:
@@ -56,6 +57,8 @@ def _validate_strict_evidence(case: Mapping[str, Any], refs: Sequence[str],
         raise CaseLearningError("evidence_not_linked")
     for ref in refs:
         link = by_id[ref]
+        if link.get("status") not in _EVIDENCE_STATES:
+            raise CaseLearningError("evidence_status_invalid")
         if link.get("status") not in {"active", "validated"}:
             raise CaseLearningError("evidence_not_usable")
         for key in _CONTEXT_KEYS:
