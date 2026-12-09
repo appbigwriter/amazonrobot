@@ -104,6 +104,23 @@ def test_evidence_link_requires_source_and_deduplicates_ids():
                            correlation_id="corr-evidence-2", actor_id="operator-1")
 
 
+def test_auxiliary_case_mutations_support_optimistic_version_checks():
+    current = case()
+    with pytest.raises(CaseLifecycleError, match="concurrent_update"):
+        add_case_task(current, task_id="task-stale", title="Stale", assignee="ops", criterion="done",
+                      correlation_id="corr", expected_version=2)
+    task = add_case_task(current, task_id="task-1", title="Task", assignee="ops", criterion="done",
+                         correlation_id="corr", expected_version=1)
+    with pytest.raises(CaseLifecycleError, match="concurrent_update"):
+        record_finding(task, hypothesis_id="hyp-1", classification="hypothesis", explanation="Still open",
+                       evidence_refs=[], correlation_id="corr", actor_id="analyst", expected_version=1)
+    with pytest.raises(CaseLifecycleError, match="concurrent_update"):
+        link_case_evidence(task, hypothesis_id="hyp-1",
+                           evidence={"evidence_id": "ev-1", "source_type": "text/csv", "source_ref": "r",
+                                     "observed_at": "2026-12-09T10:00:00Z"}, correlation_id="corr", actor_id="ops",
+                           expected_version=1)
+
+
 def test_case_transition_requires_version_reason_and_completion_evidence():
     investigating = transition_case(case(), target_status="investigating", expected_version=1,
                                     actor_id="analyst-1", correlation_id="corr-transition")

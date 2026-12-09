@@ -101,6 +101,15 @@ def _ensure_usable_evidence(case: Mapping[str, Any], refs: Sequence[str]) -> Non
         raise CaseLifecycleError("evidence_not_usable")
 
 
+def _check_optional_version(case: Mapping[str, Any], expected_version: int | None) -> None:
+    if expected_version is None:
+        return
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise CaseLifecycleError("case_version_invalid")
+    if case.get("version") != expected_version:
+        raise CaseLifecycleError("concurrent_update")
+
+
 def open_case(*, case_id: str, context: Mapping[str, Any], issue: str,
               hypotheses: Sequence[str], product_ids: Sequence[str] = (),
               period: Mapping[str, Any] | None = None, evidence_refs: Sequence[str] = (),
@@ -188,11 +197,12 @@ def _task_graph(tasks: Sequence[Mapping[str, Any]]) -> dict[str, set[str]]:
 
 def add_case_task(case: Mapping[str, Any], *, task_id: str, title: str, assignee: str,
                   criterion: str, correlation_id: str, depends_on: Sequence[str] = (),
-                  priority: int = 0) -> dict[str, Any]:
+                  priority: int = 0, expected_version: int | None = None) -> dict[str, Any]:
     """Add a responsible task and derive readiness from a validated DAG."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
     _context(case.get("context"))
+    _check_optional_version(case, expected_version)
     case_id = _text(case.get("case_id"), "case_id_required")
     task_id, title, assignee, criterion = (_text(task_id, "task_id_required"), _text(title, "task_title_required"),
                                            _text(assignee, "task_assignee_required"), _text(criterion, "task_criterion_required"))
@@ -516,10 +526,11 @@ def prepare_case_dispatch(case: Mapping[str, Any], *, correlation_id: str) -> di
 
 def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classification: str,
                    explanation: str, evidence_refs: Sequence[str], correlation_id: str,
-                   actor_id: str) -> dict[str, Any]:
+                   actor_id: str, expected_version: int | None = None) -> dict[str, Any]:
     """Record a supported or discarded hypothesis; unsupported confirmation fails closed."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
+    _check_optional_version(case, expected_version)
     hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
     explanation = _text(explanation, "finding_explanation_required")
     actor_id = _text(actor_id, "actor_id_required")
@@ -548,10 +559,11 @@ def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classificatio
 
 
 def link_case_evidence(case: Mapping[str, Any], *, hypothesis_id: str, evidence: Mapping[str, Any],
-                       correlation_id: str, actor_id: str) -> dict[str, Any]:
+                       correlation_id: str, actor_id: str, expected_version: int | None = None) -> dict[str, Any]:
     """Link source metadata to a hypothesis without treating quarantine as proof."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
+    _check_optional_version(case, expected_version)
     hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
     correlation_id = _text(correlation_id, "correlation_id_required")
     actor_id = _text(actor_id, "actor_id_required")
