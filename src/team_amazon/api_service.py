@@ -302,16 +302,38 @@ class WorkerPlatform:
                                 authorization_ref: str, correlation_id: str,
                                 current_model_version: str, current_rule_version: str | None) -> dict[str, Any]:
         proposal = self._latest_custom_proposal(context, proposal_id)
+        product_id = proposal.get('product_id')
+        if not isinstance(product_id, str) or not self._db().get_product(context, product_id):
+            raise DomainError('custom_context_mismatch', 'Produto da proposta não pertence ao contexto autorizado.')
+        prior = [e for e in self._db().list_evidences(context)
+                 if e['source_type'] == 'operator:custom-activation-check'
+                 and isinstance(e.get('metadata'), Mapping)
+                 and e['metadata'].get('correlation_id') == correlation_id]
+        if prior:
+            previous = max(prior, key=lambda e: (e['collected_at'], e['id']))
+            previous_result = previous['metadata']
+            same_request = all(previous_result.get(key) == value for key, value in {
+                'proposal_id': proposal_id, 'revision': proposal.get('revision'),
+                'authorization_ref': authorization_ref,
+                'current_model_version': current_model_version,
+                'current_rule_version': current_rule_version}.items())
+            if same_request:
+                return {**previous_result, 'evidence_id': previous['id']}
+            raise DomainError('custom_activation_correlation_conflict',
+                              'A correlação de ativação já foi usada por outra solicitação.')
         try:
             result = prepare_custom_activation(
                 proposal, context={'account_id': context.account_id,
                                    'marketplace_id': context.marketplace_id,
-                                   'product_id': proposal.get('product_id')},
+                                   'product_id': product_id},
                 actor_id=actor, authorization_ref=authorization_ref,
                 correlation_id=correlation_id, current_model_version=current_model_version,
                 current_rule_version=current_rule_version)
         except CustomProposalError as exc:
             raise DomainError('custom_activation_invalid', 'A ativação Custom não pode ser preparada.') from exc
+        result['correlation_id'] = correlation_id
+        result['current_model_version'] = current_model_version
+        result['current_rule_version'] = current_rule_version
         evidence = self._record(context, 'operator:custom-activation-check', result)
         return {**result, 'evidence_id': evidence['id']}
 

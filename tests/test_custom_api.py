@@ -149,6 +149,17 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     assert activation.json()["status"] == "pending_external"
     assert activation.json()["activation_requested"] is False
     assert activation.json()["external_mutation"] == "not_executed"
+    replay = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/activation-check",
+                         headers=operator, json={"context": SCOPE,
+                         "authorization_ref": "human-review-1", "correlation_id": "corr-1",
+                         "current_model_version": "custom-model-v1", "current_rule_version": "custom-rule-v2"})
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["evidence_id"] == activation.json()["evidence_id"]
+    conflict = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/activation-check",
+                           headers=operator, json={"context": SCOPE,
+                           "authorization_ref": "human-review-1", "correlation_id": "corr-1",
+                           "current_model_version": "custom-model-v2", "current_rule_version": "custom-rule-v2"})
+    assert conflict.status_code == 409, conflict.text
 
     stale = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/activation-check",
                         headers=operator, json={"context": SCOPE,
