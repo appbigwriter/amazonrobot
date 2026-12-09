@@ -1,9 +1,9 @@
 import pytest
 
 from team_amazon.case_lifecycle import (CaseLifecycleError, add_case_task, close_case, link_case_evidence,
-                                        open_case, paginate_case_timeline, prepare_recurrence_follow_up,
-                                        prioritize_case_task, record_case_recurrence, record_finding, reopen_case,
-                                        transition_case, update_case_task)
+                                        open_case, paginate_case_timeline, prepare_case_dispatch,
+                                        prepare_recurrence_follow_up, prioritize_case_task, record_case_recurrence,
+                                        record_finding, reopen_case, transition_case, update_case_task)
 
 
 CONTEXT = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
@@ -281,3 +281,25 @@ def test_case_timeline_validates_cursor_limit_events_and_context():
         paginate_case_timeline({**case(), "events": ["invalid"]})
     empty = paginate_case_timeline({**case(), "events": []})
     assert empty["missing_data"] == ["timeline_events"]
+
+
+def test_dispatch_plan_exposes_ready_and_blocked_tasks_without_execution():
+    planned = add_case_task(case(), task_id="task-a", title="A", assignee="ops", criterion="A", correlation_id="corr-a")
+    planned = add_case_task(planned, task_id="task-b", title="B", assignee="ops", criterion="B",
+                            depends_on=["task-a"], correlation_id="corr-b")
+    plan = prepare_case_dispatch(planned, correlation_id="corr-dispatch")
+    assert plan["status"] == "ready" and plan["dispatchable_task_ids"] == ["task-a"]
+    assert plan["blocked_task_ids"] == ["task-b"]
+    assert plan["authorization_required"] is True and plan["external_mutation"] == "not_executed"
+    empty = prepare_case_dispatch({**case(), "tasks": []}, correlation_id="corr-empty")
+    assert empty["status"] == "waiting_data" and empty["missing_data"] == ["tasks"]
+
+
+def test_dispatch_plan_rejects_cycle_and_does_not_treat_in_progress_as_new_work():
+    current = case(tasks=[{"task_id": "task-a", "status": "in_progress", "depends_on": []}], version=1)
+    plan = prepare_case_dispatch(current, correlation_id="corr-dispatch")
+    assert plan["status"] == "blocked" and plan["dispatchable_task_ids"] == []
+    cyclic = case(tasks=[{"task_id": "task-a", "status": "ready", "depends_on": ["task-b"]},
+                         {"task_id": "task-b", "status": "ready", "depends_on": ["task-a"]}], version=1)
+    with pytest.raises(CaseLifecycleError, match="dependency_cycle"):
+        prepare_case_dispatch(cyclic, correlation_id="corr-cycle")

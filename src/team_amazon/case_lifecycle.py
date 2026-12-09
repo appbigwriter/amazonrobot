@@ -420,6 +420,42 @@ def paginate_case_timeline(case: Mapping[str, Any], *, cursor: int = 0, limit: i
             "missing_data": [] if total else ["timeline_events"], "external_mutation": "not_executed"}
 
 
+def prepare_case_dispatch(case: Mapping[str, Any], *, correlation_id: str) -> dict[str, Any]:
+    """Project a deterministic local dispatch plan without invoking any task."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    case_id = _text(case.get("case_id", case.get("id")), "case_id_required")
+    scope = _context(case.get("context"))
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    tasks = case.get("tasks", [])
+    if not isinstance(tasks, list) or any(not isinstance(item, Mapping) for item in tasks):
+        raise CaseLifecycleError("tasks_invalid")
+    if not tasks:
+        return {"status": "waiting_data", "case_id": case_id, "context": scope,
+                "dispatchable_task_ids": [], "blocked_task_ids": [], "missing_data": ["tasks"],
+                "correlation_id": correlation_id, "external_mutation": "not_executed"}
+    graph = _task_graph(tasks)
+    by_id = {str(item["task_id"]): item for item in tasks}
+    ready: list[str] = []
+    blocked: list[dict[str, Any]] = []
+    for task in tasks:
+        task_id = str(task["task_id"])
+        status = task.get("status")
+        if status in {"completed", "cancelled", "in_progress"}:
+            continue
+        dependencies = sorted(graph[task_id])
+        pending = [dependency for dependency in dependencies if by_id[dependency].get("status") != "completed"]
+        if status == "ready" and not pending:
+            ready.append(task_id)
+        else:
+            blocked.append({"task_id": task_id, "status": status, "pending_dependencies": pending,
+                            "reason": "dependency_pending" if pending else "task_not_ready"})
+    return {"status": "ready" if ready else "blocked", "case_id": case_id, "context": scope,
+            "dispatchable_task_ids": ready, "blocked_task_ids": [item["task_id"] for item in blocked],
+            "blocked": blocked, "missing_data": [], "correlation_id": correlation_id,
+            "authorization_required": True, "external_mutation": "not_executed"}
+
+
 def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classification: str,
                    explanation: str, evidence_refs: Sequence[str], correlation_id: str,
                    actor_id: str) -> dict[str, Any]:
@@ -590,5 +626,6 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
 
 
 __all__ = ["CaseLifecycleError", "open_case", "add_case_task", "update_case_task", "prioritize_case_task",
-           "record_case_recurrence", "prepare_recurrence_follow_up", "paginate_case_timeline", "record_finding", "link_case_evidence",
+           "record_case_recurrence", "prepare_recurrence_follow_up", "paginate_case_timeline", "prepare_case_dispatch",
+           "record_finding", "link_case_evidence",
            "transition_case", "close_case", "reopen_case"]
