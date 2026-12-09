@@ -77,6 +77,7 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
         assert history.json()["items"][0]["native_limit_verified"] is True
         assert history.json()["items"][0]["budget_source"] == "operator_input"
         assert history.json()["items"][0]["budget_envelope_ref"] is None
+        assert history.json()["items"][0]["risk_reasons"] == ["stale_spend"]
         assert history.json()["items"][0]["containment"] == "review_policy"
         assert history.json()["items"][0]["spend_age_seconds"] == 301
         assert history.json()["items"][0]["calculated_at"] == "2026-12-09T12:00:00Z"
@@ -153,3 +154,4 @@ def test_ads_exposure_preview_can_use_persisted_budget_without_trusting_client_v
     assert history.json()["items"][0]["budget_envelope_ref"] == "ads-daily"
     preview_audit = next(event for event in backend.events if event["action"] == "ads:exposure-preview")
     assert preview_audit["metadata"]["budget_source"] == "persisted_envelope"
+    assert preview_audit["metadata"]["risk_reasons"] == []

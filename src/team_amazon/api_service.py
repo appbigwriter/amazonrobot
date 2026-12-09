@@ -205,6 +205,8 @@ class WorkerPlatform:
                 'native_limit_verified': bool(metadata.get('native_limit_verified', False)),
                 'budget_source': metadata.get('budget_source', 'operator_input'),
                 'budget_envelope_ref': metadata.get('budget_envelope_ref'),
+                'risk_reasons': [str(reason) for reason in metadata.get('risk_reasons', [])
+                                 if isinstance(reason, str)],
                 'containment': metadata.get('containment'),
                 'spend_age_seconds': metadata.get('spend_age_seconds'),
                 'calculated_at': metadata.get('calculated_at'),

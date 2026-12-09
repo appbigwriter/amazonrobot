@@ -965,6 +965,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                            'snapshot_status': result['snapshot'].get('status'),
                                            'native_limit_verified': body.native_limit_verified,
                                            'containment': result['freshness'].get('containment'),
+                                           'risk_reasons': result['freshness'].get('reasons', []),
                                            'budget_source': result.get('source'),
                                            'budget_envelope_ref': (result.get('budget_envelope') or {}).get('envelope_ref'),
                                            'spend_age_seconds': body.spend_age_seconds,
