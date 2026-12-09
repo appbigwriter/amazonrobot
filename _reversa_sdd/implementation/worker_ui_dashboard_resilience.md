@@ -73,6 +73,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Cartões de métricas associam notas de atualização, frescor e cobertura via `aria-describedby`, mantendo ressalvas disponíveis para leitor de tela junto do valor.
 - Retries do dashboard recebem rótulos contextuais (“Atualizar visão geral”, “Atualizar indicadores” e o nome da fila), evitando controles indistinguíveis para teclado e leitor de tela.
 - Mudanças de filas para `partial`, `stale` ou `forbidden` agora movem o foco para o estado contextual, preservando leitura e recuperação por teclado.
+- Quando um snapshot de integrações fica stale ou é negado pelo servidor, o aviso recebe foco após a resposta; a atualização não depende apenas de região viva.
 
 ## Evidências
 
