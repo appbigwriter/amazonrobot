@@ -95,6 +95,10 @@ class AmazonSettings:
     endpoint: str = 'https://sellingpartnerapi-na.amazon.com'
 
     def __post_init__(self):
+        for value in (self.client_id, self.client_secret, self.refresh_token,
+                      self.seller_id, self.marketplace_id):
+            if not isinstance(value, str) or not value.strip():
+                raise AmazonReadError('amazon_configuration_incomplete')
         if not isinstance(self.endpoint, str):
             raise AmazonReadError('amazon_endpoint_not_allowed')
         self.endpoint = self.endpoint.rstrip('/')
@@ -146,7 +150,7 @@ class AmazonReadClient:
         return self._token
 
     def get_listing(self, sku: str) -> dict:
-        if not sku or len(sku) > 200:
+        if not isinstance(sku, str) or not sku.strip() or len(sku) > 200:
             raise AmazonReadError('amazon_invalid_sku')
         path = '/listings/2021-08-01/items/' + quote(self.settings.seller_id, safe='') + '/' + quote(sku, safe='')
         try:
@@ -169,6 +173,9 @@ class AmazonReadClient:
 
     def search_listings(self, page_token: str | None = None) -> dict:
         """Fetch a bounded page of actual seller listings; never changes Amazon data."""
+        if page_token is not None and (not isinstance(page_token, str) or
+                                       (page_token and not page_token.strip()) or len(page_token) > 2000):
+            raise AmazonReadError('amazon_invalid_page_token')
         params = {'marketplaceIds': self.settings.marketplace_id, 'pageSize': '20',
                   'includedData': 'summaries,issues,fulfillmentAvailability'}
         if page_token:
@@ -187,6 +194,16 @@ class AmazonReadClient:
             raise AmazonReadError('amazon_invalid_search_response') from None
         if not isinstance(body, dict) or not isinstance(body.get('items'), list):
             raise AmazonReadError('amazon_invalid_search_response')
+        if len(body['items']) > 20:
+            raise AmazonReadError('amazon_page_size_exceeded')
+        pagination = body.get('pagination')
+        if pagination is not None:
+            if not isinstance(pagination, dict):
+                raise AmazonReadError('amazon_invalid_search_response')
+            next_token = pagination.get('nextToken')
+            if next_token is not None and (not isinstance(next_token, str) or
+                                           not next_token.strip() or len(next_token) > 2000):
+                raise AmazonReadError('amazon_invalid_page_token')
         seen_skus: set[str] = set()
         validated_items = []
         for item in body['items']:

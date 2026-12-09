@@ -54,6 +54,20 @@ def test_direct_settings_constructor_rejects_untrusted_endpoint():
         AmazonSettings('id', 'secret', 'refresh', 'seller', 'market', endpoint='https://attacker.example')
 
 
+@pytest.mark.parametrize('value', [None, 1, '   '])
+def test_direct_settings_constructor_rejects_missing_credential_values(value):
+    with pytest.raises(AmazonReadError, match='configuration_incomplete'):
+        AmazonSettings(value, 'secret', 'refresh', 'seller', 'market')
+
+
+@pytest.mark.parametrize('sku', [None, 1, '   ', 's' * 201])
+def test_listing_rejects_invalid_sku_without_network_call(sku):
+    client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),
+                              httpx.Client(transport=httpx.MockTransport(lambda _request: pytest.fail('network called'))))
+    with pytest.raises(AmazonReadError, match='invalid_sku'):
+        client.get_listing(sku)
+
+
 def test_empty_access_token_is_invalid_and_not_cached():
     def handle(request):
         return httpx.Response(200, json={'access_token': ' ', 'expires_in': 3600})
@@ -89,4 +103,35 @@ def test_search_rejects_repeated_skus_before_returning_page():
         return httpx.Response(200, json={'items': [{'sku': 'same'}, {'sku': 'same'}]})
     client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'), httpx.Client(transport=httpx.MockTransport(handle)))
     with pytest.raises(AmazonReadError, match='duplicate_sku_page'):
+        client.search_listings()
+
+
+@pytest.mark.parametrize('page_token', [1, '   ', 't' * 2001])
+def test_search_rejects_invalid_page_token_without_network_call(page_token):
+    client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),
+                              httpx.Client(transport=httpx.MockTransport(lambda _request: pytest.fail('network called'))))
+    with pytest.raises(AmazonReadError, match='invalid_page_token'):
+        client.search_listings(page_token)
+
+
+@pytest.mark.parametrize('pagination', [{'nextToken': '   '}, {'nextToken': 1}, []])
+def test_search_rejects_malformed_pagination(pagination):
+    def handle(request):
+        if request.url.host == 'api.amazon.com':
+            return httpx.Response(200, json={'access_token': 'token', 'expires_in': 3600})
+        return httpx.Response(200, json={'items': [{'sku': 'sku'}], 'pagination': pagination})
+    client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),
+                              httpx.Client(transport=httpx.MockTransport(handle)))
+    with pytest.raises(AmazonReadError, match='invalid_search_response|invalid_page_token'):
+        client.search_listings()
+
+
+def test_search_rejects_page_larger_than_server_bound():
+    def handle(request):
+        if request.url.host == 'api.amazon.com':
+            return httpx.Response(200, json={'access_token': 'token', 'expires_in': 3600})
+        return httpx.Response(200, json={'items': [{'sku': f'sku-{index}'} for index in range(21)]})
+    client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),
+                              httpx.Client(transport=httpx.MockTransport(handle)))
+    with pytest.raises(AmazonReadError, match='page_size_exceeded'):
         client.search_listings()
