@@ -7,6 +7,7 @@
 - O botão de importação permanece bloqueado sem checksum da prévia atual; duplicatas são exibidas honestamente sem contar novas linhas.
 - Trocar contexto limpa conteúdo/prévia/resultado, e validações ou importações antigas são descartadas antes de atualizar a tela.
 - A limpeza usa a chave completa do contexto; ao ficar offline, formulário, checksum e resultado deixam de parecer atuais e o estado vazio recebe foco.
+- Falhas de leitura, limite, validação e importação usam `role="alert"`/`aria-live="assertive"`; confirmações de prévia/duplicata continuam `status`/`polite`.
 
 ## Evidências
 
