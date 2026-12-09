@@ -133,6 +133,9 @@ class WorkerPlatform:
                 'result': event.get('result'),
                 'policy_revision': metadata.get('policy_revision'),
                 'increase_blocked': bool(metadata.get('increase_blocked', True)),
+                'observed_spend_status': metadata.get('observed_spend_status'),
+                'spend_age_seconds': metadata.get('spend_age_seconds'),
+                'calculated_at': metadata.get('calculated_at'),
             })
         return {'items': items, 'next_cursor': page.get('next_cursor'),
                 'coverage': page.get('coverage', 'complete'), 'external_mutation': False}

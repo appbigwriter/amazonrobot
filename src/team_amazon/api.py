@@ -931,7 +931,10 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  object_type='ads_exposure', object_id=body.context.operation_id,
                                  result=result['freshness']['status'],
                                  metadata={'policy_revision': body.policy_revision,
-                                           'increase_blocked': result['freshness'].get('increase_blocked', True)})
+                                           'increase_blocked': result['freshness'].get('increase_blocked', True),
+                                           'observed_spend_status': body.observed_spend_status,
+                                           'spend_age_seconds': body.spend_age_seconds,
+                                           'calculated_at': body.calculated_at})
         return result
 
     @application.get("/api/ads/exposure/history")
