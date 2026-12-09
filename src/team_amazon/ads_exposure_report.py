@@ -33,6 +33,16 @@ def _number(value: Any, code: str, *, allow_none: bool = False) -> Decimal | Non
     return result
 
 
+def _period(value: Any, code: str) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        raise AdsExposureReportError(code)
+    start = _text(value.get("from"), code)
+    end = _text(value.get("to"), code)
+    if end < start:
+        raise AdsExposureReportError(code)
+    return {"from": start, "to": end}
+
+
 def build_ads_exposure_report(*, report_id: str, context: Mapping[str, Any], currency: str,
                               period: Mapping[str, Any], campaigns: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """Aggregate campaign observations without hiding unknown/stale components."""
@@ -42,8 +52,7 @@ def build_ads_exposure_report(*, report_id: str, context: Mapping[str, Any], cur
     currency = _text(currency, "currency_required").upper()
     if len(currency) != 3 or not currency.isalpha():
         raise AdsExposureReportError("currency_invalid")
-    if not isinstance(period, Mapping) or not period.get("from") or not period.get("to"):
-        raise AdsExposureReportError("period_required")
+    period = _period(period, "period_required")
     if not isinstance(campaigns, (list, tuple)) or not campaigns:
         raise AdsExposureReportError("campaigns_required")
     normalized: list[dict[str, Any]] = []
@@ -65,7 +74,8 @@ def build_ads_exposure_report(*, report_id: str, context: Mapping[str, Any], cur
             return {"status": "blocked", "reason": "currency_mismatch", "report_id": report_id,
                     "currency": currency, "campaigns": [], "available_exposure": None,
                     "external_mutation": "not_executed"}
-        if campaign.get("period", period) != period:
+        campaign_period = _period(campaign.get("period", period), "period_invalid")
+        if campaign_period != period:
             return {"status": "blocked", "reason": "period_mismatch", "report_id": report_id,
                     "currency": currency, "campaigns": [], "available_exposure": None,
                     "external_mutation": "not_executed"}

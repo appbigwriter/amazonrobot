@@ -54,6 +54,11 @@ def test_currency_or_period_mismatch_blocks_aggregate():
     assert blocked["status"] == "blocked" and blocked["reason"] == "period_mismatch"
 
 
+def test_report_period_is_normalized_without_client_metadata():
+    result = report(period={"from": "2026-12-01", "to": "2026-12-07", "secret": "do-not-return"})
+    assert result["period"] == {"from": "2026-12-01", "to": "2026-12-07"}
+
+
 def test_foreign_campaign_context_is_rejected_not_hidden():
     rows = campaigns()
     rows[0] = {**rows[0], "account_id": "other"}
