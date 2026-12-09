@@ -421,10 +421,19 @@ class PostgresPersistence:
         normalized, payload_hash = _payload_hash(payload)
         revision_id = revision_id or uuid4()
         with self._scoped(context) as cur:
+            if idempotency_key:
+                prior_key = cur.execute(f"SELECT account_id,marketplace_id,response FROM {SCHEMA}.idempotency_keys WHERE operation_id=%s AND key=%s", (operation_id, idempotency_key)).fetchone()
+                if prior_key:
+                    if prior_key["account_id"] != account_id or prior_key["marketplace_id"] != marketplace_id:
+                        raise DomainError("idempotency_scope_conflict", "Chave de revisão já pertence a outro contexto.")
+                    return dict(prior_key["response"])
             predecessor = cur.execute(f"SELECT id,case_id,offer_ref,revision,status FROM {SCHEMA}.proposals WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s FOR UPDATE", (str(proposal_id), operation_id, account_id, marketplace_id)).fetchone()
             if not predecessor:
                 raise DomainError("proposal_not_found", "Proposta não encontrada no contexto autorizado.")
             if predecessor["revision"] != expected_revision:
+                raise ConflictError("Proposta foi alterada; recarregue a revisão atual.")
+            latest = cur.execute(f"SELECT id,revision FROM {SCHEMA}.proposals WHERE case_id=%s AND offer_ref=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY revision DESC LIMIT 1 FOR UPDATE", (str(predecessor["case_id"]), predecessor["offer_ref"], operation_id, account_id, marketplace_id)).fetchone()
+            if not latest or latest["id"] != predecessor["id"] or latest["revision"] != expected_revision:
                 raise ConflictError("Proposta foi alterada; recarregue a revisão atual.")
             next_revision = expected_revision + 1
             response = {"id": str(revision_id), "case_id": str(predecessor["case_id"]), "supersedes_id": str(predecessor["id"]),
