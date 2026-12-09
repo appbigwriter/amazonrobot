@@ -22,6 +22,9 @@ suas lacunas sem interpretar `limitations`.
 `classification`, `reason` e `next_action` também são expostos diretamente,
 mantendo `comparison` como fonte detalhada.
 
+`delta` é propagado quando disponível; sua presença não representa causalidade
+ou sucesso comercial.
+
 ## Verificação
 
 - `python -m pytest -q tests/test_result_reports.py tests/test_analysis_quality.py tests/test_metric_quality.py tests/test_metrics.py tests/test_platform_runtime.py`
