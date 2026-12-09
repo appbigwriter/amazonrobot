@@ -865,7 +865,11 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
         actor, _access = context_auth(context, None, "read", credentials)
-        return store.get_notification_preferences(context, actor_id=actor)
+        result = store.get_notification_preferences(context, actor_id=actor)
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='notification:preferences-read',
+                                 object_type='notification_preference', object_id=actor, result='recorded',
+                                 metadata={'version': result['version']})
+        return result
 
     @application.put("/api/notifications/preferences")
     def update_notification_preferences(body: NotificationPreferencesPayload,

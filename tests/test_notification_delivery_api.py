@@ -90,6 +90,11 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert read.json()["read"] is True
     assert any(item["action"] == "notification:read" for item in backend.audit)
 
+    preferences = client.get("/api/notifications/preferences", headers=headers, params=SCOPE)
+    assert preferences.status_code == 200, preferences.text
+    assert preferences.json()["version"] == 1
+    assert any(item["action"] == "notification:preferences-read" for item in backend.audit)
+
     denied = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
                          json={"context": {**SCOPE, "account_id": "foreign-account"}, "channel": "internal"})
     assert denied.status_code == 403
