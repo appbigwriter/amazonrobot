@@ -105,14 +105,16 @@ function normalizeMetric(value: unknown): MetricValue | null {
   const item = record(value);
   const state = stringValue(item.state ?? item.quality_state ?? item.status, 'empty');
   const allowed = ['loading', 'ready', 'empty', 'error', 'stale', 'forbidden', 'partial'];
+  const label = stringValue(item.label ?? item.name, 'Indicador');
+  const period = stringValue(item.period, 'Período não informado');
   return {
-    id: stringValue(item.id ?? item.metric_id, crypto.randomUUID()),
-    label: stringValue(item.label ?? item.name, 'Indicador'),
+    id: stringValue(item.id ?? item.metric_id, `${label}:${period}`),
+    label,
     value: typeof item.value === 'number' ? item.value : null,
     formattedValue: typeof item.formatted_value === 'string' ? item.formatted_value : undefined,
     unit: stringValue(item.unit, '—'),
     state: (allowed.includes(state) ? state : 'empty') as MetricValue['state'],
-    period: stringValue(item.period, 'Período não informado'),
+    period,
     updatedAt: typeof item.updated_at === 'string' ? item.updated_at : typeof item.updatedAt === 'string' ? item.updatedAt : null,
     source: typeof item.source === 'string' ? item.source : null,
     definition: stringValue(item.definition ?? item.definition_id, 'Definição não informada'),

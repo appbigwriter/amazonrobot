@@ -22,6 +22,16 @@ describe('cliente API da UI', () => {
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject<ApiError>({ code: 'offline', status: 0 });
   });
 
+  it('mantém a identidade de métricas sem id entre refreshes', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ cards: [{ label: 'Sessões', period: '2026-12', value: 10, state: 'ready' }] }), { status: 200 }));
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    const first = await client.dashboard(context);
+    const second = await client.dashboard(context);
+    expect(first.metrics[0].id).toBe('Sessões:2026-12');
+    expect(second.metrics[0].id).toBe(first.metrics[0].id);
+  });
+
   it('usa os envelopes de diagnóstico e conversa do backend', async () => {
     const calls: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
