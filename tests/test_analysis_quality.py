@@ -27,6 +27,10 @@ def test_quality_blocks_missing_stale_currency_or_scope_mixes():
     mixed = assess_series_quality([observation(), observation(scope="other", currency="USD")])
     assert "incompatible_scope" in mixed["missing_data"]
     assert "incompatible_currency" in mixed["missing_data"]
+    metric_mix = assess_series_quality([observation(), observation(metric_id="orders")])
+    assert metric_mix["status"] == "inconclusive"
+    assert "incompatible_metric" in metric_mix["missing_data"]
+    assert metric_mix["metric_ids"] == ["orders", "sessions"]
 
 
 def test_baseline_requires_history_and_fixes_filters():

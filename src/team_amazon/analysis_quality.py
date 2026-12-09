@@ -33,6 +33,7 @@ def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, An
     if not isinstance(observations, list) or not observations:
         raise AnalysisQualityError("observations_required")
     missing: list[str] = []
+    metric_ids: set[str] = set()
     scopes: set[str] = set()
     currencies: set[str] = set()
     statuses: list[str] = []
@@ -44,6 +45,8 @@ def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, An
         for field in ("metric_id", "scope", "period", "source_ref", "observed_at"):
             if not isinstance(item.get(field), str) or not item[field].strip():
                 missing.append(f"{prefix}:{field}")
+        if isinstance(item.get("metric_id"), str) and item["metric_id"].strip():
+            metric_ids.add(item["metric_id"])
         status = item.get("status", "missing")
         if status not in {"available", "missing", "stale", "partial", "estimated", "not_calculable"}:
             raise AnalysisQualityError("observation_status_invalid")
@@ -55,6 +58,8 @@ def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, An
         refs.extend(_refs(item.get("evidence_refs")))
     if len(scopes) > 1:
         missing.append("incompatible_scope")
+    if len(metric_ids) > 1:
+        missing.append("incompatible_metric")
     if len(currencies) > 1:
         missing.append("incompatible_currency")
     if any(status in {"missing", "not_calculable"} for status in statuses):
@@ -62,7 +67,7 @@ def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, An
     if any(status in {"stale", "partial"} for status in statuses):
         missing.append("source_not_current")
     return {"status": "ready" if not missing else "inconclusive", "missing_data": list(dict.fromkeys(missing)),
-            "scopes": sorted(scopes), "currencies": sorted(currencies), "evidence_refs": list(dict.fromkeys(refs)),
+            "metric_ids": sorted(metric_ids), "scopes": sorted(scopes), "currencies": sorted(currencies), "evidence_refs": list(dict.fromkeys(refs)),
             "coverage": "complete" if not missing else "partial", "causal_claim": False}
 
 
