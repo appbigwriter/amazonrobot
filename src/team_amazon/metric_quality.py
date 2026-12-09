@@ -55,19 +55,35 @@ class MetricObservation:
     def __post_init__(self) -> None:
         if not isinstance(self.metric_id, str) or not self.metric_id.strip():
             raise MetricQualityError("metric_id_required")
+        metric_id = self.metric_id.strip()
         if self.status not in QUALITY_STATUSES:
             raise MetricQualityError("metric_status_invalid")
         if not isinstance(self.scope, str) or not self.scope.strip():
             raise MetricQualityError("metric_scope_required")
+        scope = self.scope.strip()
         if not isinstance(self.period, str) or not self.period.strip():
             raise MetricQualityError("metric_period_required")
-        if self.currency is not None and (not isinstance(self.currency, str) or len(self.currency) != 3 or not self.currency.isupper()):
+        period = self.period.strip()
+        currency = self.currency.strip() if isinstance(self.currency, str) else self.currency
+        if currency is not None and (not isinstance(currency, str) or len(currency) != 3 or not currency.isupper()):
             raise MetricQualityError("metric_currency_invalid")
-        if any(not isinstance(ref, str) or not ref.strip() for ref in self.evidence_ids):
+        if not isinstance(self.evidence_ids, (tuple, list)):
             raise MetricQualityError("metric_evidence_invalid")
+        evidence_ids: list[str] = []
+        for ref in self.evidence_ids:
+            if not isinstance(ref, str) or not ref.strip():
+                raise MetricQualityError("metric_evidence_invalid")
+            clean = ref.strip()
+            if clean not in evidence_ids:
+                evidence_ids.append(clean)
         parsed = None if self.value is None else _decimal(self.value, "metric_value_invalid")
         if self.status in {"available", "estimated"} and parsed is None:
             raise MetricQualityError("metric_value_required")
+        object.__setattr__(self, "metric_id", metric_id)
+        object.__setattr__(self, "scope", scope)
+        object.__setattr__(self, "period", period)
+        object.__setattr__(self, "currency", currency)
+        object.__setattr__(self, "evidence_ids", tuple(evidence_ids))
         object.__setattr__(self, "value", parsed)
 
 
@@ -117,6 +133,8 @@ def derive_metric(metric_id: str, numerator: MetricObservation,
 
 def compare_metric(current: MetricObservation, previous: MetricObservation) -> DerivedMetric:
     """Compare same metric across compatible periods without implying causality."""
+    if not isinstance(current, MetricObservation) or not isinstance(previous, MetricObservation):
+        raise MetricQualityError("metric_observations_invalid")
     formula = "current - previous"
     evidence = tuple(dict.fromkeys((*current.evidence_ids, *previous.evidence_ids)))
     inputs = {"current": current.value, "previous": previous.value}

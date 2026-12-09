@@ -73,6 +73,20 @@ def test_derive_metric_rejects_missing_identity_or_observation_shapes():
         derive_metric("acos", {"value": 1}, obs("sales", 2))
 
 
+def test_observation_normalizes_identity_and_evidence_values():
+    value = MetricObservation(" sales ", "2", "available", " account/mkt ", " 2026-12 ", " BRL ", (" ev-1 ", "ev-1"))
+    assert value.metric_id == "sales"
+    assert value.scope == "account/mkt"
+    assert value.period == "2026-12"
+    assert value.currency == "BRL"
+    assert value.evidence_ids == ("ev-1",)
+
+
+def test_compare_metric_rejects_invalid_observation_shapes():
+    with pytest.raises(MetricQualityError, match="metric_observations_invalid"):
+        compare_metric({"value": 1}, obs("sales", 2))
+
+
 @pytest.mark.parametrize("kwargs", [
     {"metric_id": "", "value": "1"},
     {"metric_id": "x", "value": "NaN"},
