@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
+import { contextKey } from '../../ui/domain';
 import type { OperationContext } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 
@@ -16,6 +17,9 @@ export function ReportImportPanel({ active, api, connected, onReload }: { active
   const messageRef = useRef<HTMLDivElement | null>(null);
   const previewRef = useRef<HTMLElement | null>(null);
   const requestRef = useRef(0);
+  const offlineRef = useRef<HTMLDivElement | null>(null);
+  const wasConnectedRef = useRef(connected);
+  const scopeKey = active ? contextKey(active) : '';
 
   function showFailure(failure: unknown, fallback: string) { setMessage(failure instanceof ApiError ? `${failure.message}${failure.errorLine ? ` Linha ${failure.errorLine}.` : ''}${failure.code ? ` Código: ${failure.code}.` : ''}` : fallback); }
   function setContent(next: string) { if (new Blob([next]).size > MAX_REPORT_BYTES) { setMessage('O conteúdo excede o limite de 5 MB.'); return; } setCsvText(next); setPreview(null); setPreviewText(null); setResult(null); setMessage(''); }
@@ -57,11 +61,12 @@ export function ReportImportPanel({ active, api, connected, onReload }: { active
   }
 
   const previewCurrent = Boolean(preview && previewText === csvText && preview.checksum);
-  useEffect(() => { requestRef.current += 1; setCsvText(''); setName('relatorio.csv'); setBusy('idle'); setMessage(''); setPreview(null); setPreviewText(null); setResult(null); }, [active?.id, connected]);
+  useEffect(() => { requestRef.current += 1; setCsvText(''); setName('relatorio.csv'); setBusy('idle'); setMessage(''); setPreview(null); setPreviewText(null); setResult(null); }, [scopeKey, connected]);
+  useEffect(() => { if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [connected]);
   useEffect(() => { if (previewCurrent) previewRef.current?.focus(); else if (message) messageRef.current?.focus(); }, [previewCurrent, message]);
   return <section className="panel" aria-busy={busy !== 'idle'}>
     <div className="panel-heading"><div><h2>Importar relatório</h2><p className="muted">Use o formato normalizado para trazer sessões, visualizações e pedidos. Arquivos brutos exportados da Amazon precisam ser convertidos antes.</p></div></div>
-    {!connected && <StateView state="empty">Conecte uma chave de acesso para importar.</StateView>}
+    {!connected && <div ref={offlineRef} tabIndex={-1}><StateView state="empty">Conecte uma chave de acesso para importar.</StateView></div>}
     <details><summary>Ver formato esperado</summary><p className="muted">Colunas obrigatórias: <code>sku,date,sessions,page_views,orders</code>. Opcionais: <code>units_ordered,revenue,currency</code>.</p><pre className="csv-template">{'sku,date,sessions,page_views,orders,units_ordered,revenue,currency\n<SKU>,<YYYY-MM-DD>,<SESSIONS>,<PAGE_VIEWS>,<ORDERS>,<UNITS_ORDERED>,<REVENUE>,<CURRENCY>'}</pre></details>
     <form className="form-grid" onSubmit={(event) => void submit(event)}>
       <label>Nome do arquivo<input value={name} onChange={(event) => setName(event.target.value)} disabled={!connected || busy !== 'idle'} /></label>
