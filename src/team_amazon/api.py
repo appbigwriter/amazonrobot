@@ -808,9 +808,14 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                       credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
         actor, _access = context_auth(context, None, "read", credentials)
-        return store.list_notifications(context, actor_id=actor, unread_only=unread,
-                                        severity=severity, event_type=event_type,
-                                        cursor=cursor, limit=limit)
+        result = store.list_notifications(context, actor_id=actor, unread_only=unread,
+                                          severity=severity, event_type=event_type,
+                                          cursor=cursor, limit=limit)
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='notification:list',
+                                 object_type='notification_collection', object_id=actor, result='recorded',
+                                 metadata={'unread': unread, 'severity': severity, 'event_type': event_type,
+                                           'cursor': cursor, 'limit': limit, 'total': result.get('total', 0)})
+        return result
 
     @application.post("/api/notifications", status_code=201)
     def create_notification(body: NotificationCreatePayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

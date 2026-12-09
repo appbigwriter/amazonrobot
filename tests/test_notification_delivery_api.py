@@ -82,6 +82,12 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert any(item["action"] == "notification:delivery-preview" and item["result"] == "suppressed"
                for item in backend.audit)
 
+    listed = client.get("/api/notifications", headers=headers, params={**SCOPE, "unread": "true"})
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["total"] == 1
+    assert any(item["action"] == "notification:list" and item["metadata"]["total"] == 1
+               for item in backend.audit)
+
     reconciled = client.post("/api/notifications/notification-1/delivery-reconcile", headers=headers,
                              json={"context": SCOPE, "provider_status": "timeout", "expected_version": 1})
     assert reconciled.status_code == 200, reconciled.text
