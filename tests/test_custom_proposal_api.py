@@ -72,6 +72,10 @@ def test_custom_proposal_prepare_revision_approval_history_roundtrip():
                                    json=body, headers=operator)
             assert prepared.status_code == 201, prepared.text
             assert prepared.json()["revision"] == 1
+            replay = client.post(f"/api/products/{product_id}/custom/proposals",
+                                 json=body, headers=operator)
+            assert replay.status_code == 201, replay.text
+            assert replay.json()["evidence_id"] == prepared.json()["evidence_id"]
             revised = client.post(f"/api/products/{product_id}/custom/proposals/{proposal_id}/revision",
                                   json={"context": scope, "expected_revision": 1,
                                         "production_spec": {"text": "updated"},
