@@ -3237,7 +3237,8 @@
       "evidence": [
         "app/web/src/main.tsx",
         "app/ui/components.tsx",
-        "_reversa_sdd/implementation/worker_ui_proposal_review.md"
+        "_reversa_sdd/implementation/worker_ui_proposal_review.md",
+        "_reversa_sdd/implementation/worker_ui_proposal_attachments.md"
       ],
       "remaining": [
         "Browser acceptance remains."
@@ -3289,7 +3290,8 @@
         "app/ui/api.ts",
         "app/ui/components.tsx",
         "app/web/src/main.tsx",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_proposal_attachments.md"
       ],
       "remaining": [
         "Browser acceptance remains; server-side role and payload checks are authoritative."
