@@ -20,7 +20,9 @@ def test_evidence_scope_and_discard_return_pending_not_data():
     store = EvidenceStore()
     store.attach("e1", "op", "text/csv", "report.csv", b"sku,price\nA,2")
     store.assert_fact(Fact("p1", "price", 2, ("e1",), status="observed"))
-    assert store.retrieve_context("other", "p1", attribute="price")["pending"] == ["evidence_scope_or_retention"]
+    foreign = store.retrieve_context("other", "p1", attribute="price")
+    assert foreign["pending"] == ["evidence_scope_or_retention"]
+    assert foreign["citations"] == [] and foreign["conflicts"] == []
     store.request_discard("e1", retention_expired=True, policy_approved=True)
     result = store.retrieve("op", "p1", "price")
     assert result["facts"] == []
@@ -34,6 +36,7 @@ def test_archived_evidence_is_not_current_provenance_or_retrievable_fact():
     store.archive("e1")
     result = store.retrieve_context("op", "p1", attribute="brand")
     assert result["facts"] == [] and result["pending"] == ["evidence_scope_or_retention"]
+    assert result["citations"] == []
     with pytest.raises(DomainError) as rejected:
         store.assert_fact(Fact("p1", "color", "red", ("e1",), status="observed"))
     assert rejected.value.code == "fact_rejected"

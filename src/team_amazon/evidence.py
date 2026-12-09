@@ -103,7 +103,7 @@ class EvidenceStore:
                     citations.append(evidence)
         scoped = all(item and item.operation_id == operation_id and item.status == "active" for item in citations)
         if not scoped:
-            return {"facts": [], "citations": citations, "conflicts": conflicts,
+            return {"facts": [], "citations": [], "conflicts": [],
                     "pending": ["evidence_scope_or_retention"], "purpose": purpose}
         if any(fact.status == "disputed" for fact in facts):
             return {"facts": [], "citations": citations, "conflicts": conflicts,
