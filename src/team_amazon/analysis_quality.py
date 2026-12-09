@@ -35,13 +35,38 @@ def _refs(value: Any, code: str = "metric_refs_invalid") -> list[str]:
     return refs
 
 
-def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, Any]:
-    """Check metadata before allowing a comparison or aggregate."""
+def _finite_value(value: Any) -> None:
+    """Validate an observed numeric value without imposing a sign.
+
+    Some valid metrics (for example contribution or deltas) may be negative,
+    so this check is intentionally less restrictive than the non-negative
+    input contracts used by spend/revenue calculations.
+    """
+    if isinstance(value, bool):
+        raise AnalysisQualityError("observation_value_invalid")
+    try:
+        finite = math.isfinite(value)
+    except (TypeError, ValueError, OverflowError):
+        raise AnalysisQualityError("observation_value_invalid") from None
+    if not finite:
+        raise AnalysisQualityError("observation_value_invalid")
+
+
+def assess_series_quality(observations: list[Mapping[str, Any]], *, require_compatible_period: bool = True) -> dict[str, Any]:
+    """Check metadata before allowing an aggregate or period comparison.
+
+    A same-period series must not silently mix windows. Pairwise reports may
+    intentionally provide a baseline and a current window, so callers can
+    disable only this one constraint while retaining all value/context checks.
+    """
     if not isinstance(observations, list) or not observations:
         raise AnalysisQualityError("observations_required")
+    if not isinstance(require_compatible_period, bool):
+        raise AnalysisQualityError("period_compatibility_invalid")
     missing: list[str] = []
     metric_ids: set[str] = set()
     scopes: set[str] = set()
+    periods: set[str] = set()
     currencies: set[str] = set()
     statuses: list[str] = []
     refs: list[str] = []
@@ -54,6 +79,10 @@ def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, An
                 missing.append(f"{prefix}:{field}")
         if isinstance(item.get("metric_id"), str) and item["metric_id"].strip():
             metric_ids.add(item["metric_id"])
+        if isinstance(item.get("period"), str) and item["period"].strip():
+            periods.add(item["period"].strip())
+        if item.get("value") is not None:
+            _finite_value(item["value"])
         status = item.get("status", "missing")
         if status not in {"available", "missing", "stale", "partial", "estimated", "not_calculable"}:
             raise AnalysisQualityError("observation_status_invalid")
@@ -68,18 +97,24 @@ def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, An
         refs.extend(_refs(item.get("evidence_refs"), "evidence_refs_invalid"))
     if len(scopes) > 1:
         missing.append("incompatible_scope")
+    if require_compatible_period and len(periods) > 1:
+        missing.append("incompatible_period")
     if len(metric_ids) > 1:
         missing.append("incompatible_metric")
     if len(currencies) > 1:
         missing.append("incompatible_currency")
     if any(status in {"missing", "not_calculable"} for status in statuses):
         missing.append("incomplete_observation")
+    if any(item.get("value") is None and item.get("status", "missing") not in {"missing", "not_calculable"}
+           for item in observations):
+        missing.append("incomplete_observation")
     if any(status == "estimated" for status in statuses):
         missing.append("estimated_observation")
     if any(status in {"stale", "partial"} for status in statuses):
         missing.append("source_not_current")
     return {"status": "ready" if not missing else "inconclusive", "missing_data": list(dict.fromkeys(missing)),
-            "metric_ids": sorted(metric_ids), "scopes": sorted(scopes), "currencies": sorted(currencies), "evidence_refs": list(dict.fromkeys(refs)),
+            "metric_ids": sorted(metric_ids), "scopes": sorted(scopes), "periods": sorted(periods),
+            "currencies": sorted(currencies), "evidence_refs": list(dict.fromkeys(refs)),
             "coverage": "complete" if not missing else "partial", "causal_claim": False}
 
 

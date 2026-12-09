@@ -35,7 +35,9 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
         raise ResultReportError("report_evidence_invalid")
     observations = [baseline, current]
     try:
-        quality = assess_series_quality(observations)
+        # Baseline/current are intentionally different windows; all other
+        # quality checks still apply and same-period aggregates remain strict.
+        quality = assess_series_quality(observations, require_compatible_period=False)
     except AnalysisQualityError as exc:
         raise ResultReportError(exc.code) from None
     comparison: dict[str, Any]

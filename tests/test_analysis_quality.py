@@ -36,6 +36,25 @@ def test_quality_blocks_missing_stale_currency_or_scope_mixes():
     assert "estimated_observation" in estimated["missing_data"]
 
 
+def test_quality_blocks_period_mixes_and_available_without_value():
+    mixed = assess_series_quality([observation(), observation(period="2026-11")])
+    assert mixed["status"] == "inconclusive"
+    assert "incompatible_period" in mixed["missing_data"]
+    incomplete = assess_series_quality([observation(value=None, status="available")])
+    assert incomplete["status"] == "inconclusive"
+    assert "incomplete_observation" in incomplete["missing_data"]
+    compatible_pair = assess_series_quality(
+        [observation(), observation(period="2026-11")], require_compatible_period=False
+    )
+    assert compatible_pair["status"] == "ready"
+
+
+@pytest.mark.parametrize("value", [True, float("nan"), float("inf"), "100"])
+def test_quality_rejects_invalid_observed_values(value):
+    with pytest.raises(AnalysisQualityError, match="observation_value_invalid"):
+        assess_series_quality([observation(value=value)])
+
+
 def test_baseline_requires_history_and_fixes_filters():
     ready = establish_baseline(baseline_ref="base-1", period={"from": "2026-11-01", "to": "2026-11-30", "timezone": "UTC"}, metric_refs=["sessions", "orders"], history_available=True)
     assert ready["status"] == "ready"
