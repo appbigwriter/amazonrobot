@@ -1,0 +1,221 @@
+import type { EvidenceRef, MetricValue, OperationContext, ProductRow, ProposalRevision } from './domain';
+
+/**
+ * Thin browser client for the server authority API. The UI never reads env vars
+ * and never persists the authority token: it lives only in this instance.
+ * Endpoint names are the internal Team Amazon contract, not Amazon endpoints.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly retryable: boolean;
+  readonly errorLine?: number;
+
+  constructor(message: string, status = 0, code = 'network_error', errorLine?: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.retryable = status === 0 || status >= 500;
+    this.errorLine = errorLine;
+  }
+}
+
+export interface ApiSession {
+  userId: string;
+  displayName: string;
+  token: string;
+  contexts: OperationContext[];
+}
+
+export interface OperationalData {
+  metrics: MetricValue[];
+  products: ProductRow[];
+  evidence: EvidenceRef[];
+  cases: ApiCase[];
+  tasks: ApiTask[];
+  proposals: ProposalRevision[];
+  generatedAt: string | null;
+}
+
+export interface ApiCase { id: string; title: string; status: string; hypothesis?: string; nextAction?: string; }
+export interface ApiTask { id: string; title: string; status: string; assignee?: string; criterion?: string; caseId?: string; version: number; }
+export interface VerificationResult { status: string; evidenceId: string | null; result: string; verificationKind: string; }
+export interface DiagnosticResult { status: string; caseId?: string; facts: string[]; hypotheses: string[]; missingData: string[]; proposals: ProposalRevision[]; tasks: ApiTask[]; message?: string; }
+export interface ConversationResult { status: string; message: string; caseId?: string; taskId?: string; proposalId?: string; references?: EvidenceRef[]; missingData?: string[]; }
+export interface AmazonImportResult { status: string; importedCount: number; hasMore: boolean; products: ProductRow[]; message?: string; }
+export interface ListingDraft { productId: string; title: string; bulletPoints: string[]; description: string; backendSearchTerms: string; missingData: string[]; reviewWarnings: string[]; }
+export interface ProductRequirements { status: string; productId: string; productType: string | null; requiredFields: string[]; missingFields: string[]; schemaVersion: string | null; evidenceId: string | null; checkedAt: string | null; validationScope: string | null; warnings: string[]; }
+export interface EconomicInputs { price: string; unitCost: string; fees: string; shipping: string; taxes: string; packaging: string; currency: 'USD' | 'BRL'; observedOn: string; unit: 'per_item'; }
+export interface EconomicSnapshot { status: string; inputs: EconomicInputs | null; result: { totalReportedCost: string | null; unitContribution: string | null; contributionPct: string | null; breakEvenAcosPct: string | null; warnings: string[] }; evidenceId: string | null; }
+export interface IntegrationStatus { amazon: { configured: boolean; mode: string; lastImportAt: string | null; syncStatus: 'partial' | 'completed' | 'failed' | 'not_started' | string; hasMore: boolean; itemsSeen: number; lastErrorCode: string | null }; openai: { configured: boolean }; database: { connected: boolean }; }
+export interface ProductRecommendation { area: 'ads' | 'custom' | string; status: string; rationale: string[]; blockers: string[]; requiredEvidence: string[]; evidenceRefs: string[]; nextStep: string; sideEffects: string[]; }
+export interface ReportPreviewResult { status: string; rowsCount: number; period: string | null; checksum: string | null; duplicate: boolean; previewRows: Array<Record<string, unknown>>; warnings: string[]; }
+export interface ReportImportResult { status: string; evidenceId: string | null; rowsCount: number; acceptedCount: number; duplicate: boolean; checksum: string | null; period: string | null; warnings: string[]; errorLine?: number; errorCode?: string; }
+export interface ProposalApprovalResult { status: string; proposalId: string; revision: number; }
+
+type Json = Record<string, unknown>;
+type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+const record = (value: unknown): Json => value && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
+const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
+const stringValue = (value: unknown, fallback = ''): string => typeof value === 'string' ? value : value == null ? fallback : String(value);
+const nestedMessage = (value: unknown, fallback: string): string => { if (typeof value === 'string') return value; if (Array.isArray(value)) { const first = record(value[0]); const message = stringValue(first.msg ?? first.message, 'Solicitação inválida.'); const location = array(first.loc).map(String).join('.'); return location ? `${message} (${location})` : message; } const item = record(value); return stringValue(item.message ?? item.detail, fallback); };
+
+function normalizeContext(value: unknown): OperationContext | null {
+  const item = record(value);
+  const accountId = stringValue(item.account_id ?? item.accountId);
+  const marketplaceId = stringValue(item.marketplace_id ?? item.marketplaceId);
+  if (!accountId || !marketplaceId) return null;
+  return {
+    id: stringValue(item.operation_id ?? item.operationId, `${accountId}:${marketplaceId}`),
+    accountId,
+    accountName: stringValue(item.account_name ?? item.accountName, accountId),
+    marketplaceId,
+    marketplaceName: stringValue(item.marketplace_name ?? item.marketplaceName, marketplaceId),
+    currency: stringValue(item.currency, '—'),
+    timezone: stringValue(item.timezone, 'UTC'),
+    permission: (['read', 'operate', 'approve', 'admin'].includes(stringValue(item.permission)) ? stringValue(item.permission) : 'read') as OperationContext['permission'],
+  };
+}
+
+function normalizeMetric(value: unknown): MetricValue | null {
+  const item = record(value);
+  const state = stringValue(item.state ?? item.quality_state ?? item.status, 'empty');
+  const allowed = ['loading', 'ready', 'empty', 'error', 'stale', 'forbidden', 'partial'];
+  return {
+    id: stringValue(item.id ?? item.metric_id, crypto.randomUUID()),
+    label: stringValue(item.label ?? item.name, 'Indicador'),
+    value: typeof item.value === 'number' ? item.value : null,
+    formattedValue: typeof item.formatted_value === 'string' ? item.formatted_value : undefined,
+    unit: stringValue(item.unit, '—'),
+    state: (allowed.includes(state) ? state : 'empty') as MetricValue['state'],
+    period: stringValue(item.period, 'Período não informado'),
+    updatedAt: typeof item.updated_at === 'string' ? item.updated_at : typeof item.updatedAt === 'string' ? item.updatedAt : null,
+    source: typeof item.source === 'string' ? item.source : null,
+    definition: stringValue(item.definition ?? item.definition_id, 'Definição não informada'),
+    coverage: typeof item.coverage === 'string' ? item.coverage : undefined,
+    note: typeof item.note === 'string' ? item.note : undefined,
+  };
+}
+
+function normalizeProduct(value: unknown): ProductRow | null {
+  const item = record(value);
+  const id = stringValue(item.id ?? item.product_id);
+  if (!id) return null;
+  const status = stringValue(item.state ?? item.status, 'unknown');
+  return { id, name: stringValue(item.name ?? item.title, id), asin: stringValue(item.asin, '—'), sku: stringValue(item.sku, '—'), state: status === 'observed' || status === 'proposed' ? status : 'unknown', lastObserved: typeof item.last_observed === 'string' ? item.last_observed : typeof item.observed_at === 'string' ? item.observed_at : null, marketplaceId: stringValue(item.marketplace_id ?? item.marketplaceId, '—') };
+}
+
+function normalizeEvidence(value: unknown): EvidenceRef | null {
+  const item = record(value);
+  const id = stringValue(item.id ?? item.ref ?? item.evidence_id);
+  if (!id) return null;
+  let metadata = record(item.metadata);
+  if (Object.keys(metadata).length === 0 && typeof item.excerpt === 'string') { try { metadata = record(JSON.parse(item.excerpt)); } catch { metadata = {}; } }
+  const access = stringValue(item.access ?? item.access_state, 'unavailable');
+  return { id, title: stringValue(item.title ?? item.name, id), revision: stringValue(item.revision ?? item.version, 'unknown'), source: stringValue(item.source, 'Origem não informada'), access: (['available', 'forbidden', 'unavailable', 'quarantined'].includes(access) ? access : 'unavailable') as EvidenceRef['access'], observedAt: typeof item.observed_at === 'string' ? item.observed_at : null, excerpt: typeof item.excerpt === 'string' ? item.excerpt : undefined, caseId: typeof item.case_id === 'string' ? item.case_id : typeof metadata.case_id === 'string' ? metadata.case_id : undefined, verificationResult: typeof item.verification_result === 'string' ? item.verification_result : typeof metadata.verification_result === 'string' ? metadata.verification_result : undefined };
+}
+
+function normalizeProposal(value: unknown): ProposalRevision | null {
+  const item = record(value);
+  const proposalId = stringValue(item.proposal_id ?? item.proposalId ?? item.id);
+  if (!proposalId) return null;
+  const status = stringValue(item.status, 'pending');
+  return { proposalId, revision: Number(item.revision ?? item.version ?? 1), payloadHash: stringValue(item.payload_hash ?? item.payloadHash, 'not-provided'), status: (['draft', 'pending', 'approved', 'expired', 'superseded'].includes(status) ? status : 'pending') as ProposalRevision['status'], before: record(item.before ?? item.observed) as Record<string, string>, after: record(item.after ?? item.desired) as Record<string, string>, evidence: array(item.evidence ?? item.evidence_refs).map(normalizeEvidence).filter((item): item is EvidenceRef => Boolean(item)), canDecide: Boolean(item.can_decide ?? item.canDecide) };
+}
+
+function normalizeTask(value: unknown): ApiTask | null {
+  const item = record(value); const id = stringValue(item.id ?? item.task_id); if (!id) return null;
+  return { id, title: stringValue(item.title ?? item.goal, id), status: stringValue(item.status, 'unknown'), assignee: typeof item.assignee === 'string' ? item.assignee : undefined, criterion: typeof item.criterion === 'string' ? item.criterion : undefined, caseId: typeof item.case_id === 'string' ? item.case_id : undefined, version: Number(item.version ?? 1) };
+}
+
+function normalizeCase(value: unknown): ApiCase | null {
+  const item = record(value); const id = stringValue(item.id ?? item.case_id); if (!id) return null;
+  return { id, title: stringValue(item.title ?? item.objective ?? item.report, id), status: stringValue(item.status, 'unknown'), hypothesis: typeof item.hypothesis === 'string' ? item.hypothesis : undefined, nextAction: typeof item.next_action === 'string' ? item.next_action : undefined };
+}
+
+function decimalText(value: unknown): string | null { return typeof value === 'string' || typeof value === 'number' ? String(value) : null; }
+function normalizeEconomics(value: unknown, context: OperationContext): EconomicSnapshot {
+  const item = record(value); const rawInputs = record(item.inputs); const rawResult = record(item.result);
+  const currency = stringValue(rawInputs.currency, context.currency).toUpperCase() === 'USD' ? 'USD' : 'BRL';
+  return { status: stringValue(item.status, 'unknown'), inputs: Object.keys(rawInputs).length ? { price: stringValue(rawInputs.price), unitCost: stringValue(rawInputs.unit_cost ?? rawInputs.unitCost), fees: stringValue(rawInputs.fees), shipping: stringValue(rawInputs.shipping), taxes: stringValue(rawInputs.taxes), packaging: stringValue(rawInputs.packaging), currency, observedOn: stringValue(rawInputs.observed_on ?? rawInputs.observedOn), unit: 'per_item' } : null, result: { totalReportedCost: decimalText(rawResult.total_reported_cost ?? rawResult.totalReportedCost), unitContribution: decimalText(rawResult.unit_contribution ?? rawResult.unitContribution), contributionPct: decimalText(rawResult.contribution_pct ?? rawResult.contributionPct), breakEvenAcosPct: decimalText(rawResult.break_even_acos_pct ?? rawResult.breakEvenAcosPct), warnings: array(rawResult.warnings ?? item.warnings).map(String) }, evidenceId: typeof item.evidence_id === 'string' ? item.evidence_id : null };
+}
+
+export class ApiClient {
+  private readonly baseUrl: string;
+  private readonly fetcher: FetchLike;
+  private token: string | null = null;
+
+  constructor(baseUrl = '/api', fetcher: FetchLike = fetch) { this.baseUrl = baseUrl.replace(/\/$/, ''); this.fetcher = fetcher; }
+
+  clearSession() { this.token = null; }
+
+  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const headers = new Headers(init.headers);
+    headers.set('Accept', 'application/json');
+    if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`);
+    let response: Response;
+    try { response = await this.fetcher(`${this.baseUrl}${path}`, { ...init, headers }); }
+    catch { throw new ApiError('Serviço indisponível. Nenhum dado foi alterado.', 0, 'offline'); }
+    let payload: unknown = null;
+    try { payload = await response.json(); } catch { payload = null; }
+    if (!response.ok) { const body = record(payload); const nestedError = record(body.error ?? body.detail); const fallback = response.status === 401 ? 'Sessão não autorizada.' : 'A solicitação foi recusada.'; throw new ApiError(nestedMessage(body.message ?? body.detail ?? body.error, fallback), response.status, stringValue(nestedError.code ?? body.code, `http_${response.status}`), typeof nestedError.line === 'number' ? nestedError.line : typeof body.error_line === 'number' ? body.error_line : undefined); }
+    return payload as T;
+  }
+
+  async login(authorityToken: string): Promise<ApiSession> {
+    const clean = authorityToken.trim();
+    if (!clean) throw new ApiError('Informe a chave de acesso para conectar.', 400, 'token_required');
+    const payload = record(await this.request<unknown>('/session', { method: 'POST', body: JSON.stringify({ authority_token: clean }) }));
+    const token = stringValue(payload.session_token ?? payload.token, clean);
+    this.token = token;
+    const contexts = array(payload.contexts ?? payload.allowed_contexts).map(normalizeContext).filter((item): item is OperationContext => Boolean(item));
+    return { userId: stringValue(payload.user_id ?? payload.userId, 'authenticated-user'), displayName: stringValue(payload.display_name ?? payload.displayName, 'Usuário autenticado'), token, contexts };
+  }
+
+  async contexts(): Promise<OperationContext[]> { const payload = record(await this.request<unknown>('/context')); return array(payload.contexts ?? payload.items ?? payload).map(normalizeContext).filter((item): item is OperationContext => Boolean(item)); }
+
+  private scope(context: OperationContext): string { return `?account_id=${encodeURIComponent(context.accountId)}&marketplace_id=${encodeURIComponent(context.marketplaceId)}&operation_id=${encodeURIComponent(context.id)}`; }
+
+  async dashboard(context: OperationContext): Promise<OperationalData> {
+    const payload = record(await this.request<unknown>(`/dashboard${this.scope(context)}`));
+    return { metrics: array(payload.cards ?? payload.metrics).map(normalizeMetric).filter((item): item is MetricValue => Boolean(item)), products: array(payload.products).map(normalizeProduct).filter((item): item is ProductRow => Boolean(item)), evidence: array(payload.evidence).map(normalizeEvidence).filter((item): item is EvidenceRef => Boolean(item)), cases: array(payload.cases ?? record(payload.queues).cases).map(normalizeCase).filter((item): item is ApiCase => Boolean(item)), tasks: array(payload.tasks ?? record(payload.queues).tasks).map(normalizeTask).filter((item): item is ApiTask => Boolean(item)), proposals: array(payload.proposals ?? record(payload.queues).proposals).map(normalizeProposal).filter((item): item is ProposalRevision => Boolean(item)), generatedAt: typeof payload.generated_at === 'string' ? payload.generated_at : null };
+  }
+
+  async integrationStatus(context: OperationContext): Promise<IntegrationStatus> { const payload = record(await this.request<unknown>(`/integrations/status${this.scope(context)}`)); const amazon = record(payload.amazon); const openai = record(payload.openai); const database = record(payload.database); return { amazon: { configured: Boolean(amazon.configured), mode: stringValue(amazon.mode, 'unknown'), lastImportAt: typeof amazon.last_import_at === 'string' ? amazon.last_import_at : null, syncStatus: stringValue(amazon.sync_status, 'not_started'), hasMore: Boolean(amazon.has_more), itemsSeen: Number(amazon.items_seen ?? 0), lastErrorCode: typeof amazon.last_error_code === 'string' ? amazon.last_error_code : null }, openai: { configured: Boolean(openai.configured) }, database: { connected: Boolean(database.connected) } }; }
+
+  async products(context: OperationContext, search = ''): Promise<ProductRow[]> { const payload = record(await this.request<unknown>(`/products${this.scope(context)}&search=${encodeURIComponent(search)}`)); return array(payload.items ?? payload.products ?? payload).map(normalizeProduct).filter((item): item is ProductRow => Boolean(item)); }
+
+  async recommendations(context: OperationContext, productId: string): Promise<ProductRecommendation[]> { const query = `?operation_id=${encodeURIComponent(context.id)}&account_id=${encodeURIComponent(context.accountId)}&marketplace_id=${encodeURIComponent(context.marketplaceId)}`; const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/recommendations${query}`)); return array(payload.recommendations).map((value) => { const item = record(value); return { area: stringValue(item.area, 'unknown'), status: stringValue(item.status, 'unknown'), rationale: array(item.rationale).map(String), blockers: array(item.blockers).map(String), requiredEvidence: array(item.required_evidence ?? item.requiredEvidence).map(String), evidenceRefs: array(item.evidence_refs ?? item.evidenceRefs).map(String), nextStep: stringValue(item.next_step ?? item.nextStep, 'Aguardando próxima avaliação'), sideEffects: array(item.side_effects ?? item.sideEffects).map(String) }; }); }
+
+  async previewReport(context: OperationContext, csvText: string, name: string): Promise<ReportPreviewResult> { const payload = record(await this.request<unknown>('/reports/preview', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, csv_text: csvText, name }) })); const period = record(payload.period); const periodText = typeof payload.period === 'string' ? payload.period : period.start || period.end ? `${stringValue(period.start, 'início não informado')} a ${stringValue(period.end, 'fim não informado')}` : null; return { status: stringValue(payload.status, 'unknown'), rowsCount: Number(payload.rows_count ?? 0), period: periodText, checksum: typeof payload.checksum === 'string' ? payload.checksum : null, duplicate: Boolean(payload.duplicate), previewRows: array(payload.preview_rows).map((row) => record(row)), warnings: array(payload.warnings).map(String) }; }
+
+  async importReport(context: OperationContext, csvText: string, name: string, expectedChecksum?: string): Promise<ReportImportResult> { const payload = record(await this.request<unknown>('/reports/import', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, csv_text: csvText, name, expected_checksum: expectedChecksum }) })); const error = record(payload.error); const period = record(payload.period); const periodText = typeof payload.period === 'string' ? payload.period : period.start || period.end ? `${stringValue(period.start, 'início não informado')} a ${stringValue(period.end, 'fim não informado')}` : null; return { status: stringValue(payload.status, 'unknown'), evidenceId: typeof payload.evidence_id === 'string' ? payload.evidence_id : null, rowsCount: Number(payload.rows_count ?? 0), acceptedCount: Number(payload.accepted_count ?? payload.rows_count ?? 0), duplicate: Boolean(payload.duplicate), checksum: typeof payload.checksum === 'string' ? payload.checksum : null, period: periodText, warnings: array(payload.warnings).map(String), errorLine: typeof error.line === 'number' ? error.line : typeof payload.error_line === 'number' ? payload.error_line : undefined, errorCode: typeof error.code === 'string' ? error.code : typeof payload.error_code === 'string' ? payload.error_code : undefined }; }
+
+  async createProduct(context: OperationContext, input: { name: string; asin?: string; sku?: string; idempotencyKey?: string }): Promise<ProductRow> { const payload = record(await this.request<unknown>('/products', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, name: input.name, asin: input.asin, sku: input.sku, idempotency_key: input.idempotencyKey }) })); const product = normalizeProduct(payload.product ?? payload); if (!product) throw new ApiError('O serviço não retornou o produto criado.', 502, 'invalid_response'); return product; }
+
+  async importAmazon(context: OperationContext, restart = false): Promise<AmazonImportResult> { const payload = record(await this.request<unknown>('/amazon/import', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, restart }) })); return { status: stringValue(payload.status, 'completed'), importedCount: Number(payload.imported_count ?? payload.importedCount ?? array(payload.products).length), hasMore: Boolean(payload.has_more), products: array(payload.products ?? payload.items).map(normalizeProduct).filter((item): item is ProductRow => Boolean(item)), message: typeof payload.message === 'string' ? payload.message : undefined }; }
+
+  async listingDraft(context: OperationContext, productId: string): Promise<ListingDraft> { const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/listing-draft`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, product_id: productId, idempotency_key: crypto.randomUUID() }) })); const draft = record(payload.draft ?? payload); return { productId, title: stringValue(draft.title, 'Título não retornado'), bulletPoints: array(draft.bullet_points ?? draft.bulletPoints).map(String), description: stringValue(draft.description), backendSearchTerms: stringValue(draft.backend_search_terms ?? draft.backendSearchTerms), missingData: array(draft.missing_data ?? draft.missingData).map(String), reviewWarnings: array(draft.review_warnings ?? draft.reviewWarnings).map(String) }; }
+
+  async productRequirements(context: OperationContext, productId: string): Promise<ProductRequirements> { const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/requirements${this.scope(context)}`)); return { status: stringValue(payload.status, 'unknown'), productId: stringValue(payload.product_id ?? productId, productId), productType: typeof payload.product_type === 'string' ? payload.product_type : null, requiredFields: array(payload.required_fields).map(String), missingFields: array(payload.missing_fields).map(String), schemaVersion: typeof payload.schema_version === 'string' ? payload.schema_version : null, evidenceId: typeof payload.evidence_id === 'string' ? payload.evidence_id : null, checkedAt: typeof payload.checked_at === 'string' ? payload.checked_at : null, validationScope: typeof payload.validation_scope === 'string' ? payload.validation_scope : null, warnings: array(payload.warnings).map(String) }; }
+
+  async economics(context: OperationContext, productId: string): Promise<EconomicSnapshot> { const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/economics${this.scope(context)}`)); return normalizeEconomics(payload, context); }
+
+  async estimateEconomics(context: OperationContext, productId: string, inputs: EconomicInputs): Promise<EconomicSnapshot> { const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/economics`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, inputs: { price: inputs.price, unit_cost: inputs.unitCost, fees: inputs.fees, shipping: inputs.shipping, taxes: inputs.taxes, packaging: inputs.packaging, currency: inputs.currency, observed_on: inputs.observedOn, unit: inputs.unit } }) })); return normalizeEconomics(payload, context); }
+
+  async approveProposal(context: OperationContext, proposalId: string, revision: number, payloadHash: string): Promise<ProposalApprovalResult> { const payload = record(await this.request<unknown>(`/proposals/${encodeURIComponent(proposalId)}/approve`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, revision_id: String(revision), payload_hash: payloadHash }) })); return { status: stringValue(payload.status, 'unknown'), proposalId: stringValue(payload.id ?? payload.proposal_id, proposalId), revision: Number(payload.revision ?? revision) }; }
+
+  async transitionTask(context: OperationContext, taskId: string, status: string, expectedVersion: number, evidenceIds: string[] = []): Promise<ApiTask> { const payload = record(await this.request<unknown>(`/tasks/${encodeURIComponent(taskId)}/transition`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, status, expected_version: expectedVersion, evidence_ids: evidenceIds }) })); const task = normalizeTask(payload.task ?? payload); if (!task) throw new ApiError('O serviço não retornou a tarefa atualizada.', 502, 'invalid_response'); return task; }
+
+  async verifyCase(context: OperationContext, caseId: string, result: 'passed' | 'failed', note: string, evidenceRefs: string[]): Promise<VerificationResult> { const payload = record(await this.request<unknown>(`/cases/${encodeURIComponent(caseId)}/verification`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, result, note, evidence_refs: evidenceRefs }) })); return { status: stringValue(payload.status, 'unknown'), evidenceId: typeof payload.evidence_id === 'string' ? payload.evidence_id : null, result: stringValue(payload.result, result), verificationKind: stringValue(payload.verification_kind, 'human_review') }; }
+
+  async diagnose(context: OperationContext, input: { productId: string; objective: string }, requestId: string = crypto.randomUUID()): Promise<DiagnosticResult> { const payload = record(await this.request<unknown>('/diagnostics/run', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, specialty: 'orchestrator', payload: { product_id: input.productId, objective: input.objective }, command_id: requestId }) })); return { status: stringValue(payload.status, 'unknown'), caseId: typeof payload.case_id === 'string' ? payload.case_id : undefined, facts: array(payload.facts ?? payload.findings).map((item) => typeof item === 'string' ? item : stringValue(record(item).text)), hypotheses: array(payload.hypotheses).map(String), missingData: array(payload.missing_data ?? payload.missingData).map(String), proposals: array(payload.proposals).map(normalizeProposal).filter((item): item is ProposalRevision => Boolean(item)), tasks: array(payload.tasks).map(normalizeTask).filter((item): item is ApiTask => Boolean(item)), message: typeof payload.message === 'string' ? payload.message : undefined };
+  }
+
+  async conversation(context: OperationContext, text: string, requestId: string): Promise<ConversationResult> { const payload = record(await this.request<unknown>('/conversation', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, message: text, command_id: requestId }) })); return { status: stringValue(payload.status, 'unknown'), message: stringValue(payload.message ?? payload.answer, 'O serviço não retornou uma resposta.'), caseId: typeof payload.case_id === 'string' ? payload.case_id : undefined, taskId: typeof payload.task_id === 'string' ? payload.task_id : undefined, proposalId: typeof payload.proposal_id === 'string' ? payload.proposal_id : undefined, references: array(payload.references ?? payload.evidence).map(normalizeEvidence).filter((item): item is EvidenceRef => Boolean(item)), missingData: array(payload.missing_data).map(String) }; }
+}
+
+export const emptyOperationalData = (): OperationalData => ({ metrics: [], products: [], evidence: [], cases: [], tasks: [], proposals: [], generatedAt: null });

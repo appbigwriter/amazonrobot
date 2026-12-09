@@ -1,0 +1,199 @@
+"""Amazon Listings Items read-only connector. Credentials never leave the server."""
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Any, Mapping
+from urllib.parse import quote
+
+import httpx
+
+
+class AmazonReadError(RuntimeError):
+    def __init__(self, code: str, status: int | None = None):
+        self.code, self.status = code, status
+        super().__init__(code)
+
+
+_ALLOWED_ENDPOINTS = frozenset({
+    'https://sellingpartnerapi-na.amazon.com',
+    'https://sellingpartnerapi-eu.amazon.com',
+    'https://sellingpartnerapi-fe.amazon.com',
+})
+
+
+def _validate_status(value: Any) -> None:
+    if isinstance(value, str):
+        if not value:
+            raise AmazonReadError('amazon_invalid_status')
+        return
+    if isinstance(value, list) and all(isinstance(status, str) and status for status in value):
+        return
+    raise AmazonReadError('amazon_invalid_status')
+
+
+def _validate_listing_item(item: Any, marketplace_id: str, *, expected_sku: str | None = None) -> dict:
+    if not isinstance(item, dict) or not isinstance(item.get('sku'), str) or not item['sku']:
+        raise AmazonReadError('amazon_invalid_listing_shape')
+    if expected_sku is not None and item['sku'] != expected_sku:
+        raise AmazonReadError('amazon_listing_identity_mismatch')
+    if 'status' in item:
+        _validate_status(item['status'])
+    summaries = item.get('summaries')
+    if summaries is not None:
+        if not isinstance(summaries, list):
+            raise AmazonReadError('amazon_invalid_summary_shape')
+        for summary in summaries:
+            if not isinstance(summary, dict):
+                raise AmazonReadError('amazon_invalid_summary_shape')
+            if 'marketplaceId' in summary:
+                if not isinstance(summary['marketplaceId'], str):
+                    raise AmazonReadError('amazon_invalid_summary_shape')
+                if summary['marketplaceId'] != marketplace_id:
+                    raise AmazonReadError('amazon_marketplace_mismatch')
+            if 'status' in summary:
+                _validate_status(summary['status'])
+    issues = item.get('issues')
+    if issues is not None:
+        if not isinstance(issues, list):
+            raise AmazonReadError('amazon_invalid_issue_shape')
+        for issue in issues:
+            if not isinstance(issue, dict):
+                raise AmazonReadError('amazon_invalid_issue_shape')
+            for key in ('code', 'severity', 'message'):
+                if key in issue and not isinstance(issue[key], str):
+                    raise AmazonReadError('amazon_invalid_issue_shape')
+            for key in ('attributeNames', 'enforcementActions'):
+                if key in issue and (not isinstance(issue[key], list) or
+                                     any(not isinstance(value, str) for value in issue[key])):
+                    raise AmazonReadError('amazon_invalid_issue_shape')
+            if 'status' in issue:
+                _validate_status(issue['status'])
+    fulfillment = item.get('fulfillmentAvailability')
+    if fulfillment is not None:
+        if not isinstance(fulfillment, list):
+            raise AmazonReadError('amazon_invalid_fulfillment_shape')
+        for entry in fulfillment:
+            if not isinstance(entry, dict):
+                raise AmazonReadError('amazon_invalid_fulfillment_shape')
+            if 'fulfillmentChannelCode' in entry and not isinstance(entry['fulfillmentChannelCode'], str):
+                raise AmazonReadError('amazon_invalid_fulfillment_shape')
+            if 'quantity' in entry:
+                quantity = entry['quantity']
+                if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 0:
+                    raise AmazonReadError('amazon_invalid_quantity')
+    return item
+
+
+@dataclass(repr=False)
+class AmazonSettings:
+    client_id: str
+    client_secret: str
+    refresh_token: str
+    seller_id: str
+    marketplace_id: str
+    endpoint: str = 'https://sellingpartnerapi-na.amazon.com'
+
+    def __post_init__(self):
+        if not isinstance(self.endpoint, str):
+            raise AmazonReadError('amazon_endpoint_not_allowed')
+        self.endpoint = self.endpoint.rstrip('/')
+        if self.endpoint not in _ALLOWED_ENDPOINTS:
+            raise AmazonReadError('amazon_endpoint_not_allowed')
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str]):
+        names = ['AMAZON_SP_API_CLIENT_ID', 'AMAZON_SP_API_CLIENT_SECRET',
+                 'AMAZON_SP_API_REFRESH_TOKEN', 'AMAZON_SP_API_SELLER_ID', 'AMAZON_MARKETPLACE_ID']
+        if any(not env.get(key) for key in names):
+            raise AmazonReadError('amazon_configuration_incomplete')
+        endpoint = env.get('AMAZON_SP_API_ENDPOINT', cls.endpoint).rstrip('/')
+        return cls(*(env[key] for key in names), endpoint=endpoint)
+
+
+class AmazonReadClient:
+    def __init__(self, settings: AmazonSettings, client: httpx.Client | None = None):
+        self.settings = settings
+        self.client = client or httpx.Client(timeout=25, follow_redirects=False)
+        self._owned = client is None
+        self._token = ''
+        self._expires = 0.0
+
+    def close(self):
+        if self._owned:
+            self.client.close()
+
+    def _access_token(self):
+        if self._token and time.monotonic() < self._expires:
+            return self._token
+        try:
+            response = self.client.post('https://api.amazon.com/auth/o2/token', data={
+                'grant_type': 'refresh_token', 'refresh_token': self.settings.refresh_token,
+                'client_id': self.settings.client_id, 'client_secret': self.settings.client_secret})
+        except httpx.HTTPError:
+            raise AmazonReadError('amazon_token_connection_failed') from None
+        if response.status_code != 200:
+            raise AmazonReadError('amazon_token_rejected', response.status_code)
+        try:
+            body = response.json()
+            access_token = body['access_token']
+            if not isinstance(access_token, str) or not access_token.strip():
+                raise ValueError()
+            self._token = access_token
+            self._expires = time.monotonic() + max(0, int(body['expires_in']) - 60)
+        except (ValueError, KeyError, TypeError):
+            raise AmazonReadError('amazon_invalid_token_response') from None
+        return self._token
+
+    def get_listing(self, sku: str) -> dict:
+        if not sku or len(sku) > 200:
+            raise AmazonReadError('amazon_invalid_sku')
+        path = '/listings/2021-08-01/items/' + quote(self.settings.seller_id, safe='') + '/' + quote(sku, safe='')
+        try:
+            response = self.client.get(self.settings.endpoint + path,
+                headers={'x-amz-access-token': self._access_token(), 'user-agent': 'TeamAmazon/0.1'},
+                params={'marketplaceIds': self.settings.marketplace_id,
+                        'includedData': 'summaries,attributes,issues,offers,fulfillmentAvailability'})
+        except httpx.HTTPError:
+            raise AmazonReadError('amazon_listing_connection_failed') from None
+        if response.status_code != 200:
+            codes = {403: 'amazon_access_denied', 404: 'amazon_listing_not_found', 429: 'amazon_rate_limited'}
+            raise AmazonReadError(codes.get(response.status_code, 'amazon_listing_failed'), response.status_code)
+        try:
+            body = response.json()
+        except ValueError:
+            raise AmazonReadError('amazon_invalid_listing_response') from None
+        if not isinstance(body, dict) or body.get('sku') != sku:
+            raise AmazonReadError('amazon_listing_identity_mismatch')
+        return _validate_listing_item(body, self.settings.marketplace_id, expected_sku=sku)
+
+    def search_listings(self, page_token: str | None = None) -> dict:
+        """Fetch a bounded page of actual seller listings; never changes Amazon data."""
+        params = {'marketplaceIds': self.settings.marketplace_id, 'pageSize': '20',
+                  'includedData': 'summaries,issues,fulfillmentAvailability'}
+        if page_token:
+            params['pageToken'] = page_token
+        path = '/listings/2021-08-01/items/' + quote(self.settings.seller_id, safe='')
+        try:
+            response = self.client.get(self.settings.endpoint + path,
+                headers={'x-amz-access-token': self._access_token(), 'user-agent': 'TeamAmazon/0.1'}, params=params)
+        except httpx.HTTPError:
+            raise AmazonReadError('amazon_search_connection_failed') from None
+        if response.status_code != 200:
+            raise AmazonReadError('amazon_search_failed', response.status_code)
+        try:
+            body = response.json()
+        except ValueError:
+            raise AmazonReadError('amazon_invalid_search_response') from None
+        if not isinstance(body, dict) or not isinstance(body.get('items'), list):
+            raise AmazonReadError('amazon_invalid_search_response')
+        seen_skus: set[str] = set()
+        validated_items = []
+        for item in body['items']:
+            validated = _validate_listing_item(item, self.settings.marketplace_id)
+            if validated['sku'] in seen_skus:
+                raise AmazonReadError('amazon_duplicate_sku_page')
+            seen_skus.add(validated['sku'])
+            validated_items.append(validated)
+        body['items'] = validated_items
+        return body

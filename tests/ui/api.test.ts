@@ -1,0 +1,194 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ApiClient, ApiError } from '../../app/ui/api';
+
+describe('cliente API da UI', () => {
+  it('envia o token somente no login e usa sessão em memória depois', async () => {
+    const calls: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input, init });
+      if (String(input).endsWith('/session')) return new Response(JSON.stringify({ session_token: 'session-only', display_name: 'Gestor', contexts: [{ account_id: 'a1', marketplace_id: 'br', account_name: 'Conta', marketplace_name: 'Brasil', permission: 'operate', currency: 'BRL', timezone: 'UTC' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ cards: [], products: [], cases: [], tasks: [], proposals: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const session = await client.login('AUTHORITY_TEST_ONLY');
+    await client.dashboard(session.contexts[0]);
+    expect(calls[0].init?.body).toContain('AUTHORITY_TEST_ONLY');
+    expect(new Headers(calls[1].init?.headers).get('authorization')).toBe('Bearer session-only');
+    expect(String(calls[1].init?.body ?? '')).not.toContain('AUTHORITY_TEST_ONLY');
+  });
+
+  it('mantém modo honesto quando API está indisponível', async () => {
+    const client = new ApiClient('/api', async () => { throw new TypeError('offline'); });
+    await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject<ApiError>({ code: 'offline', status: 0 });
+  });
+
+  it('usa os envelopes de diagnóstico e conversa do backend', async () => {
+    const calls: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input, init });
+      if (String(input).endsWith('/diagnostics/run')) return new Response(JSON.stringify({ status: 'waiting_data', case_id: 'case-1', missing_data: ['source'] }), { status: 200 });
+      return new Response(JSON.stringify({ status: 'answered', message: 'Resposta persistida.' }), { status: 200 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    await client.login('AUTHORITY_TEST_ONLY').catch(() => undefined);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    await client.diagnose(context, { productId: 'p1', objective: 'Investigar' });
+    await client.conversation(context, 'Quais fontes?', 'command-1');
+    const diagnosisBody = JSON.parse(String(calls.find((item) => String(item.input).endsWith('/diagnostics/run'))?.init?.body));
+    const conversationBody = JSON.parse(String(calls.find((item) => String(item.input).endsWith('/conversation'))?.init?.body));
+    expect(diagnosisBody.specialty).toBe('orchestrator');
+    expect(diagnosisBody.payload.product_id).toBe('p1');
+    expect(conversationBody.message).toBe('Quais fontes?');
+    expect(conversationBody.command_id).toBe('command-1');
+  });
+
+  it('normaliza importação e draft editorial aninhado', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith('/amazon/import')) return new Response(JSON.stringify({ imported_count: 1, products: [{ id: 'p1', name: 'Produto', marketplace_id: 'br' }] }), { status: 200 });
+      return new Response(JSON.stringify({ draft: { title: 'Título revisável', bullet_points: ['Ponto 1'], description: 'Descrição', backend_search_terms: 'termos', missing_data: ['imagem'], review_warnings: ['validar alegação'] } }), { status: 200 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    await client.login('AUTHORITY_TEST_ONLY').catch(() => undefined);
+    const imported = await client.importAmazon(context);
+    const draft = await client.listingDraft(context, 'p1');
+    expect(imported.importedCount).toBe(1);
+    expect(imported.products[0].id).toBe('p1');
+    expect(draft.title).toBe('Título revisável');
+    expect(draft.missingData).toEqual(['imagem']);
+  });
+
+  it('consulta status seguro das conexões e recomendações por produto', async () => {
+    const calls: string[] = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      if (String(input).includes('/integrations/status')) return new Response(JSON.stringify({ amazon: { configured: true, mode: 'read_only', last_import_at: '2026-12-08T10:00:00Z', sync_status: 'partial', has_more: true, items_seen: 15, last_error_code: null }, openai: { configured: true }, database: { connected: true } }), { status: 200 });
+      return new Response(JSON.stringify({ recommendations: [{ area: 'ads', status: 'blocked', rationale: ['Cobertura insuficiente'], blockers: ['evidência'], required_evidence: ['métrica'], evidence_refs: ['ev-1'], next_step: 'Importar dados', side_effects: [] }] }), { status: 200 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const integrations = await client.integrationStatus(context);
+    const recommendations = await client.recommendations(context, 'p1');
+    expect(integrations.amazon.mode).toBe('read_only');
+    expect(integrations.amazon.syncStatus).toBe('partial');
+    expect(integrations.amazon.hasMore).toBe(true);
+    expect(integrations.amazon.itemsSeen).toBe(15);
+    expect(integrations.database.connected).toBe(true);
+    expect(recommendations[0].blockers).toEqual(['evidência']);
+    expect(recommendations[0].evidenceRefs).toEqual(['ev-1']);
+    expect(calls[0]).toContain('/integrations/status?');
+    expect(calls[0]).toContain('operation_id=op-1');
+    expect(calls[0]).toContain('account_id=a1');
+    expect(calls[0]).toContain('marketplace_id=br');
+  });
+
+  it('envia relatório normalizado e preserva resultado de importação', async () => {
+    let body = '';
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      body = String(init?.body ?? '');
+      return new Response(JSON.stringify({ status: 'imported', evidence_id: 'ev-report-1', rows_count: 2, period: { start: '2026-12-01', end: '2026-12-02' }, warnings: ['Cobertura parcial'] }), { status: 200 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const result = await client.importReport(context, 'sku,date,sessions,page_views,orders\nSKU-1,2026-12-01,10,20,2', 'dados.csv');
+    expect(result).toMatchObject({ status: 'imported', evidenceId: 'ev-report-1', rowsCount: 2, period: '2026-12-01 a 2026-12-02', warnings: ['Cobertura parcial'] });
+    expect(JSON.parse(body)).toMatchObject({ name: 'dados.csv', csv_text: expect.stringContaining('SKU-1'), context: { operation_id: 'op-1' } });
+  });
+
+  it('valida prévia, checksum e duplicata de relatório', async () => {
+    const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input: String(input), body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+      if (String(input).endsWith('/reports/preview')) return new Response(JSON.stringify({ status: 'valid', rows_count: 1, period: { start: '2026-12-01', end: '2026-12-01' }, checksum: 'b'.repeat(64), duplicate: true, preview_rows: [{ sku: 'SKU-1', date: '2026-12-01', sessions: 2 }], warnings: [] }), { status: 200 });
+      return new Response(JSON.stringify({ status: 'duplicate', evidence_id: 'ev-old', rows_count: 1, accepted_count: 0, duplicate: true, period: { start: '2026-12-01', end: '2026-12-01' }, checksum: 'b'.repeat(64), warnings: [] }), { status: 200 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const preview = await client.previewReport(context, 'sku,date,sessions\nSKU-1,2026-12-01,2', 'dados.csv');
+    const imported = await client.importReport(context, 'sku,date,sessions\nSKU-1,2026-12-01,2', 'dados.csv', preview.checksum ?? undefined);
+    expect(preview).toMatchObject({ status: 'valid', rowsCount: 1, period: '2026-12-01 a 2026-12-01', checksum: 'b'.repeat(64), duplicate: true });
+    expect(preview.previewRows[0].sku).toBe('SKU-1');
+    expect(imported).toMatchObject({ status: 'duplicate', acceptedCount: 0, duplicate: true, evidenceId: 'ev-old' });
+    expect(calls[1].body.expected_checksum).toBe('b'.repeat(64));
+  });
+
+  it('aprova somente a revisão selecionada com hash e contexto', async () => {
+    let requestUrl = '';
+    let requestBody: Record<string, unknown> = {};
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      requestUrl = String(input);
+      requestBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(JSON.stringify({ id: 'proposal-real', revision: 3, status: 'approved' }), { status: 200 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'approve' as const };
+    const result = await client.approveProposal(context, 'proposal-real', 3, 'a'.repeat(64));
+    expect(requestUrl).toContain('/proposals/proposal-real/approve');
+    expect(requestBody).toMatchObject({ revision_id: '3', payload_hash: 'a'.repeat(64), context: { operation_id: 'op-1' } });
+    expect(result).toMatchObject({ status: 'approved', proposalId: 'proposal-real', revision: 3 });
+  });
+
+  it('transiciona tarefa por versão e registra verificação humana', async () => {
+    const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input: String(input), body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+      if (String(input).includes('/tasks/')) return new Response(JSON.stringify({ id: 'task-1', title: 'Validar', status: 'completed', version: 4, case_id: 'case-1' }), { status: 200 });
+      return new Response(JSON.stringify({ status: 'recorded', evidence_id: 'ev-verification', result: 'passed', verification_kind: 'human_review' }), { status: 200 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'approve' as const };
+    const task = await client.transitionTask(context, 'task-1', 'completed', 3, ['ev-verification']);
+    const verification = await client.verifyCase(context, 'case-1', 'passed', 'Parecer humano com fonte revisada.', ['ev-verification']);
+    expect(task).toMatchObject({ id: 'task-1', version: 4, status: 'completed' });
+    expect(verification).toMatchObject({ status: 'recorded', evidenceId: 'ev-verification', result: 'passed' });
+    expect(calls[0].body).toMatchObject({ expected_version: 3, evidence_ids: ['ev-verification'] });
+    expect(calls[1].body).toMatchObject({ result: 'passed', note: 'Parecer humano com fonte revisada.', evidence_refs: ['ev-verification'] });
+  });
+
+  it('consulta requisitos de produto com escopo e preserva aviso de validação parcial', async () => {
+    let requestUrl = '';
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => { requestUrl = String(input); return new Response(JSON.stringify({ status: 'requirements_available', product_id: 'p1', product_type: 'SHOES', required_fields: ['color'], missing_fields: ['color'], schema_version: 'v1', evidence_id: 'ev-type', checked_at: '2026-12-08T12:00:00Z', validation_scope: 'top_level_required_fields', warnings: ['Não valida variações'] }), { status: 200 }); });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    const result = await client.productRequirements(context, 'p1');
+    expect(requestUrl).toContain('/products/p1/requirements?');
+    expect(requestUrl).toContain('operation_id=op-1');
+    expect(result).toMatchObject({ status: 'requirements_available', productType: 'SHOES', missingFields: ['color'], evidenceId: 'ev-type', validationScope: 'top_level_required_fields' });
+  });
+
+  it('envia custos explícitos por unidade e normaliza cálculo econômico', async () => {
+    let requestUrl = '';
+    let requestBody: Record<string, unknown> = {};
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => { requestUrl = String(input); requestBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>; return new Response(JSON.stringify({ status: 'estimated', result: { total_reported_cost: '12.50', unit_contribution: '7.50', contribution_pct: '37.5', break_even_acos_pct: '20', warnings: ['Estimativa'] }, evidence_id: 'ev-cost' }), { status: 200 }); });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const result = await client.estimateEconomics(context, 'p1', { price: '20.00', unitCost: '0', fees: '2.50', shipping: '5', taxes: '0', packaging: '0', currency: 'BRL', observedOn: '2026-12-08', unit: 'per_item' });
+    expect(requestUrl).toContain('/products/p1/economics');
+    expect(requestBody).toMatchObject({ inputs: { price: '20.00', unit_cost: '0', fees: '2.50', shipping: '5', taxes: '0', packaging: '0', currency: 'BRL', observed_on: '2026-12-08', unit: 'per_item' } });
+    expect(result).toMatchObject({ status: 'estimated', evidenceId: 'ev-cost', result: { totalReportedCost: '12.50', unitContribution: '7.50', contributionPct: '37.5', breakEvenAcosPct: '20' } });
+  });
+
+  it('preserva a chave de retry e o checkpoint de sincronização no contrato', async () => {
+    const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input: String(input), body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {} });
+      if (String(input).endsWith('/products')) return new Response(JSON.stringify({ id: 'p1', name: 'Produto', state: 'observed' }), { status: 200 });
+      return new Response(JSON.stringify({ imported_count: 2, has_more: true, products: [] }), { status: 200 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    await client.createProduct(context, { name: 'Produto', idempotencyKey: 'retry-uuid' });
+    const resumed = await client.importAmazon(context);
+    const restarted = await client.importAmazon(context, true);
+    expect(calls[0].body.idempotency_key).toBe('retry-uuid');
+    expect(calls[1].body.restart).toBe(false);
+    expect(calls[2].body.restart).toBe(true);
+    expect(resumed).toMatchObject({ importedCount: 2, hasMore: true });
+    expect(restarted.hasMore).toBe(true);
+  });
+
+  it('converte validação FastAPI 422 em mensagem legível com localização', async () => {
+    const client = new ApiClient('/api', async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'inputs', 'price'], msg: 'valor inválido', type: 'value_error' }] }), { status: 422 }));
+    await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject({ status: 422, message: 'valor inválido (body.inputs.price)' });
+  });
+});

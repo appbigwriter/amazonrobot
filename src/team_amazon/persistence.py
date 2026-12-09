@@ -1,0 +1,476 @@
+"""PostgreSQL persistence for the Team Amazon domain.
+
+The adapter is deliberately narrow: every data operation requires an
+operation/account/marketplace context, and the database enforces the same
+boundary with RLS.  It never reads or prints secret values.  Schema changes
+are explicit via ``python -m team_amazon.persistence migrate``; importing this
+module or constructing the adapter does not mutate the database.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import threading
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterator, Mapping
+from uuid import UUID, uuid4
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from .contracts import ConflictError, DomainError
+
+
+SCHEMA = "custom_amazonrobot"
+MIGRATION = "001_custom_amazonrobot.sql"
+CONNECT_TIMEOUT_SECONDS = 10
+STATEMENT_TIMEOUT_MS = 15_000
+LOCK_TIMEOUT_MS = 5_000
+
+
+def _migration_path() -> Path:
+    return Path(__file__).with_name("migrations") / MIGRATION
+
+
+def _load_dotenv() -> None:
+    """Load local development variables without replacing injected values."""
+    candidates = (Path.cwd() / ".env", Path(__file__).parents[2] / ".env")
+    for path in candidates:
+        if not path.exists():
+            continue
+        for raw in path.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            if key and key not in os.environ:
+                os.environ[key] = value.strip().strip('"').strip("'")
+        break
+
+
+def _context_values(context: Any) -> tuple[str, str, str]:
+    if isinstance(context, Mapping):
+        operation_id, account_id, marketplace_id = (context.get("operation_id"), context.get("account_id"), context.get("marketplace_id"))
+    else:
+        operation_id, account_id, marketplace_id = (context.operation_id, context.account_id, context.marketplace_id)
+    values = tuple(str(value) if value is not None else "" for value in (operation_id, account_id, marketplace_id))
+    if not all(values):
+        raise DomainError("context_required", "operation_id, account_id e marketplace_id são obrigatórios.")
+    return values  # type: ignore[return-value]
+
+
+def _json(value: Any) -> Any:
+    return json.loads(json.dumps(value, default=str))
+
+
+class PostgresPersistence:
+    """Context-bound CRUD and optimistic versioning for the custom schema."""
+
+    def __init__(self, dsn: str | None = None, *, connection: psycopg.Connection | None = None) -> None:
+        self._dsn = dsn
+        self.conn = connection
+        # A WorkerPlatform instance is process-global in the current API. Psycopg
+        # connections are not safe for overlapping transaction/cursor use, so
+        # serialize a complete scoped transaction until the API moves to a pool.
+        self._lock = threading.RLock()
+
+    @classmethod
+    def from_env(cls) -> "PostgresPersistence":
+        dsn = os.environ.get("DATABASE_URL")
+        if not dsn:
+            raise RuntimeError("DATABASE_URL is required")
+        return cls(dsn)
+
+    def connect(self) -> "PostgresPersistence":
+        with self._lock:
+            if self.conn is not None and (getattr(self.conn, "closed", False) or getattr(self.conn, "broken", False)):
+                try:
+                    self.conn.close()
+                finally:
+                    self.conn = None
+            if self.conn is None:
+                if not self._dsn:
+                    raise RuntimeError("DATABASE_URL is required")
+                self.conn = psycopg.connect(
+                    self._dsn,
+                    autocommit=True,
+                    row_factory=dict_row,
+                    connect_timeout=CONNECT_TIMEOUT_SECONDS,
+                    options=f"-c statement_timeout={STATEMENT_TIMEOUT_MS} -c lock_timeout={LOCK_TIMEOUT_MS}",
+                )
+                # Set explicitly as well: managed proxies/poolers can discard
+                # startup options while accepting the connection.
+                with self.conn.transaction():
+                    with self.conn.cursor() as cur:
+                        cur.execute("SELECT set_config('statement_timeout', %s, false)", (str(STATEMENT_TIMEOUT_MS),))
+                        cur.execute("SELECT set_config('lock_timeout', %s, false)", (str(LOCK_TIMEOUT_MS),))
+        return self
+
+    def close(self) -> None:
+        with self._lock:
+            if self.conn is not None:
+                self.conn.close()
+                self.conn = None
+
+    def __enter__(self) -> "PostgresPersistence":
+        return self.connect()
+
+    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+        self.close()
+
+    def health(self) -> bool:
+        with self._lock:
+            self.connect()
+            assert self.conn is not None
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT 1 AS ok")
+                    row = cur.fetchone()
+                    return bool(row and row["ok"] == 1)
+
+    def migrate(self) -> list[str]:
+        """Apply the packaged migration only when its checksum is new/changed."""
+        with self._lock:
+            self.connect()
+            assert self.conn is not None
+            sql = _migration_path().read_text(encoding="utf-8")
+            checksum = hashlib.sha256(sql.encode("utf-8")).hexdigest()
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    # Bootstrap touches only the migration ledger. The full
+                    # migration is skipped when this exact payload is known.
+                    cur.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
+                    cur.execute(f"CREATE TABLE IF NOT EXISTS {SCHEMA}.schema_migrations (version text PRIMARY KEY, checksum text, applied_at timestamptz NOT NULL DEFAULT now())")
+                    cur.execute(f"ALTER TABLE {SCHEMA}.schema_migrations ADD COLUMN IF NOT EXISTS checksum text")
+                    current = cur.execute(f"SELECT checksum FROM {SCHEMA}.schema_migrations WHERE version=%s", (MIGRATION,)).fetchone()
+                    if current and current["checksum"] == checksum:
+                        return []
+                    cur.execute(sql)
+                    cur.execute(f"INSERT INTO {SCHEMA}.schema_migrations(version,checksum,applied_at) VALUES (%s,%s,now()) ON CONFLICT (version) DO UPDATE SET checksum=EXCLUDED.checksum,applied_at=EXCLUDED.applied_at", (MIGRATION, checksum))
+        return [MIGRATION]
+
+    @contextmanager
+    def _scoped(self, context: Any) -> Iterator[Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._lock:
+            self.connect()
+            assert self.conn is not None
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.operation_id', %s, true), set_config('app.account_id', %s, true), set_config('app.marketplace_id', %s, true)", (operation_id, account_id, marketplace_id))
+                    yield cur
+
+    @staticmethod
+    def _response(row: Mapping[str, Any]) -> dict[str, Any]:
+        return {str(key): _json(value) for key, value in row.items()}
+
+    def _claim_idempotency(self, cur: Any, operation_id: str, account_id: str, marketplace_id: str, key: str | None, resource_type: str, resource_id: UUID, response: dict[str, Any]) -> dict[str, Any] | None:
+        if not key:
+            return None
+        inserted = cur.execute(
+            f"INSERT INTO {SCHEMA}.idempotency_keys(operation_id,account_id,marketplace_id,key,resource_type,resource_id,response) VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (operation_id,key) DO NOTHING RETURNING resource_id",
+            (operation_id, account_id, marketplace_id, key, resource_type, resource_id, Jsonb(response)),
+        ).fetchone()
+        if inserted:
+            return None
+        existing = cur.execute(f"SELECT account_id,marketplace_id,response FROM {SCHEMA}.idempotency_keys WHERE operation_id=%s AND key=%s", (operation_id, key)).fetchone()
+        if not existing:
+            raise ConflictError("Chave de idempotência está em disputa; tente novamente.")
+        if existing["account_id"] != account_id or existing["marketplace_id"] != marketplace_id:
+            raise DomainError("idempotency_scope_conflict", "Chave de idempotência já pertence a outro contexto.")
+        return dict(existing["response"])
+
+    def create_product(self, context: Any, *, name: str, asin: str | None = None, sku: str | None = None, currency: str | None = None, attributes: Mapping[str, Any] | None = None, observed: Mapping[str, Any] | None = None, idempotency_key: str | None = None, product_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        product_id = product_id or uuid4()
+        response = {"id": str(product_id), "operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id, "name": name, "asin": asin, "sku": sku, "currency": currency, "attributes": _json(attributes or {}), "observed": _json(observed or {}), "archived": False, "version": 1}
+        with self._scoped(context) as cur:
+            existing = self._claim_idempotency(cur, operation_id, account_id, marketplace_id, idempotency_key, "product", product_id, response)
+            if existing:
+                return existing
+            cur.execute(f"INSERT INTO {SCHEMA}.products(id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (product_id, operation_id, account_id, marketplace_id, name, asin, sku, currency, Jsonb(attributes or {}), Jsonb(observed or {}), idempotency_key))
+            return response
+
+    def get_product(self, context: Any, product_id: UUID | str) -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,archived,version,created_at,updated_at FROM {SCHEMA}.products WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(product_id), operation_id, account_id, marketplace_id)).fetchone()
+            return self._response(row) if row else None
+
+    def list_products(self, context: Any, *, include_archived: bool = False) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            query = f"SELECT id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,archived,version,created_at,updated_at FROM {SCHEMA}.products WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND (%s OR NOT archived) ORDER BY created_at,id"
+            return [self._response(row) for row in cur.execute(query, (operation_id, account_id, marketplace_id, include_archived)).fetchall()]
+
+    def update_product(self, context: Any, product_id: UUID | str, *, expected_version: int, name: str | None = None, archived: bool | None = None, asin: str | None = None, sku: str | None = None, currency: str | None = None, attributes: Mapping[str, Any] | None = None, observed: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        changes = [("name", name), ("archived", archived), ("asin", asin), ("sku", sku), ("currency", currency), ("attributes", Jsonb(attributes) if attributes is not None else None), ("observed", Jsonb(observed) if observed is not None else None)]
+        supplied = [(column, value) for column, value in changes if value is not None]
+        if not supplied:
+            raise DomainError("no_changes", "Nenhuma alteração fornecida.")
+        assignments = ",".join(f"{column}=%s" for column, _ in supplied)
+        values = [value for _, value in supplied] + [str(product_id), operation_id, account_id, marketplace_id, expected_version]
+        with self._scoped(context) as cur:
+            row = cur.execute(f"UPDATE {SCHEMA}.products SET {assignments}, version=version+1, updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,archived,version,created_at,updated_at", values).fetchone()
+            if not row:
+                raise ConflictError()
+            return self._response(row)
+
+    def archive_product(self, context: Any, product_id: UUID | str, *, expected_version: int) -> dict[str, Any]:
+        return self.update_product(context, product_id, expected_version=expected_version, archived=True)
+
+    def create_case(self, context: Any, *, report: str, hypothesis: str, idempotency_key: str | None = None, case_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        case_id = case_id or uuid4()
+        response = {"id": str(case_id), "operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id, "report": report, "hypothesis": hypothesis, "status": "detected", "verified": False, "version": 1}
+        with self._scoped(context) as cur:
+            existing = self._claim_idempotency(cur, operation_id, account_id, marketplace_id, idempotency_key, "case", case_id, response)
+            if existing:
+                return existing
+            cur.execute(f"INSERT INTO {SCHEMA}.cases(id,operation_id,account_id,marketplace_id,report,hypothesis,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s)", (case_id, operation_id, account_id, marketplace_id, report, hypothesis, idempotency_key))
+            return response
+
+    def update_case(self, context: Any, case_id: UUID | str, *, expected_version: int, status: str, verified: bool | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(f"UPDATE {SCHEMA}.cases SET status=%s,verified=COALESCE(%s,verified),version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,operation_id,account_id,marketplace_id,report,hypothesis,status,verified,version,created_at,updated_at", (status, verified, str(case_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            if not row:
+                raise ConflictError()
+            return self._response(row)
+
+    def get_case(self, context: Any, case_id: UUID | str) -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(case_id), operation_id, account_id, marketplace_id)).fetchone()
+            return self._response(row) if row else None
+
+    def list_cases(self, context: Any) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id", (operation_id, account_id, marketplace_id)).fetchall()
+            return [self._response(row) for row in rows]
+
+    def create_task(self, context: Any, *, case_id: UUID | str, title: str, assignee: str, criterion: str, priority: int = 0, depends_on: list[str] | None = None, idempotency_key: str | None = None, task_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        task_id = task_id or uuid4()
+        response = {"id": str(task_id), "case_id": str(case_id), "operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id, "title": title, "assignee": assignee, "criterion": criterion, "status": "todo", "priority": priority, "depends_on": list(depends_on or []), "version": 1}
+        with self._scoped(context) as cur:
+            parent = cur.execute(f"SELECT id FROM {SCHEMA}.cases WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(case_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not parent:
+                raise DomainError("parent_context_denied", "Caso não pertence ao contexto autorizado.")
+            existing = self._claim_idempotency(cur, operation_id, account_id, marketplace_id, idempotency_key, "task", task_id, response)
+            if existing:
+                return existing
+            dependency_values = [UUID(value) for value in (depends_on or [])]
+            cur.execute(f"INSERT INTO {SCHEMA}.tasks(id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,priority,depends_on,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (task_id, str(case_id), operation_id, account_id, marketplace_id, title, assignee, criterion, priority, dependency_values, idempotency_key))
+            return response
+
+    def update_task(self, context: Any, task_id: UUID | str, *, expected_version: int, status: str | None = None, assignee: str | None = None) -> dict[str, Any]:
+        if status is None and assignee is None:
+            raise DomainError("no_changes", "Nenhuma alteração fornecida.")
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(f"UPDATE {SCHEMA}.tasks SET status=COALESCE(%s,status),assignee=COALESCE(%s,assignee),version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,status,priority,depends_on,version,created_at,updated_at", (status, assignee, str(task_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            if not row:
+                raise ConflictError()
+            return self._response(row)
+
+    def list_tasks(self, context: Any, *, case_id: UUID | str | None = None) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,status,priority,depends_on,version,created_at,updated_at FROM {SCHEMA}.tasks WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND (%s::text IS NULL OR case_id=%s) ORDER BY created_at,id", (operation_id, account_id, marketplace_id, str(case_id) if case_id else None, str(case_id) if case_id else None)).fetchall()
+            return [self._response(row) for row in rows]
+
+    def ensure_tasks(self, context: Any, *, case_id: UUID | str, tasks: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        """Insert stable task IDs in one transaction without overwriting retries."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            parent = cur.execute(f"SELECT id FROM {SCHEMA}.cases WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(case_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not parent:
+                raise DomainError("parent_context_denied", "Caso não pertence ao contexto autorizado.")
+            prepared: list[tuple[Any, ...]] = []
+            ids: list[UUID] = []
+            seen_ids: set[UUID] = set()
+            for item in tasks:
+                try:
+                    task_id = UUID(str(item["id"]))
+                except (KeyError, ValueError, TypeError):
+                    raise DomainError("task_id_required", "ensure_tasks exige IDs UUID estáveis.") from None
+                if task_id in seen_ids:
+                    raise DomainError("duplicate_task_id", "ensure_tasks não aceita IDs repetidos no mesmo lote.")
+                seen_ids.add(task_id)
+                title, assignee, criterion = (str(item.get("title", "")).strip(), str(item.get("assignee", "")).strip(), str(item.get("criterion", "")).strip())
+                if not title or not assignee or not criterion:
+                    raise DomainError("task_invalid", "Tarefa exige título, responsável e critério.")
+                try:
+                    dependencies = [UUID(str(value)) for value in item.get("depends_on", ())]
+                except (ValueError, TypeError):
+                    raise DomainError("invalid_dependency", "Dependência de tarefa deve ser UUID.") from None
+                ids.append(task_id)
+                prepared.append((task_id, str(case_id), operation_id, account_id, marketplace_id, title, assignee, criterion, int(item.get("priority", 0)), dependencies))
+            if not prepared:
+                return []
+            cur.executemany(f"INSERT INTO {SCHEMA}.tasks(id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,priority,depends_on) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING", prepared)
+            rows = cur.execute(f"SELECT id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,status,priority,depends_on,version,created_at,updated_at FROM {SCHEMA}.tasks WHERE id=ANY(%s) AND case_id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (ids, str(case_id), operation_id, account_id, marketplace_id)).fetchall()
+            by_id = {str(row["id"]): row for row in rows}
+            if len(by_id) != len(ids):
+                # Deliberately inspect IDs only to distinguish an inaccessible
+                # collision from a failed insert without returning its data.
+                collision = cur.execute(f"SELECT id FROM {SCHEMA}.tasks WHERE id=ANY(%s)", (ids,)).fetchall()
+                if collision:
+                    raise DomainError("task_context_conflict", "ID de tarefa pertence a outro contexto.")
+                raise ConflictError("Não foi possível confirmar o lote de tarefas.")
+            return [self._response(by_id[str(task_id)]) for task_id in ids]
+
+    def create_evidence(self, context: Any, *, source_type: str, source_ref: str, checksum: str, classification: str, observed_at: datetime, collected_at: datetime, metadata: Mapping[str, Any] | None = None, idempotency_key: str | None = None, evidence_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        evidence_id = evidence_id or uuid4()
+        with self._scoped(context) as cur:
+            duplicate = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version FROM {SCHEMA}.evidences WHERE checksum=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (checksum, operation_id, account_id, marketplace_id)).fetchone()
+            if duplicate:
+                return self._response(duplicate)
+            response = {"id": str(evidence_id), "operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id, "source_type": source_type, "source_ref": source_ref, "checksum": checksum, "classification": classification, "status": "active", "observed_at": observed_at.isoformat(), "collected_at": collected_at.isoformat(), "metadata": _json(metadata or {}), "version": 1}
+            existing = self._claim_idempotency(cur, operation_id, account_id, marketplace_id, idempotency_key, "evidence", evidence_id, response)
+            if existing:
+                return existing
+            cur.execute(f"INSERT INTO {SCHEMA}.evidences(id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,observed_at,collected_at,metadata,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (evidence_id, operation_id, account_id, marketplace_id, source_type, source_ref, checksum, classification, observed_at, collected_at, Jsonb(metadata or {}), idempotency_key))
+            return response
+
+    def list_evidences(self, context: Any) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version FROM {SCHEMA}.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY collected_at,id", (operation_id, account_id, marketplace_id)).fetchall()
+            return [self._response(row) for row in rows]
+
+    def create_proposal(self, context: Any, *, case_id: UUID | str, offer_ref: str, revision: int, payload: Mapping[str, Any], idempotency_key: str | None = None, proposal_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        proposal_id = proposal_id or uuid4()
+        response = {"id": str(proposal_id), "case_id": str(case_id), "operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id, "offer_ref": offer_ref, "revision": revision, "payload": _json(payload), "status": "draft"}
+        with self._scoped(context) as cur:
+            parent = cur.execute(f"SELECT id FROM {SCHEMA}.cases WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(case_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not parent:
+                raise DomainError("parent_context_denied", "Caso não pertence ao contexto autorizado.")
+            existing = self._claim_idempotency(cur, operation_id, account_id, marketplace_id, idempotency_key, "proposal", proposal_id, response)
+            if existing:
+                return existing
+            cur.execute(f"INSERT INTO {SCHEMA}.proposals(id,case_id,operation_id,account_id,marketplace_id,offer_ref,revision,payload,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", (proposal_id, str(case_id), operation_id, account_id, marketplace_id, offer_ref, revision, Jsonb(payload), idempotency_key))
+            return response
+
+    def list_proposals(self, context: Any) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT id,case_id,operation_id,account_id,marketplace_id,offer_ref,revision,payload,status,created_at FROM {SCHEMA}.proposals WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id", (operation_id, account_id, marketplace_id)).fetchall()
+            return [self._response(row) for row in rows]
+
+    def approve_proposal(self, context: Any, proposal_id: UUID | str, *, revision: int, expected_status: str = "draft", expected_payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            predicates = "id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND revision=%s AND status=%s"
+            params: list[Any] = [str(proposal_id), operation_id, account_id, marketplace_id, revision, expected_status]
+            if expected_payload is not None:
+                predicates += " AND payload=%s"
+                params.append(Jsonb(expected_payload))
+            row = cur.execute(f"UPDATE {SCHEMA}.proposals SET status='approved' WHERE {predicates} RETURNING id,case_id,operation_id,account_id,marketplace_id,offer_ref,revision,payload,status,created_at", params).fetchone()
+            if not row:
+                raise ConflictError("Proposta desatualizada ou fora do contexto.")
+            return self._response(row)
+
+    def append_audit(self, context: Any, *, actor_id: str, actor_type: str, action: str, object_type: str, object_id: str, result: str, correlation_id: str | None = None, metadata: Mapping[str, Any] | None = None, event_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        event_id = event_id or uuid4()
+        response = {"id": str(event_id), "operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id, "actor_id": actor_id, "actor_type": actor_type, "action": action, "object_type": object_type, "object_id": object_id, "result": result, "correlation_id": correlation_id, "metadata": _json(metadata or {})}
+        with self._scoped(context) as cur:
+            cur.execute(f"INSERT INTO {SCHEMA}.audit_events(id,operation_id,account_id,marketplace_id,actor_id,actor_type,action,object_type,object_id,result,correlation_id,metadata) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (event_id, operation_id, account_id, marketplace_id, actor_id, actor_type, action, object_type, object_id, result, correlation_id, Jsonb(metadata or {})))
+            return response
+
+    def list_audit(self, context: Any, *, correlation_id: str | None = None) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,actor_id,actor_type,action,object_type,object_id,result,correlation_id,metadata,occurred_at FROM {SCHEMA}.audit_events WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND (%s::text IS NULL OR correlation_id=%s) ORDER BY occurred_at,id", (operation_id, account_id, marketplace_id, correlation_id, correlation_id)).fetchall()
+            return [self._response(row) for row in rows]
+
+    def get_checkpoint(self, context: Any, provider: str) -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not provider.strip():
+            raise DomainError("provider_required", "Provider é obrigatório.")
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT operation_id,account_id,marketplace_id,provider,next_token,status,items_seen,last_error_code,created_at,updated_at FROM {SCHEMA}.sync_checkpoints WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND provider=%s", (operation_id, account_id, marketplace_id, provider)).fetchone()
+            return self._response(row) if row else None
+
+    def save_checkpoint(self, context: Any, provider: str, *, next_token: str | None, status: str, items_seen: int, last_error_code: str | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not provider.strip():
+            raise DomainError("provider_required", "Provider é obrigatório.")
+        if status not in {"partial", "completed", "failed"}:
+            raise DomainError("invalid_checkpoint_status", "Status de checkpoint inválido.")
+        if not isinstance(items_seen, int) or isinstance(items_seen, bool) or items_seen < 0:
+            raise DomainError("invalid_items_seen", "items_seen deve ser inteiro não negativo.")
+        with self._scoped(context) as cur:
+            cur.execute(f"INSERT INTO {SCHEMA}.sync_checkpoints(operation_id,account_id,marketplace_id,provider,next_token,status,items_seen,last_error_code) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (operation_id,account_id,marketplace_id,provider) DO UPDATE SET next_token=CASE WHEN EXCLUDED.status='failed' AND EXCLUDED.next_token IS NULL THEN {SCHEMA}.sync_checkpoints.next_token ELSE EXCLUDED.next_token END,status=EXCLUDED.status,items_seen=EXCLUDED.items_seen,last_error_code=EXCLUDED.last_error_code,updated_at=now()", (operation_id, account_id, marketplace_id, provider, next_token, status, items_seen, last_error_code))
+            row = cur.execute(f"SELECT operation_id,account_id,marketplace_id,provider,next_token,status,items_seen,last_error_code,created_at,updated_at FROM {SCHEMA}.sync_checkpoints WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND provider=%s", (operation_id, account_id, marketplace_id, provider)).fetchone()
+            assert row is not None
+            return self._response(row)
+
+    def dashboard_snapshot(self, context: Any) -> dict[str, list[dict[str, Any]]]:
+        """Read the dashboard collections in one context-bound transaction.
+
+        The explicit predicates remain intentional even when the connection
+        role bypasses RLS. Products are restricted to active (not archived)
+        rows for the dashboard snapshot.
+        """
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._lock:
+            self.connect()
+            assert self.conn is not None
+            scope = (operation_id, account_id, marketplace_id)
+            queries = [
+                f"SELECT id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,archived,version,created_at,updated_at FROM {SCHEMA}.products WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND NOT archived ORDER BY created_at,id",
+                f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id",
+                f"SELECT id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,status,priority,depends_on,version,created_at,updated_at FROM {SCHEMA}.tasks WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id",
+                f"SELECT id,case_id,operation_id,account_id,marketplace_id,offer_ref,revision,payload,status,created_at FROM {SCHEMA}.proposals WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id",
+                f"SELECT id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version FROM {SCHEMA}.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY collected_at,id",
+            ]
+            cursors: list[Any] = []
+            scope_cursor: Any = None
+            try:
+                # Queue SET LOCAL and all reads before pipeline synchronization.
+                with self.conn.pipeline():
+                    with self.conn.transaction():
+                        scope_cursor = self.conn.cursor()
+                        scope_cursor.execute("SELECT set_config('app.operation_id', %s, true), set_config('app.account_id', %s, true), set_config('app.marketplace_id', %s, true)", scope)
+                        for query in queries:
+                            cursor = self.conn.cursor()
+                            cursor.execute(query, scope)
+                            cursors.append(cursor)
+                fetched = [cursor.fetchall() for cursor in cursors]
+                return {"products": [self._response(row) for row in fetched[0]], "cases": [self._response(row) for row in fetched[1]], "tasks": [self._response(row) for row in fetched[2]], "proposals": [self._response(row) for row in fetched[3]], "evidences": [self._response(row) for row in fetched[4]]}
+            finally:
+                for cursor in cursors + ([scope_cursor] if scope_cursor is not None else []):
+                    cursor.close()
+
+
+def _cli() -> int:
+    parser = argparse.ArgumentParser(description="Team Amazon persistence utilities")
+    parser.add_argument("command", choices=("migrate", "health"))
+    args = parser.parse_args()
+    _load_dotenv()
+    with PostgresPersistence.from_env() as persistence:
+        if args.command == "migrate":
+            applied = persistence.migrate()
+            print(json.dumps({"status": "migrated", "versions": applied}))
+        else:
+            print(json.dumps({"status": "ok" if persistence.health() else "failed"}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_cli())
+

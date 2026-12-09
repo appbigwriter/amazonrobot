@@ -1,0 +1,999 @@
+{
+  "generated_at": "2026-12-08",
+  "owner": "worker_platform",
+  "scope": [
+    "SPEC-01",
+    "SPEC-02",
+    "SPEC-03",
+    "SPEC-04",
+    "SPEC-05",
+    "SPEC-06",
+    "SPEC-07",
+    "SPEC-08",
+    "SPEC-09",
+    "SPEC-10",
+    "SPEC-44",
+    "SPEC-45",
+    "SPEC-46",
+    "SPEC-47",
+    "SPEC-48"
+  ],
+  "rule": "accepted somente quando todos os critérios da story têm teste executável e evidência; nenhum token/grant isolado equivale a role aceita.",
+  "counts": {
+    "stories": 60,
+    "accepted": 0,
+    "partial": 54,
+    "pending_review": 6
+  },
+  "stories": [
+    {
+      "id": "US-01-01",
+      "spec": "SPEC-01",
+      "title": "Estabelecer sessão e operação",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ContextTests::test_session_and_role_boundary",
+        "tests/test_platform_runtime.py::ContextTests::test_revocation_blocks_existing_session"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Full server/API authorization and in-flight external reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-01-02",
+      "spec": "SPEC-01",
+      "title": "Selecionar conta e marketplace",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_context_selector_clears_product_after_confirmed_switch"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Full server/API authorization and in-flight external reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-01-03",
+      "spec": "SPEC-01",
+      "title": "Separar competências por papel",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ContextTests::test_session_and_role_boundary"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Full server/API authorization and in-flight external reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-01-04",
+      "spec": "SPEC-01",
+      "title": "Revogar acesso e revalidar trabalho",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ContextTests::test_revocation_blocks_existing_session"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Full server/API authorization and in-flight external reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-02-01",
+      "spec": "SPEC-02",
+      "title": "Separar produto, catálogo e oferta",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::DomainTests::test_offer_identity_and_optimistic_conflict",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
+      ]
+    },
+    {
+      "id": "US-02-02",
+      "spec": "SPEC-02",
+      "title": "Relacionar investigação e decisão",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
+      ]
+    },
+    {
+      "id": "US-02-03",
+      "spec": "SPEC-02",
+      "title": "Versionar os quatro estados",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::DomainTests::test_offer_identity_and_optimistic_conflict",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
+      ]
+    },
+    {
+      "id": "US-02-04",
+      "spec": "SPEC-02",
+      "title": "Preservar integridade e arquivamento",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
+      ]
+    },
+    {
+      "id": "US-03-01",
+      "spec": "SPEC-03",
+      "title": "Investigar viabilidade dos acessos críticos",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_viability_and_assisted_mode"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Official Amazon access, cursor resume and real source coverage are pending."
+      ]
+    },
+    {
+      "id": "US-03-02",
+      "spec": "SPEC-03",
+      "title": "Conectar fonte e registrar cobertura",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_connector_requires_grant_and_never_enables_external_write"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Official Amazon access, cursor resume and real source coverage are pending."
+      ]
+    },
+    {
+      "id": "US-03-03",
+      "spec": "SPEC-03",
+      "title": "Importar relatório com prévia",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::DomainTests::test_import_preview_rejects_duplicate_and_preserves_provenance"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Official Amazon access, cursor resume and real source coverage are pending."
+      ]
+    },
+    {
+      "id": "US-03-04",
+      "spec": "SPEC-03",
+      "title": "Retomar sincronização e preservar completude",
+      "status": "pending_review",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_tested": [],
+      "remaining": [
+        "Official Amazon access, cursor resume and real source coverage are pending."
+      ]
+    },
+    {
+      "id": "US-04-01",
+      "spec": "SPEC-04",
+      "title": "Anexar e classificar evidência",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Retention policy owner, file store and retrieval citation API are pending."
+      ]
+    },
+    {
+      "id": "US-04-02",
+      "spec": "SPEC-04",
+      "title": "Validar fatos e resolver contradições",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Retention policy owner, file store and retrieval citation API are pending."
+      ]
+    },
+    {
+      "id": "US-04-03",
+      "spec": "SPEC-04",
+      "title": "Recuperar contexto com citações",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Retention policy owner, file store and retrieval citation API are pending."
+      ]
+    },
+    {
+      "id": "US-04-04",
+      "spec": "SPEC-04",
+      "title": "Gerir validade e ciclo de ativos",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Retention policy owner, file store and retrieval citation API are pending."
+      ]
+    },
+    {
+      "id": "US-05-01",
+      "spec": "SPEC-05",
+      "title": "Definir dicionário de indicadores",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Real period coverage, attribution maturity and domain metric contracts are pending."
+      ]
+    },
+    {
+      "id": "US-05-02",
+      "spec": "SPEC-05",
+      "title": "Preservar qualidade das séries",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero",
+        "tests/test_platform_runtime.py::ComponentTests::test_series_averages_only_observed_values_and_isolation"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Real period coverage, attribution maturity and domain metric contracts are pending."
+      ]
+    },
+    {
+      "id": "US-05-03",
+      "spec": "SPEC-05",
+      "title": "Calcular indicadores rastreáveis",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Real period coverage, attribution maturity and domain metric contracts are pending."
+      ]
+    },
+    {
+      "id": "US-05-04",
+      "spec": "SPEC-05",
+      "title": "Comparar períodos com ressalvas",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Real period coverage, attribution maturity and domain metric contracts are pending."
+      ]
+    },
+    {
+      "id": "US-06-01",
+      "spec": "SPEC-06",
+      "title": "Abrir caso com hipótese e escopo",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Persistent dependency graph and workflow event integration need API acceptance."
+      ]
+    },
+    {
+      "id": "US-06-02",
+      "spec": "SPEC-06",
+      "title": "Distribuir tarefas e dependências",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Persistent dependency graph and workflow event integration need API acceptance."
+      ]
+    },
+    {
+      "id": "US-06-03",
+      "spec": "SPEC-06",
+      "title": "Exigir transições e verificação",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Persistent dependency graph and workflow event integration need API acceptance."
+      ]
+    },
+    {
+      "id": "US-06-04",
+      "spec": "SPEC-06",
+      "title": "Priorizar e tratar recorrência",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Persistent dependency graph and workflow event integration need API acceptance."
+      ]
+    },
+    {
+      "id": "US-07-01",
+      "spec": "SPEC-07",
+      "title": "Configurar e simular autonomia",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Approval hash binding, external budget source and policy lifecycle are pending."
+      ]
+    },
+    {
+      "id": "US-07-02",
+      "spec": "SPEC-07",
+      "title": "Vincular aprovação à revisão",
+      "status": "pending_review",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_tested": [],
+      "remaining": [
+        "Approval hash binding, external budget source and policy lifecycle are pending."
+      ]
+    },
+    {
+      "id": "US-07-03",
+      "spec": "SPEC-07",
+      "title": "Reservar orçamento sob concorrência",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Approval hash binding, external budget source and policy lifecycle are pending."
+      ]
+    },
+    {
+      "id": "US-07-04",
+      "spec": "SPEC-07",
+      "title": "Revogar regra e revalidar despacho",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Approval hash binding, external budget source and policy lifecycle are pending."
+      ]
+    },
+    {
+      "id": "US-08-01",
+      "spec": "SPEC-08",
+      "title": "Despachar com pré-condições",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+      ]
+    },
+    {
+      "id": "US-08-02",
+      "spec": "SPEC-08",
+      "title": "Reconciliar timeout e aplicação parcial",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+      ]
+    },
+    {
+      "id": "US-08-03",
+      "spec": "SPEC-08",
+      "title": "Pausar e acompanhar ações em voo",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+      ]
+    },
+    {
+      "id": "US-08-04",
+      "spec": "SPEC-08",
+      "title": "Preparar compensação e fechar verificação",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+      ]
+    },
+    {
+      "id": "US-09-01",
+      "spec": "SPEC-09",
+      "title": "Construir estrutura e rotas contextuais",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_context_selector_clears_product_after_confirmed_switch"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Keyboard/focus UI and server-backed route authorization need browser evidence."
+      ]
+    },
+    {
+      "id": "US-09-02",
+      "spec": "SPEC-09",
+      "title": "Registrar contratos de indicadores e tabelas",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_shared_contract_bridge_is_serializable",
+        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Keyboard/focus UI and server-backed route authorization need browser evidence."
+      ]
+    },
+    {
+      "id": "US-09-03",
+      "spec": "SPEC-09",
+      "title": "Registrar contratos de revisão e ações",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_shared_contract_bridge_is_serializable"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Keyboard/focus UI and server-backed route authorization need browser evidence."
+      ]
+    },
+    {
+      "id": "US-09-04",
+      "spec": "SPEC-09",
+      "title": "Validar acessibilidade e recuperação",
+      "status": "pending_review",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_tested": [],
+      "remaining": [
+        "Keyboard/focus UI and server-backed route authorization need browser evidence."
+      ]
+    },
+    {
+      "id": "US-10-01",
+      "spec": "SPEC-10",
+      "title": "Decidir arquitetura e proteger ambientes",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Incident qualification, production secret manager and restore gate need ops evidence."
+      ]
+    },
+    {
+      "id": "US-10-02",
+      "spec": "SPEC-10",
+      "title": "Instrumentar auditoria e limites de IA",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Incident qualification, production secret manager and restore gate need ops evidence."
+      ]
+    },
+    {
+      "id": "US-10-03",
+      "spec": "SPEC-10",
+      "title": "Qualificar isolamento e resposta a incidentes",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_series_averages_only_observed_values_and_isolation"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Incident qualification, production secret manager and restore gate need ops evidence."
+      ]
+    },
+    {
+      "id": "US-10-04",
+      "spec": "SPEC-10",
+      "title": "Ensaiar restauração e liberar piloto",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Incident qualification, production secret manager and restore gate need ops evidence."
+      ]
+    },
+    {
+      "id": "US-44-01",
+      "spec": "SPEC-44",
+      "title": "Renderizar eventos e ordenação estável",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser focus/announcement behavior and authorized correlation API are pending."
+      ]
+    },
+    {
+      "id": "US-44-02",
+      "spec": "SPEC-44",
+      "title": "Filtrar e paginar sem perder contexto",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser focus/announcement behavior and authorized correlation API are pending."
+      ]
+    },
+    {
+      "id": "US-44-03",
+      "spec": "SPEC-44",
+      "title": "Abrir correlação e referências autorizadas",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser focus/announcement behavior and authorized correlation API are pending."
+      ]
+    },
+    {
+      "id": "US-44-04",
+      "spec": "SPEC-44",
+      "title": "Atualizar mantendo foco e leitura",
+      "status": "pending_review",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_tested": [],
+      "remaining": [
+        "Browser focus/announcement behavior and authorized correlation API are pending."
+      ]
+    },
+    {
+      "id": "US-45-01",
+      "spec": "SPEC-45",
+      "title": "Exibir pausa e ações em voo",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser keyboard announcements and external in-flight reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-45-02",
+      "spec": "SPEC-45",
+      "title": "Solicitar pausa idempotente",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser keyboard announcements and external in-flight reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-45-03",
+      "spec": "SPEC-45",
+      "title": "Retomar com revalidação explícita",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser keyboard announcements and external in-flight reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-45-04",
+      "spec": "SPEC-45",
+      "title": "Tratar concorrência, acesso e teclado",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser keyboard announcements and external in-flight reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-46-01",
+      "spec": "SPEC-46",
+      "title": "Mostrar envelope e composição básica",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Validated financial model and continuous Ads exposure are pending."
+      ]
+    },
+    {
+      "id": "US-46-02",
+      "spec": "SPEC-46",
+      "title": "Expor incerteza e mudança de política",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Validated financial model and continuous Ads exposure are pending."
+      ]
+    },
+    {
+      "id": "US-46-03",
+      "spec": "SPEC-46",
+      "title": "Consumir limites econômicos validados",
+      "status": "pending_review",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_tested": [],
+      "remaining": [
+        "Validated financial model and continuous Ads exposure are pending."
+      ]
+    },
+    {
+      "id": "US-46-04",
+      "spec": "SPEC-46",
+      "title": "Acompanhar exposição contínua de Ads",
+      "status": "pending_review",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_tested": [],
+      "remaining": [
+        "Validated financial model and continuous Ads exposure are pending."
+      ]
+    },
+    {
+      "id": "US-47-01",
+      "spec": "SPEC-47",
+      "title": "Renderizar campos e validação acessível",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser accessibility, server schema authority and real upload storage are pending."
+      ]
+    },
+    {
+      "id": "US-47-02",
+      "spec": "SPEC-47",
+      "title": "Anexar comprovação com progresso",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser accessibility, server schema authority and real upload storage are pending."
+      ]
+    },
+    {
+      "id": "US-47-03",
+      "spec": "SPEC-47",
+      "title": "Salvar rascunho e resolver conflito",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser accessibility, server schema authority and real upload storage are pending."
+      ]
+    },
+    {
+      "id": "US-47-04",
+      "spec": "SPEC-47",
+      "title": "Aplicar esquema contextual de listing",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser accessibility, server schema authority and real upload storage are pending."
+      ]
+    },
+    {
+      "id": "US-48-01",
+      "spec": "SPEC-48",
+      "title": "Renderizar quadro e cartões contextualizados",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_does_not_bypass_blocked_dependency"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser drag alternative and server transition/reassignment UI are pending."
+      ]
+    },
+    {
+      "id": "US-48-02",
+      "spec": "SPEC-48",
+      "title": "Inspecionar dependências e impedimentos",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_does_not_bypass_blocked_dependency"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser drag alternative and server transition/reassignment UI are pending."
+      ]
+    },
+    {
+      "id": "US-48-03",
+      "spec": "SPEC-48",
+      "title": "Solicitar transição e reatribuição",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser drag alternative and server transition/reassignment UI are pending."
+      ]
+    },
+    {
+      "id": "US-48-04",
+      "spec": "SPEC-48",
+      "title": "Qualificar teclado e atualização concorrente",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "criteria_tested": [
+        "At least one positive/negative local invariant is executable."
+      ],
+      "remaining": [
+        "Browser drag alternative and server transition/reassignment UI are pending."
+      ]
+    }
+  ],
+  "operational_review": {
+    "run_ps1": {
+      "status": "risk",
+      "evidence_paths": [
+        "run.ps1"
+      ],
+      "finding": "O subprocesso migrate carrega .env somente nele; o uvicorn subsequente pode não receber DATABASE_URL/tokens.",
+      "recommendation": "Exportar variáveis no PowerShell sem imprimir valores, ou carregar dotenv no processo da aplicação antes de construir o backend."
+    },
+    "dockerfile": {
+      "status": "partial",
+      "evidence_paths": [
+        "Dockerfile",
+        "requirements.txt"
+      ],
+      "findings": [
+        "src inclui migrations empacotadas e PYTHONPATH está configurado.",
+        "Não copia .env, correto para injeção de secrets no runtime.",
+        "CMD não migra schema implicitamente; deploy deve executar migrate explicitamente."
+      ]
+    }
+  },
+  "remaining_global": [
+    "Nenhuma integração Amazon real foi aceita; adapters permanecem mock/assisted.",
+    "Supabase não foi usado nesta auditoria; persistência PostgreSQL foi verificada apenas no schema custom_amazonrobot.",
+    "API/service deve consumir contexto completo e pool de conexões futuro; lock atual evita sobreposição imediata."
+  ]
+}

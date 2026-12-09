@@ -1,0 +1,610 @@
+"""FastAPI HTTP boundary for the Team Amazon assisted workflow.
+
+Authentication is opaque bearer-token based and server-side only.  Authority
+tokens are read from ``AUTHORITY_*`` environment variables and are never
+returned in API responses or sent to the frontend.
+"""
+
+from __future__ import annotations
+
+import os
+import uuid
+import secrets
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
+from dotenv import load_dotenv
+import psycopg
+from .amazon_read import AmazonReadError
+from .listing_ai import ListingAIError
+from .recommendations import recommend_ads, recommend_custom
+from .marketplace import marketplace_defaults, UnknownMarketplace
+from .report_import import ReportImportError
+from .interview_ai import InterviewAIError
+from .task_service import TaskService
+from .economics import EconomicInputs
+
+
+def _token_matches(candidate: str, provided: str) -> bool:
+    return bool(candidate) and len(provided) <= 4096 and secrets.compare_digest(candidate.encode('utf-8'), provided.encode('utf-8'))
+
+from app.contracts import ContextScope
+
+from .context import AccessContext, AuthorizationService, Principal
+from .contracts import AuthorizationError, DomainError
+from .api_service import WorkerPlatform, worker_platform
+
+
+class ContextPayload(BaseModel):
+    operation_id: str = Field(min_length=1)
+    account_id: str = Field(min_length=1)
+    marketplace_id: str = Field(min_length=1)
+    currency: str = Field(default="USD", min_length=3, max_length=8)
+    timezone: str = Field(default="UTC", min_length=1)
+
+
+class ProductPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload | None = None
+    operation_id: str | None = None
+    account_id: str | None = None
+    marketplace_id: str | None = None
+    currency: str = "USD"
+    timezone: str = "UTC"
+    name: str = Field(min_length=1, max_length=500)
+    asin: str | None = None
+    sku: str | None = None
+    attributes: dict[str, Any] = Field(default_factory=dict)
+    observed: dict[str, Any] = Field(default_factory=dict)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @field_validator('name')
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError('name_required')
+        return value.strip()
+
+    @field_validator('asin', 'sku', mode='before')
+    @classmethod
+    def optional_identifier(cls, value: Any) -> Any:
+        return value.strip() or None if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def context_fields(self) -> "ProductPayload":
+        if self.observed:
+            raise ValueError('amazon_snapshot_server_only')
+        if self.context is None and not all((self.operation_id, self.account_id, self.marketplace_id)):
+            raise ValueError("context_required")
+        return self
+
+    def context_payload(self) -> ContextPayload:
+        return self.context or ContextPayload(operation_id=self.operation_id, account_id=self.account_id,
+                                              marketplace_id=self.marketplace_id, currency=self.currency, timezone=self.timezone)
+
+
+class ProductPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int = 1
+    name: str | None = Field(default=None, min_length=1)
+
+
+class CasePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    report: str = Field(min_length=1)
+    hypothesis: str = Field(min_length=1)
+
+
+class CaseTransitionPayload(BaseModel):
+    context: ContextPayload
+    status: str
+    evidence: bool = False
+    expected_version: int = Field(default=1, ge=1)
+
+
+class TaskPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    case_id: str
+    title: str = Field(min_length=1)
+    assignee: str = Field(min_length=1)
+    criterion: str = Field(min_length=1)
+    priority: int = 0
+    depends_on: tuple[str, ...] = ()
+
+
+class ProposalPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    case_id: str
+    offer_id: str
+    desired: dict[str, Any]
+
+
+class ProposalApprovalPayload(BaseModel):
+    context: ContextPayload
+    revision_id: str
+    payload_hash: str = Field(min_length=64, max_length=64, pattern='^[0-9a-f]{64}$')
+
+
+class DiagnosticPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    specialty: str = Field(min_length=1)
+    payload: dict[str, Any] = Field(default_factory=dict)
+    command_id: str | None = Field(default=None, max_length=200)
+
+
+class ConversationPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    command_id: str = Field(min_length=1, max_length=200)
+    message: str = Field(min_length=1, max_length=8000)
+    memory: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class ReportPayload(BaseModel):
+    context: ContextPayload
+    csv_text: str = Field(min_length=1, max_length=5_000_000)
+    name: str = Field(default='Relatório operacional importado', min_length=1, max_length=200)
+    expected_checksum: str | None = Field(default=None, min_length=64, max_length=64)
+
+
+class TaskTransitionPayload(BaseModel):
+    context: ContextPayload
+    status: str
+    expected_version: int = Field(ge=1)
+    evidence_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+class VerificationPayload(BaseModel):
+    context: ContextPayload
+    result: Literal['passed', 'failed']
+    note: str = Field(min_length=10, max_length=4000)
+    evidence_refs: list[str] = Field(min_length=1, max_length=100)
+
+
+class AmazonImportPayload(BaseModel):
+    context: ContextPayload
+    restart: bool = False
+
+
+class ListingDraftPayload(BaseModel):
+    context: ContextPayload
+    product_id: str | None = None
+    idempotency_key: str | None = Field(default=None, max_length=200)
+
+
+class EconomicsPayload(BaseModel):
+    context: ContextPayload
+    inputs: EconomicInputs
+
+
+class AuthorityStore:
+    """Resolve opaque server-side authority tokens and grants from env."""
+
+    def __init__(self, authorization: AuthorizationService | None = None) -> None:
+        self.authorization = authorization or AuthorizationService()
+        self._learned_scopes: dict[str, tuple[str, str, str]] = {}
+
+    def load(self) -> AuthorizationService:
+        service = AuthorizationService()
+        for key, value in os.environ.items():
+            if not key.startswith("AUTHORITY_") or key.endswith(("_ACCOUNTS", "_MARKETPLACES", "_OPERATIONS")):
+                continue
+            token = value.strip()
+            if not token:
+                continue
+            role_key = key.removeprefix("AUTHORITY_").lower()
+            configured_role = role_key.removesuffix("_token")
+            role = {"viewer": "reader", "reviewer": "approver", "publisher": "operator"}.get(configured_role, configured_role)
+            if role not in service.ROLE_ACTIONS:
+                continue
+            accounts = set(filter(None, os.getenv(f"AUTHORITY_{configured_role.upper()}_ACCOUNTS", os.getenv("AMAZON_SP_API_SELLER_ID", "")).split(",")))
+            marketplaces = set(filter(None, os.getenv(f"AUTHORITY_{configured_role.upper()}_MARKETPLACES", os.getenv("AMAZON_MARKETPLACE_ID", "")).split(",")))
+            operations = set(filter(None, os.getenv(f"AUTHORITY_{configured_role.upper()}_OPERATIONS", os.getenv("CONTROL_TOWER_PROJECT_ID", "")).split(",")))
+            service.register(Principal(configured_role, {role}, True, operations, accounts, marketplaces))
+            # Support a token list only when explicitly configured; no token is logged.
+            for index, candidate in enumerate(token.split(",")):
+                if index == 0:
+                    setattr(service.principals[configured_role], "_token", candidate.strip())
+                else:
+                    principal = Principal(f"{configured_role}-{index}", {role}, True, operations, accounts, marketplaces)
+                    setattr(principal, "_token", candidate.strip())
+                    service.register(principal)
+        return service
+
+    def authenticate(self, token: str, context: ContextPayload, action: str) -> tuple[str, AccessContext, AuthorizationService]:
+        service = self.load()
+        actor = next((user_id for user_id, principal in service.principals.items() if _token_matches(getattr(principal, "_token", ''), token)), None)
+        if not actor:
+            raise AuthorizationError("invalid_token")
+        principal = service.principals[actor]
+        if not all((principal.operation_ids, principal.account_ids, principal.marketplace_ids)):
+            raise AuthorizationError("context_grants_missing")
+        access = AccessContext(context.operation_id, context.account_id, context.marketplace_id, actor, 1, context.currency, context.timezone)
+        service.require(actor, action, access)
+        return actor, access, service
+
+
+bearer = HTTPBearer(auto_error=False)
+
+
+def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore | None = None) -> FastAPI:
+    load_dotenv(Path(__file__).resolve().parents[2] / '.env', override=False)
+    store = platform or worker_platform
+    authorities = authority or AuthorityStore()
+    application = FastAPI(title="Team Amazon API", version="0.1.0")
+
+    def context_auth(context: ContextPayload, request: Request, action: str, credentials: HTTPAuthorizationCredentials | None) -> tuple[str, AccessContext]:
+        if credentials is None or credentials.scheme.lower() != "bearer":
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail={"code": "authentication_required"})
+        try:
+            market = marketplace_defaults(context.marketplace_id)
+            context.currency, context.timezone = market.currency, market.timezone
+        except UnknownMarketplace:
+            context.currency = os.getenv('AMAZON_CURRENCY', 'XXX')
+            context.timezone = os.getenv('AMAZON_TIMEZONE', 'UTC')
+        actor, access, _service = authorities.authenticate(credentials.credentials, context, action)
+        if action != 'read' and hasattr(store, '_db'):
+            store._db().append_audit(access, actor_id=actor, actor_type='human', action='authorize:' + action,
+                object_type='authorization', object_id='context', result='allowed')
+        return actor, access
+
+    def query_context(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC") -> ContextPayload:
+        return ContextPayload(operation_id=operation_id, account_id=account_id, marketplace_id=marketplace_id, currency=currency, timezone=timezone)
+
+    @application.exception_handler(DomainError)
+    async def domain_error(_request: Request, exc: DomainError) -> JSONResponse:
+        code = getattr(exc, "code", "domain_error")
+        status_code = 409 if code in {"conflict", "dependency_cycle", "duplicate_sku"} else 400
+        if code.endswith("not_found"):
+            status_code = 404
+        return JSONResponse(status_code=status_code, content={"error": {"code": code, "message": str(exc)}})
+
+    @application.exception_handler(AuthorizationError)
+    async def authorization_error(_request: Request, exc: AuthorizationError) -> JSONResponse:
+        return JSONResponse(status_code=403, content={"error": {"code": "forbidden", "message": "Acesso não autorizado."}})
+
+    @application.exception_handler(AmazonReadError)
+    async def amazon_error(_request: Request, exc: AmazonReadError) -> JSONResponse:
+        return JSONResponse(status_code=502, content={'error': {'code': exc.code, 'message': 'A consulta Amazon falhou: ' + exc.code}})
+
+    @application.exception_handler(ListingAIError)
+    async def ai_error(_request: Request, exc: ListingAIError) -> JSONResponse:
+        return JSONResponse(status_code=502, content={'error': {'code': str(exc), 'message': 'Não foi possível gerar o rascunho: ' + str(exc)}})
+
+    @application.exception_handler(InterviewAIError)
+    async def interview_error(_request: Request, exc: InterviewAIError) -> JSONResponse:
+        return JSONResponse(status_code=502, content={'error': {'code': str(exc), 'message': 'A análise não foi concluída: ' + str(exc)}})
+
+    @application.exception_handler(UnknownMarketplace)
+    async def unknown_marketplace(_request: Request, exc: UnknownMarketplace) -> JSONResponse:
+        return JSONResponse(status_code=400, content={'error': {'code': 'marketplace_locale_required',
+                            'message': 'Defina o idioma do listing para este marketplace na configuração do servidor.'}})
+
+    @application.exception_handler(psycopg.Error)
+    async def database_error(_request: Request, exc: psycopg.Error) -> JSONResponse:
+        code = 'conflict' if isinstance(exc, psycopg.errors.UniqueViolation) else 'database_unavailable'
+        return JSONResponse(status_code=409 if code == 'conflict' else 503,
+                            content={'error': {'code': code, 'message': 'Operação não concluída no banco. Atualize os dados e tente novamente.'}})
+
+    @application.exception_handler(ReportImportError)
+    async def report_error(_request: Request, exc: ReportImportError) -> JSONResponse:
+        return JSONResponse(status_code=400, content={'error': {'code': exc.code, 'message': str(exc), 'line': exc.line}})
+
+    @application.get("/api/health")
+    def health() -> dict[str, str]:
+        if hasattr(store, '_db'):
+            try:
+                if not store._db().health():
+                    raise RuntimeError('database_unavailable')
+            except Exception:
+                raise HTTPException(status_code=503, detail={'code': 'database_unavailable'}) from None
+        return {"status": "ok", "service": "team-amazon-api", "persistence": "postgresql" if hasattr(store, '_db') else 'test-double'}
+
+    @application.post("/api/session")
+    async def create_session(body: dict[str, Any]) -> dict[str, Any]:
+        token = str(body.get("authority_token", "")).strip()
+        if not token:
+            raise HTTPException(status_code=400, detail={"code": "token_required"})
+        service = authorities.load()
+        actor = next((user_id for user_id, principal in service.principals.items() if _token_matches(getattr(principal, "_token", ''), token)), None)
+        if not actor:
+            raise HTTPException(status_code=401, detail={"code": "invalid_token"})
+        principal = service.principals[actor]
+        role = next(iter(principal.roles), "viewer")
+        permission = {"reader": "read", "approver": "approve", "operator": "operate", "admin": "admin"}.get(role, "read")
+        operation_id = os.getenv("CONTROL_TOWER_PROJECT_ID", "")
+        account_id = os.getenv("AMAZON_SP_API_SELLER_ID", "")
+        marketplace_id = os.getenv("AMAZON_MARKETPLACE_ID", "")
+        try:
+            metadata = marketplace_defaults(marketplace_id)
+            market_name, currency, zone = metadata.name, metadata.currency, metadata.timezone
+        except UnknownMarketplace:
+            market_name, currency, zone = marketplace_id, 'XXX', 'UTC'
+        contexts = ([{"operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id,
+                      "account_name": account_id, "marketplace_name": market_name, "currency": currency, "timezone": zone, "permission": permission}]
+                    if operation_id and account_id and marketplace_id else [])
+        return {"user_id": actor, "display_name": actor, "contexts": contexts}
+
+    @application.get("/api/context")
+    def get_context(operation_id: str | None = None, account_id: str | None = None, marketplace_id: str | None = None, currency: str = "USD", timezone: str = "UTC",
+                           credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        operation_id = operation_id or os.getenv("CONTROL_TOWER_PROJECT_ID")
+        account_id = account_id or os.getenv("AMAZON_SP_API_SELLER_ID")
+        marketplace_id = marketplace_id or os.getenv("AMAZON_MARKETPLACE_ID")
+        if not operation_id or not account_id or not marketplace_id:
+            raise HTTPException(status_code=400, detail={"code": "context_bootstrap_unavailable"})
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, access = context_auth(context, None, "read", credentials)
+        current = {"operation_id": access.operation_id, "account_id": access.account_id,
+                   "marketplace_id": access.marketplace_id, "currency": access.currency, "timezone": access.timezone}
+        return {"context": current, "contexts": [current], "actor": actor}
+
+    @application.get("/api/dashboard")
+    def dashboard(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, _access = context_auth(context, None, "read", credentials)
+        result = store.dashboard(context)
+        principal = authorities.load().principals[actor]
+        for proposal in result['proposals']:
+            proposal['can_decide'] = bool(principal.roles & {'admin', 'approver'}) and proposal['status'] == 'draft'
+        return result
+
+    @application.get("/api/products")
+    def products(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                       credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "read", credentials)
+        return {"items": store.list_products(query_context(operation_id, account_id, marketplace_id, currency, timezone))}
+
+    @application.post("/api/products", status_code=201)
+    def create_product(body: ProductPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = body.context_payload()
+        context_auth(context, None, "prepare", credentials)
+        return store.create_product(context, name=body.name,
+                                    asin=body.asin, sku=body.sku, currency=context.currency, attributes=body.attributes,
+                                    observed=body.observed, idempotency_key=body.idempotency_key)
+
+    @application.get("/api/products/{product_id}")
+    def product(product_id: str, operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                      credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "read", credentials)
+        return store.get_product(query_context(operation_id, account_id, marketplace_id, currency, timezone), product_id)
+
+    @application.patch("/api/products/{product_id}")
+    def update_product(product_id: str, body: ProductPatch, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "prepare", credentials)
+        return store.update_product(body.context, product_id, expected_version=body.expected_version, name=body.name)
+
+    @application.delete("/api/products/{product_id}")
+    def delete_product(product_id: str, operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "prepare", credentials)
+        return store.archive_product(query_context(operation_id, account_id, marketplace_id, currency, timezone), product_id)
+
+    @application.get("/api/cases")
+    def cases(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "read", credentials)
+        return {"items": store.list_cases(query_context(operation_id, account_id, marketplace_id, currency, timezone))}
+
+    @application.post("/api/cases", status_code=201)
+    def create_case(body: CasePayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "prepare", credentials)
+        return store.create_case(body.context, report=body.report, hypothesis=body.hypothesis)
+
+    @application.get("/api/cases/{case_id}")
+    def case(case_id: str, operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "read", credentials)
+        return store.get_case(query_context(operation_id, account_id, marketplace_id, currency, timezone), case_id)
+
+    @application.post("/api/cases/{case_id}/transition")
+    def transition_case(case_id: str, body: CaseTransitionPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "prepare", credentials)
+        return store.transition_case(body.context, case_id, body.status, body.evidence, expected_version=body.expected_version)
+
+    @application.get("/api/tasks")
+    def tasks(operation_id: str, account_id: str, marketplace_id: str, case_id: str | None = None, currency: str = "USD", timezone: str = "UTC",
+                    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "read", credentials)
+        return {"items": store.list_tasks(query_context(operation_id, account_id, marketplace_id, currency, timezone), case_id)}
+
+    @application.post("/api/tasks", status_code=201)
+    def create_task(body: TaskPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "prepare", credentials)
+        return store.create_task(body.context, case_id=body.case_id, title=body.title, assignee=body.assignee,
+                                 criterion=body.criterion, priority=body.priority, depends_on=body.depends_on)
+
+    @application.post('/api/tasks/{task_id}/transition')
+    def transition_task(task_id: str, body: TaskTransitionPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        actor, _access = context_auth(body.context, None, 'prepare', credentials)
+        repository = store._db()
+        with repository._scoped(body.context):
+            task = TaskService(repository).transition(body.context, task_id, body.status, body.expected_version, body.evidence_ids)
+            repository.append_audit(body.context, actor_id=actor, actor_type='human', action='task:' + body.status,
+                object_type='task', object_id=task_id, result='recorded', metadata={'evidence_ids': body.evidence_ids, 'version': task['version']})
+        return task
+
+    @application.post('/api/cases/{case_id}/verification')
+    def verify_case(case_id: str, body: VerificationPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        actor, _access = context_auth(body.context, None, 'approve', credentials)
+        case = store.get_case(body.context, case_id)
+        if not case:
+            raise HTTPException(status_code=404, detail={'code': 'case_not_found'})
+        available = {e['id'] for e in store._db().list_evidences(body.context) if e['status'] == 'active'}
+        if any(ref not in available for ref in body.evidence_refs):
+            raise HTTPException(status_code=403, detail={'code': 'evidence_scope_denied'})
+        evidence = store._record(body.context, 'manual:verification', {'case_id': case_id, 'verification_result': body.result,
+                        'verified_by': actor, 'note': body.note, 'basis_refs': body.evidence_refs,
+                        'verification_kind': 'human_review'})
+        return {'status': 'recorded', 'evidence_id': evidence['id'], 'result': body.result, 'verification_kind': 'human_review'}
+
+    @application.get("/api/proposals")
+    def proposals(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "read", credentials)
+        return {"items": store.list_proposals(query_context(operation_id, account_id, marketplace_id, currency, timezone))}
+
+    @application.post("/api/proposals", status_code=201)
+    def create_proposal(body: ProposalPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "prepare", credentials)
+        return store.create_proposal(body.context, case_id=body.case_id, offer_id=body.offer_id, desired=body.desired)
+
+    @application.post("/api/proposals/{proposal_id}/approve")
+    def approve_proposal(proposal_id: str, body: ProposalApprovalPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "approve", credentials)
+        repository = store._db()
+        with repository._scoped(body.context):
+            proposal = store.approve_proposal(body.context, proposal_id, body.revision_id, payload_hash=body.payload_hash)
+            repository.append_audit(body.context, actor_id=actor, actor_type='human', action='proposal:approve',
+                object_type='proposal', object_id=proposal_id, result='recorded',
+                metadata={'revision': body.revision_id, 'payload_hash': body.payload_hash, 'external_execution': False})
+        return proposal
+
+    @application.post("/api/diagnostics/run")
+    def diagnostics(body: DiagnosticPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "prepare", credentials)
+        scope = ContextScope(body.context.account_id, body.context.marketplace_id, body.context.operation_id,
+                             tuple(body.payload.get("product_ids", ())))
+        if body.specialty.lower() == "orchestrator":
+            return store.diagnose_product(body.context, str(body.payload.get('product_id', '')),
+                    str(body.payload.get('objective', 'Investigar visibilidade')), body.command_id or str(uuid.uuid4()))
+        return store.run_diagnostic(scope, body.specialty, body.payload)
+
+    @application.post("/api/diagnostics")
+    def diagnostics_alias(body: DiagnosticPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        return diagnostics(body, credentials)
+
+    @application.post("/api/conversation")
+    def conversation(body: ConversationPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "prepare", credentials)
+        scope = ContextScope(body.context.account_id, body.context.marketplace_id, body.context.operation_id)
+        return store.converse(scope, command_id=body.command_id, message=body.message, memory=body.memory)
+
+    @application.post('/api/amazon/import')
+    def import_amazon(body: AmazonImportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        context = body.context
+        context_auth(context, None, 'import', credentials)
+        return store.import_amazon(context, restart=body.restart)
+
+    @application.post('/api/reports/import')
+    def import_report(body: ReportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        context_auth(body.context, None, 'import', credentials)
+        return store.import_report(body.context, body.csv_text, body.name, body.expected_checksum)
+
+    @application.post('/api/reports/preview')
+    def preview_report(body: ReportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        context_auth(body.context, None, 'read', credentials)
+        return store.preview_report(body.context, body.csv_text)
+
+    @application.get('/api/integrations/status')
+    def integration_status(operation_id: str, account_id: str, marketplace_id: str,
+                           credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, 'read', credentials)
+        evidence = store._db().list_evidences(context)
+        imports = [e for e in evidence if e['source_type'] == 'amazon:listings-items']
+        last_import = max((e['collected_at'] for e in imports), default=None)
+        checkpoint = store._db().get_checkpoint(context, 'amazon:listings')
+        return {'amazon': {'configured': all(os.getenv(k) for k in ('AMAZON_SP_API_CLIENT_ID', 'AMAZON_SP_API_CLIENT_SECRET',
+                    'AMAZON_SP_API_REFRESH_TOKEN', 'AMAZON_SP_API_SELLER_ID', 'AMAZON_MARKETPLACE_ID')),
+                    'mode': 'read_only', 'last_import_at': last_import,
+                    'sync_status': checkpoint['status'] if checkpoint else 'not_started',
+                    'has_more': bool(checkpoint and checkpoint.get('next_token')),
+                    'items_seen': checkpoint['items_seen'] if checkpoint else 0,
+                    'last_error_code': checkpoint.get('last_error_code') if checkpoint else None},
+                'openai': {'configured': bool(os.getenv('OPENAI_API_KEY'))},
+                'database': {'connected': store._db().health()}}
+
+    @application.post('/api/products/{product_id}/listing-draft')
+    def listing_draft(product_id: str, body: ListingDraftPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        context = body.context
+        context_auth(context, None, 'prepare', credentials)
+        if body.product_id is not None and body.product_id != product_id:
+            raise HTTPException(status_code=400, detail={'code': 'product_identity_mismatch'})
+        key = str(body.idempotency_key or uuid.uuid4())
+        return store.listing_draft(context, product_id, key)
+
+    @application.get('/api/products/{product_id}/economics')
+    def economics(product_id: str, operation_id: str, account_id: str, marketplace_id: str,
+                  credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, 'read', credentials)
+        return store.economics(context, product_id)
+
+    @application.post('/api/products/{product_id}/economics')
+    def estimate_economics(product_id: str, body: EconomicsPayload,
+                          credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        actor, _access = context_auth(body.context, None, 'prepare', credentials)
+        return store.estimate_economics(body.context, product_id, body.inputs, actor)
+
+    @application.get('/api/products/{product_id}/recommendations')
+    def recommendations(product_id: str, operation_id: str, account_id: str, marketplace_id: str,
+                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, 'read', credentials)
+        product = store.get_product(context, product_id)
+        observed = product.get('observed', {})
+        snapshot = {'listing_issues': [i for i in observed.get('issues', []) if i.get('severity') == 'ERROR']}
+        if observed.get('summaries'):
+            snapshot['buyable'] = any('BUYABLE' in s.get('status', []) for s in observed['summaries'])
+        quantities = [item['quantity'] for item in observed.get('fulfillmentAvailability', []) if isinstance(item.get('quantity'), (int, float))]
+        if quantities:
+            snapshot['inventory'] = sum(quantities)
+        records = store._db().list_evidences(context)
+        financials = [e for e in records if e['source_type'] == 'operator:economics' and e['metadata'].get('product_id') == product_id]
+        costs = None
+        if financials:
+            latest = max(financials, key=lambda e: e['collected_at'])
+            inputs = EconomicInputs.model_validate(latest['metadata']['inputs'])
+            if inputs.currency == context.currency:
+                costs = {'price': float(inputs.price), 'unit_cost': float(inputs.unit_cost + inputs.shipping + inputs.taxes + inputs.packaging),
+                         'fees': float(inputs.fees), 'currency': inputs.currency}
+                snapshot['evidence_refs'] = [latest['id']]
+        return {'product_id': product_id, 'recommendations': [recommend_ads(snapshot, costs=costs).to_dict(),
+                    recommend_custom(snapshot, personalization_need=None, costs=costs).to_dict()]}
+
+    @application.get('/api/products/{product_id}/requirements')
+    def category_requirements(product_id: str, operation_id: str, account_id: str, marketplace_id: str,
+                              credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, 'read', credentials)
+        return store.category_requirements(context, product_id)
+
+    @application.api_route("/api", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+    @application.api_route("/api/{unknown_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+    async def unknown_api(unknown_path: str = '') -> JSONResponse:
+        return JSONResponse(status_code=404, content={"error": {"code": "not_found", "message": "API route not found."}})
+
+    # Static frontend is mounted last so all /api routes retain JSON semantics.
+    static_dir = Path(__file__).resolve().parents[2] / "app" / "web" / "dist"
+    if static_dir.exists():
+        application.mount("/assets", StaticFiles(directory=str(static_dir / "assets")), name="frontend-assets")
+        index_file = static_dir / "index.html"
+
+        @application.get("/")
+        async def frontend_root() -> FileResponse:
+            return FileResponse(index_file)
+
+        @application.get("/{path:path}")
+        async def frontend_spa(path: str) -> FileResponse:
+            candidate = (static_dir / path).resolve()
+            if candidate.is_file() and static_dir.resolve() in candidate.parents:
+                return FileResponse(candidate)
+            return FileResponse(index_file)
+
+    return application
+
+
+app = create_app()
+

@@ -1,0 +1,69 @@
+# Team Amazon
+
+Sistema de operação Amazon com dashboard, diagnóstico assistido, leitura de listings e propostas revisáveis.
+
+## Execução local
+
+Requisitos: Python 3.12+, Node.js 22 e acesso ao PostgreSQL configurado no `.env` da raiz.
+
+```powershell
+.\run.ps1
+```
+
+O comando instala dependências, compila o frontend, aplica a migração aditiva em `custom_amazonrobot` e inicia o servidor em `http://127.0.0.1:8000`.
+
+Use um token de acesso configurado em `AUTHORITY_ADMIN_TOKEN`, `AUTHORITY_OPERATOR_TOKEN` ou `AUTHORITY_VIEWER_TOKEN` no campo de entrada do dashboard. Consulte o valor apenas no seu arquivo local; não publique tokens em chats, commits ou screenshots.
+
+Para reiniciar sem reinstalar nem recompilar:
+
+```powershell
+.\run.ps1 -SkipInstall -SkipBuild
+```
+
+## Configuração
+
+As credenciais permanecem no backend. `.env` é ignorado pelo Git e pelo Docker.
+
+- `DATABASE_URL`: conexão PostgreSQL usada pelo servidor.
+- `CONTROL_TOWER_SCHEMA_NAME`: `custom_amazonrobot`.
+- `CONTROL_TOWER_PROJECT_ID`: identificador da operação.
+- `AMAZON_SP_API_CLIENT_ID`, `AMAZON_SP_API_CLIENT_SECRET`, `AMAZON_SP_API_REFRESH_TOKEN`: autorização Amazon.
+- `AMAZON_SP_API_SELLER_ID`, `AMAZON_MARKETPLACE_ID`, `AMAZON_SP_API_ENDPOINT`: conta e região autorizadas.
+- `AUTHORITY_*_TOKEN`: tokens de acesso por papel, nunca incluídos no bundle do navegador.
+- `OPENAI_API_KEY`: geração de rascunhos editoriais.
+- `OPENAI_MODEL`: opcional; geração de listing usa `gpt-4.1-mini` por padrão.
+
+O acesso direto pelo PostgreSQL não exige expor tabelas a usuários anônimos da Data API.
+
+## Container / EasyPanel
+
+O Dockerfile compila o dashboard e o serve pelo backend na porta 8000. Configure as variáveis no serviço da aplicação, sem incorporá-las à imagem.
+
+```sh
+docker build -t team-amazon .
+docker run --rm --env-file .env team-amazon python -m team_amazon.persistence migrate
+docker run --env-file .env -p 8000:8000 team-amazon
+```
+
+Use domínio HTTPS no servidor. O container precisa alcançar o endereço de banco definido em `DATABASE_URL`.
+
+## Verificação e acompanhamento
+
+Instale as dependências de desenvolvimento para executar os testes:
+
+```sh
+python -m pip install -r requirements-dev.txt
+```
+
+```sh
+python -m pytest -q
+cd app/web
+npm test -- --run
+npm run build
+```
+
+O plano contém 192 stories; elas só são aceitas mediante verificação dos critérios, independentemente do estado dos agentes. Consulte `_reversa_sdd/implementation/STORY_STATUS.md`, os relatórios de revisão e as specs em `_reversa_sdd/sdd`.
+
+O workflow `.github/workflows/ci.yml` verifica o backend sem banco externo e o build/testes do frontend. Testes marcados `integration` são executados localmente contra o banco configurado; não exigem expor credenciais no CI.
+
+Importação consulta a Amazon; publicação de listings e mudanças em campanhas exigem implementação e autorização próprias. Rascunhos de IA precisam de revisão de fatos, categoria e marketplace antes de uso.

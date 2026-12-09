@@ -1,0 +1,157 @@
+"""PostgreSQL roundtrip tests; skipped when DATABASE_URL is not configured."""
+
+from __future__ import annotations
+
+import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+
+from team_amazon.contracts import ConflictError, DomainError
+from team_amazon.persistence import PostgresPersistence
+from team_amazon.persistence import CONNECT_TIMEOUT_SECONDS, LOCK_TIMEOUT_MS, STATEMENT_TIMEOUT_MS
+
+
+def _dsn() -> str | None:
+    value = os.environ.get("DATABASE_URL")
+    if value:
+        return value
+    env_file = Path(__file__).parents[1] / ".env"
+    if not env_file.exists():
+        return None
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        if line.startswith("DATABASE_URL="):
+            return line.split("=", 1)[1].strip().strip('"').strip("'") or None
+    return None
+
+
+@pytest.mark.integration
+def test_postgres_contextual_roundtrip_and_idempotency():
+    dsn = _dsn()
+    if not dsn:
+        pytest.skip("DATABASE_URL is not configured")
+    context = {"operation_id": f"persistence-test-{uuid4()}", "account_id": "persistence-account", "marketplace_id": "persistence-marketplace"}
+    other_context = {**context, "account_id": "other-account"}
+    persistence = PostgresPersistence(dsn)
+    try:
+        with persistence:
+            assert persistence.migrate() in ([], ["001_custom_amazonrobot.sql"])
+            assert persistence.migrate() == []
+            with persistence.conn.cursor() as cur:
+                rows = cur.execute("SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname='custom_amazonrobot'").fetchall()
+                assert {row["tablename"] for row in rows} >= {"products", "cases", "tasks", "evidences", "proposals", "audit_events", "idempotency_keys", "schema_migrations"}
+                managed = {row["tablename"]: row["rowsecurity"] for row in rows}
+                assert all(managed[name] for name in ("products", "cases", "tasks", "evidences", "proposals", "audit_events", "idempotency_keys", "schema_migrations")), managed
+                policies = cur.execute("SELECT tablename FROM pg_policies WHERE schemaname='custom_amazonrobot'").fetchall()
+                assert {row["tablename"] for row in policies} >= {"products", "cases", "tasks", "evidences", "proposals", "audit_events", "idempotency_keys"}
+            first = persistence.create_product(context, name="Roundtrip", asin="B-TEST", sku="SKU-TEST", currency="USD", attributes={"color": "blue"}, observed={"price": 10}, idempotency_key="product-once")
+            again = persistence.create_product(context, name="Should not duplicate", idempotency_key="product-once")
+            assert again["id"] == first["id"]
+            with pytest.raises(DomainError, match="idempotência"):
+                persistence.create_product(other_context, name="Cross-context", idempotency_key="product-once")
+            concurrent_contexts = [{"operation_id": f"persistence-thread-{uuid4()}", "account_id": "thread-account", "marketplace_id": "thread-marketplace"} for _ in range(2)]
+            def create_concurrent(item):
+                return persistence.create_product(item, name="Concurrent", idempotency_key="thread-once")
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                concurrent_products = list(executor.map(create_concurrent, concurrent_contexts))
+            assert len({item["id"] for item in concurrent_products}) == 2
+            assert persistence.get_product(context, first["id"])["sku"] == "SKU-TEST"
+            assert persistence.get_product(other_context, first["id"]) is None
+            assert persistence.list_products(other_context) == []
+            with pytest.raises(ConflictError):
+                persistence.update_product(other_context, first["id"], expected_version=1, name="cross-context")
+            updated = persistence.update_product(context, first["id"], expected_version=1, name="Roundtrip updated")
+            assert updated["version"] == 2
+            updated = persistence.update_product(context, first["id"], expected_version=2, observed={"price": 11})
+            assert updated["version"] == 3
+            with pytest.raises(ConflictError):
+                persistence.update_product(context, first["id"], expected_version=2, name="stale")
+
+            case = persistence.create_case(context, report="report", hypothesis="hypothesis", idempotency_key="case-once")
+            assert persistence.get_case(context, case["id"])["id"] == case["id"]
+            assert persistence.list_cases(other_context) == []
+            task = persistence.create_task(context, case_id=case["id"], title="Verify", assignee="operator", criterion="evidence", idempotency_key="task-once")
+            assert persistence.update_task(context, task["id"], expected_version=1, status="in_progress")["version"] == 2
+            with pytest.raises(ConflictError):
+                persistence.update_task(context, task["id"], expected_version=1, status="todo")
+            ensured = persistence.ensure_tasks(context, case_id=case["id"], tasks=[{"id": task["id"], "title": "Overwrite attempt", "assignee": "other", "criterion": "other", "priority": 99}, {"id": str(uuid4()), "title": "Second", "assignee": "operator", "criterion": "evidence"}])
+            assert len(ensured) == 2 and ensured[0]["status"] == "in_progress"
+            assert persistence.list_tasks(context, case_id=case["id"])[0]["id"] == task["id"]
+            assert persistence.list_tasks(other_context) == []
+            with pytest.raises(DomainError):
+                persistence.create_task(other_context, case_id=case["id"], title="Cross", assignee="operator", criterion="blocked")
+            with pytest.raises(DomainError):
+                persistence.create_proposal(other_context, case_id=case["id"], offer_ref="cross", revision=1, payload={})
+            evidence = persistence.create_evidence(context, source_type="text/csv", source_ref="fixture.csv", checksum="fixture-checksum", classification="report", observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), idempotency_key="evidence-once")
+            assert persistence.list_evidences(context)[0]["id"] == evidence["id"]
+            assert persistence.list_evidences(other_context) == []
+            proposal = persistence.create_proposal(context, case_id=case["id"], offer_ref="offer-fixture", revision=1, payload={"title": "new"}, idempotency_key="proposal-once")
+            assert persistence.list_proposals(context)[0]["id"] == proposal["id"]
+            assert persistence.list_proposals(other_context) == []
+            with pytest.raises(ConflictError):
+                persistence.approve_proposal(context, proposal["id"], revision=1, expected_payload={"title": "changed"})
+            assert persistence.approve_proposal(context, proposal["id"], revision=1, expected_payload={"title": "new"})["status"] == "approved"
+            snapshot = persistence.dashboard_snapshot(context)
+            assert {item["id"] for item in snapshot["products"]} == {item["id"] for item in persistence.list_products(context)}
+            assert {item["id"] for item in snapshot["cases"]} == {item["id"] for item in persistence.list_cases(context)}
+            assert {item["id"] for item in snapshot["tasks"]} == {item["id"] for item in persistence.list_tasks(context)}
+            assert {item["id"] for item in snapshot["proposals"]} == {item["id"] for item in persistence.list_proposals(context)}
+            assert {item["id"] for item in snapshot["evidences"]} == {item["id"] for item in persistence.list_evidences(context)}
+            assert all(item["archived"] is False for item in snapshot["products"])
+            assert persistence.dashboard_snapshot(other_context) == {"products": [], "cases": [], "tasks": [], "proposals": [], "evidences": []}
+            event = persistence.append_audit(context, actor_id="test-user", actor_type="human", action="create", object_type="product", object_id=first["id"], result="allowed", correlation_id="roundtrip")
+            assert event["correlation_id"] == "roundtrip"
+            assert len(persistence.list_audit(context, correlation_id="roundtrip")) == 1
+            assert persistence.list_audit(other_context, correlation_id="roundtrip") == []
+            assert evidence["checksum"] == "fixture-checksum"
+            assert proposal["revision"] == 1
+    finally:
+        with PostgresPersistence(dsn) as cleanup:
+            cleanup_contexts = [context] + locals().get("concurrent_contexts", [])
+            for cleanup_context in cleanup_contexts:
+                with cleanup._scoped(cleanup_context) as cur:
+                    for table in ("audit_events", "idempotency_keys", "proposals", "evidences", "tasks", "cases", "products"):
+                        cur.execute(f"DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s", (cleanup_context["operation_id"],))
+
+
+def test_postgres_connection_timeouts_and_reconnect_after_closed_connection():
+    dsn = _dsn()
+    if not dsn:
+        pytest.skip("DATABASE_URL is not configured")
+    persistence = PostgresPersistence(dsn)
+    try:
+        with persistence:
+            assert persistence.health()
+            with persistence.conn.cursor() as cur:
+                cur.execute("SHOW statement_timeout")
+                assert cur.fetchone()["statement_timeout"] in {f"{STATEMENT_TIMEOUT_MS}ms", "15s"}
+                cur.execute("SHOW lock_timeout")
+                assert cur.fetchone()["lock_timeout"] in {f"{LOCK_TIMEOUT_MS}ms", "5s"}
+            original = persistence.conn
+            original.close()
+            assert persistence.health()
+            assert persistence.conn is not original
+    finally:
+        persistence.close()
+
+
+def test_postgres_connection_replaces_a_broken_connection_without_retrying_work():
+    dsn = _dsn()
+    if not dsn:
+        pytest.skip("DATABASE_URL is not configured")
+
+    class BrokenConnection:
+        closed = False
+        broken = True
+        def close(self):
+            self.closed = True
+
+    persistence = PostgresPersistence(dsn, connection=BrokenConnection())
+    try:
+        persistence.connect()
+        assert persistence.health()
+    finally:
+        persistence.close()

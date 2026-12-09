@@ -1,0 +1,7630 @@
+{
+  "counts": {
+    "partial": 151,
+    "pending_review": 41
+  },
+  "stories": [
+    {
+      "id": "US-01-01",
+      "spec": 1,
+      "title": "Estabelecer sessão e operação",
+      "sprint": "S01",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "01-identidade-contexto.md",
+      "phase": 1,
+      "order": 2,
+      "capability_dependencies": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ContextTests::test_session_and_role_boundary",
+        "tests/test_platform_runtime.py::ContextTests::test_revocation_blocks_existing_session"
+      ],
+      "remaining": [
+        "Full server/API authorization and in-flight external reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-01-02",
+      "spec": 1,
+      "title": "Selecionar conta e marketplace",
+      "sprint": "S01",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-01-01"
+      ],
+      "file": "01-identidade-contexto.md",
+      "phase": 1,
+      "order": 3,
+      "capability_dependencies": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_context_selector_clears_product_after_confirmed_switch"
+      ],
+      "remaining": [
+        "Full server/API authorization and in-flight external reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-01-03",
+      "spec": 1,
+      "title": "Separar competências por papel",
+      "sprint": "S01",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-01-01"
+      ],
+      "file": "01-identidade-contexto.md",
+      "phase": 1,
+      "order": 4,
+      "capability_dependencies": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ContextTests::test_session_and_role_boundary"
+      ],
+      "remaining": [
+        "Full server/API authorization and in-flight external reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-01-04",
+      "spec": 1,
+      "title": "Revogar acesso e revalidar trabalho",
+      "sprint": "S01",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-01-02",
+        "US-01-03"
+      ],
+      "file": "01-identidade-contexto.md",
+      "phase": 1,
+      "order": 5,
+      "capability_dependencies": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ContextTests::test_revocation_blocks_existing_session"
+      ],
+      "remaining": [
+        "Full server/API authorization and in-flight external reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-02-01",
+      "spec": 2,
+      "title": "Separar produto, catálogo e oferta",
+      "sprint": "S01",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "02-modelo-dados.md",
+      "phase": 1,
+      "order": 6,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::DomainTests::test_offer_identity_and_optimistic_conflict",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+      ],
+      "remaining": [
+        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
+      ]
+    },
+    {
+      "id": "US-02-02",
+      "spec": 2,
+      "title": "Relacionar investigação e decisão",
+      "sprint": "S01",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-02-01"
+      ],
+      "file": "02-modelo-dados.md",
+      "phase": 1,
+      "order": 7,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+      ],
+      "remaining": [
+        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
+      ]
+    },
+    {
+      "id": "US-02-03",
+      "spec": 2,
+      "title": "Versionar os quatro estados",
+      "sprint": "S01",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-02-01",
+        "US-02-02"
+      ],
+      "file": "02-modelo-dados.md",
+      "phase": 1,
+      "order": 8,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::DomainTests::test_offer_identity_and_optimistic_conflict",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+      ],
+      "remaining": [
+        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
+      ]
+    },
+    {
+      "id": "US-02-04",
+      "spec": 2,
+      "title": "Preservar integridade e arquivamento",
+      "sprint": "S01",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-02-02",
+        "US-02-03"
+      ],
+      "file": "02-modelo-dados.md",
+      "phase": 1,
+      "order": 9,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+      ],
+      "remaining": [
+        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
+      ]
+    },
+    {
+      "id": "US-03-01",
+      "spec": 3,
+      "title": "Investigar viabilidade dos acessos críticos",
+      "sprint": "S00",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "03-integracoes-importacao.md",
+      "phase": 0,
+      "order": 1,
+      "capability_dependencies": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_viability_and_assisted_mode"
+      ],
+      "remaining": [
+        "Official Amazon access, cursor resume and real source coverage are pending."
+      ]
+    },
+    {
+      "id": "US-03-02",
+      "spec": 3,
+      "title": "Conectar fonte e registrar cobertura",
+      "sprint": "S02",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-03-01"
+      ],
+      "file": "03-integracoes-importacao.md",
+      "phase": 2,
+      "order": 14,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-10-01"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_connector_requires_grant_and_never_enables_external_write"
+      ],
+      "remaining": [
+        "Official Amazon access, cursor resume and real source coverage are pending."
+      ]
+    },
+    {
+      "id": "US-03-03",
+      "spec": 3,
+      "title": "Importar relatório com prévia",
+      "sprint": "S02",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-03-01"
+      ],
+      "file": "03-integracoes-importacao.md",
+      "phase": 2,
+      "order": 15,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-10-01"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::DomainTests::test_import_preview_rejects_duplicate_and_preserves_provenance"
+      ],
+      "remaining": [
+        "Official Amazon access, cursor resume and real source coverage are pending."
+      ]
+    },
+    {
+      "id": "US-03-04",
+      "spec": 3,
+      "title": "Retomar sincronização e preservar completude",
+      "sprint": "S02",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-03-02",
+        "US-03-03"
+      ],
+      "file": "03-integracoes-importacao.md",
+      "phase": 2,
+      "order": 16,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-10-01"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Official Amazon access, cursor resume and real source coverage are pending."
+      ]
+    },
+    {
+      "id": "US-04-01",
+      "spec": 4,
+      "title": "Anexar e classificar evidência",
+      "sprint": "S02",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "04-evidencias-arquivos-memoria.md",
+      "phase": 2,
+      "order": 17,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+      ],
+      "remaining": [
+        "Retention policy owner, file store and retrieval citation API are pending."
+      ]
+    },
+    {
+      "id": "US-04-02",
+      "spec": 4,
+      "title": "Validar fatos e resolver contradições",
+      "sprint": "S02",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-04-01"
+      ],
+      "file": "04-evidencias-arquivos-memoria.md",
+      "phase": 2,
+      "order": 18,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+      ],
+      "remaining": [
+        "Retention policy owner, file store and retrieval citation API are pending."
+      ]
+    },
+    {
+      "id": "US-04-03",
+      "spec": 4,
+      "title": "Recuperar contexto com citações",
+      "sprint": "S03",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-04-01",
+        "US-04-02"
+      ],
+      "file": "04-evidencias-arquivos-memoria.md",
+      "phase": 2,
+      "order": 19,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+      ],
+      "remaining": [
+        "Retention policy owner, file store and retrieval citation API are pending."
+      ]
+    },
+    {
+      "id": "US-04-04",
+      "spec": 4,
+      "title": "Gerir validade e ciclo de ativos",
+      "sprint": "S03",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [
+        "US-04-01",
+        "US-04-02"
+      ],
+      "file": "04-evidencias-arquivos-memoria.md",
+      "phase": 2,
+      "order": 20,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+      ],
+      "remaining": [
+        "Retention policy owner, file store and retrieval citation API are pending."
+      ]
+    },
+    {
+      "id": "US-05-01",
+      "spec": 5,
+      "title": "Definir dicionário de indicadores",
+      "sprint": "S04",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "05-metricas-qualidade.md",
+      "phase": 3,
+      "order": 35,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero"
+      ],
+      "remaining": [
+        "Real period coverage, attribution maturity and domain metric contracts are pending."
+      ]
+    },
+    {
+      "id": "US-05-02",
+      "spec": 5,
+      "title": "Preservar qualidade das séries",
+      "sprint": "S04",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-05-01"
+      ],
+      "file": "05-metricas-qualidade.md",
+      "phase": 3,
+      "order": 36,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero",
+        "tests/test_platform_runtime.py::ComponentTests::test_series_averages_only_observed_values_and_isolation"
+      ],
+      "remaining": [
+        "Real period coverage, attribution maturity and domain metric contracts are pending."
+      ]
+    },
+    {
+      "id": "US-05-03",
+      "spec": 5,
+      "title": "Calcular indicadores rastreáveis",
+      "sprint": "S04",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-05-01",
+        "US-05-02"
+      ],
+      "file": "05-metricas-qualidade.md",
+      "phase": 3,
+      "order": 37,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero"
+      ],
+      "remaining": [
+        "Real period coverage, attribution maturity and domain metric contracts are pending."
+      ]
+    },
+    {
+      "id": "US-05-04",
+      "spec": 5,
+      "title": "Comparar períodos com ressalvas",
+      "sprint": "S04",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-05-02",
+        "US-05-03"
+      ],
+      "file": "05-metricas-qualidade.md",
+      "phase": 3,
+      "order": 38,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero"
+      ],
+      "remaining": [
+        "Real period coverage, attribution maturity and domain metric contracts are pending."
+      ]
+    },
+    {
+      "id": "US-06-01",
+      "spec": 6,
+      "title": "Abrir caso com hipótese e escopo",
+      "sprint": "S05",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "06-casos-tarefas-workflow.md",
+      "phase": 3,
+      "order": 39,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+      ],
+      "remaining": [
+        "Persistent dependency graph and workflow event integration need API acceptance."
+      ]
+    },
+    {
+      "id": "US-06-02",
+      "spec": 6,
+      "title": "Distribuir tarefas e dependências",
+      "sprint": "S05",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-06-01"
+      ],
+      "file": "06-casos-tarefas-workflow.md",
+      "phase": 3,
+      "order": 40,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+      ],
+      "remaining": [
+        "Persistent dependency graph and workflow event integration need API acceptance."
+      ]
+    },
+    {
+      "id": "US-06-03",
+      "spec": 6,
+      "title": "Exigir transições e verificação",
+      "sprint": "S05",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-06-01",
+        "US-06-02"
+      ],
+      "file": "06-casos-tarefas-workflow.md",
+      "phase": 3,
+      "order": 41,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+      ],
+      "remaining": [
+        "Persistent dependency graph and workflow event integration need API acceptance."
+      ]
+    },
+    {
+      "id": "US-06-04",
+      "spec": 6,
+      "title": "Priorizar e tratar recorrência",
+      "sprint": "S05",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-06-02",
+        "US-06-03"
+      ],
+      "file": "06-casos-tarefas-workflow.md",
+      "phase": 3,
+      "order": 42,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+      ],
+      "remaining": [
+        "Persistent dependency graph and workflow event integration need API acceptance."
+      ]
+    },
+    {
+      "id": "US-07-01",
+      "spec": 7,
+      "title": "Configurar e simular autonomia",
+      "sprint": "S06",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "07-autorizacao-orcamentos.md",
+      "phase": 4,
+      "order": 51,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope"
+      ],
+      "remaining": [
+        "Approval hash binding, external budget source and policy lifecycle are pending."
+      ]
+    },
+    {
+      "id": "US-07-02",
+      "spec": 7,
+      "title": "Vincular aprovação à revisão",
+      "sprint": "S06",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-07-01"
+      ],
+      "file": "07-autorizacao-orcamentos.md",
+      "phase": 4,
+      "order": 52,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Approval hash binding, external budget source and policy lifecycle are pending."
+      ]
+    },
+    {
+      "id": "US-07-03",
+      "spec": 7,
+      "title": "Reservar orçamento sob concorrência",
+      "sprint": "S06",
+      "points": 8,
+      "priority": "P0",
+      "dependencies": [
+        "US-07-01",
+        "US-07-02"
+      ],
+      "file": "07-autorizacao-orcamentos.md",
+      "phase": 4,
+      "order": 53,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "remaining": [
+        "Approval hash binding, external budget source and policy lifecycle are pending."
+      ]
+    },
+    {
+      "id": "US-07-04",
+      "spec": 7,
+      "title": "Revogar regra e revalidar despacho",
+      "sprint": "S06",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03"
+      ],
+      "file": "07-autorizacao-orcamentos.md",
+      "phase": 4,
+      "order": 54,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope"
+      ],
+      "remaining": [
+        "Approval hash binding, external budget source and policy lifecycle are pending."
+      ]
+    },
+    {
+      "id": "US-08-01",
+      "spec": 8,
+      "title": "Despachar com pré-condições",
+      "sprint": "S07",
+      "points": 8,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "08-execucao-reconciliacao-pausa.md",
+      "phase": 4,
+      "order": 56,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-10-01",
+        "US-10-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent"
+      ],
+      "remaining": [
+        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+      ]
+    },
+    {
+      "id": "US-08-02",
+      "spec": 8,
+      "title": "Reconciliar timeout e aplicação parcial",
+      "sprint": "S08",
+      "points": 8,
+      "priority": "P0",
+      "dependencies": [
+        "US-08-01"
+      ],
+      "file": "08-execucao-reconciliacao-pausa.md",
+      "phase": 5,
+      "order": 66,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-10-01",
+        "US-10-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent"
+      ],
+      "remaining": [
+        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+      ]
+    },
+    {
+      "id": "US-08-03",
+      "spec": 8,
+      "title": "Pausar e acompanhar ações em voo",
+      "sprint": "S08",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-08-01",
+        "US-08-02"
+      ],
+      "file": "08-execucao-reconciliacao-pausa.md",
+      "phase": 5,
+      "order": 67,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-10-01",
+        "US-10-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "remaining": [
+        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+      ]
+    },
+    {
+      "id": "US-08-04",
+      "spec": 8,
+      "title": "Preparar compensação e fechar verificação",
+      "sprint": "S08",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-08-02",
+        "US-08-03"
+      ],
+      "file": "08-execucao-reconciliacao-pausa.md",
+      "phase": 5,
+      "order": 68,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-10-01",
+        "US-10-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent"
+      ],
+      "remaining": [
+        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+      ]
+    },
+    {
+      "id": "US-09-01",
+      "spec": 9,
+      "title": "Construir estrutura e rotas contextuais",
+      "sprint": "S02",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "09-interface-elementos-navegacao.md",
+      "phase": 1,
+      "order": 10,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
+      ]
+    },
+    {
+      "id": "US-09-02",
+      "spec": 9,
+      "title": "Registrar contratos de indicadores e tabelas",
+      "sprint": "S03",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-09-01"
+      ],
+      "file": "09-interface-elementos-navegacao.md",
+      "phase": 2,
+      "order": 21,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
+      ]
+    },
+    {
+      "id": "US-09-03",
+      "spec": 9,
+      "title": "Registrar contratos de revisão e ações",
+      "sprint": "S03",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-09-01"
+      ],
+      "file": "09-interface-elementos-navegacao.md",
+      "phase": 2,
+      "order": 22,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
+      ]
+    },
+    {
+      "id": "US-09-04",
+      "spec": 9,
+      "title": "Validar acessibilidade e recuperação",
+      "sprint": "S03",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-09-01",
+        "US-09-02",
+        "US-09-03"
+      ],
+      "file": "09-interface-elementos-navegacao.md",
+      "phase": 2,
+      "order": 23,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
+      ]
+    },
+    {
+      "id": "US-10-01",
+      "spec": 10,
+      "title": "Decidir arquitetura e proteger ambientes",
+      "sprint": "S02",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "10-seguranca-observabilidade-operacao.md",
+      "phase": 1,
+      "order": 11,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits"
+      ],
+      "remaining": [
+        "Incident qualification, production secret manager and restore gate need ops evidence."
+      ]
+    },
+    {
+      "id": "US-10-02",
+      "spec": 10,
+      "title": "Instrumentar auditoria e limites de IA",
+      "sprint": "S06",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-10-01"
+      ],
+      "file": "10-seguranca-observabilidade-operacao.md",
+      "phase": 4,
+      "order": 55,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits"
+      ],
+      "remaining": [
+        "Incident qualification, production secret manager and restore gate need ops evidence."
+      ]
+    },
+    {
+      "id": "US-10-03",
+      "spec": 10,
+      "title": "Qualificar isolamento e resposta a incidentes",
+      "sprint": "S22",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-10-01",
+        "US-10-02"
+      ],
+      "file": "10-seguranca-observabilidade-operacao.md",
+      "phase": 16,
+      "order": 191,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_series_averages_only_observed_values_and_isolation"
+      ],
+      "remaining": [
+        "Incident qualification, production secret manager and restore gate need ops evidence."
+      ]
+    },
+    {
+      "id": "US-10-04",
+      "spec": 10,
+      "title": "Ensaiar restauração e liberar piloto",
+      "sprint": "S22",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-10-03"
+      ],
+      "file": "10-seguranca-observabilidade-operacao.md",
+      "phase": 17,
+      "order": 192,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits"
+      ],
+      "remaining": [
+        "Incident qualification, production secret manager and restore gate need ops evidence."
+      ]
+    },
+    {
+      "id": "US-11-01",
+      "spec": 11,
+      "title": "Salvar operação e progresso",
+      "sprint": "S04",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "11-onboarding-entrevista.md",
+      "phase": 2,
+      "order": 32,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-41-01",
+        "US-41-02",
+        "US-47-01",
+        "US-47-02"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-11-02",
+      "spec": 11,
+      "title": "Mapear fontes e produtos iniciais",
+      "sprint": "S04",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-11-01"
+      ],
+      "file": "11-onboarding-entrevista.md",
+      "phase": 2,
+      "order": 33,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-41-01",
+        "US-41-02",
+        "US-47-01",
+        "US-47-02"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-11-03",
+      "spec": 11,
+      "title": "Conduzir entrevista adaptativa",
+      "sprint": "S08",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-11-02"
+      ],
+      "file": "11-onboarding-entrevista.md",
+      "phase": 5,
+      "order": 71,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-25-01",
+        "US-25-02",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-41-01",
+        "US-41-02",
+        "US-42-01",
+        "US-42-02",
+        "US-47-01",
+        "US-47-02"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-11-04",
+      "spec": 11,
+      "title": "Revisar e iniciar diagnóstico",
+      "sprint": "S09",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-11-03"
+      ],
+      "file": "11-onboarding-entrevista.md",
+      "phase": 5,
+      "order": 72,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-25-01",
+        "US-25-02",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-41-01",
+        "US-41-02",
+        "US-42-01",
+        "US-42-02",
+        "US-47-01",
+        "US-47-02"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-12-01",
+      "spec": 12,
+      "title": "Exibir indicadores rastreáveis",
+      "sprint": "S12",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "12-dashboard-visao-geral.md",
+      "phase": 6,
+      "order": 102,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-45-01",
+        "US-45-02",
+        "US-45-03",
+        "US-45-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
+      ]
+    },
+    {
+      "id": "US-12-02",
+      "spec": 12,
+      "title": "Priorizar problemas e decisões",
+      "sprint": "S12",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-12-01"
+      ],
+      "file": "12-dashboard-visao-geral.md",
+      "phase": 6,
+      "order": 103,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-45-01",
+        "US-45-02",
+        "US-45-03",
+        "US-45-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
+      ]
+    },
+    {
+      "id": "US-12-03",
+      "spec": 12,
+      "title": "Acompanhar trabalho e resultados",
+      "sprint": "S14",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-12-02"
+      ],
+      "file": "12-dashboard-visao-geral.md",
+      "phase": 7,
+      "order": 119,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-45-01",
+        "US-45-02",
+        "US-45-03",
+        "US-45-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
+      ]
+    },
+    {
+      "id": "US-12-04",
+      "spec": 12,
+      "title": "Tratar atraso e falha parcial",
+      "sprint": "S14",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-12-03"
+      ],
+      "file": "12-dashboard-visao-geral.md",
+      "phase": 7,
+      "order": 120,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-45-01",
+        "US-45-02",
+        "US-45-03",
+        "US-45-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
+      ]
+    },
+    {
+      "id": "US-13-01",
+      "spec": 13,
+      "title": "Abrir e localizar casos",
+      "sprint": "S13",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "13-diagnosticos-caso.md",
+      "phase": 6,
+      "order": 109,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-48-01",
+        "US-48-02",
+        "US-48-03"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Case lifecycle persistence and close/reopen controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-13-02",
+      "spec": 13,
+      "title": "Relacionar hipóteses e evidências",
+      "sprint": "S13",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-13-01"
+      ],
+      "file": "13-diagnosticos-caso.md",
+      "phase": 6,
+      "order": 110,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-48-01",
+        "US-48-02",
+        "US-48-03"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Case lifecycle persistence and close/reopen controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-13-03",
+      "spec": 13,
+      "title": "Acompanhar plano e bloqueios",
+      "sprint": "S14",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-13-02"
+      ],
+      "file": "13-diagnosticos-caso.md",
+      "phase": 7,
+      "order": 130,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-48-01",
+        "US-48-02",
+        "US-48-03",
+        "US-48-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Case lifecycle persistence and close/reopen controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-13-04",
+      "spec": 13,
+      "title": "Encerrar e reabrir com evidência",
+      "sprint": "S15",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-13-03"
+      ],
+      "file": "13-diagnosticos-caso.md",
+      "phase": 7,
+      "order": 131,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-48-01",
+        "US-48-02",
+        "US-48-03",
+        "US-48-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Case lifecycle persistence and close/reopen controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-14-01",
+      "spec": 14,
+      "title": "Buscar e filtrar produtos",
+      "sprint": "S12",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "14-produtos-dossie.md",
+      "phase": 6,
+      "order": 105,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Product plan/history/module linkage and browser verification remain."
+      ]
+    },
+    {
+      "id": "US-14-02",
+      "spec": 14,
+      "title": "Exibir ficha e identificadores",
+      "sprint": "S12",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-14-01"
+      ],
+      "file": "14-produtos-dossie.md",
+      "phase": 6,
+      "order": 106,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Product plan/history/module linkage and browser verification remain."
+      ]
+    },
+    {
+      "id": "US-14-03",
+      "spec": 14,
+      "title": "Validar fatos com comprovações",
+      "sprint": "S14",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-14-02"
+      ],
+      "file": "14-produtos-dossie.md",
+      "phase": 7,
+      "order": 121,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Product plan/history/module linkage and browser verification remain."
+      ]
+    },
+    {
+      "id": "US-14-04",
+      "spec": 14,
+      "title": "Conectar plano, histórico e módulos",
+      "sprint": "S14",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-14-03"
+      ],
+      "file": "14-produtos-dossie.md",
+      "phase": 7,
+      "order": 122,
+      "capability_dependencies": [
+        "US-02-01",
+        "US-02-02",
+        "US-02-03",
+        "US-02-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Product plan/history/module linkage and browser verification remain."
+      ]
+    },
+    {
+      "id": "US-15-01",
+      "spec": 15,
+      "title": "Editar conteúdo com origem factual",
+      "sprint": "S17",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "15-studio-listings.md",
+      "phase": 9,
+      "order": 155,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-14-01",
+        "US-14-02",
+        "US-14-03",
+        "US-14-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-29-01",
+        "US-29-02",
+        "US-29-03",
+        "US-29-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Version submission/publication/confirmation are intentionally unavailable."
+      ]
+    },
+    {
+      "id": "US-15-02",
+      "spec": 15,
+      "title": "Preparar ativos e variações",
+      "sprint": "S17",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-15-01"
+      ],
+      "file": "15-studio-listings.md",
+      "phase": 9,
+      "order": 156,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-14-01",
+        "US-14-02",
+        "US-14-03",
+        "US-14-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-29-01",
+        "US-29-02",
+        "US-29-03",
+        "US-29-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Version submission/publication/confirmation are intentionally unavailable."
+      ]
+    },
+    {
+      "id": "US-15-03",
+      "spec": 15,
+      "title": "Comparar e submeter versão",
+      "sprint": "S18",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-15-02"
+      ],
+      "file": "15-studio-listings.md",
+      "phase": 10,
+      "order": 159,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-14-01",
+        "US-14-02",
+        "US-14-03",
+        "US-14-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-29-01",
+        "US-29-02",
+        "US-29-03",
+        "US-29-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Version submission/publication/confirmation are intentionally unavailable."
+      ]
+    },
+    {
+      "id": "US-15-04",
+      "spec": 15,
+      "title": "Acompanhar publicação e confirmação",
+      "sprint": "S18",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-15-03"
+      ],
+      "file": "15-studio-listings.md",
+      "phase": 10,
+      "order": 160,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-14-01",
+        "US-14-02",
+        "US-14-03",
+        "US-14-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-29-01",
+        "US-29-02",
+        "US-29-03",
+        "US-29-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Version submission/publication/confirmation are intentionally unavailable."
+      ]
+    },
+    {
+      "id": "US-16-01",
+      "spec": 16,
+      "title": "Consultar campanhas e qualidade",
+      "sprint": "S20",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "16-crescimento-campanhas.md",
+      "phase": 12,
+      "order": 178,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-34-01",
+        "US-34-02",
+        "US-34-03",
+        "US-34-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-46-01",
+        "US-46-02",
+        "US-46-03",
+        "US-46-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+      ]
+    },
+    {
+      "id": "US-16-02",
+      "spec": 16,
+      "title": "Preparar teste limitado",
+      "sprint": "S20",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-16-01"
+      ],
+      "file": "16-crescimento-campanhas.md",
+      "phase": 12,
+      "order": 179,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-34-01",
+        "US-34-02",
+        "US-34-03",
+        "US-34-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-46-01",
+        "US-46-02",
+        "US-46-03",
+        "US-46-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+      ]
+    },
+    {
+      "id": "US-16-03",
+      "spec": 16,
+      "title": "Acompanhar gasto e ajustes",
+      "sprint": "S21",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-16-02"
+      ],
+      "file": "16-crescimento-campanhas.md",
+      "phase": 12,
+      "order": 180,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-34-01",
+        "US-34-02",
+        "US-34-03",
+        "US-34-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-46-01",
+        "US-46-02",
+        "US-46-03",
+        "US-46-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+      ]
+    },
+    {
+      "id": "US-16-04",
+      "spec": 16,
+      "title": "Relacionar experimento e decisão",
+      "sprint": "S21",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-16-03"
+      ],
+      "file": "16-crescimento-campanhas.md",
+      "phase": 13,
+      "order": 185,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-34-01",
+        "US-34-02",
+        "US-34-03",
+        "US-34-04",
+        "US-36-01",
+        "US-36-02",
+        "US-36-03",
+        "US-36-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-46-01",
+        "US-46-02",
+        "US-46-03",
+        "US-46-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+      ]
+    },
+    {
+      "id": "US-17-01",
+      "spec": 17,
+      "title": "Avaliar necessidade e condições locais",
+      "sprint": "S19",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "17-personalizacao-programas.md",
+      "phase": 11,
+      "order": 169,
+      "capability_dependencies": [
+        "US-31-01",
+        "US-31-02",
+        "US-31-03",
+        "US-31-04",
+        "US-38-01",
+        "US-38-02",
+        "US-38-03",
+        "US-38-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
+    },
+    {
+      "id": "US-17-02",
+      "spec": 17,
+      "title": "Configurar modelo de personalização",
+      "sprint": "S19",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-17-01"
+      ],
+      "file": "17-personalizacao-programas.md",
+      "phase": 11,
+      "order": 170,
+      "capability_dependencies": [
+        "US-31-01",
+        "US-31-02",
+        "US-31-03",
+        "US-31-04",
+        "US-38-01",
+        "US-38-02",
+        "US-38-03",
+        "US-38-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
+    },
+    {
+      "id": "US-17-03",
+      "spec": 17,
+      "title": "Validar operação e economia",
+      "sprint": "S19",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-17-02"
+      ],
+      "file": "17-personalizacao-programas.md",
+      "phase": 11,
+      "order": 171,
+      "capability_dependencies": [
+        "US-31-01",
+        "US-31-02",
+        "US-31-03",
+        "US-31-04",
+        "US-38-01",
+        "US-38-02",
+        "US-38-03",
+        "US-38-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
+    },
+    {
+      "id": "US-17-04",
+      "spec": 17,
+      "title": "Testar e verificar implantação",
+      "sprint": "S19",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-17-03"
+      ],
+      "file": "17-personalizacao-programas.md",
+      "phase": 11,
+      "order": 172,
+      "capability_dependencies": [
+        "US-31-01",
+        "US-31-02",
+        "US-31-03",
+        "US-31-04",
+        "US-38-01",
+        "US-38-02",
+        "US-38-03",
+        "US-38-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
+    },
+    {
+      "id": "US-18-01",
+      "spec": 18,
+      "title": "Consultar oferta e capacidade",
+      "sprint": "S16",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "18-oferta-logistica-financas.md",
+      "phase": 8,
+      "order": 148,
+      "capability_dependencies": [
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-46-01",
+        "US-46-02",
+        "US-46-03",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
+    },
+    {
+      "id": "US-18-02",
+      "spec": 18,
+      "title": "Compor modelo de custos",
+      "sprint": "S17",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-18-01"
+      ],
+      "file": "18-oferta-logistica-financas.md",
+      "phase": 8,
+      "order": 149,
+      "capability_dependencies": [
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-46-01",
+        "US-46-02",
+        "US-46-03",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
+    },
+    {
+      "id": "US-18-03",
+      "spec": 18,
+      "title": "Comparar preço e logística",
+      "sprint": "S18",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-18-02"
+      ],
+      "file": "18-oferta-logistica-financas.md",
+      "phase": 9,
+      "order": 157,
+      "capability_dependencies": [
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-46-01",
+        "US-46-02",
+        "US-46-03",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
+    },
+    {
+      "id": "US-18-04",
+      "spec": 18,
+      "title": "Preparar mudança comercial controlada",
+      "sprint": "S18",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [
+        "US-18-03"
+      ],
+      "file": "18-oferta-logistica-financas.md",
+      "phase": 9,
+      "order": 158,
+      "capability_dependencies": [
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-46-01",
+        "US-46-02",
+        "US-46-03",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
+    },
+    {
+      "id": "US-19-01",
+      "spec": 19,
+      "title": "Mostrar papéis e trabalho atual",
+      "sprint": "S13",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "19-equipe-tarefas.md",
+      "phase": 6,
+      "order": 111,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-44-01",
+        "US-44-02",
+        "US-45-01",
+        "US-45-02",
+        "US-45-03",
+        "US-45-04",
+        "US-48-01",
+        "US-48-02",
+        "US-48-03"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx"
+      ],
+      "remaining": [
+        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+      ]
+    },
+    {
+      "id": "US-19-02",
+      "spec": 19,
+      "title": "Gerir fila e dependências",
+      "sprint": "S13",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-19-01"
+      ],
+      "file": "19-equipe-tarefas.md",
+      "phase": 6,
+      "order": 112,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-44-01",
+        "US-44-02",
+        "US-45-01",
+        "US-45-02",
+        "US-45-03",
+        "US-45-04",
+        "US-48-01",
+        "US-48-02",
+        "US-48-03"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx"
+      ],
+      "remaining": [
+        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+      ]
+    },
+    {
+      "id": "US-19-03",
+      "spec": 19,
+      "title": "Consultar permissões e consumo",
+      "sprint": "S15",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-19-02"
+      ],
+      "file": "19-equipe-tarefas.md",
+      "phase": 7,
+      "order": 132,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-45-01",
+        "US-45-02",
+        "US-45-03",
+        "US-45-04",
+        "US-48-01",
+        "US-48-02",
+        "US-48-03",
+        "US-48-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+      ]
+    },
+    {
+      "id": "US-19-04",
+      "spec": 19,
+      "title": "Pausar sem perder ações em andamento",
+      "sprint": "S15",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-19-03"
+      ],
+      "file": "19-equipe-tarefas.md",
+      "phase": 7,
+      "order": 133,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-45-01",
+        "US-45-02",
+        "US-45-03",
+        "US-45-04",
+        "US-48-01",
+        "US-48-02",
+        "US-48-03",
+        "US-48-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+      ]
+    },
+    {
+      "id": "US-20-01",
+      "spec": 20,
+      "title": "Organizar fila de decisões",
+      "sprint": "S11",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "20-central-aprovacoes.md",
+      "phase": 6,
+      "order": 98,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-44-01",
+        "US-44-02",
+        "US-46-01",
+        "US-46-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx"
+      ],
+      "remaining": [
+        "Review dialog is local/read-only; decision submission and revocation remain."
+      ]
+    },
+    {
+      "id": "US-20-02",
+      "spec": 20,
+      "title": "Revisar antes e depois",
+      "sprint": "S12",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-20-01"
+      ],
+      "file": "20-central-aprovacoes.md",
+      "phase": 6,
+      "order": 99,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-44-01",
+        "US-44-02",
+        "US-46-01",
+        "US-46-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx"
+      ],
+      "remaining": [
+        "Review dialog is local/read-only; decision submission and revocation remain."
+      ]
+    },
+    {
+      "id": "US-20-03",
+      "spec": 20,
+      "title": "Registrar decisão versionada",
+      "sprint": "S14",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-20-02"
+      ],
+      "file": "20-central-aprovacoes.md",
+      "phase": 7,
+      "order": 123,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-46-01",
+        "US-46-02"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Review dialog is local/read-only; decision submission and revocation remain."
+      ]
+    },
+    {
+      "id": "US-20-04",
+      "spec": 20,
+      "title": "Acompanhar decisão e revogação",
+      "sprint": "S14",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-20-03"
+      ],
+      "file": "20-central-aprovacoes.md",
+      "phase": 7,
+      "order": 124,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-46-01",
+        "US-46-02"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Review dialog is local/read-only; decision submission and revocation remain."
+      ]
+    },
+    {
+      "id": "US-21-01",
+      "spec": 21,
+      "title": "Consultar histórico de trabalho",
+      "sprint": "S14",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "21-relatorios-historico.md",
+      "phase": 7,
+      "order": 125,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-10-02",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/ReportImportPanel.tsx",
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+      ]
+    },
+    {
+      "id": "US-21-02",
+      "spec": 21,
+      "title": "Emitir relatório operacional do MVP",
+      "sprint": "S14",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-21-01"
+      ],
+      "file": "21-relatorios-historico.md",
+      "phase": 7,
+      "order": 126,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-10-02",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/ReportImportPanel.tsx",
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+      ]
+    },
+    {
+      "id": "US-21-03",
+      "spec": 21,
+      "title": "Comparar resultados e limitações",
+      "sprint": "S21",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-21-02"
+      ],
+      "file": "21-relatorios-historico.md",
+      "phase": 14,
+      "order": 186,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-10-02",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+      ]
+    },
+    {
+      "id": "US-21-04",
+      "spec": 21,
+      "title": "Exportar escopo autorizado",
+      "sprint": "S21",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [
+        "US-21-03"
+      ],
+      "file": "21-relatorios-historico.md",
+      "phase": 14,
+      "order": 187,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-10-02",
+        "US-40-01",
+        "US-40-02",
+        "US-40-03",
+        "US-40-04",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+      ]
+    },
+    {
+      "id": "US-22-01",
+      "spec": 22,
+      "title": "Configurar fontes e importação inicial",
+      "sprint": "S04",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "22-configuracoes-integracoes.md",
+      "phase": 2,
+      "order": 34,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-47-01",
+        "US-47-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+      ]
+    },
+    {
+      "id": "US-22-02",
+      "spec": 22,
+      "title": "Gerenciar usuários e escopos",
+      "sprint": "S12",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-22-01"
+      ],
+      "file": "22-configuracoes-integracoes.md",
+      "phase": 6,
+      "order": 107,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-10-02",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-43-01",
+        "US-43-02",
+        "US-45-01",
+        "US-45-02",
+        "US-45-03",
+        "US-45-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+      ]
+    },
+    {
+      "id": "US-22-03",
+      "spec": 22,
+      "title": "Configurar autonomia e limites",
+      "sprint": "S13",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-22-02"
+      ],
+      "file": "22-configuracoes-integracoes.md",
+      "phase": 7,
+      "order": 116,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-10-02",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-45-01",
+        "US-45-02",
+        "US-45-03",
+        "US-45-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+      ]
+    },
+    {
+      "id": "US-22-04",
+      "spec": 22,
+      "title": "Habilitar expansão entre contextos",
+      "sprint": "S22",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-22-03"
+      ],
+      "file": "22-configuracoes-integracoes.md",
+      "phase": 15,
+      "order": 190,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-10-02",
+        "US-39-01",
+        "US-39-02",
+        "US-39-03",
+        "US-39-04",
+        "US-43-01",
+        "US-43-02",
+        "US-43-03",
+        "US-43-04",
+        "US-45-01",
+        "US-45-02",
+        "US-45-03",
+        "US-45-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+      ]
+    },
+    {
+      "id": "US-23-01",
+      "spec": 23,
+      "title": "Mostrar conversa e contexto",
+      "sprint": "S09",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "23-conversa-contextual.md",
+      "phase": 5,
+      "order": 73,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-25-01",
+        "US-25-02",
+        "US-42-01",
+        "US-42-02",
+        "US-44-01",
+        "US-44-02",
+        "US-47-01",
+        "US-47-02",
+        "US-48-01",
+        "US-48-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/domain.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
+      ]
+    },
+    {
+      "id": "US-23-02",
+      "spec": 23,
+      "title": "Enviar pedidos com idempotência",
+      "sprint": "S09",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-23-01"
+      ],
+      "file": "23-conversa-contextual.md",
+      "phase": 5,
+      "order": 74,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-25-01",
+        "US-25-02",
+        "US-42-01",
+        "US-42-02",
+        "US-44-01",
+        "US-44-02",
+        "US-47-01",
+        "US-47-02",
+        "US-48-01",
+        "US-48-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/domain.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
+      ]
+    },
+    {
+      "id": "US-23-03",
+      "spec": 23,
+      "title": "Responder perguntas com fontes",
+      "sprint": "S13",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-23-02"
+      ],
+      "file": "23-conversa-contextual.md",
+      "phase": 6,
+      "order": 113,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-48-01",
+        "US-48-02",
+        "US-48-03"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/domain.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
+      ]
+    },
+    {
+      "id": "US-23-04",
+      "spec": 23,
+      "title": "Acompanhar trabalho e ações autorizadas",
+      "sprint": "S15",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-23-03",
+        "US-20-03"
+      ],
+      "file": "23-conversa-contextual.md",
+      "phase": 7,
+      "order": 134,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-42-01",
+        "US-42-02",
+        "US-42-03",
+        "US-42-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-48-01",
+        "US-48-02",
+        "US-48-03",
+        "US-48-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/domain.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
+      ]
+    },
+    {
+      "id": "US-24-01",
+      "spec": 24,
+      "title": "Receber avisos internos relevantes",
+      "sprint": "S14",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "24-notificacoes.md",
+      "phase": 7,
+      "order": 127,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-10-01",
+        "US-10-02",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+      ]
+    },
+    {
+      "id": "US-24-02",
+      "spec": 24,
+      "title": "Agrupar e reconhecer notificações",
+      "sprint": "S14",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-24-01"
+      ],
+      "file": "24-notificacoes.md",
+      "phase": 7,
+      "order": 128,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-10-01",
+        "US-10-02",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+      ]
+    },
+    {
+      "id": "US-24-03",
+      "spec": 24,
+      "title": "Configurar preferências e canais",
+      "sprint": "S22",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [
+        "US-24-02"
+      ],
+      "file": "24-notificacoes.md",
+      "phase": 14,
+      "order": 188,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-10-01",
+        "US-10-02",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+      ]
+    },
+    {
+      "id": "US-24-04",
+      "spec": 24,
+      "title": "Acompanhar entrega e acesso",
+      "sprint": "S22",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [
+        "US-24-03"
+      ],
+      "file": "24-notificacoes.md",
+      "phase": 14,
+      "order": 189,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-10-01",
+        "US-10-02",
+        "US-41-01",
+        "US-41-02",
+        "US-41-03",
+        "US-41-04",
+        "US-44-01",
+        "US-44-02",
+        "US-44-03",
+        "US-44-04",
+        "US-47-01",
+        "US-47-02",
+        "US-47-03",
+        "US-47-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+      ]
+    },
+    {
+      "id": "US-25-01",
+      "spec": 25,
+      "title": "Receber e contextualizar demandas",
+      "sprint": "S08",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "25-orquestrador.md",
+      "phase": 5,
+      "order": 69,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/orchestrator/core.py",
+        "tests/test_orchestrator.py"
+      ],
+      "remaining": [
+        "persistent queue",
+        "remote specialist dispatch"
+      ]
+    },
+    {
+      "id": "US-25-02",
+      "spec": 25,
+      "title": "Planejar tarefas e dependências",
+      "sprint": "S08",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-25-01"
+      ],
+      "file": "25-orquestrador.md",
+      "phase": 5,
+      "order": 70,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/orchestrator/core.py",
+        "tests/test_orchestrator.py"
+      ],
+      "remaining": [
+        "persistent queue",
+        "remote specialist dispatch"
+      ]
+    },
+    {
+      "id": "US-25-03",
+      "spec": 25,
+      "title": "Resolver divergências e lacunas",
+      "sprint": "S10",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-25-02"
+      ],
+      "file": "25-orquestrador.md",
+      "phase": 6,
+      "order": 83,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/orchestrator/core.py",
+        "tests/test_orchestrator.py"
+      ],
+      "remaining": [
+        "persistent queue",
+        "remote specialist dispatch"
+      ]
+    },
+    {
+      "id": "US-25-04",
+      "spec": 25,
+      "title": "Concluir com verificação e aprendizado",
+      "sprint": "S10",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-25-03"
+      ],
+      "file": "25-orquestrador.md",
+      "phase": 6,
+      "order": 84,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/orchestrator/core.py",
+        "tests/test_orchestrator.py"
+      ],
+      "remaining": [
+        "persistent queue",
+        "remote specialist dispatch"
+      ]
+    },
+    {
+      "id": "US-26-01",
+      "spec": 26,
+      "title": "Registrar versões e contratos dos agentes",
+      "sprint": "S07",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "26-runtime-agentes-ferramentas.md",
+      "phase": 4,
+      "order": 57,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-10-01",
+        "US-10-02",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/runtime.py",
+        "tests/agents/test_runtime.py"
+      ],
+      "remaining": [
+        "provider selection",
+        "external executor/reconciliation"
+      ]
+    },
+    {
+      "id": "US-26-02",
+      "spec": 26,
+      "title": "Restringir contexto e ferramentas",
+      "sprint": "S07",
+      "points": 8,
+      "priority": "P0",
+      "dependencies": [
+        "US-26-01"
+      ],
+      "file": "26-runtime-agentes-ferramentas.md",
+      "phase": 4,
+      "order": 58,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-10-01",
+        "US-10-02",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/runtime.py",
+        "tests/agents/test_runtime.py"
+      ],
+      "remaining": [
+        "provider selection",
+        "external executor/reconciliation"
+      ]
+    },
+    {
+      "id": "US-26-03",
+      "spec": 26,
+      "title": "Controlar ciclos, custos e pausa",
+      "sprint": "S07",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-26-02"
+      ],
+      "file": "26-runtime-agentes-ferramentas.md",
+      "phase": 4,
+      "order": 59,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-10-01",
+        "US-10-02",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/runtime.py",
+        "tests/agents/test_runtime.py"
+      ],
+      "remaining": [
+        "provider selection",
+        "external executor/reconciliation"
+      ]
+    },
+    {
+      "id": "US-26-04",
+      "spec": 26,
+      "title": "Validar saídas e avaliar robustez",
+      "sprint": "S07",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-26-03"
+      ],
+      "file": "26-runtime-agentes-ferramentas.md",
+      "phase": 4,
+      "order": 60,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-10-01",
+        "US-10-02",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/runtime.py",
+        "tests/agents/test_runtime.py"
+      ],
+      "remaining": [
+        "provider selection",
+        "external executor/reconciliation"
+      ]
+    },
+    {
+      "id": "US-27-01",
+      "spec": 27,
+      "title": "Inventariar avisos e cobertura da conta",
+      "sprint": "S09",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "27-saude-conta-conformidade.md",
+      "phase": 5,
+      "order": 75,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-25-01",
+        "US-25-02",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "live account notice connector",
+        "support send/response"
+      ]
+    },
+    {
+      "id": "US-27-02",
+      "spec": 27,
+      "title": "Relacionar regras e documentação",
+      "sprint": "S09",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-27-01"
+      ],
+      "file": "27-saude-conta-conformidade.md",
+      "phase": 5,
+      "order": 76,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-25-01",
+        "US-25-02",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "live account notice connector",
+        "support send/response"
+      ]
+    },
+    {
+      "id": "US-27-03",
+      "spec": 27,
+      "title": "Preparar correção e escalonamento",
+      "sprint": "S10",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-27-02"
+      ],
+      "file": "27-saude-conta-conformidade.md",
+      "phase": 6,
+      "order": 85,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "live account notice connector",
+        "support send/response"
+      ]
+    },
+    {
+      "id": "US-27-04",
+      "spec": 27,
+      "title": "Verificar resolução e recorrência",
+      "sprint": "S10",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-27-03"
+      ],
+      "file": "27-saude-conta-conformidade.md",
+      "phase": 6,
+      "order": 86,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "live account notice connector",
+        "support send/response"
+      ]
+    },
+    {
+      "id": "US-28-01",
+      "spec": 28,
+      "title": "Mapear identidades e estados",
+      "sprint": "S09",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "28-catalogo-integridade.md",
+      "phase": 5,
+      "order": 77,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-25-01",
+        "US-25-02",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "Amazon category/contribution rights"
+      ]
+    },
+    {
+      "id": "US-28-02",
+      "spec": 28,
+      "title": "Validar atributos e restrições estruturais",
+      "sprint": "S09",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-28-01"
+      ],
+      "file": "28-catalogo-integridade.md",
+      "phase": 5,
+      "order": 78,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-25-01",
+        "US-25-02",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "Amazon category/contribution rights"
+      ]
+    },
+    {
+      "id": "US-28-03",
+      "spec": 28,
+      "title": "Escolher caminho de catálogo e variações",
+      "sprint": "S10",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-28-02"
+      ],
+      "file": "28-catalogo-integridade.md",
+      "phase": 6,
+      "order": 87,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "Amazon category/contribution rights"
+      ]
+    },
+    {
+      "id": "US-28-04",
+      "spec": 28,
+      "title": "Preparar correção e conferir resultado",
+      "sprint": "S10",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-28-03"
+      ],
+      "file": "28-catalogo-integridade.md",
+      "phase": 6,
+      "order": 88,
+      "capability_dependencies": [
+        "US-03-01",
+        "US-03-02",
+        "US-03-03",
+        "US-03-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "Amazon category/contribution rights"
+      ]
+    },
+    {
+      "id": "US-29-01",
+      "spec": 29,
+      "title": "Construir mapa de intenções",
+      "sprint": "S15",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "29-mercado-descoberta.md",
+      "phase": 8,
+      "order": 135,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "market research source and volume"
+      ]
+    },
+    {
+      "id": "US-29-02",
+      "spec": 29,
+      "title": "Comparar alternativas de mercado",
+      "sprint": "S15",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-29-01"
+      ],
+      "file": "29-mercado-descoberta.md",
+      "phase": 8,
+      "order": 136,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "market research source and volume"
+      ]
+    },
+    {
+      "id": "US-29-03",
+      "spec": 29,
+      "title": "Priorizar oportunidades",
+      "sprint": "S15",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [
+        "US-29-02"
+      ],
+      "file": "29-mercado-descoberta.md",
+      "phase": 8,
+      "order": 137,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "market research source and volume"
+      ]
+    },
+    {
+      "id": "US-29-04",
+      "spec": 29,
+      "title": "Entregar briefing e avaliar uso",
+      "sprint": "S15",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [
+        "US-29-03"
+      ],
+      "file": "29-mercado-descoberta.md",
+      "phase": 8,
+      "order": 138,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "market research source and volume"
+      ]
+    },
+    {
+      "id": "US-30-01",
+      "spec": 30,
+      "title": "Conferir ficha e alegações",
+      "sprint": "S17",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "30-conteudo-conversao.md",
+      "phase": 9,
+      "order": 150,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-29-01",
+        "US-29-02",
+        "US-29-03",
+        "US-29-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "visual asset generation",
+        "official listing validation/publication"
+      ]
+    },
+    {
+      "id": "US-30-02",
+      "spec": 30,
+      "title": "Compor conteúdo por marketplace",
+      "sprint": "S17",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-30-01"
+      ],
+      "file": "30-conteudo-conversao.md",
+      "phase": 9,
+      "order": 151,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-29-01",
+        "US-29-02",
+        "US-29-03",
+        "US-29-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "visual asset generation",
+        "official listing validation/publication"
+      ]
+    },
+    {
+      "id": "US-30-03",
+      "spec": 30,
+      "title": "Preparar materiais visuais e de marca",
+      "sprint": "S17",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [
+        "US-30-02"
+      ],
+      "file": "30-conteudo-conversao.md",
+      "phase": 9,
+      "order": 152,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-29-01",
+        "US-29-02",
+        "US-29-03",
+        "US-29-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "visual asset generation",
+        "official listing validation/publication"
+      ]
+    },
+    {
+      "id": "US-30-04",
+      "spec": 30,
+      "title": "Versionar e entregar pacote revisável",
+      "sprint": "S17",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-30-03"
+      ],
+      "file": "30-conteudo-conversao.md",
+      "phase": 9,
+      "order": 153,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-29-01",
+        "US-29-02",
+        "US-29-03",
+        "US-29-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "visual asset generation",
+        "official listing validation/publication"
+      ]
+    },
+    {
+      "id": "US-31-01",
+      "spec": 31,
+      "title": "Avaliar necessidade e elegibilidade",
+      "sprint": "S18",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "31-personalizacao-custom.md",
+      "phase": 11,
+      "order": 161,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "buyer-to-production execution"
+      ]
+    },
+    {
+      "id": "US-31-02",
+      "spec": 31,
+      "title": "Desenhar opções e restrições",
+      "sprint": "S18",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-31-01"
+      ],
+      "file": "31-personalizacao-custom.md",
+      "phase": 11,
+      "order": 162,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "buyer-to-production execution"
+      ]
+    },
+    {
+      "id": "US-31-03",
+      "spec": 31,
+      "title": "Validar economia e atendimento",
+      "sprint": "S18",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-31-02"
+      ],
+      "file": "31-personalizacao-custom.md",
+      "phase": 11,
+      "order": 163,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "buyer-to-production execution"
+      ]
+    },
+    {
+      "id": "US-31-04",
+      "spec": 31,
+      "title": "Testar fluxo do comprador à produção",
+      "sprint": "S18",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-31-03"
+      ],
+      "file": "31-personalizacao-custom.md",
+      "phase": 11,
+      "order": 164,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "buyer-to-production execution"
+      ]
+    },
+    {
+      "id": "US-32-01",
+      "spec": 32,
+      "title": "Diagnosticar compra e entrega",
+      "sprint": "S15",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "32-oferta-estoque-logistica.md",
+      "phase": 8,
+      "order": 139,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "live offer/freight/capacity confirmation"
+      ]
+    },
+    {
+      "id": "US-32-02",
+      "spec": 32,
+      "title": "Mapear estoque e capacidade",
+      "sprint": "S15",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-32-01"
+      ],
+      "file": "32-oferta-estoque-logistica.md",
+      "phase": 8,
+      "order": 140,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "live offer/freight/capacity confirmation"
+      ]
+    },
+    {
+      "id": "US-32-03",
+      "spec": 32,
+      "title": "Comparar alternativas logísticas",
+      "sprint": "S16",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-32-02"
+      ],
+      "file": "32-oferta-estoque-logistica.md",
+      "phase": 8,
+      "order": 141,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "live offer/freight/capacity confirmation"
+      ]
+    },
+    {
+      "id": "US-32-04",
+      "spec": 32,
+      "title": "Emitir limites e verificar melhorias",
+      "sprint": "S16",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [
+        "US-32-03"
+      ],
+      "file": "32-oferta-estoque-logistica.md",
+      "phase": 8,
+      "order": 142,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "live offer/freight/capacity confirmation"
+      ]
+    },
+    {
+      "id": "US-33-01",
+      "spec": 33,
+      "title": "Montar ficha econômica versionada",
+      "sprint": "S16",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "33-financas-precificacao.md",
+      "phase": 8,
+      "order": 143,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "connected financial data and persisted policy"
+      ]
+    },
+    {
+      "id": "US-33-02",
+      "spec": 33,
+      "title": "Calcular contribuição e indicadores",
+      "sprint": "S16",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-33-01"
+      ],
+      "file": "33-financas-precificacao.md",
+      "phase": 8,
+      "order": 144,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "connected financial data and persisted policy"
+      ]
+    },
+    {
+      "id": "US-33-03",
+      "spec": 33,
+      "title": "Simular preço, desconto e aquisição",
+      "sprint": "S16",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-33-02"
+      ],
+      "file": "33-financas-precificacao.md",
+      "phase": 8,
+      "order": 145,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "connected financial data and persisted policy"
+      ]
+    },
+    {
+      "id": "US-33-04",
+      "spec": 33,
+      "title": "Propor e revisar limites comerciais",
+      "sprint": "S16",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-33-03"
+      ],
+      "file": "33-financas-precificacao.md",
+      "phase": 8,
+      "order": 146,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "connected financial data and persisted policy"
+      ]
+    },
+    {
+      "id": "US-34-01",
+      "spec": 34,
+      "title": "Avaliar prontidão para aquisição",
+      "sprint": "S20",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "34-ads-aquisicao.md",
+      "phase": 12,
+      "order": 173,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "campaign executor/reservation"
+      ]
+    },
+    {
+      "id": "US-34-02",
+      "spec": 34,
+      "title": "Preparar campanha revisável",
+      "sprint": "S20",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-34-01"
+      ],
+      "file": "34-ads-aquisicao.md",
+      "phase": 12,
+      "order": 174,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "campaign executor/reservation"
+      ]
+    },
+    {
+      "id": "US-34-03",
+      "spec": 34,
+      "title": "Executar ajustes dentro de limites",
+      "sprint": "S20",
+      "points": 8,
+      "priority": "P1",
+      "dependencies": [
+        "US-34-02"
+      ],
+      "file": "34-ads-aquisicao.md",
+      "phase": 12,
+      "order": 175,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "campaign executor/reservation"
+      ]
+    },
+    {
+      "id": "US-34-04",
+      "spec": 34,
+      "title": "Avaliar entrega e resultado",
+      "sprint": "S20",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-34-03"
+      ],
+      "file": "34-ads-aquisicao.md",
+      "phase": 12,
+      "order": 176,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-28-01",
+        "US-28-02",
+        "US-28-03",
+        "US-28-04",
+        "US-30-01",
+        "US-30-02",
+        "US-30-03",
+        "US-30-04",
+        "US-32-01",
+        "US-32-02",
+        "US-32-03",
+        "US-32-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "campaign executor/reservation"
+      ]
+    },
+    {
+      "id": "US-35-01",
+      "spec": 35,
+      "title": "Verificar qualidade para análise",
+      "sprint": "S09",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "35-inteligencia-experimentacao-agente.md",
+      "phase": 5,
+      "order": 79,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-25-01",
+        "US-25-02",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "statistical/causal analysis on live series"
+      ]
+    },
+    {
+      "id": "US-35-02",
+      "spec": 35,
+      "title": "Estabelecer linha de base",
+      "sprint": "S10",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-35-01"
+      ],
+      "file": "35-inteligencia-experimentacao-agente.md",
+      "phase": 5,
+      "order": 80,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-25-01",
+        "US-25-02",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "statistical/causal analysis on live series"
+      ]
+    },
+    {
+      "id": "US-35-03",
+      "spec": 35,
+      "title": "Avaliar mudanças e interferências",
+      "sprint": "S11",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-35-02"
+      ],
+      "file": "35-inteligencia-experimentacao-agente.md",
+      "phase": 6,
+      "order": 89,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "statistical/causal analysis on live series"
+      ]
+    },
+    {
+      "id": "US-35-04",
+      "spec": 35,
+      "title": "Entregar síntese e próximo passo",
+      "sprint": "S11",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-35-03"
+      ],
+      "file": "35-inteligencia-experimentacao-agente.md",
+      "phase": 6,
+      "order": 90,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "statistical/causal analysis on live series"
+      ]
+    },
+    {
+      "id": "US-36-01",
+      "spec": 36,
+      "title": "Preparar desenho de experimento",
+      "sprint": "S21",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "36-experimentos-crescimento.md",
+      "phase": 13,
+      "order": 181,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "intervention monitor and external pause"
+      ]
+    },
+    {
+      "id": "US-36-02",
+      "spec": 36,
+      "title": "Vincular autorização e intervenção",
+      "sprint": "S21",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-36-01"
+      ],
+      "file": "36-experimentos-crescimento.md",
+      "phase": 13,
+      "order": 182,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "intervention monitor and external pause"
+      ]
+    },
+    {
+      "id": "US-36-03",
+      "spec": 36,
+      "title": "Monitorar proteções e desvios",
+      "sprint": "S21",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-36-02"
+      ],
+      "file": "36-experimentos-crescimento.md",
+      "phase": 13,
+      "order": 183,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "intervention monitor and external pause"
+      ]
+    },
+    {
+      "id": "US-36-04",
+      "spec": 36,
+      "title": "Avaliar e registrar decisão",
+      "sprint": "S21",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-36-03"
+      ],
+      "file": "36-experimentos-crescimento.md",
+      "phase": 13,
+      "order": 184,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-35-01",
+        "US-35-02",
+        "US-35-03",
+        "US-35-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "intervention monitor and external pause"
+      ]
+    },
+    {
+      "id": "US-37-01",
+      "spec": 37,
+      "title": "Registrar fontes e contexto",
+      "sprint": "S05",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "37-regras-conhecimento.md",
+      "phase": 3,
+      "order": 43,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "persistent/authenticated source index"
+      ]
+    },
+    {
+      "id": "US-37-02",
+      "spec": 37,
+      "title": "Validar aplicabilidade e contradições",
+      "sprint": "S05",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-37-01"
+      ],
+      "file": "37-regras-conhecimento.md",
+      "phase": 3,
+      "order": 44,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "persistent/authenticated source index"
+      ]
+    },
+    {
+      "id": "US-37-03",
+      "spec": 37,
+      "title": "Recuperar conhecimento com evidência",
+      "sprint": "S05",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-37-02"
+      ],
+      "file": "37-regras-conhecimento.md",
+      "phase": 3,
+      "order": 45,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "persistent/authenticated source index"
+      ]
+    },
+    {
+      "id": "US-37-04",
+      "spec": 37,
+      "title": "Atualizar e reavaliar dependências",
+      "sprint": "S05",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-37-03",
+        "US-06-02"
+      ],
+      "file": "37-regras-conhecimento.md",
+      "phase": 3,
+      "order": 46,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-06-01",
+        "US-06-03",
+        "US-06-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "persistent/authenticated source index"
+      ]
+    },
+    {
+      "id": "US-38-01",
+      "spec": 38,
+      "title": "Construir matriz contextual de programas",
+      "sprint": "S19",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [],
+      "file": "38-programas-servicos-suporte.md",
+      "phase": 11,
+      "order": 165,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-27-01",
+        "US-27-02",
+        "US-27-03",
+        "US-27-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "program enrollment/support send and response"
+      ]
+    },
+    {
+      "id": "US-38-02",
+      "spec": 38,
+      "title": "Preparar parecer econômico e operacional",
+      "sprint": "S19",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-38-01"
+      ],
+      "file": "38-programas-servicos-suporte.md",
+      "phase": 11,
+      "order": 166,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-27-01",
+        "US-27-02",
+        "US-27-03",
+        "US-27-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "program enrollment/support send and response"
+      ]
+    },
+    {
+      "id": "US-38-03",
+      "spec": 38,
+      "title": "Preparar e autorizar suporte",
+      "sprint": "S19",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-38-02"
+      ],
+      "file": "38-programas-servicos-suporte.md",
+      "phase": 11,
+      "order": 167,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-27-01",
+        "US-27-02",
+        "US-27-03",
+        "US-27-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "program enrollment/support send and response"
+      ]
+    },
+    {
+      "id": "US-38-04",
+      "spec": 38,
+      "title": "Acompanhar implantação e respostas",
+      "sprint": "S19",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-38-03"
+      ],
+      "file": "38-programas-servicos-suporte.md",
+      "phase": 11,
+      "order": 168,
+      "capability_dependencies": [
+        "US-25-01",
+        "US-25-02",
+        "US-25-03",
+        "US-25-04",
+        "US-26-01",
+        "US-26-02",
+        "US-26-03",
+        "US-26-04",
+        "US-27-01",
+        "US-27-02",
+        "US-27-03",
+        "US-27-04",
+        "US-33-01",
+        "US-33-02",
+        "US-33-03",
+        "US-33-04",
+        "US-37-01",
+        "US-37-02",
+        "US-37-03",
+        "US-37-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/agents/specialists.py",
+        "tests/agents/test_spec_acceptance_audit.py"
+      ],
+      "remaining": [
+        "program enrollment/support send and response"
+      ]
+    },
+    {
+      "id": "US-39-01",
+      "spec": 39,
+      "title": "Renderizar contexto autorizado",
+      "sprint": "S02",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "39-seletor-contexto.md",
+      "phase": 1,
+      "order": 12,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-09-01"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Browser concurrency, revocation and keyboard acceptance remain."
+      ]
+    },
+    {
+      "id": "US-39-02",
+      "spec": 39,
+      "title": "Solicitar troca sem confirmação otimista",
+      "sprint": "S02",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-39-01"
+      ],
+      "file": "39-seletor-contexto.md",
+      "phase": 1,
+      "order": 13,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-09-01"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Browser concurrency, revocation and keyboard acceptance remain."
+      ]
+    },
+    {
+      "id": "US-39-03",
+      "spec": 39,
+      "title": "Proteger rascunho e respostas concorrentes",
+      "sprint": "S03",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-39-02"
+      ],
+      "file": "39-seletor-contexto.md",
+      "phase": 2,
+      "order": 24,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Browser concurrency, revocation and keyboard acceptance remain."
+      ]
+    },
+    {
+      "id": "US-39-04",
+      "spec": 39,
+      "title": "Validar teclado e revogação",
+      "sprint": "S03",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-39-03"
+      ],
+      "file": "39-seletor-contexto.md",
+      "phase": 2,
+      "order": 25,
+      "capability_dependencies": [
+        "US-01-01",
+        "US-01-02",
+        "US-01-03",
+        "US-01-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Browser concurrency, revocation and keyboard acceptance remain."
+      ]
+    },
+    {
+      "id": "US-40-01",
+      "spec": 40,
+      "title": "Definir valor e estados tipados",
+      "sprint": "S03",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "40-indicador-metrica.md",
+      "phase": 2,
+      "order": 26,
+      "capability_dependencies": [
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Browser accessibility and real-domain update acceptance remain."
+      ]
+    },
+    {
+      "id": "US-40-02",
+      "spec": 40,
+      "title": "Exibir fonte e comparação compatível",
+      "sprint": "S03",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-40-01"
+      ],
+      "file": "40-indicador-metrica.md",
+      "phase": 2,
+      "order": 27,
+      "capability_dependencies": [
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Browser accessibility and real-domain update acceptance remain."
+      ]
+    },
+    {
+      "id": "US-40-03",
+      "spec": 40,
+      "title": "Integrar valores reais do domínio",
+      "sprint": "S11",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-40-02"
+      ],
+      "file": "40-indicador-metrica.md",
+      "phase": 6,
+      "order": 91,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "remaining": [
+        "Browser accessibility and real-domain update acceptance remain."
+      ]
+    },
+    {
+      "id": "US-40-04",
+      "spec": 40,
+      "title": "Validar atualização e acessibilidade",
+      "sprint": "S11",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-40-03"
+      ],
+      "file": "40-indicador-metrica.md",
+      "phase": 6,
+      "order": 92,
+      "capability_dependencies": [
+        "US-05-01",
+        "US-05-02",
+        "US-05-03",
+        "US-05-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Browser accessibility and real-domain update acceptance remain."
+      ]
+    },
+    {
+      "id": "US-41-01",
+      "spec": 41,
+      "title": "Definir linhas, colunas e estados",
+      "sprint": "S03",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "41-tabela-filtros-paginacao.md",
+      "phase": 2,
+      "order": 28,
+      "capability_dependencies": [
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Selection/filter/pagination behavior lacks browser and mutation acceptance."
+      ]
+    },
+    {
+      "id": "US-41-02",
+      "spec": 41,
+      "title": "Aplicar filtros e ordenação",
+      "sprint": "S04",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-41-01"
+      ],
+      "file": "41-tabela-filtros-paginacao.md",
+      "phase": 2,
+      "order": 29,
+      "capability_dependencies": [
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Selection/filter/pagination behavior lacks browser and mutation acceptance."
+      ]
+    },
+    {
+      "id": "US-41-03",
+      "spec": 41,
+      "title": "Paginar sem misturar consultas",
+      "sprint": "S11",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-41-02"
+      ],
+      "file": "41-tabela-filtros-paginacao.md",
+      "phase": 6,
+      "order": 93,
+      "capability_dependencies": [
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Selection/filter/pagination behavior lacks browser and mutation acceptance."
+      ]
+    },
+    {
+      "id": "US-41-04",
+      "spec": 41,
+      "title": "Selecionar alcance e operar por teclado",
+      "sprint": "S11",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-41-03"
+      ],
+      "file": "41-tabela-filtros-paginacao.md",
+      "phase": 6,
+      "order": 94,
+      "capability_dependencies": [
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Selection/filter/pagination behavior lacks browser and mutation acceptance."
+      ]
+    },
+    {
+      "id": "US-42-01",
+      "spec": 42,
+      "title": "Exibir origem e revisão exatas",
+      "sprint": "S05",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "42-visualizador-evidencias.md",
+      "phase": 3,
+      "order": 47,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Authorized download is not implemented; browser accessibility remains."
+      ]
+    },
+    {
+      "id": "US-42-02",
+      "spec": 42,
+      "title": "Apresentar conteúdo com segurança",
+      "sprint": "S06",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-42-01"
+      ],
+      "file": "42-visualizador-evidencias.md",
+      "phase": 3,
+      "order": 48,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Authorized download is not implemented; browser accessibility remains."
+      ]
+    },
+    {
+      "id": "US-42-03",
+      "spec": 42,
+      "title": "Integrar acesso e download",
+      "sprint": "S11",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-42-02"
+      ],
+      "file": "42-visualizador-evidencias.md",
+      "phase": 6,
+      "order": 95,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Authorized download is not implemented; browser accessibility remains."
+      ]
+    },
+    {
+      "id": "US-42-04",
+      "spec": 42,
+      "title": "Tratar fonte indisponível e acessibilidade",
+      "sprint": "S11",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-42-03"
+      ],
+      "file": "42-visualizador-evidencias.md",
+      "phase": 6,
+      "order": 96,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "remaining": [
+        "Authorized download is not implemented; browser accessibility remains."
+      ]
+    },
+    {
+      "id": "US-43-01",
+      "spec": 43,
+      "title": "Comparar mudanças tipadas",
+      "sprint": "S07",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "43-comparador-versoes-decisao.md",
+      "phase": 4,
+      "order": 61,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/web/src/main.tsx"
+      ],
+      "remaining": [
+        "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
+      ]
+    },
+    {
+      "id": "US-43-02",
+      "spec": 43,
+      "title": "Integrar proposta e fundamentos",
+      "sprint": "S11",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-43-01"
+      ],
+      "file": "43-comparador-versoes-decisao.md",
+      "phase": 6,
+      "order": 97,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/web/src/main.tsx"
+      ],
+      "remaining": [
+        "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
+      ]
+    },
+    {
+      "id": "US-43-03",
+      "spec": 43,
+      "title": "Solicitar decisão versionada",
+      "sprint": "S13",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-43-02"
+      ],
+      "file": "43-comparador-versoes-decisao.md",
+      "phase": 7,
+      "order": 114,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
+      ]
+    },
+    {
+      "id": "US-43-04",
+      "spec": 43,
+      "title": "Recuperar incerteza e validar teclado",
+      "sprint": "S13",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-43-03"
+      ],
+      "file": "43-comparador-versoes-decisao.md",
+      "phase": 7,
+      "order": 115,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/components.tsx",
+        "app/web/src/main.tsx"
+      ],
+      "remaining": [
+        "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
+      ]
+    },
+    {
+      "id": "US-44-01",
+      "spec": 44,
+      "title": "Renderizar eventos e ordenação estável",
+      "sprint": "S07",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "44-linha-tempo-auditoria.md",
+      "phase": 4,
+      "order": 62,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-10-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination"
+      ],
+      "remaining": [
+        "Browser focus/announcement behavior and authorized correlation API are pending."
+      ]
+    },
+    {
+      "id": "US-44-02",
+      "spec": 44,
+      "title": "Filtrar e paginar sem perder contexto",
+      "sprint": "S07",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-44-01"
+      ],
+      "file": "44-linha-tempo-auditoria.md",
+      "phase": 4,
+      "order": 63,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-10-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination"
+      ],
+      "remaining": [
+        "Browser focus/announcement behavior and authorized correlation API are pending."
+      ]
+    },
+    {
+      "id": "US-44-03",
+      "spec": 44,
+      "title": "Abrir correlação e referências autorizadas",
+      "sprint": "S13",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-44-02"
+      ],
+      "file": "44-linha-tempo-auditoria.md",
+      "phase": 7,
+      "order": 117,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-10-02"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination"
+      ],
+      "remaining": [
+        "Browser focus/announcement behavior and authorized correlation API are pending."
+      ]
+    },
+    {
+      "id": "US-44-04",
+      "spec": 44,
+      "title": "Atualizar mantendo foco e leitura",
+      "sprint": "S13",
+      "points": 2,
+      "priority": "P0",
+      "dependencies": [
+        "US-44-03"
+      ],
+      "file": "44-linha-tempo-auditoria.md",
+      "phase": 7,
+      "order": 118,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04",
+        "US-10-01",
+        "US-10-02"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Browser focus/announcement behavior and authorized correlation API are pending."
+      ]
+    },
+    {
+      "id": "US-45-01",
+      "spec": 45,
+      "title": "Exibir pausa e ações em voo",
+      "sprint": "S10",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "45-controle-pausa-retomada.md",
+      "phase": 5,
+      "order": 81,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "remaining": [
+        "Browser keyboard announcements and external in-flight reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-45-02",
+      "spec": 45,
+      "title": "Solicitar pausa idempotente",
+      "sprint": "S10",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-45-01"
+      ],
+      "file": "45-controle-pausa-retomada.md",
+      "phase": 5,
+      "order": 82,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "remaining": [
+        "Browser keyboard announcements and external in-flight reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-45-03",
+      "spec": 45,
+      "title": "Retomar com revalidação explícita",
+      "sprint": "S12",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-45-02"
+      ],
+      "file": "45-controle-pausa-retomada.md",
+      "phase": 6,
+      "order": 100,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "remaining": [
+        "Browser keyboard announcements and external in-flight reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-45-04",
+      "spec": 45,
+      "title": "Tratar concorrência, acesso e teclado",
+      "sprint": "S12",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-45-02",
+        "US-45-03"
+      ],
+      "file": "45-controle-pausa-retomada.md",
+      "phase": 6,
+      "order": 101,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-08-01",
+        "US-08-02",
+        "US-08-03",
+        "US-08-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "remaining": [
+        "Browser keyboard announcements and external in-flight reconciliation are pending."
+      ]
+    },
+    {
+      "id": "US-46-01",
+      "spec": 46,
+      "title": "Mostrar envelope e composição básica",
+      "sprint": "S08",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "46-medidor-orcamento-exposicao.md",
+      "phase": 4,
+      "order": 64,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "remaining": [
+        "Validated financial model and continuous Ads exposure are pending."
+      ]
+    },
+    {
+      "id": "US-46-02",
+      "spec": 46,
+      "title": "Expor incerteza e mudança de política",
+      "sprint": "S08",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-46-01"
+      ],
+      "file": "46-medidor-orcamento-exposicao.md",
+      "phase": 4,
+      "order": 65,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+      ],
+      "remaining": [
+        "Validated financial model and continuous Ads exposure are pending."
+      ]
+    },
+    {
+      "id": "US-46-03",
+      "spec": 46,
+      "title": "Consumir limites econômicos validados",
+      "sprint": "S16",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [
+        "US-46-02"
+      ],
+      "file": "46-medidor-orcamento-exposicao.md",
+      "phase": 8,
+      "order": 147,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Validated financial model and continuous Ads exposure are pending."
+      ]
+    },
+    {
+      "id": "US-46-04",
+      "spec": 46,
+      "title": "Acompanhar exposição contínua de Ads",
+      "sprint": "S20",
+      "points": 5,
+      "priority": "P1",
+      "dependencies": [
+        "US-46-03"
+      ],
+      "file": "46-medidor-orcamento-exposicao.md",
+      "phase": 12,
+      "order": 177,
+      "capability_dependencies": [
+        "US-07-01",
+        "US-07-02",
+        "US-07-03",
+        "US-07-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
+      "remaining": [
+        "Validated financial model and continuous Ads exposure are pending."
+      ]
+    },
+    {
+      "id": "US-47-01",
+      "spec": 47,
+      "title": "Renderizar campos e validação acessível",
+      "sprint": "S04",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "47-formulario-validado-anexos.md",
+      "phase": 2,
+      "order": 30,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "remaining": [
+        "Browser accessibility, server schema authority and real upload storage are pending."
+      ]
+    },
+    {
+      "id": "US-47-02",
+      "spec": 47,
+      "title": "Anexar comprovação com progresso",
+      "sprint": "S04",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-47-01"
+      ],
+      "file": "47-formulario-validado-anexos.md",
+      "phase": 2,
+      "order": 31,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "remaining": [
+        "Browser accessibility, server schema authority and real upload storage are pending."
+      ]
+    },
+    {
+      "id": "US-47-03",
+      "spec": 47,
+      "title": "Salvar rascunho e resolver conflito",
+      "sprint": "S12",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-47-02"
+      ],
+      "file": "47-formulario-validado-anexos.md",
+      "phase": 6,
+      "order": 104,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "remaining": [
+        "Browser accessibility, server schema authority and real upload storage are pending."
+      ]
+    },
+    {
+      "id": "US-47-04",
+      "spec": 47,
+      "title": "Aplicar esquema contextual de listing",
+      "sprint": "S17",
+      "points": 3,
+      "priority": "P1",
+      "dependencies": [
+        "US-47-03"
+      ],
+      "file": "47-formulario-validado-anexos.md",
+      "phase": 9,
+      "order": 154,
+      "capability_dependencies": [
+        "US-04-01",
+        "US-04-02",
+        "US-04-03",
+        "US-04-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "remaining": [
+        "Browser accessibility, server schema authority and real upload storage are pending."
+      ]
+    },
+    {
+      "id": "US-48-01",
+      "spec": 48,
+      "title": "Renderizar quadro e cartões contextualizados",
+      "sprint": "S06",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [],
+      "file": "48-quadro-tarefas-dependencias.md",
+      "phase": 3,
+      "order": 49,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_does_not_bypass_blocked_dependency"
+      ],
+      "remaining": [
+        "Browser drag alternative and server transition/reassignment UI are pending."
+      ]
+    },
+    {
+      "id": "US-48-02",
+      "spec": 48,
+      "title": "Inspecionar dependências e impedimentos",
+      "sprint": "S06",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-48-01"
+      ],
+      "file": "48-quadro-tarefas-dependencias.md",
+      "phase": 3,
+      "order": 50,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_does_not_bypass_blocked_dependency"
+      ],
+      "remaining": [
+        "Browser drag alternative and server transition/reassignment UI are pending."
+      ]
+    },
+    {
+      "id": "US-48-03",
+      "spec": 48,
+      "title": "Solicitar transição e reatribuição",
+      "sprint": "S12",
+      "points": 5,
+      "priority": "P0",
+      "dependencies": [
+        "US-48-02"
+      ],
+      "file": "48-quadro-tarefas-dependencias.md",
+      "phase": 6,
+      "order": 108,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "remaining": [
+        "Browser drag alternative and server transition/reassignment UI are pending."
+      ]
+    },
+    {
+      "id": "US-48-04",
+      "spec": 48,
+      "title": "Qualificar teclado e atualização concorrente",
+      "sprint": "S14",
+      "points": 3,
+      "priority": "P0",
+      "dependencies": [
+        "US-48-03"
+      ],
+      "file": "48-quadro-tarefas-dependencias.md",
+      "phase": 7,
+      "order": 129,
+      "capability_dependencies": [
+        "US-06-01",
+        "US-06-02",
+        "US-06-03",
+        "US-06-04",
+        "US-09-01",
+        "US-09-02",
+        "US-09-03",
+        "US-09-04"
+      ],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_platform_runtime.py::ComponentTests::test_board_rejects_stale_revision_and_form_rejects_bad_upload"
+      ],
+      "remaining": [
+        "Browser drag alternative and server transition/reassignment UI are pending."
+      ]
+    }
+  ]
+}

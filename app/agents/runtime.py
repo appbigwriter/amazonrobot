@@ -1,0 +1,200 @@
+"""Safe local runtime for agents and registered tools.
+
+This module intentionally has no network, shell or Amazon SDK integration. A
+tool is just a callable supplied by the host and every call is audited before
+the callable is reached.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from dataclasses import asdict
+from typing import Any, Callable, Mapping
+
+from app.contracts import AgentResult, AgentRun, AgentSpec, ContextScope, Limits, ToolCall, ToolSpec
+
+
+class RuntimeErrorBase(Exception):
+    code = "runtime_error"
+
+
+class ContractError(RuntimeErrorBase):
+    code = "invalid_contract"
+
+
+class AccessDenied(RuntimeErrorBase):
+    code = "access_denied"
+
+
+class LimitExceeded(RuntimeErrorBase):
+    code = "limit_exceeded"
+
+
+class OutputValidationError(RuntimeErrorBase):
+    code = "invalid_output"
+
+
+class AgentRegistry:
+    """Version-pinned registry. Registration rejects incomplete contracts."""
+
+    def __init__(self) -> None:
+        self._specs: dict[tuple[str, str], AgentSpec] = {}
+
+    def register(self, spec: AgentSpec) -> AgentSpec:
+        if not spec.specialty or not spec.version:
+            raise ContractError("specialty_and_version_required")
+        if not spec.output_fields:
+            raise ContractError("output_schema_required")
+        self._specs[(spec.specialty, spec.version)] = spec
+        return spec
+
+    def resolve(self, specialty: str, version: str | None = None) -> AgentSpec:
+        if version:
+            try:
+                return self._specs[(specialty, version)]
+            except KeyError as exc:
+                raise ContractError("agent_version_not_found") from exc
+        matches = [spec for (name, _), spec in self._specs.items() if name == specialty]
+        if not matches:
+            raise ContractError("agent_not_found")
+        return sorted(matches, key=lambda item: item.version)[-1]
+
+    def snapshot(self) -> list[dict[str, Any]]:
+        return [asdict(item) for item in self._specs.values()]
+
+    @staticmethod
+    def validate_result(spec: AgentSpec, result: AgentResult) -> None:
+        if not isinstance(result, AgentResult):
+            raise OutputValidationError("result_must_be_agent_result")
+        serialized = result.to_dict()
+        missing = [field for field in spec.output_fields if field not in serialized]
+        if missing:
+            raise OutputValidationError("missing_output_fields:" + ",".join(missing))
+        if result.status not in {"completed", "waiting_data", "blocked", "failed"}:
+            raise OutputValidationError("invalid_status")
+
+
+class ToolGateway:
+    """Allowlist and scope gate for deterministic, registered tool calls."""
+
+    def __init__(self) -> None:
+        self._tools: dict[str, tuple[ToolSpec, Callable[..., Any]]] = {}
+        self.audit: list[dict[str, Any]] = []
+
+    def register(self, spec: ToolSpec, handler: Callable[..., Any]) -> None:
+        if spec.name in self._tools:
+            raise ContractError("tool_already_registered")
+        self._tools[spec.name] = (spec, handler)
+
+    def call(self, call: ToolCall, *, specialty: str, scope: ContextScope,
+             authorized: bool = False) -> Any:
+        entry = self._tools.get(call.name)
+        if not entry:
+            self._record(call, "denied", "tool_not_registered")
+            raise AccessDenied("tool_not_registered")
+        spec, handler = entry
+        if spec.allowed_specialties and specialty not in spec.allowed_specialties:
+            self._record(call, "denied", "specialty_not_allowed")
+            raise AccessDenied("specialty_not_allowed")
+        missing = [field for field in spec.required_fields if field not in call.args]
+        if missing:
+            self._record(call, "denied", "missing_fields:" + ",".join(missing))
+            raise ContractError("missing_tool_fields")
+        if call.mode != spec.mode:
+            self._record(call, "denied", "tool_mode_mismatch")
+            raise AccessDenied("tool_mode_mismatch")
+        if call.mode == "action" and not authorized:
+            self._record(call, "denied", "authorization_required")
+            raise AccessDenied("authorization_required")
+        try:
+            self._check_scope(call.args, scope)
+        except AccessDenied as exc:
+            self._record(call, "denied", str(exc))
+            raise
+        self._record(call, "allowed", None)
+        # Handlers receive immutable-ish data only; no credentials are exposed.
+        return handler(**dict(call.args))
+
+    def _check_scope(self, args: Mapping[str, Any], scope: ContextScope) -> None:
+        if args.get("account_id") and args["account_id"] != scope.account_id:
+            raise AccessDenied("account_scope_mismatch")
+        if args.get("marketplace_id") and args["marketplace_id"] != scope.marketplace_id:
+            raise AccessDenied("marketplace_scope_mismatch")
+        if args.get("product_id") and not scope.includes(scope.account_id, scope.marketplace_id, args["product_id"]):
+            raise AccessDenied("product_scope_mismatch")
+
+    def _record(self, call: ToolCall, status: str, reason: str | None) -> None:
+        self.audit.append({"run_id": call.run_id, "tool": call.name,
+                           "mode": call.mode, "status": status, "reason": reason})
+
+
+class SessionExecutor:
+    """Execute a local agent callback under step/cost/pause controls."""
+
+    def __init__(self, registry: AgentRegistry, gateway: ToolGateway | None = None) -> None:
+        self.registry = registry
+        self.gateway = gateway or ToolGateway()
+        self.runs: dict[str, AgentRun] = {}
+
+    def start(self, task_id: str, specialty: str, scope: ContextScope,
+              *, version: str | None = None, limits: Limits | None = None) -> AgentRun:
+        spec = self.registry.resolve(specialty, version)
+        run = AgentRun(str(uuid.uuid4()), task_id, spec, scope, limits or Limits(), status="validating_context")
+        self.runs[run.run_id] = run
+        return run
+
+    def pause(self, run_id: str, reason: str = "requested") -> AgentRun:
+        run = self._get(run_id)
+        run.paused = True
+        run.status = "paused"
+        run.audit.append({"event": "paused", "reason": reason})
+        return run
+
+    def resume(self, run_id: str) -> AgentRun:
+        run = self._get(run_id)
+        run.paused = False
+        run.status = "executing"
+        run.audit.append({"event": "resumed"})
+        return run
+
+    def execute(self, run_id: str, callback: Callable[[AgentRun], AgentResult]) -> AgentResult:
+        run = self._get(run_id)
+        if run.paused:
+            return AgentResult("blocked", errors=[{"code": "paused", "message": "run_is_paused"}])
+        if run.steps >= run.limits.max_steps:
+            return self._limit_result(run, "max_steps")
+        run.status = "executing"
+        run.steps += 1
+        try:
+            result = callback(run)
+            self.registry.validate_result(run.agent, result)
+            if run.cost > (run.limits.cost_ceiling or float("inf")):
+                return self._limit_result(run, "cost_ceiling")
+            run.result = result
+            run.status = result.status
+            result.usage.setdefault("steps", run.steps)
+            result.usage.setdefault("cost", run.cost)
+            return result
+        except RuntimeErrorBase as exc:
+            result = AgentResult("failed", errors=[{"code": exc.code, "message": str(exc)}])
+            run.result, run.status = result, "failed"
+            return result
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            result = AgentResult("failed", errors=[{"code": "invalid_output", "message": str(exc)}])
+            run.result, run.status = result, "failed"
+            return result
+
+    def _limit_result(self, run: AgentRun, reason: str) -> AgentResult:
+        result = AgentResult("blocked", errors=[{"code": "limit_exceeded", "message": reason}],
+                             usage={"steps": run.steps, "cost": run.cost})
+        run.result, run.status = result, "blocked"
+        run.audit.append({"event": "limit", "reason": reason})
+        return result
+
+    def _get(self, run_id: str) -> AgentRun:
+        try:
+            return self.runs[run_id]
+        except KeyError as exc:
+            raise ContractError("run_not_found") from exc
+

@@ -1,0 +1,393 @@
+"""HTTP service boundary over the context-bound Postgres repository.
+
+The server default is lazy: importing ``team_amazon.api`` does not open a
+database connection. Production never falls back to an in-memory store.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Mapping
+from uuid import uuid4, uuid5, NAMESPACE_URL
+import os
+import hashlib
+import json
+import threading
+from datetime import datetime, timezone
+
+from app.agents import (AccountHealthAgent, AdsAgent, CatalogAgent, ContentAgent,
+                        CustomAgent, ExperimentsAgent, FinanceAgent, IntelligenceAgent,
+                        LogisticsAgent, MarketAgent, ProgramsAgent, RulesAgent)
+from app.contracts import ContextScope
+
+from .contracts import DomainError
+from .orchestrator_bridge import OrchestratorBridge
+from .persistence import PostgresPersistence
+from .amazon_read import AmazonReadClient, AmazonReadError, AmazonSettings
+from .listing_ai import generate_listing, ListingAIError
+from .workflow import Workflow
+from .marketplace import listing_language
+from .report_import import parse_business_report
+from .interview_ai import advise_operation
+from .amazon_schema import get_product_type_definition
+from .economics import EconomicInputs, calculate_economics
+
+
+def proposal_hash(payload: Mapping[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':'), default=str).encode()).hexdigest()
+
+
+def _ensure_listing_identity(product: Mapping[str, Any], listing: Mapping[str, Any]) -> None:
+    actual_asins = {s.get('asin') for s in listing.get('summaries', []) if s.get('asin')}
+    if product.get('asin') and actual_asins and product['asin'] not in actual_asins:
+        raise DomainError('asin_sku_mismatch', 'O ASIN cadastrado não corresponde ao SKU retornado pela Amazon. Revise o vínculo antes de continuar.')
+
+
+class WorkerPlatform:
+    """Adapter used by API handlers; production persistence is Postgres."""
+
+    def __init__(self, backend: PostgresPersistence | None = None) -> None:
+        self.backend = backend
+        self._generation_lock = threading.RLock()
+        self._sync_lock = threading.RLock()
+
+    def _db(self) -> PostgresPersistence:
+        if self.backend is None:
+            self.backend = PostgresPersistence.from_env()
+        return self.backend
+
+    def list_products(self, context: Any) -> list[dict[str, Any]]:
+        return [{**p, 'state': 'observed' if p.get('observed') else 'unknown',
+                 'last_observed': (p.get('observed') or {}).get('observed_at')}
+                for p in self._db().list_products(context)]
+    def get_product(self, context: Any, product_id: str) -> dict[str, Any]:
+        row = self._db().get_product(context, product_id)
+        if not row: raise DomainError("product_not_found", "Produto não encontrado no contexto atual.")
+        return row
+    def create_product(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_product(context, name=kwargs["name"], asin=kwargs.get("asin"), sku=kwargs.get("sku"), currency=kwargs.get("currency"), attributes=kwargs.get("attributes"), observed=kwargs.get("observed"), idempotency_key=kwargs.get("idempotency_key"))
+    def update_product(self, context: Any, product_id: str, *, expected_version: int = 1, name: str | None = None) -> dict[str, Any]: return self._db().update_product(context, product_id, expected_version=expected_version, name=name)
+    def archive_product(self, context: Any, product_id: str, *, expected_version: int = 1) -> dict[str, Any]: return self._db().archive_product(context, product_id, expected_version=expected_version)
+    def list_cases(self, context: Any) -> list[dict[str, Any]]: return self._db().list_cases(context)  # type: ignore[attr-defined]
+    def create_case(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_case(context, report=kwargs["report"], hypothesis=kwargs["hypothesis"], idempotency_key=kwargs.get("idempotency_key"))
+    def get_case(self, context: Any, case_id: str) -> dict[str, Any]: return self._db().get_case(context, case_id)  # type: ignore[attr-defined]
+    def transition_case(self, context: Any, case_id: str, status: str, evidence: bool = False, expected_version: int = 1) -> dict[str, Any]:
+        case = self.get_case(context, case_id)
+        if not case:
+            raise DomainError('case_not_found', 'Caso não encontrado no contexto atual.')
+        if status not in Workflow.ALLOWED.get(case['status'], set()):
+            raise DomainError('invalid_transition', 'Transição de caso não permitida.')
+        if status == 'completed':
+            verified = any(e.get('metadata', {}).get('case_id') == case_id and
+                           e.get('metadata', {}).get('verification_result') == 'passed'
+                           for e in self._db().list_evidences(context))
+            if not verified:
+                raise DomainError('verification_required', 'Conclusão exige evidência persistida de verificação.')
+        return self._db().update_case(context, case_id, expected_version=expected_version, status=status, verified=status == 'completed')
+    def list_tasks(self, context: Any, case_id: str | None = None) -> list[dict[str, Any]]: return self._db().list_tasks(context, case_id=case_id)  # type: ignore[attr-defined]
+    def create_task(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_task(context, case_id=kwargs["case_id"], title=kwargs["title"], assignee=kwargs["assignee"], criterion=kwargs["criterion"], priority=kwargs.get("priority", 0), depends_on=list(kwargs.get("depends_on", ())), idempotency_key=kwargs.get("idempotency_key"))
+    def list_proposals(self, context: Any) -> list[dict[str, Any]]: return self._db().list_proposals(context)  # type: ignore[attr-defined]
+    def create_proposal(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_proposal(context, case_id=kwargs["case_id"], offer_ref=kwargs["offer_id"], revision=1, payload=kwargs["desired"], idempotency_key=kwargs.get("idempotency_key"))
+    def approve_proposal(self, context: Any, proposal_id: str, revision_id: str, *, payload_hash: str) -> dict[str, Any]:
+        if not str(revision_id).isdigit() or int(revision_id) < 1:
+            raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
+        proposal = next((p for p in self.list_proposals(context) if p['id'] == proposal_id), None)
+        if not proposal:
+            raise DomainError('proposal_not_found', 'Proposta não encontrada no contexto atual.')
+        if proposal_hash(proposal['payload']) != payload_hash:
+            raise DomainError('conflict', 'O conteúdo mudou; revise a proposta atual antes de aprovar.')
+        return self._db().approve_proposal(context, proposal_id, revision=int(revision_id), expected_payload=proposal['payload'])
+    def run_diagnostic(self, scope: ContextScope, specialty: str, payload: Mapping[str, Any]) -> dict[str, Any]: return _diagnostic(scope, specialty, payload)
+    def converse(self, scope: ContextScope, **kwargs: Any) -> dict[str, Any]:
+        with self._generation_lock:
+            return self._converse_locked(scope, **kwargs)
+
+    def _converse_locked(self, scope: ContextScope, **kwargs: Any) -> dict[str, Any]:
+        snapshot = self._db().dashboard_snapshot(scope)
+        source = 'conversation:' + kwargs['command_id']
+        cached = next((e['metadata'] for e in snapshot['evidences'] if e['source_type'] == source), None)
+        if cached:
+            if cached['message'] != kwargs['message']:
+                raise DomainError('idempotency_conflict', 'Esta solicitação já foi usada com outra mensagem.')
+            return cached['response']
+        products = [{'name': p['name'], 'sku': p.get('sku'),
+                     'statuses': [s.get('status', []) for s in p.get('observed', {}).get('summaries', [])],
+                     'issues': [{'code': i.get('code'), 'severity': i.get('severity'), 'message': str(i.get('message', ''))[:500]}
+                                for i in p.get('observed', {}).get('issues', [])[:3]]}
+                    for p in snapshot['products'][:20]]
+        evidence_refs = [e['id'] for e in snapshot['evidences'][-20:]]
+        facts = {'product': products, 'marketplace_id': scope.marketplace_id, 'evidence_refs': evidence_refs,
+                 'case': [{'report': c['report'][:1000], 'status': c['status']} for c in snapshot['cases'][-5:]],
+                 'evidence': [{'ref': e['id'], 'source': e['source_type'], 'observed_at': e['observed_at']}
+                              for e in snapshot['evidences'][-20:]]}
+        advice = advise_operation(facts, kwargs['message'], api_key=os.getenv('OPENAI_API_KEY', ''),
+                                  model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'))
+        case = self.create_case(scope, report=kwargs['message'], hypothesis='Aguardando evidências e definição do diagnóstico.',
+                                idempotency_key='conversation:' + kwargs['command_id'])
+        response = {'case_id': case['id'], 'conversation_id': kwargs['command_id'], 'status': 'advice',
+                    'answer': advice['answer'] + ('\n\nPara avançar: ' + ' '.join(advice['questions']) if advice['questions'] else ''),
+                    'questions': advice['questions'], 'facts': advice['facts'], 'hypotheses': advice['hypotheses'],
+                    'missing_data': advice['missing_data'], 'sources': advice['evidence_refs']}
+        response['references'] = [{'id': e['id'], 'source': e['source_type'], 'title': e['source_ref'],
+                                  'revision': str(e['version']), 'observed_at': e['observed_at'], 'access': 'available'}
+                                 for e in snapshot['evidences'] if e['id'] in advice['evidence_refs']]
+        self._record(scope, source, {'message': kwargs['message'], 'response': response,
+                                    'provider': advice.get('provider'), 'usage': advice.get('usage', {})})
+        return response
+
+    def dashboard(self, context: Any) -> dict[str, Any]:
+        snapshot = self._db().dashboard_snapshot(context)
+        products = [{**p, 'state': 'observed' if p.get('observed') else 'unknown',
+                     'last_observed': (p.get('observed') or {}).get('observed_at')} for p in snapshot['products']]
+        cases, tasks = snapshot['cases'], snapshot['tasks']
+        evidence = [{**e, 'source': e['source_type'], 'title': e['source_ref'], 'revision': str(e['version']),
+                     'access': 'available', 'excerpt': json.dumps(e.get('metadata', {}), ensure_ascii=False)[:3000]}
+                    for e in snapshot['evidences']]
+        now = datetime.now(timezone.utc).isoformat()
+        metrics = [{'id': key, 'label': label, 'value': value, 'unit': 'registros', 'state': 'ready',
+                    'period': 'Estado atual', 'updated_at': now, 'source': 'PostgreSQL Team Amazon',
+                    'definition': 'Contagem dos registros persistidos no contexto autorizado.'}
+                   for key, label, value in [('products', 'Produtos cadastrados', len(products)),
+                                             ('cases', 'Casos registrados', len(cases)), ('tasks', 'Tarefas registradas', len(tasks))]]
+        metrics.append({'id': 'sessions', 'label': 'Sessões Amazon', 'value': None, 'unit': 'sessões',
+                        'state': 'empty', 'period': 'Não disponível', 'source': None,
+                        'definition': 'Visitas dependem de relatório Amazon autorizado; não são inferidas do catálogo.'})
+        reports = [e for e in snapshot['evidences'] if e['source_type'] == 'manual:business_report']
+        if reports:
+            report = max(reports, key=lambda e: e['collected_at'])
+            rows = report['metadata']['rows']
+            period = report['metadata']['period']
+            for field, label in [('sessions', 'Sessões Amazon'), ('page_views', 'Visualizações de página'), ('orders', 'Pedidos')]:
+                present = [r[field] for r in rows if field in r]
+                metrics = [m for m in metrics if m['id'] != field]
+                metrics.append({'id': field, 'label': label, 'value': sum(present) if present else None,
+                    'unit': field, 'state': 'ready' if len(present) == len(rows) else 'partial' if present else 'empty',
+                    'period': period['start'] + ' a ' + period['end'], 'source': report['source_ref'],
+                    'updated_at': report['collected_at'], 'coverage': f'{len(present)}/{len(rows)} linhas do arquivo',
+                    'definition': 'Soma das linhas com valor no relatório normalizado mais recente; não inclui outros arquivos.'})
+        product_names = {p['id']: p['name'] for p in products}
+        return {'metrics': metrics, 'products': products, 'cases': cases, 'tasks': tasks,
+                'proposals': [{**p, 'after': p['payload'].get('draft', p['payload']),
+                               'before': {'title': product_names[p['offer_ref']]} if p['offer_ref'] in product_names else {},
+                               'payload_hash': proposal_hash(p['payload']), 'can_decide': False}
+                              for p in snapshot['proposals']], 'evidence': evidence, 'generated_at': now}
+
+    def preview_report(self, context: Any, csv_text: str) -> dict:
+        parsed = parse_business_report(csv_text)
+        duplicate = next((e for e in self._db().list_evidences(context) if e['checksum'] == parsed['checksum']), None)
+        return {'status': 'valid', 'rows_count': len(parsed['rows']), 'period': parsed['period'],
+                'checksum': parsed['checksum'], 'warnings': parsed['warnings'], 'duplicate': bool(duplicate),
+                'preview_rows': json.loads(json.dumps(parsed['rows'][:10], default=str))}
+
+    def import_report(self, context: Any, csv_text: str, name: str, expected_checksum: str | None = None) -> dict:
+        parsed = parse_business_report(csv_text)
+        if expected_checksum is not None and expected_checksum != parsed['checksum']:
+            raise DomainError('conflict', 'O arquivo mudou após a prévia. Valide novamente antes de importar.')
+        duplicate = next((e for e in self._db().list_evidences(context) if e['checksum'] == parsed['checksum']), None)
+        if duplicate:
+            return {'status': 'duplicate', 'evidence_id': duplicate['id'], 'rows_count': len(parsed['rows']),
+                    'accepted_count': 0, 'duplicate': True, 'period': parsed['period'], 'warnings': parsed['warnings'], 'checksum': parsed['checksum']}
+        rows = [{key: (str(value) if key == 'revenue' else int(value)) if key in
+                  {'sessions', 'page_views', 'orders', 'units_ordered', 'revenue'} else value
+                 for key, value in row.items()} for row in parsed['rows']]
+        metadata = {**parsed, 'rows': rows, 'format': 'normalized_business_csv'}
+        now = datetime.now(timezone.utc)
+        evidence = self._db().create_evidence(context, source_type='manual:business_report', source_ref=name,
+            checksum=parsed['checksum'], classification='business_report', observed_at=now, collected_at=now, metadata=metadata)
+        return {'status': 'imported', 'evidence_id': evidence['id'], 'rows_count': len(rows), 'accepted_count': len(rows), 'duplicate': False,
+                'period': parsed['period'], 'warnings': parsed['warnings'], 'checksum': parsed['checksum']}
+
+    def _record(self, context: Any, source: str, payload: Mapping[str, Any]) -> dict:
+        now = datetime.now(timezone.utc)
+        checksum = hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
+        return self._db().create_evidence(context, source_type=source, source_ref=source,
+            checksum=checksum, classification='observation', observed_at=now, collected_at=now, metadata=payload)
+
+    def diagnose_product(self, context: Any, product_id: str, objective: str, command_id: str) -> dict:
+        product = self.get_product(context, product_id)
+        observed = product.get('observed') or {}
+        summaries = observed.get('summaries', [])
+        statuses = {s for item in summaries for s in item.get('status', [])}
+        facts, hypotheses, missing, actions = [], [], [], []
+        if summaries:
+            facts.append('A Amazon retornou DISCOVERABLE para este listing.' if 'DISCOVERABLE' in statuses
+                         else 'O snapshot da Amazon não contém o status DISCOVERABLE; investigar elegibilidade de exibição.')
+            if 'BUYABLE' not in statuses:
+                facts.append('O snapshot não contém BUYABLE; a causa ainda precisa ser verificada.')
+                actions.append('Verificar disponibilidade, preço e condições da oferta na Amazon.')
+        else:
+            missing.append('Snapshot recente do listing Amazon.')
+        for issue in observed.get('issues', []):
+            facts.append(f"Amazon {issue.get('severity', 'ISSUE')} {issue.get('code', '')}: {issue.get('message', '')}")
+            actions.append('Revisar apontamento Amazon ' + str(issue.get('code', '')) + ' usando a mensagem e os atributos do produto.')
+        reports = [e for e in self._db().list_evidences(context) if e['source_type'] == 'manual:business_report']
+        rows = []
+        if reports:
+            latest = max(reports, key=lambda e: e['collected_at'])
+            rows = [r for r in latest['metadata']['rows'] if r['sku'] == product.get('sku') and 'sessions' in r]
+            if rows:
+                facts.append(f"O relatório importado informa {sum(r['sessions'] for r in rows)} sessões para este SKU no período informado.")
+        missing.extend((['Impressões e termos de busca por período.'] if rows else ['Relatório de sessões/impressões por período.'])
+                       + ['Histórico de preço, estoque e entrega.'])
+        hypotheses.append('Baixa exposição pode depender de demanda, relevância e competitividade; o snapshot não prova causalidade.')
+        case = self.create_case(context, report=objective or 'Investigar visibilidade do produto',
+            hypothesis='; '.join(hypotheses), idempotency_key='diagnostic:' + command_id)
+        current_case = self.get_case(context, case['id'])
+        if current_case['status'] == 'detected':
+            self._db().update_case(context, case['id'], status='waiting_information', expected_version=current_case['version'])
+        evidence = self._record(context, 'diagnostic:' + product_id, {'product_id': product_id, 'case_id': case['id'], 'facts': facts, 'missing_data': missing})
+        actions.extend('Obter ' + item for item in missing)
+        tasks = self._db().ensure_tasks(context, case_id=case['id'], tasks=[
+                    {'id': str(uuid5(NAMESPACE_URL, case['id'] + ':' + str(i))), 'title': action, 'assignee': 'operator',
+                     'criterion': 'Registrar evidência verificável antes de concluir.'} for i, action in enumerate(actions)])
+        return {'status': 'waiting_data', 'case_id': case['id'], 'facts': facts, 'hypotheses': hypotheses,
+                'missing_data': missing, 'tasks': tasks, 'proposals': [], 'evidence': [evidence],
+                'message': 'Diagnóstico e tarefas persistidos. Dados de tráfego ainda são necessários.'}
+
+    def import_amazon(self, context: Any, restart: bool = False) -> dict:
+        with self._sync_lock:
+            return self._import_amazon_locked(context, restart)
+
+    def _import_amazon_locked(self, context: Any, restart: bool) -> dict:
+        settings = AmazonSettings.from_env(os.environ)
+        if context.account_id != settings.seller_id or context.marketplace_id != settings.marketplace_id:
+            raise DomainError('amazon_context_mismatch', 'A conta Amazon não corresponde ao contexto autorizado.')
+        provider = 'amazon:listings'
+        checkpoint = self._db().get_checkpoint(context, provider)
+        cursor = checkpoint.get('next_token') if checkpoint and not restart and checkpoint['status'] in {'partial', 'failed'} else None
+        items_seen = checkpoint['items_seen'] if checkpoint and cursor else 0
+        client = AmazonReadClient(settings)
+        try:
+            page = client.search_listings(page_token=cursor)
+        except AmazonReadError as exc:
+            self._db().save_checkpoint(context, provider, next_token=cursor, status='failed', items_seen=items_seen, last_error_code=exc.code)
+            raise
+        finally:
+            client.close()
+        products = []
+        for item in page['items']:
+            if not item.get('sku') or any(s.get('marketplaceId') != settings.marketplace_id for s in item.get('summaries', [])):
+                raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
+        existing = {p.get('sku'): p for p in self._db().list_products(context, include_archived=True)}
+        for item in page['items']:
+            sku = item.get('sku')
+            summaries = item.get('summaries', [])
+            if not sku or any(s.get('marketplaceId') != settings.marketplace_id for s in summaries):
+                raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
+            summary = summaries[0] if summaries else {}
+            name, asin = summary.get('itemName') or sku, summary.get('asin')
+            observed = {**item, 'observed_at': datetime.now(timezone.utc).isoformat(), 'source': 'amazon_sp_api'}
+            if sku in existing:
+                previous = existing[sku]
+                product = self._db().update_product(context, previous['id'], expected_version=previous['version'],
+                    name=name, asin=asin, observed=observed)
+            else:
+                product = self.create_product(context, name=name, asin=asin, sku=sku, observed=observed,
+                    idempotency_key='amazon-sku:' + sku)
+            products.append(product)
+        self._record(context, 'amazon:listings-items', {'items': page['items'], 'marketplace_id': settings.marketplace_id})
+        more = bool(page.get('pagination', {}).get('nextToken'))
+        self._db().save_checkpoint(context, provider, next_token=page.get('pagination', {}).get('nextToken'),
+            status='partial' if more else 'completed', items_seen=items_seen + len(products))
+        return {'status': 'partial' if more else 'completed', 'imported_count': len(products), 'products': products,
+                'message': 'Página importada da Amazon.' + (' Há mais páginas a importar.' if more else ''), 'has_more': more}
+
+    def economics(self, context: Any, product_id: str) -> dict:
+        self.get_product(context, product_id)
+        records = [e for e in self._db().list_evidences(context)
+                   if e['source_type'] == 'operator:economics' and e['metadata'].get('product_id') == product_id]
+        if not records:
+            raise DomainError('economics_not_found', 'Nenhuma estimativa registrada para este produto.')
+        latest = max(records, key=lambda e: e['collected_at'])
+        return {'status': 'estimated', 'evidence_id': latest['id'], **latest['metadata']}
+
+    def estimate_economics(self, context: Any, product_id: str, inputs: EconomicInputs, actor: str) -> dict:
+        self.get_product(context, product_id)
+        if inputs.currency != context.currency:
+            raise DomainError('currency_mismatch', 'A moeda informada difere do marketplace. Conversão automática não é aplicada.')
+        result = calculate_economics(inputs)
+        result['warnings'] = ['Estimativa somente dos custos declarados por unidade; custos omitidos ou incorretos alteram o resultado.',
+                              'Não representa lucro, margem confirmada nem autorização para iniciar Ads.']
+        payload = {'product_id': product_id, 'inputs': inputs.model_dump(mode='json'), 'result': result,
+                   'declared_by': actor, 'source_kind': 'operator_declared'}
+        evidence = self._record(context, 'operator:economics', payload)
+        return {'status': 'estimated', 'evidence_id': evidence['id'], **payload}
+
+    def listing_draft(self, context: Any, product_id: str, key: str) -> dict:
+        with self._generation_lock:
+            return self._listing_draft_locked(context, product_id, key)
+
+    def category_requirements(self, context: Any, product_id: str) -> dict:
+        product = self.get_product(context, product_id)
+        settings = AmazonSettings.from_env(os.environ)
+        if context.account_id != settings.seller_id or context.marketplace_id != settings.marketplace_id:
+            raise DomainError('amazon_context_mismatch', 'Contexto Amazon incompatível.')
+        if not product.get('sku'):
+            raise DomainError('sku_required', 'Informe o SKU para consultar a categoria do listing existente.')
+        reader = AmazonReadClient(settings)
+        try:
+            listing = reader.get_listing(product['sku'])
+            _ensure_listing_identity(product, listing)
+            product_type = next((s.get('productType') for s in listing.get('summaries', []) if s.get('productType')), None)
+            if not product_type:
+                raise DomainError('product_type_missing', 'A Amazon não retornou o tipo de produto deste listing.')
+            definition = get_product_type_definition(settings, product_type,
+                locale=listing_language(context.marketplace_id, override=os.getenv('AMAZON_LISTING_LANGUAGE')), read_client=reader)
+        finally:
+            reader.close()
+        evidence = self._record(context, 'amazon:product-type-definition:' + product_type, definition)
+        attributes = listing.get('attributes') or {}
+        required = definition['required_fields']
+        return {'status': 'requirements_available', 'product_id': product_id, 'product_type': product_type,
+                'required_fields': required, 'missing_fields': [field for field in required if field not in attributes or attributes[field] in (None, '', [])],
+                'schema_version': definition['schema_version'], 'evidence_id': evidence['id'],
+                'checked_at': datetime.now(timezone.utc).isoformat(), 'validation_scope': 'top_level_required_fields',
+                'warnings': ['A lista cobre obrigatoriedade no nível principal. Condições, variações e validação completa de payload ainda exigem revisão do schema.']}
+
+    def _listing_draft_locked(self, context: Any, product_id: str, key: str) -> dict:
+        product = self.get_product(context, product_id)
+        cached = next((p['payload'] for p in self.list_proposals(context)
+                       if p['payload'].get('request_key') == key and p['offer_ref'] == product_id), None)
+        if cached:
+            return cached
+        attributes = product.get('attributes') or {}
+        if product.get('sku'):
+            settings = AmazonSettings.from_env(os.environ)
+            if context.account_id != settings.seller_id or context.marketplace_id != settings.marketplace_id:
+                raise DomainError('amazon_context_mismatch', 'Contexto Amazon incompatível.')
+            client = AmazonReadClient(settings)
+            try:
+                listing = client.get_listing(product['sku'])
+                _ensure_listing_identity(product, listing)
+                attributes = listing.get('attributes', attributes)
+            finally:
+                client.close()
+        result = generate_listing({**product, 'attributes': attributes}, api_key=os.getenv('OPENAI_API_KEY', ''),
+                                  model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'),
+                                  language=listing_language(context.marketplace_id, override=os.getenv('AMAZON_LISTING_LANGUAGE')))
+        result['request_key'] = key
+        case = self.create_case(context, report='Preparar listing: ' + product['name'], hypothesis='Rascunho editorial exige revisão de categoria e fatos.',
+                                idempotency_key='listing-case:' + key)
+        self._db().create_proposal(context, case_id=case['id'], offer_ref=product_id, revision=1, payload=result,
+                                  idempotency_key='listing-draft:' + key)
+        return result
+
+
+def _agents() -> dict[str, Any]:
+    return {"health": AccountHealthAgent(), "account": AccountHealthAgent(), "catalog": CatalogAgent(), "market": MarketAgent(), "content": ContentAgent(), "custom": CustomAgent(), "logistics": LogisticsAgent(), "finance": FinanceAgent(), "ads": AdsAgent(), "intelligence": IntelligenceAgent(), "experiments": ExperimentsAgent(), "rules": RulesAgent(), "programs": ProgramsAgent()}
+
+
+def _diagnostic(scope: ContextScope, specialty: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+    agent = _agents().get(specialty.lower())
+    if not agent: raise DomainError("specialty_not_found", "Especialidade não registrada.")
+    body = dict(payload); body.setdefault("scope", scope.to_dict()); result = agent.analyze(body)
+    return {"run_id": str(uuid4()), "specialty": specialty.lower(), "scope": scope.to_dict(), "result": result.to_dict(), "mode": agent.mode}
+
+
+def _conversation(scope: ContextScope, *, command_id: str, message: str, memory: list[Mapping[str, Any]] | None = None) -> dict[str, Any]:
+    triage = OrchestratorBridge().receive({"command_id": command_id, "context": scope.to_dict(), "objective": message, "memory": memory or []})
+    missing = triage["missing_data"]
+    return {"conversation_id": command_id, "status": triage["status"], "intent": triage["intent"], "missing_data": missing, "answer": ("Dados necessários antes de iniciar: " + ", ".join(missing)) if missing else "Demanda registrada para análise assistida; nenhuma alteração externa foi executada.", "sources": []}
+
+
+worker_platform = WorkerPlatform()
+
+__all__ = ["WorkerPlatform", "worker_platform"]

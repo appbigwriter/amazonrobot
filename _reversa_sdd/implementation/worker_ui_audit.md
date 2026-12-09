@@ -1,0 +1,53 @@
+# Worker UI · auditoria final
+
+**Data:** 8 de dezembro de 2026  
+**Escopo:** `app/ui/**`, `app/web/**`, `tests/ui/**` e relatórios de implementação.  
+**Regra:** fixtures são demonstração local; não há credencial, chamada Amazon ou
+Supabase no cliente.
+
+## Resultado verificável
+
+`npm run build` passou e `npm test -- --run` passou com 1 arquivo e 6 testes.
+O bundle foi produzido pelo Vite. O primeiro `npm install` encontrou um erro
+transitório `ENOTEMPTY` no `node_modules`; uma nova execução concluiu.
+
+## Implementado localmente
+
+| Área | Evidência | Limite conhecido |
+|---|---|---|
+| SPEC-09 | Rotas persistentes, shell, banner de demonstração, estados e foco no comparador | Autorização/deep-link ainda precisam do servidor |
+| SPEC-11 | Rota `/onboarding` com progresso pendente e lacunas explícitas | Persistência e entrevista adaptativa reais |
+| SPEC-12 | Dashboard com cartões, filas distintas, fonte/definição e falha/ausência | Snapshot real e atualização parcial |
+| SPEC-13 | Rota de diagnósticos separando caso/hipótese/evidência | Workflow e encerramento com evidência |
+| SPEC-14 | Tabela contextual, ASIN/SKU e evidências por produto | Fatos e vínculos de domínio |
+| SPEC-15 | Rota de listings e comparador antes/depois | Esquema de categoria e publicação |
+| SPEC-16/17/18 | Rotas com estados de aptidão, elegibilidade, custos e cobertura | Dados, limites e decisões reais |
+| SPEC-19/20/21/22/24 | Rotas governança/configuração/relatório/notificação com estados de acesso | Mutação, auditoria, preferências e exportação |
+| SPEC-23 | Conversa contextual e chave de idempotência local | Persistência de caso/tarefa no domínio |
+| SPEC-39 | Seletor de conta/marketplace, troca pendente, recusa e requestId | Revogação/runtime real |
+| SPEC-40 | Zero ≠ ausente, origem, período, definição e stale | Adaptador SPEC-05 |
+| SPEC-41 | Filtro, ordenação, paginação, seleção explícita e IDs estáveis | Cursor/consulta concorrente de API |
+| SPEC-42 | Origem/revisão, indisponível, proibido, quarentena e solicitação de download | Autorização/download real |
+| SPEC-43 | Comparador modal, hash/revisão, evidência e ação bloqueada por competência | Decisão versionada persistida |
+
+## Testes de contrato local
+
+- Ausência de métrica não é zero.
+- Filtro invalida página e seleção.
+- Resposta antiga de troca é descartada.
+- ID duplicado é identificado.
+- Comparação incompatível é recusada.
+- Intenção repetida usa chave idempotente.
+- Workflow não conclui sem evidência.
+
+## Pendências objetivas para aceite de integração
+
+1. Contratos reais de identidade, contexto, métricas, evidências, autorizações,
+   casos, tarefas e decisões.
+2. Adaptadores de servidor que revalidem operação, papel, versão e política.
+3. Testes de browser/leitor de tela e concorrência com API real.
+4. Persistência de rascunho, notificações, histórico e ações em voo.
+5. Conectores Amazon/Supabase somente após schema/autorização aprovados.
+
+As stories não listadas como comportamento local acima permanecem planejadas;
+este incremento não declara integração real nem sucesso comercial.

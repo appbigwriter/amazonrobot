@@ -1,0 +1,204 @@
+-- Team Amazon persistence baseline.
+-- This migration is intentionally scoped to custom_amazonrobot only.
+-- No anonymous/public grants are created; every table is RLS protected.
+
+CREATE SCHEMA IF NOT EXISTS custom_amazonrobot;
+REVOKE ALL ON SCHEMA custom_amazonrobot FROM PUBLIC;
+
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.schema_migrations (
+    version text PRIMARY KEY,
+    checksum text,
+    applied_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE custom_amazonrobot.schema_migrations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE custom_amazonrobot.schema_migrations ADD COLUMN IF NOT EXISTS checksum text;
+
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.products (
+    id uuid PRIMARY KEY,
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    name text NOT NULL,
+    archived boolean NOT NULL DEFAULT false,
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    idempotency_key text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (operation_id, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.cases (
+    id uuid PRIMARY KEY,
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    report text NOT NULL,
+    hypothesis text NOT NULL,
+    status text NOT NULL DEFAULT 'detected',
+    verified boolean NOT NULL DEFAULT false,
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    idempotency_key text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (operation_id, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.tasks (
+    id uuid PRIMARY KEY,
+    case_id uuid NOT NULL REFERENCES custom_amazonrobot.cases(id),
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    title text NOT NULL,
+    assignee text NOT NULL,
+    criterion text NOT NULL,
+    status text NOT NULL DEFAULT 'todo',
+    priority integer NOT NULL DEFAULT 0,
+    depends_on uuid[] NOT NULL DEFAULT '{}',
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    idempotency_key text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (operation_id, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.evidences (
+    id uuid PRIMARY KEY,
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    source_type text NOT NULL,
+    source_ref text NOT NULL,
+    checksum text NOT NULL,
+    classification text NOT NULL,
+    access_scope text NOT NULL DEFAULT 'operation',
+    status text NOT NULL DEFAULT 'active',
+    observed_at timestamptz NOT NULL,
+    collected_at timestamptz NOT NULL,
+    metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    idempotency_key text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (operation_id, checksum),
+    UNIQUE (operation_id, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.proposals (
+    id uuid PRIMARY KEY,
+    case_id uuid NOT NULL REFERENCES custom_amazonrobot.cases(id),
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    offer_ref text NOT NULL,
+    revision integer NOT NULL CHECK (revision > 0),
+    payload jsonb NOT NULL,
+    status text NOT NULL DEFAULT 'draft',
+    idempotency_key text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (case_id, revision),
+    UNIQUE (operation_id, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.audit_events (
+    id uuid PRIMARY KEY,
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    actor_id text NOT NULL,
+    actor_type text NOT NULL,
+    action text NOT NULL,
+    object_type text NOT NULL,
+    object_id text NOT NULL,
+    result text NOT NULL,
+    correlation_id text,
+    metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+    occurred_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.idempotency_keys (
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    key text NOT NULL,
+    resource_type text NOT NULL,
+    resource_id uuid NOT NULL,
+    response jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (operation_id, key)
+);
+
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.sync_checkpoints (
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    provider text NOT NULL,
+    next_token text,
+    status text NOT NULL CHECK (status IN ('partial','completed','failed')),
+    items_seen bigint NOT NULL DEFAULT 0 CHECK (items_seen >= 0),
+    last_error_code text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (operation_id, account_id, marketplace_id, provider)
+);
+
+-- Additive guards for a schema that may already contain an earlier scaffold.
+ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS asin text;
+ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS sku text;
+ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS currency text;
+ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS attributes jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS observed jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE custom_amazonrobot.cases ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+ALTER TABLE custom_amazonrobot.tasks ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+ALTER TABLE custom_amazonrobot.evidences ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+ALTER TABLE custom_amazonrobot.idempotency_keys ADD COLUMN IF NOT EXISTS account_id text;
+ALTER TABLE custom_amazonrobot.idempotency_keys ADD COLUMN IF NOT EXISTS marketplace_id text;
+
+CREATE INDEX IF NOT EXISTS products_scope_idx ON custom_amazonrobot.products(operation_id, account_id, marketplace_id);
+CREATE UNIQUE INDEX IF NOT EXISTS products_scope_sku_idx ON custom_amazonrobot.products(operation_id, account_id, marketplace_id, sku) WHERE sku IS NOT NULL;
+CREATE INDEX IF NOT EXISTS cases_scope_idx ON custom_amazonrobot.cases(operation_id, account_id, marketplace_id);
+CREATE INDEX IF NOT EXISTS tasks_scope_idx ON custom_amazonrobot.tasks(operation_id, account_id, marketplace_id);
+CREATE INDEX IF NOT EXISTS evidences_scope_idx ON custom_amazonrobot.evidences(operation_id, account_id, marketplace_id);
+CREATE INDEX IF NOT EXISTS proposals_scope_idx ON custom_amazonrobot.proposals(operation_id, account_id, marketplace_id);
+CREATE INDEX IF NOT EXISTS audit_scope_idx ON custom_amazonrobot.audit_events(operation_id, account_id, marketplace_id, occurred_at);
+CREATE INDEX IF NOT EXISTS sync_checkpoints_scope_idx ON custom_amazonrobot.sync_checkpoints(operation_id, account_id, marketplace_id, provider);
+
+-- Context is set with SET LOCAL by persistence.py. Missing context returns no rows.
+CREATE OR REPLACE FUNCTION custom_amazonrobot.scope_value(key text)
+RETURNS text LANGUAGE sql STABLE AS $scope$
+    SELECT current_setting(key, true)
+$scope$;
+
+DO $$
+DECLARE
+    table_name text;
+BEGIN
+    FOREACH table_name IN ARRAY ARRAY['products','cases','tasks','evidences','proposals','audit_events','idempotency_keys','sync_checkpoints'] LOOP
+        EXECUTE format('ALTER TABLE custom_amazonrobot.%I ENABLE ROW LEVEL SECURITY', table_name);
+        EXECUTE format('ALTER TABLE custom_amazonrobot.%I FORCE ROW LEVEL SECURITY', table_name);
+        EXECUTE format('DROP POLICY IF EXISTS operation_scope ON custom_amazonrobot.%I', table_name);
+        EXECUTE format($policy$
+            CREATE POLICY operation_scope ON custom_amazonrobot.%I
+            USING (
+                operation_id = custom_amazonrobot.scope_value('app.operation_id')
+                AND account_id = custom_amazonrobot.scope_value('app.account_id')
+                AND marketplace_id = custom_amazonrobot.scope_value('app.marketplace_id')
+            )
+            WITH CHECK (
+                operation_id = custom_amazonrobot.scope_value('app.operation_id')
+                AND account_id = custom_amazonrobot.scope_value('app.account_id')
+                AND marketplace_id = custom_amazonrobot.scope_value('app.marketplace_id')
+            )
+        $policy$, table_name);
+    END LOOP;
+END $$;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        EXECUTE 'REVOKE ALL ON SCHEMA custom_amazonrobot FROM anon';
+        EXECUTE 'REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.schema_migrations FROM anon';
+    END IF;
+END $$;
+
+REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.schema_migrations FROM PUBLIC;

@@ -1,0 +1,140 @@
+"""Cross-layer acceptance: browser contract, PostgreSQL and a restarted API instance."""
+from pathlib import Path
+from uuid import uuid4
+from contextlib import ExitStack
+
+import pytest
+from dotenv import dotenv_values
+from fastapi.testclient import TestClient
+
+from team_amazon.api import create_app
+from team_amazon.api_service import WorkerPlatform
+from team_amazon.persistence import PostgresPersistence
+
+
+@pytest.mark.integration
+def test_browser_contract_survives_server_restart_and_denies_foreign_context(monkeypatch):
+    cfg = dotenv_values(Path(__file__).resolve().parents[1] / '.env')
+    dsn = cfg.get('DATABASE_URL')
+    if not dsn:
+        pytest.skip('DATABASE_URL not configured')
+    scope = {'operation_id': 'vertical-test-' + str(uuid4()), 'account_id': 'test-seller', 'marketplace_id': 'test-market'}
+    monkeypatch.setenv('DATABASE_URL', dsn)
+    monkeypatch.setenv('CONTROL_TOWER_PROJECT_ID', scope['operation_id'])
+    monkeypatch.setenv('AMAZON_SP_API_SELLER_ID', scope['account_id'])
+    monkeypatch.setenv('AMAZON_MARKETPLACE_ID', scope['marketplace_id'])
+    monkeypatch.setenv('AUTHORITY_OPERATOR_TOKEN', 'vertical-operator-token')
+    monkeypatch.setenv('AUTHORITY_VIEWER_TOKEN', 'vertical-viewer-token')
+    monkeypatch.setenv('AUTHORITY_REVIEWER_TOKEN', 'vertical-reviewer-token')
+    monkeypatch.setenv('AUTHORITY_OPERATOR_OPERATIONS', scope['operation_id'])
+    monkeypatch.setenv('AUTHORITY_OPERATOR_ACCOUNTS', scope['account_id'])
+    monkeypatch.setenv('AUTHORITY_OPERATOR_MARKETPLACES', scope['marketplace_id'])
+    operator = {'Authorization': 'Bearer vertical-operator-token'}
+    viewer = {'Authorization': 'Bearer vertical-viewer-token'}
+    db = PostgresPersistence(dsn)
+    second_db = PostgresPersistence(dsn)
+    clients = ExitStack()
+    try:
+        first = clients.enter_context(TestClient(create_app(WorkerPlatform(db))))
+        login = first.post('/api/session', json={'authority_token': 'vertical-operator-token'})
+        assert login.status_code == 200
+        assert login.json()['contexts'][0]['operation_id'] == scope['operation_id']
+        created = first.post('/api/products', json={'context': scope, 'name': 'Vertical acceptance', 'sku': 'TEST-SKU'}, headers=operator)
+        assert created.status_code == 201
+        product = created.json().get('product', created.json())
+        assert product['sku'] == 'TEST-SKU'
+        restarted = clients.enter_context(TestClient(create_app(WorkerPlatform(second_db))))
+        listed = restarted.get('/api/products', params=scope, headers=operator)
+        assert listed.status_code == 200
+        assert product['id'] in [p['id'] for p in listed.json()['items']]
+        denied = restarted.get('/api/products', params={**scope, 'account_id': 'foreign-seller'}, headers=operator)
+        assert denied.status_code == 403
+        denied_write = restarted.post('/api/products', json={'context': scope, 'name': 'Forbidden'}, headers=viewer)
+        assert denied_write.status_code == 403
+        dashboard = restarted.get('/api/dashboard', params=scope, headers=operator)
+        assert dashboard.status_code == 200
+        assert dashboard.json()['products']
+        assert restarted.get('/api/unknown').status_code == 404
+        import team_amazon.api_service as service
+        snapshot = {'sku': 'IMPORTED-SKU', 'summaries': [{'marketplaceId': scope['marketplace_id'],
+                    'itemName': 'Imported product', 'status': ['DISCOVERABLE']}],
+                    'issues': [{'code': '18448', 'severity': 'WARNING', 'message': 'Missing dimensions; does not block display.'}]}
+        class AmazonProvider:
+            def __init__(self, settings): pass
+            def search_listings(self, page_token=None): return {'items': [snapshot]}
+            def get_listing(self, sku): return {**snapshot, 'attributes': {'material': 'provided'}}
+            def close(self): pass
+        monkeypatch.setattr(service, 'AmazonReadClient', AmazonProvider)
+        for key in ('AMAZON_SP_API_CLIENT_ID', 'AMAZON_SP_API_CLIENT_SECRET', 'AMAZON_SP_API_REFRESH_TOKEN'):
+            monkeypatch.setenv(key, 'test-value')
+        monkeypatch.setenv('AMAZON_SP_API_ENDPOINT', 'https://sellingpartnerapi-na.amazon.com')
+        monkeypatch.setenv('AMAZON_LISTING_LANGUAGE', 'en_US')
+        imported = restarted.post('/api/amazon/import', json={'context': scope}, headers=operator)
+        assert imported.status_code == 200
+        imported_product = imported.json()['products'][0]
+        assert restarted.post('/api/amazon/import', json={'context': scope}, headers=operator).status_code == 200
+        assert len(restarted.get('/api/products', params=scope, headers=operator).json()['items']) == 2
+        diagnostic_body = {'context': scope, 'specialty': 'orchestrator', 'command_id': 'test-diagnostic',
+                           'payload': {'product_id': imported_product['id'], 'objective': 'Check visibility'}}
+        diagnostic = restarted.post('/api/diagnostics/run', json=diagnostic_body, headers=operator)
+        assert diagnostic.status_code == 200
+        assert diagnostic.json()['status'] == 'waiting_data'
+        assert any('DISCOVERABLE' in fact for fact in diagnostic.json()['facts'])
+        repeated = restarted.post('/api/diagnostics/run', json=diagnostic_body, headers=operator)
+        assert repeated.json()['case_id'] == diagnostic.json()['case_id']
+        assert len(restarted.get('/api/cases', params=scope, headers=operator).json()['items']) == 1
+        calls = []
+        def generate(*args, **kwargs):
+            calls.append(True)
+            return {'status': 'draft', 'authorization_required': True, 'draft': {'title': 'Draft', 'bullet_points': [],
+                    'description': '', 'backend_search_terms': '', 'missing_data': [], 'review_warnings': ['Review category']}}
+        monkeypatch.setattr(service, 'generate_listing', generate)
+        path = '/api/products/' + imported_product['id'] + '/listing-draft'
+        body = {'context': scope, 'idempotency_key': 'test-listing'}
+        first_draft = restarted.post(path, json=body, headers=operator)
+        assert first_draft.status_code == 200
+        assert restarted.post(path, json=body, headers=operator).json() == first_draft.json()
+        assert len(calls) == 1
+        assert len(restarted.get('/api/proposals', params=scope, headers=operator).json()['items']) == 1
+        proposal = restarted.get('/api/dashboard', params=scope, headers=operator).json()['proposals'][0]
+        approval_path = '/api/proposals/' + proposal['id'] + '/approve'
+        approval = {'context': scope, 'revision_id': str(proposal['revision']), 'payload_hash': proposal['payload_hash']}
+        assert restarted.post(approval_path, json=approval, headers=operator).status_code == 403
+        reviewer = {'Authorization': 'Bearer vertical-reviewer-token'}
+        assert restarted.post(approval_path, json={**approval, 'payload_hash': '0' * 64}, headers=reviewer).status_code == 409
+        assert restarted.post(approval_path, json=approval, headers=reviewer).status_code == 200
+        assert restarted.get('/api/proposals', params=scope, headers=operator).json()['items'][0]['status'] == 'approved'
+        report_body = {'context': scope, 'name': 'Acceptance report',
+                       'csv_text': 'sku,date,sessions,page_views,orders\nTEST-SKU,2026-12-01,0,0,0\nIMPORTED-SKU,2026-12-01,,5,0\n'}
+        report = restarted.post('/api/reports/import', json=report_body, headers=operator)
+        assert report.status_code == 200
+        assert restarted.post('/api/reports/import', json=report_body, headers=operator).json()['evidence_id'] == report.json()['evidence_id']
+        fresh = restarted.get('/api/dashboard', params=scope, headers=operator).json()
+        sessions = next(metric for metric in fresh['metrics'] if metric['id'] == 'sessions')
+        assert sessions['value'] == 0
+        assert sessions['state'] == 'partial'
+        invalid_report = {**report_body, 'csv_text': 'sku,date,sessions\nTEST-SKU,2026-12-01,NaN\n'}
+        assert restarted.post('/api/reports/import', json=invalid_report, headers=operator).status_code == 400
+        advice_calls = []
+        def advise(facts, message, **kwargs):
+            advice_calls.append(True)
+            assert facts['product']
+            return {'answer': 'Há dados de catálogo; precisamos entender o tráfego.', 'questions': ['Qual período devemos analisar?'],
+                    'facts': ['Há produtos importados.'], 'hypotheses': [], 'missing_data': ['Período de análise'],
+                    'evidence_refs': facts['evidence_refs'][:1], 'provider': 'test', 'usage': {}}
+        monkeypatch.setattr(service, 'advise_operation', advise)
+        conversation_body = {'context': scope, 'command_id': 'conversation-test', 'message': 'Por que não tenho visitas?'}
+        conversation = restarted.post('/api/conversation', json=conversation_body, headers=operator)
+        assert conversation.status_code == 200
+        assert conversation.json()['questions']
+        assert conversation.json()['references']
+        assert restarted.post('/api/conversation', json=conversation_body, headers=operator).json() == conversation.json()
+        assert len(advice_calls) == 1
+    finally:
+        clients.close()
+        db.close()
+        second_db.close()
+        with PostgresPersistence(dsn) as cleanup:
+            with cleanup._scoped(scope) as cursor:
+                for table in ('audit_events', 'idempotency_keys', 'proposals', 'evidences', 'tasks', 'cases', 'products'):
+                    cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))

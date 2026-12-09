@@ -1,0 +1,37 @@
+{
+  "user_name": "",
+  "chat_language": "pt-br",
+  "doc_language": "Português",
+  "project": "Team Amazon",
+  "output_folder": "_reversa_sdd",
+  "documentation_request": {
+    "scope": "PRD e specs com sprints e stories; sem implementação",
+    "status": "complete",
+    "date": "2026-12-08",
+    "source": "_reversa_docs/TEAM_AMAZON_PROJETO_CONCEITUAL.md",
+    "assumptions": "Dados pessoais e decisões técnicas não informados permanecem a validar; pedido explícito autoriza a entrega documental completa.",
+    "prd": "_reversa_sdd/prd.md",
+    "spec_count": 48,
+    "story_count": 192,
+    "functional_stages": 18,
+    "sprint_count": 23,
+    "sprint_range": "S00-S22",
+    "capacity_scenario_points": 40,
+    "implementation_started": true,
+    "implementation_status": "in_progress",
+    "implementation_scope": {
+      "platform": "S00-S04 e componentes SPEC-44..48 implementados; auditoria final em _reversa_sdd/implementation/worker_platform_final_audit.md",
+      "agents": "runtime, orquestrador e especialistas assistidos implementados; auditoria final aprovada em _reversa_sdd/implementation/worker_agents_final_audit.md",
+      "ui": "dashboard inicial implementado; auditoria final aprovada em _reversa_sdd/implementation/worker_ui_audit.md",
+      "supabase": "desbloqueado: schema custom_amazonrobot respondeu HTTP 200; persistência PostgreSQL validada em teste de integração",
+      "amazon_read": "OAuth e consulta real validados: 15 listings; integração HTTP/dashboard em implementação",
+      "listing_ai": "geração OpenAI real validada; integração HTTP/dashboard em implementação",
+      "amazon_external_writes": "não habilitadas; somente adaptadores assistidos/fixtures"
+    },
+    "verification": {
+      "python_pytest": "36 passed",
+      "frontend_build": "passed",
+      "frontend_tests": "6 passed"
+    }
+  }
+}

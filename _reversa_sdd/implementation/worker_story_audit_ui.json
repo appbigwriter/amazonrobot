@@ -1,0 +1,1399 @@
+{
+  "generated_at": "2026-12-08",
+  "owner": "worker_ui",
+  "scope": [
+    "SPEC-09",
+    "SPEC-11",
+    "SPEC-12",
+    "SPEC-13",
+    "SPEC-14",
+    "SPEC-15",
+    "SPEC-16",
+    "SPEC-17",
+    "SPEC-18",
+    "SPEC-19",
+    "SPEC-20",
+    "SPEC-21",
+    "SPEC-22",
+    "SPEC-23",
+    "SPEC-24",
+    "SPEC-39",
+    "SPEC-40",
+    "SPEC-41",
+    "SPEC-42",
+    "SPEC-43"
+  ],
+  "rule": "accepted somente quando todos os critérios da story têm teste executável, evidência de UI e integração server-authoritative; fixtures/demo não aceitam story.",
+  "contract_audit": [
+    {
+      "endpoint": "GET /api/integrations/status",
+      "backend_contract": "query operation_id, account_id, marketplace_id; response amazon/openai/database",
+      "client_status": "fixed",
+      "finding": "ApiClient enviava scope JSON, incompatível com a assinatura FastAPI; agora usa os três query params.",
+      "evidence": [
+        "src/team_amazon/api.py",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ]
+    },
+    {
+      "endpoint": "GET /api/products/{product_id}/recommendations",
+      "backend_contract": "query operation_id/account_id/marketplace_id; recommendation fields area,status,rationale,blockers,required_evidence,evidence_refs,next_step,side_effects",
+      "client_status": "fixed",
+      "finding": "Cliente já usava a query correta; passou a preservar evidence_refs e side_effects, além de renderizar fontes e efeitos.",
+      "evidence": [
+        "src/team_amazon/api.py",
+        "src/team_amazon/recommendations.py",
+        "app/ui/api.ts",
+        "app/web/src/main.tsx",
+        "tests/ui/api.test.ts"
+      ]
+    },
+    {
+      "endpoint": "POST /api/reports/import",
+      "backend_contract": "body context/csv_text/name; success period object {start,end}; errors {error:{code,message,line}}",
+      "client_status": "fixed",
+      "finding": "Cliente enviava o envelope correto, mas tratava period somente como string; agora normaliza o objeto do backend e mantém linha/código em erros HTTP.",
+      "evidence": [
+        "src/team_amazon/api.py",
+        "src/team_amazon/api_service.py",
+        "src/team_amazon/report_import.py",
+        "app/ui/api.ts",
+        "app/web/src/ReportImportPanel.tsx",
+        "tests/ui/api.test.ts"
+      ]
+    }
+  ],
+  "stories": [
+    {
+      "id": "US-09-01",
+      "spec": "SPEC-09",
+      "title": "Construir estrutura e rotas contextuais",
+      "sprint": "S02",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Local route/component contract exists; no accepted browser evidence."
+      ],
+      "remaining": [
+        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
+      ]
+    },
+    {
+      "id": "US-09-02",
+      "spec": "SPEC-09",
+      "title": "Registrar contratos de indicadores e tabelas",
+      "sprint": "S03",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Local route/component contract exists; no accepted browser evidence."
+      ],
+      "remaining": [
+        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
+      ]
+    },
+    {
+      "id": "US-09-03",
+      "spec": "SPEC-09",
+      "title": "Registrar contratos de revisão e ações",
+      "sprint": "S03",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Local route/component contract exists; no accepted browser evidence."
+      ],
+      "remaining": [
+        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
+      ]
+    },
+    {
+      "id": "US-09-04",
+      "spec": "SPEC-09",
+      "title": "Validar acessibilidade e recuperação",
+      "sprint": "S03",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
+      ]
+    },
+    {
+      "id": "US-11-01",
+      "spec": "SPEC-11",
+      "title": "Salvar operação e progresso",
+      "sprint": "S04",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-11-02",
+      "spec": "SPEC-11",
+      "title": "Mapear fontes e produtos iniciais",
+      "sprint": "S04",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-11-03",
+      "spec": "SPEC-11",
+      "title": "Conduzir entrevista adaptativa",
+      "sprint": "S08",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-11-04",
+      "spec": "SPEC-11",
+      "title": "Revisar e iniciar diagnóstico",
+      "sprint": "S09",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-12-01",
+      "spec": "SPEC-12",
+      "title": "Exibir indicadores rastreáveis",
+      "sprint": "S12",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Dashboard maps persisted metrics/queues and explicit states locally."
+      ],
+      "remaining": [
+        "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
+      ]
+    },
+    {
+      "id": "US-12-02",
+      "spec": "SPEC-12",
+      "title": "Priorizar problemas e decisões",
+      "sprint": "S12",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Dashboard maps persisted metrics/queues and explicit states locally."
+      ],
+      "remaining": [
+        "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
+      ]
+    },
+    {
+      "id": "US-12-03",
+      "spec": "SPEC-12",
+      "title": "Acompanhar trabalho e resultados",
+      "sprint": "S14",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Dashboard maps persisted metrics/queues and explicit states locally."
+      ],
+      "remaining": [
+        "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
+      ]
+    },
+    {
+      "id": "US-12-04",
+      "spec": "SPEC-12",
+      "title": "Tratar atraso e falha parcial",
+      "sprint": "S14",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Dashboard maps persisted metrics/queues and explicit states locally."
+      ],
+      "remaining": [
+        "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
+      ]
+    },
+    {
+      "id": "US-13-01",
+      "spec": "SPEC-13",
+      "title": "Abrir e localizar casos",
+      "sprint": "S13",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Diagnostic request/result mapping and missing-data display exist locally."
+      ],
+      "remaining": [
+        "Case lifecycle persistence and close/reopen controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-13-02",
+      "spec": "SPEC-13",
+      "title": "Relacionar hipóteses e evidências",
+      "sprint": "S13",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Diagnostic request/result mapping and missing-data display exist locally."
+      ],
+      "remaining": [
+        "Case lifecycle persistence and close/reopen controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-13-03",
+      "spec": "SPEC-13",
+      "title": "Acompanhar plano e bloqueios",
+      "sprint": "S14",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Diagnostic request/result mapping and missing-data display exist locally."
+      ],
+      "remaining": [
+        "Case lifecycle persistence and close/reopen controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-13-04",
+      "spec": "SPEC-13",
+      "title": "Encerrar e reabrir com evidência",
+      "sprint": "S15",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Case lifecycle persistence and close/reopen controls are not implemented."
+      ]
+    },
+    {
+      "id": "US-14-01",
+      "spec": "SPEC-14",
+      "title": "Buscar e filtrar produtos",
+      "sprint": "S12",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Product table, selection and evidence details exist locally."
+      ],
+      "remaining": [
+        "Product plan/history/module linkage and browser verification remain."
+      ]
+    },
+    {
+      "id": "US-14-02",
+      "spec": "SPEC-14",
+      "title": "Exibir ficha e identificadores",
+      "sprint": "S12",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Product table, selection and evidence details exist locally."
+      ],
+      "remaining": [
+        "Product plan/history/module linkage and browser verification remain."
+      ]
+    },
+    {
+      "id": "US-14-03",
+      "spec": "SPEC-14",
+      "title": "Validar fatos com comprovações",
+      "sprint": "S14",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Product table, selection and evidence details exist locally."
+      ],
+      "remaining": [
+        "Product plan/history/module linkage and browser verification remain."
+      ]
+    },
+    {
+      "id": "US-14-04",
+      "spec": "SPEC-14",
+      "title": "Conectar plano, histórico e módulos",
+      "sprint": "S14",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Product plan/history/module linkage and browser verification remain."
+      ]
+    },
+    {
+      "id": "US-15-01",
+      "spec": "SPEC-15",
+      "title": "Editar conteúdo com origem factual",
+      "sprint": "S17",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Listing draft request and review fields exist locally."
+      ],
+      "remaining": [
+        "Version submission/publication/confirmation are intentionally unavailable."
+      ]
+    },
+    {
+      "id": "US-15-02",
+      "spec": "SPEC-15",
+      "title": "Preparar ativos e variações",
+      "sprint": "S17",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Listing draft request and review fields exist locally."
+      ],
+      "remaining": [
+        "Version submission/publication/confirmation are intentionally unavailable."
+      ]
+    },
+    {
+      "id": "US-15-03",
+      "spec": "SPEC-15",
+      "title": "Comparar e submeter versão",
+      "sprint": "S18",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Version submission/publication/confirmation are intentionally unavailable."
+      ]
+    },
+    {
+      "id": "US-15-04",
+      "spec": "SPEC-15",
+      "title": "Acompanhar publicação e confirmação",
+      "sprint": "S18",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Version submission/publication/confirmation are intentionally unavailable."
+      ]
+    },
+    {
+      "id": "US-16-01",
+      "spec": "SPEC-16",
+      "title": "Consultar campanhas e qualidade",
+      "sprint": "S20",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Growth page reads the recommendations contract without mutations."
+      ],
+      "remaining": [
+        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+      ]
+    },
+    {
+      "id": "US-16-02",
+      "spec": "SPEC-16",
+      "title": "Preparar teste limitado",
+      "sprint": "S20",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+      ]
+    },
+    {
+      "id": "US-16-03",
+      "spec": "SPEC-16",
+      "title": "Acompanhar gasto e ajustes",
+      "sprint": "S21",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+      ]
+    },
+    {
+      "id": "US-16-04",
+      "spec": "SPEC-16",
+      "title": "Relacionar experimento e decisão",
+      "sprint": "S21",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+      ]
+    },
+    {
+      "id": "US-17-01",
+      "spec": "SPEC-17",
+      "title": "Avaliar necessidade e condições locais",
+      "sprint": "S19",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Personalization page reads blockers/evidence without claiming eligibility."
+      ],
+      "remaining": [
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
+    },
+    {
+      "id": "US-17-02",
+      "spec": "SPEC-17",
+      "title": "Configurar modelo de personalização",
+      "sprint": "S19",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
+    },
+    {
+      "id": "US-17-03",
+      "spec": "SPEC-17",
+      "title": "Validar operação e economia",
+      "sprint": "S19",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
+    },
+    {
+      "id": "US-17-04",
+      "spec": "SPEC-17",
+      "title": "Testar e verificar implantação",
+      "sprint": "S19",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
+    },
+    {
+      "id": "US-18-01",
+      "spec": "SPEC-18",
+      "title": "Consultar oferta e capacidade",
+      "sprint": "S16",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
+    },
+    {
+      "id": "US-18-02",
+      "spec": "SPEC-18",
+      "title": "Compor modelo de custos",
+      "sprint": "S17",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
+    },
+    {
+      "id": "US-18-03",
+      "spec": "SPEC-18",
+      "title": "Comparar preço e logística",
+      "sprint": "S18",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
+    },
+    {
+      "id": "US-18-04",
+      "spec": "SPEC-18",
+      "title": "Preparar mudança comercial controlada",
+      "sprint": "S18",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
+    },
+    {
+      "id": "US-19-01",
+      "spec": "SPEC-19",
+      "title": "Mostrar papéis e trabalho atual",
+      "sprint": "S13",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx"
+      ],
+      "criteria_checked": [
+        "Read-only queue renders persisted task/case data."
+      ],
+      "remaining": [
+        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+      ]
+    },
+    {
+      "id": "US-19-02",
+      "spec": "SPEC-19",
+      "title": "Gerir fila e dependências",
+      "sprint": "S13",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx"
+      ],
+      "criteria_checked": [
+        "Read-only queue renders persisted task/case data."
+      ],
+      "remaining": [
+        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+      ]
+    },
+    {
+      "id": "US-19-03",
+      "spec": "SPEC-19",
+      "title": "Consultar permissões e consumo",
+      "sprint": "S15",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+      ]
+    },
+    {
+      "id": "US-19-04",
+      "spec": "SPEC-19",
+      "title": "Pausar sem perder ações em andamento",
+      "sprint": "S15",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+      ]
+    },
+    {
+      "id": "US-20-01",
+      "spec": "SPEC-20",
+      "title": "Organizar fila de decisões",
+      "sprint": "S11",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx"
+      ],
+      "criteria_checked": [
+        "Proposal list and local diff dialog exist; no server decision."
+      ],
+      "remaining": [
+        "Review dialog is local/read-only; decision submission and revocation remain."
+      ]
+    },
+    {
+      "id": "US-20-02",
+      "spec": "SPEC-20",
+      "title": "Revisar antes e depois",
+      "sprint": "S12",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/components.tsx"
+      ],
+      "criteria_checked": [
+        "Proposal list and local diff dialog exist; no server decision."
+      ],
+      "remaining": [
+        "Review dialog is local/read-only; decision submission and revocation remain."
+      ]
+    },
+    {
+      "id": "US-20-03",
+      "spec": "SPEC-20",
+      "title": "Registrar decisão versionada",
+      "sprint": "S14",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "app/web/src/main.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Selected revision approval envelope and role gate exist locally."
+      ],
+      "remaining": [
+        "Server-authoritative approval and revocation/browser acceptance remain."
+      ]
+    },
+    {
+      "id": "US-20-04",
+      "spec": "SPEC-20",
+      "title": "Acompanhar decisão e revogação",
+      "sprint": "S14",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Review dialog is local/read-only; decision submission and revocation remain."
+      ]
+    },
+    {
+      "id": "US-21-01",
+      "spec": "SPEC-21",
+      "title": "Consultar histórico de trabalho",
+      "sprint": "S14",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/ReportImportPanel.tsx",
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Normalized report import and dashboard refresh are connected."
+      ],
+      "remaining": [
+        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+      ]
+    },
+    {
+      "id": "US-21-02",
+      "spec": "SPEC-21",
+      "title": "Emitir relatório operacional do MVP",
+      "sprint": "S14",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/ReportImportPanel.tsx",
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Normalized report import and dashboard refresh are connected."
+      ],
+      "remaining": [
+        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+      ]
+    },
+    {
+      "id": "US-21-03",
+      "spec": "SPEC-21",
+      "title": "Comparar resultados e limitações",
+      "sprint": "S21",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+      ]
+    },
+    {
+      "id": "US-21-04",
+      "spec": "SPEC-21",
+      "title": "Exportar escopo autorizado",
+      "sprint": "S21",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+      ]
+    },
+    {
+      "id": "US-22-01",
+      "spec": "SPEC-22",
+      "title": "Configurar fontes e importação inicial",
+      "sprint": "S04",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Integration status and import entry are connected."
+      ],
+      "remaining": [
+        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+      ]
+    },
+    {
+      "id": "US-22-02",
+      "spec": "SPEC-22",
+      "title": "Gerenciar usuários e escopos",
+      "sprint": "S12",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+      ]
+    },
+    {
+      "id": "US-22-03",
+      "spec": "SPEC-22",
+      "title": "Configurar autonomia e limites",
+      "sprint": "S13",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+      ]
+    },
+    {
+      "id": "US-22-04",
+      "spec": "SPEC-22",
+      "title": "Habilitar expansão entre contextos",
+      "sprint": "S22",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+      ]
+    },
+    {
+      "id": "US-23-01",
+      "spec": "SPEC-23",
+      "title": "Mostrar conversa e contexto",
+      "sprint": "S09",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/domain.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Conversation request envelope and local idempotency are connected."
+      ],
+      "remaining": [
+        "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
+      ]
+    },
+    {
+      "id": "US-23-02",
+      "spec": "SPEC-23",
+      "title": "Enviar pedidos com idempotência",
+      "sprint": "S09",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/domain.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Conversation request envelope and local idempotency are connected."
+      ],
+      "remaining": [
+        "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
+      ]
+    },
+    {
+      "id": "US-23-03",
+      "spec": "SPEC-23",
+      "title": "Responder perguntas com fontes",
+      "sprint": "S13",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/domain.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Conversation request envelope and local idempotency are connected."
+      ],
+      "remaining": [
+        "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
+      ]
+    },
+    {
+      "id": "US-23-04",
+      "spec": "SPEC-23",
+      "title": "Acompanhar trabalho e ações autorizadas",
+      "sprint": "S15",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "app/ui/domain.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Conversation request envelope and local idempotency are connected."
+      ],
+      "remaining": [
+        "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
+      ]
+    },
+    {
+      "id": "US-24-01",
+      "spec": "SPEC-24",
+      "title": "Receber avisos internos relevantes",
+      "sprint": "S14",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+      ]
+    },
+    {
+      "id": "US-24-02",
+      "spec": "SPEC-24",
+      "title": "Agrupar e reconhecer notificações",
+      "sprint": "S14",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+      ]
+    },
+    {
+      "id": "US-24-03",
+      "spec": "SPEC-24",
+      "title": "Configurar preferências e canais",
+      "sprint": "S22",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+      ]
+    },
+    {
+      "id": "US-24-04",
+      "spec": "SPEC-24",
+      "title": "Acompanhar entrega e acesso",
+      "sprint": "S22",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+      ]
+    },
+    {
+      "id": "US-39-01",
+      "spec": "SPEC-39",
+      "title": "Renderizar contexto autorizado",
+      "sprint": "S02",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Context selector waits for server confirmation before accepting a switch."
+      ],
+      "remaining": [
+        "Browser concurrency, revocation and keyboard acceptance remain."
+      ]
+    },
+    {
+      "id": "US-39-02",
+      "spec": "SPEC-39",
+      "title": "Solicitar troca sem confirmação otimista",
+      "sprint": "S02",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Context selector waits for server confirmation before accepting a switch."
+      ],
+      "remaining": [
+        "Browser concurrency, revocation and keyboard acceptance remain."
+      ]
+    },
+    {
+      "id": "US-39-03",
+      "spec": "SPEC-39",
+      "title": "Proteger rascunho e respostas concorrentes",
+      "sprint": "S03",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Context selector waits for server confirmation before accepting a switch."
+      ],
+      "remaining": [
+        "Browser concurrency, revocation and keyboard acceptance remain."
+      ]
+    },
+    {
+      "id": "US-39-04",
+      "spec": "SPEC-39",
+      "title": "Validar teclado e revogação",
+      "sprint": "S03",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Browser concurrency, revocation and keyboard acceptance remain."
+      ]
+    },
+    {
+      "id": "US-40-01",
+      "spec": "SPEC-40",
+      "title": "Definir valor e estados tipados",
+      "sprint": "S03",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Metric normalization preserves source, period, state and coverage."
+      ],
+      "remaining": [
+        "Browser accessibility and real-domain update acceptance remain."
+      ]
+    },
+    {
+      "id": "US-40-02",
+      "spec": "SPEC-40",
+      "title": "Exibir fonte e comparação compatível",
+      "sprint": "S03",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Metric normalization preserves source, period, state and coverage."
+      ],
+      "remaining": [
+        "Browser accessibility and real-domain update acceptance remain."
+      ]
+    },
+    {
+      "id": "US-40-03",
+      "spec": "SPEC-40",
+      "title": "Integrar valores reais do domínio",
+      "sprint": "S11",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Metric normalization preserves source, period, state and coverage."
+      ],
+      "remaining": [
+        "Browser accessibility and real-domain update acceptance remain."
+      ]
+    },
+    {
+      "id": "US-40-04",
+      "spec": "SPEC-40",
+      "title": "Validar atualização e acessibilidade",
+      "sprint": "S11",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Browser accessibility and real-domain update acceptance remain."
+      ]
+    },
+    {
+      "id": "US-41-01",
+      "spec": "SPEC-41",
+      "title": "Definir linhas, colunas e estados",
+      "sprint": "S03",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Table supports search, sort, pagination and keyboard selection locally."
+      ],
+      "remaining": [
+        "Selection/filter/pagination behavior lacks browser and mutation acceptance."
+      ]
+    },
+    {
+      "id": "US-41-02",
+      "spec": "SPEC-41",
+      "title": "Aplicar filtros e ordenação",
+      "sprint": "S04",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Table supports search, sort, pagination and keyboard selection locally."
+      ],
+      "remaining": [
+        "Selection/filter/pagination behavior lacks browser and mutation acceptance."
+      ]
+    },
+    {
+      "id": "US-41-03",
+      "spec": "SPEC-41",
+      "title": "Paginar sem misturar consultas",
+      "sprint": "S11",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Table supports search, sort, pagination and keyboard selection locally."
+      ],
+      "remaining": [
+        "Selection/filter/pagination behavior lacks browser and mutation acceptance."
+      ]
+    },
+    {
+      "id": "US-41-04",
+      "spec": "SPEC-41",
+      "title": "Selecionar alcance e operar por teclado",
+      "sprint": "S11",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Table supports search, sort, pagination and keyboard selection locally."
+      ],
+      "remaining": [
+        "Selection/filter/pagination behavior lacks browser and mutation acceptance."
+      ]
+    },
+    {
+      "id": "US-42-01",
+      "spec": "SPEC-42",
+      "title": "Exibir origem e revisão exatas",
+      "sprint": "S05",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Evidence access states and safe excerpt rendering exist locally."
+      ],
+      "remaining": [
+        "Authorized download is not implemented; browser accessibility remains."
+      ]
+    },
+    {
+      "id": "US-42-02",
+      "spec": "SPEC-42",
+      "title": "Apresentar conteúdo com segurança",
+      "sprint": "S06",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Evidence access states and safe excerpt rendering exist locally."
+      ],
+      "remaining": [
+        "Authorized download is not implemented; browser accessibility remains."
+      ]
+    },
+    {
+      "id": "US-42-03",
+      "spec": "SPEC-42",
+      "title": "Integrar acesso e download",
+      "sprint": "S11",
+      "status": "pending",
+      "accepted": false,
+      "evidence_paths": [],
+      "criteria_checked": [],
+      "remaining": [
+        "Authorized download is not implemented; browser accessibility remains."
+      ]
+    },
+    {
+      "id": "US-42-04",
+      "spec": "SPEC-42",
+      "title": "Tratar fonte indisponível e acessibilidade",
+      "sprint": "S11",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Evidence access states and safe excerpt rendering exist locally."
+      ],
+      "remaining": [
+        "Authorized download is not implemented; browser accessibility remains."
+      ]
+    },
+    {
+      "id": "US-43-01",
+      "spec": "SPEC-43",
+      "title": "Comparar mudanças tipadas",
+      "sprint": "S07",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/web/src/main.tsx"
+      ],
+      "criteria_checked": [
+        "Version diff dialog and focus-on-open exist locally."
+      ],
+      "remaining": [
+        "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
+      ]
+    },
+    {
+      "id": "US-43-02",
+      "spec": "SPEC-43",
+      "title": "Integrar proposta e fundamentos",
+      "sprint": "S11",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/web/src/main.tsx"
+      ],
+      "criteria_checked": [
+        "Version diff dialog and focus-on-open exist locally."
+      ],
+      "remaining": [
+        "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
+      ]
+    },
+    {
+      "id": "US-43-03",
+      "spec": "SPEC-43",
+      "title": "Solicitar decisão versionada",
+      "sprint": "S13",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "app/web/src/main.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Selected revision approval envelope and role gate exist locally."
+      ],
+      "remaining": [
+        "Server response, audit/revocation and browser keyboard/recovery acceptance remain."
+      ]
+    },
+    {
+      "id": "US-43-04",
+      "spec": "SPEC-43",
+      "title": "Recuperar incerteza e validar teclado",
+      "sprint": "S13",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/components.tsx",
+        "app/web/src/main.tsx"
+      ],
+      "criteria_checked": [
+        "Version diff dialog and focus-on-open exist locally."
+      ],
+      "remaining": [
+        "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
+      ]
+    }
+  ],
+  "verification": {
+    "commands": [
+      "npm run build",
+      "npm test -- --run"
+    ],
+    "result": "pass",
+    "tests": "2 arquivos / 12 testes",
+    "browser_smoke": "pending_environment_no_controlled_browser"
+  }
+}
