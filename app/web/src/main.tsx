@@ -11,6 +11,7 @@ import { TaskBoard } from './TaskBoard';
 import { ProductRequirementsPanel } from './ProductRequirementsPanel';
 import { EconomicPanel } from './EconomicPanel';
 import { ConversationConnected, DiagnosticPanelConnected, ProductDossierConnected, ProductManagerConnected } from './ConnectedActions';
+import { CaseLifecyclePanel } from './CaseLifecyclePanel';
 
 type Route = { path: string; label: string; group: string };
 const routes: Route[] = [
@@ -110,7 +111,7 @@ function Page({ route, active, data, integrationStatus, state, api, connected, d
     '/diagnosticos': <DiagnosticPanelConnected active={active} products={data.products} api={api} connected={connected} demoEnabled={demoEnabled} />,
     '/aprovacoes': <ProposalPanel proposals={data.proposals} connected={connected} onCompare={(proposal) => { setSelectedProposal(proposal); setCompareOpen(true); }} />,
     '/conversa': <ConversationConnected active={active} api={api} connected={connected} demoEnabled={demoEnabled} onNavigate={onNavigate} />,
-    '/equipe': <TaskBoard active={active} tasks={data.tasks} cases={data.cases} evidence={data.evidence} api={api} connected={connected} onReload={onReload} />,
+    '/equipe': <div className="stack"><CaseLifecyclePanel active={active} cases={data.cases} api={api} connected={connected} onReload={onReload} /><TaskBoard active={active} tasks={data.tasks} cases={data.cases} evidence={data.evidence} api={api} connected={connected} onReload={onReload} /></div>,
     '/relatorios': <ReportImportPanel active={active} api={api} connected={connected} onReload={onReload} />,
     '/listings': <div className="stack"><ListingStudio active={active} products={data.products} api={api} connected={connected} /><ProductRequirementsPanel active={active} products={data.products} api={api} connected={connected} /></div>,
     '/crescimento': <RecommendationsPanel title="Recomendações de crescimento" area="ads" active={active} products={data.products} api={api} connected={connected} />,

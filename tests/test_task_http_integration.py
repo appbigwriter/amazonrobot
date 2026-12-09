@@ -51,6 +51,6 @@ def test_human_verification_and_task_completion_are_contextual_and_audited(monke
             assert audit['metadata']['evidence_ids'] == [verification_id]
     finally:
         with db._scoped(scope) as cursor:
-            for table in ('audit_events', 'idempotency_keys', 'proposals', 'evidences', 'tasks', 'cases', 'products'):
+            for table in ('audit_events', 'idempotency_keys', 'approval_decisions', 'proposals', 'evidences', 'tasks', 'cases', 'products'):
                 cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))
         db.close()

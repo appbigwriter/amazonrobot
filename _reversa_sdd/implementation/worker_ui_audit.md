@@ -18,7 +18,7 @@ transitório `ENOTEMPTY` no `node_modules`; uma nova execução concluiu.
 | SPEC-09 | Rotas persistentes, shell, banner de demonstração, estados e foco no comparador | Autorização/deep-link ainda precisam do servidor |
 | SPEC-11 | Rota `/onboarding` com progresso pendente e lacunas explícitas | Persistência e entrevista adaptativa reais |
 | SPEC-12 | Dashboard com cartões, filas distintas, fonte/definição, estados stale/partial e falha independente de integrações | Snapshot real e smoke de atualização |
-| SPEC-13 | Rota de diagnósticos separando caso/hipótese/evidência | Workflow e encerramento com evidência |
+| SPEC-13 | Diagnóstico e ciclo de casos conectado, detalhe versionado, transições permitidas e bloqueio de conclusão sem verificação | Timeline/reabertura auditada e smoke browser |
 | SPEC-14 | Tabela contextual, ASIN/SKU, dossiê persistido por produto, versão, atributos/observações e evidências | Histórico, plano e vínculos de módulos do domínio |
 | SPEC-15 | Rota de listings e comparador antes/depois | Esquema de categoria e publicação |
 | SPEC-16/17/18 | Rotas com estados de aptidão, elegibilidade, custos e cobertura | Dados, limites e decisões reais |

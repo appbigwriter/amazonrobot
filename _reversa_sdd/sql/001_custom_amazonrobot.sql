@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS custom_amazonrobot.proposals (
 
 CREATE TABLE IF NOT EXISTS custom_amazonrobot.approval_decisions (
     id uuid PRIMARY KEY,
-    proposal_id uuid NOT NULL REFERENCES custom_amazonrobot.proposals(id),
+    proposal_id uuid NOT NULL REFERENCES custom_amazonrobot.proposals(id) ON DELETE CASCADE,
     operation_id text NOT NULL,
     account_id text NOT NULL,
     marketplace_id text NOT NULL,
@@ -178,6 +178,12 @@ CREATE INDEX IF NOT EXISTS tasks_scope_idx ON custom_amazonrobot.tasks(operation
 CREATE INDEX IF NOT EXISTS evidences_scope_idx ON custom_amazonrobot.evidences(operation_id, account_id, marketplace_id);
 CREATE INDEX IF NOT EXISTS proposals_scope_idx ON custom_amazonrobot.proposals(operation_id, account_id, marketplace_id);
 CREATE INDEX IF NOT EXISTS approval_decisions_scope_idx ON custom_amazonrobot.approval_decisions(operation_id, account_id, marketplace_id, proposal_id, revision, created_at);
+
+-- Keep the relationship safe for pre-existing installs created before the
+-- approval table was added. Deleting a proposal explicitly removes only its
+-- dependent decision history; ordinary proposal updates never cascade.
+ALTER TABLE custom_amazonrobot.approval_decisions DROP CONSTRAINT IF EXISTS approval_decisions_proposal_id_fkey;
+ALTER TABLE custom_amazonrobot.approval_decisions ADD CONSTRAINT approval_decisions_proposal_id_fkey FOREIGN KEY (proposal_id) REFERENCES custom_amazonrobot.proposals(id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS audit_scope_idx ON custom_amazonrobot.audit_events(operation_id, account_id, marketplace_id, occurred_at);
 CREATE INDEX IF NOT EXISTS sync_checkpoints_scope_idx ON custom_amazonrobot.sync_checkpoints(operation_id, account_id, marketplace_id, provider);
 

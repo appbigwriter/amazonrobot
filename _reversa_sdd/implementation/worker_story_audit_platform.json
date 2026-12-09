@@ -115,7 +115,9 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_approval_service.py::test_decide_requires_approver_and_binds_revision_and_hash",
+        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision"
       ],
       "criteria_tested": [
         "At least one positive/negative local invariant is executable."
@@ -444,12 +446,15 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_approval_service.py::test_decide_requires_approver_and_binds_revision_and_hash",
+        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision"
       ],
       "criteria_tested": [
         "Persisted decision stores exact revision, canonical payload hash and actor.",
         "Repeated command key is idempotent; changed payload/revision is rejected.",
-        "Decision is isolated by operation/account/marketplace context."
+        "Decision is isolated by operation/account/marketplace context.",
+        "Server-side service requires an approver/reviewer role before persistence."
       ],
       "remaining": [
         "Approver competence/policy evaluation and external budget source remain pending."
@@ -479,11 +484,13 @@
       "accepted": false,
       "evidence_paths": [
         "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope",
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_approval_service.py::test_dispatch_precondition_rejects_revoked_approval"
       ],
       "criteria_tested": [
         "Revocation is recorded as an immutable decision with actor and reason.",
-        "Revoked approval changes proposal state and is isolated by context."
+        "Revoked approval changes proposal state and is isolated by context.",
+        "Dispatch precondition rejects a revoked or stale approval."
       ],
       "remaining": [
         "Dispatch worker revalidation and external action reconciliation remain pending."

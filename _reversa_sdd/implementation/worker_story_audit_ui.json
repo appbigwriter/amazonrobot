@@ -277,13 +277,14 @@
       "evidence_paths": [
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "app/web/src/CaseLifecyclePanel.tsx"
       ],
       "criteria_checked": [
-        "Diagnostic request/result mapping and missing-data display exist locally."
+        "Diagnostic mapping plus server-backed case selection/detail with explicit loading/error/empty states exist locally."
       ],
       "remaining": [
-        "Case lifecycle persistence and close/reopen controls are not implemented."
+        "Timeline and browser verification remain."
       ]
     },
     {
@@ -315,13 +316,14 @@
       "evidence_paths": [
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "app/web/src/CaseLifecyclePanel.tsx"
       ],
       "criteria_checked": [
-        "Diagnostic request/result mapping and missing-data display exist locally."
+        "Allowed case transitions use persisted version and 409 recovery without optimistic state."
       ],
       "remaining": [
-        "Case lifecycle persistence and close/reopen controls are not implemented."
+        "Dependency timeline and browser verification remain."
       ]
     },
     {
@@ -329,12 +331,18 @@
       "spec": "SPEC-13",
       "title": "Encerrar e reabrir com evidência",
       "sprint": "S15",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/ui/api.ts",
+        "app/web/src/CaseLifecyclePanel.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Completion is blocked without persisted verification and transition carries expected version."
+      ],
       "remaining": [
-        "Case lifecycle persistence and close/reopen controls are not implemented."
+        "Reopening/timeline audit and browser verification remain."
       ]
     },
     {
@@ -1395,7 +1403,7 @@
       "npm test -- --run"
     ],
     "result": "pass",
-    "tests": "2 arquivos / 22 testes",
+    "tests": "2 arquivos / 23 testes",
     "browser_smoke": "pending_environment_no_controlled_browser"
   }
 }

@@ -30,6 +30,7 @@ from .report_import import parse_business_report
 from .interview_ai import advise_operation
 from .amazon_schema import get_product_type_definition
 from .economics import EconomicInputs, calculate_economics
+from .approval_service import ApprovalService
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -86,15 +87,25 @@ class WorkerPlatform:
     def create_task(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_task(context, case_id=kwargs["case_id"], title=kwargs["title"], assignee=kwargs["assignee"], criterion=kwargs["criterion"], priority=kwargs.get("priority", 0), depends_on=list(kwargs.get("depends_on", ())), idempotency_key=kwargs.get("idempotency_key"))
     def list_proposals(self, context: Any) -> list[dict[str, Any]]: return self._db().list_proposals(context)  # type: ignore[attr-defined]
     def create_proposal(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_proposal(context, case_id=kwargs["case_id"], offer_ref=kwargs["offer_id"], revision=1, payload=kwargs["desired"], idempotency_key=kwargs.get("idempotency_key"))
-    def approve_proposal(self, context: Any, proposal_id: str, revision_id: str, *, payload_hash: str) -> dict[str, Any]:
+    def approve_proposal(self, context: Any, proposal_id: str, revision_id: str, *, payload_hash: str,
+                         actor_id: str = "system", reason: str | None = None,
+                         idempotency_key: str | None = None) -> dict[str, Any]:
         if not str(revision_id).isdigit() or int(revision_id) < 1:
             raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
-        proposal = next((p for p in self.list_proposals(context) if p['id'] == proposal_id), None)
-        if not proposal:
-            raise DomainError('proposal_not_found', 'Proposta não encontrada no contexto atual.')
-        if proposal_hash(proposal['payload']) != payload_hash:
-            raise DomainError('conflict', 'O conteúdo mudou; revise a proposta atual antes de aprovar.')
-        return self._db().approve_proposal(context, proposal_id, revision=int(revision_id), expected_payload=proposal['payload'])
+        return ApprovalService(self._db()).decide(context, proposal_id, revision=int(revision_id),
+                                                  payload_hash=payload_hash, actor_id=actor_id,
+                                                  decision='approved', reason=reason,
+                                                  idempotency_key=idempotency_key)
+
+    def revoke_proposal(self, context: Any, proposal_id: str, revision_id: str, *, actor_id: str,
+                        reason: str, idempotency_key: str | None = None) -> dict[str, Any]:
+        if not str(revision_id).isdigit() or int(revision_id) < 1:
+            raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
+        return self._db().revoke_approval(context, proposal_id, revision=int(revision_id), actor_id=actor_id,
+                                          reason=reason, idempotency_key=idempotency_key)
+
+    def list_approvals(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
+        return self._db().list_approvals(context, proposal_id=proposal_id)
     def run_diagnostic(self, scope: ContextScope, specialty: str, payload: Mapping[str, Any]) -> dict[str, Any]: return _diagnostic(scope, specialty, payload)
     def converse(self, scope: ContextScope, **kwargs: Any) -> dict[str, Any]:
         with self._generation_lock:

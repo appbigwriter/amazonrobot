@@ -210,6 +210,21 @@ describe('cliente API da UI', () => {
     expect(dashboard.proposals[0].status).toBe('draft');
   });
 
+  it('consulta e transiciona caso com versão e evidência explícitas', async () => {
+    const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
+    const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input: String(input), body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {} });
+      if (String(input).includes('/transition')) return new Response(JSON.stringify({ id: 'case-1', report: 'Baixa visibilidade', hypothesis: 'Cobertura baixa', status: 'completed', version: 3, verified: true }), { status: 200 });
+      return new Response(JSON.stringify({ id: 'case-1', report: 'Baixa visibilidade', hypothesis: 'Cobertura baixa', status: 'verification', version: 2, verified: false }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const current = await client.caseDetail(context, 'case-1');
+    const updated = await client.transitionCase(context, current.id, 'completed', current.version, true);
+    expect(current).toMatchObject({ id: 'case-1', title: 'Baixa visibilidade', version: 2, verified: false });
+    expect(updated).toMatchObject({ status: 'completed', version: 3, verified: true });
+    expect(calls[1].body).toMatchObject({ status: 'completed', expected_version: 2, evidence: true, context: { operation_id: 'op-1' } });
+  });
+
   it('converte validação FastAPI 422 em mensagem legível com localização', async () => {
     const client = new ApiClient('/api', async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'inputs', 'price'], msg: 'valor inválido', type: 'value_error' }] }), { status: 422 }));
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject({ status: 422, message: 'valor inválido (body.inputs.price)' });

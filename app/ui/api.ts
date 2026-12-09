@@ -38,7 +38,7 @@ export interface OperationalData {
   generatedAt: string | null;
 }
 
-export interface ApiCase { id: string; title: string; status: string; hypothesis?: string; nextAction?: string; }
+export interface ApiCase { id: string; title: string; status: string; hypothesis?: string; report?: string; nextAction?: string; version: number; verified: boolean; }
 export interface ApiTask { id: string; title: string; status: string; assignee?: string; criterion?: string; caseId?: string; version: number; }
 export interface VerificationResult { status: string; evidenceId: string | null; result: string; verificationKind: string; }
 export interface DiagnosticResult { status: string; caseId?: string; facts: string[]; hypotheses: string[]; missingData: string[]; proposals: ProposalRevision[]; tasks: ApiTask[]; message?: string; }
@@ -140,7 +140,7 @@ function normalizeTask(value: unknown): ApiTask | null {
 
 function normalizeCase(value: unknown): ApiCase | null {
   const item = record(value); const id = stringValue(item.id ?? item.case_id); if (!id) return null;
-  return { id, title: stringValue(item.title ?? item.objective ?? item.report, id), status: stringValue(item.status, 'unknown'), hypothesis: typeof item.hypothesis === 'string' ? item.hypothesis : undefined, nextAction: typeof item.next_action === 'string' ? item.next_action : undefined };
+  return { id, title: stringValue(item.title ?? item.objective ?? item.report, id), status: stringValue(item.status, 'unknown'), hypothesis: typeof item.hypothesis === 'string' ? item.hypothesis : undefined, report: typeof item.report === 'string' ? item.report : undefined, nextAction: typeof item.next_action === 'string' ? item.next_action : undefined, version: Number(item.version ?? 1), verified: Boolean(item.verified) };
 }
 
 function decimalText(value: unknown): string | null { return typeof value === 'string' || typeof value === 'number' ? String(value) : null; }
@@ -195,6 +195,10 @@ export class ApiClient {
   async integrationStatus(context: OperationContext): Promise<IntegrationStatus> { const payload = record(await this.request<unknown>(`/integrations/status${this.scope(context)}`)); const amazon = record(payload.amazon); const openai = record(payload.openai); const database = record(payload.database); return { amazon: { configured: Boolean(amazon.configured), mode: stringValue(amazon.mode, 'unknown'), lastImportAt: typeof amazon.last_import_at === 'string' ? amazon.last_import_at : null, syncStatus: stringValue(amazon.sync_status, 'not_started'), hasMore: Boolean(amazon.has_more), itemsSeen: Number(amazon.items_seen ?? 0), lastErrorCode: typeof amazon.last_error_code === 'string' ? amazon.last_error_code : null }, openai: { configured: Boolean(openai.configured) }, database: { connected: Boolean(database.connected) } }; }
 
   async products(context: OperationContext, search = ''): Promise<ProductRow[]> { const payload = record(await this.request<unknown>(`/products${this.scope(context)}&search=${encodeURIComponent(search)}`)); return array(payload.items ?? payload.products ?? payload).map(normalizeProduct).filter((item): item is ProductRow => Boolean(item)); }
+
+  async caseDetail(context: OperationContext, caseId: string): Promise<ApiCase> { const payload = await this.request<unknown>(`/cases/${encodeURIComponent(caseId)}${this.scope(context)}`); const item = normalizeCase(payload); if (!item) throw new ApiError('O serviço não retornou um caso válido.', 502, 'invalid_response'); return item; }
+
+  async transitionCase(context: OperationContext, caseId: string, status: string, expectedVersion: number, evidence = false): Promise<ApiCase> { const payload = await this.request<unknown>(`/cases/${encodeURIComponent(caseId)}/transition`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, status, evidence, expected_version: expectedVersion }) }); const item = normalizeCase(payload); if (!item) throw new ApiError('O serviço não retornou o caso atualizado.', 502, 'invalid_response'); return item; }
 
   async productDetail(context: OperationContext, productId: string): Promise<ProductDossier> { const payload = await this.request<unknown>(`/products/${encodeURIComponent(productId)}${this.scope(context)}`); const dossier = normalizeProductDossier(payload); if (!dossier) throw new ApiError('O serviço não retornou um dossiê de produto válido.', 502, 'invalid_response'); return dossier; }
 

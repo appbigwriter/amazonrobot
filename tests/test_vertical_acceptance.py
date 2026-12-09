@@ -104,6 +104,9 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         assert restarted.post(approval_path, json={**approval, 'payload_hash': '0' * 64}, headers=reviewer).status_code == 409
         assert restarted.post(approval_path, json=approval, headers=reviewer).status_code == 200
         assert restarted.get('/api/proposals', params=scope, headers=operator).json()['items'][0]['status'] == 'approved'
+        approvals = restarted.get('/api/proposals/' + proposal['id'] + '/approvals', params=scope, headers=operator)
+        assert approvals.status_code == 200
+        assert approvals.json()['items'][0]['decision'] == 'approved'
         report_body = {'context': scope, 'name': 'Acceptance report',
                        'csv_text': 'sku,date,sessions,page_views,orders\nTEST-SKU,2026-12-01,0,0,0\nIMPORTED-SKU,2026-12-01,,5,0\n'}
         report = restarted.post('/api/reports/import', json=report_body, headers=operator)
@@ -136,5 +139,5 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         second_db.close()
         with PostgresPersistence(dsn) as cleanup:
             with cleanup._scoped(scope) as cursor:
-                for table in ('audit_events', 'idempotency_keys', 'proposals', 'evidences', 'tasks', 'cases', 'products'):
+                for table in ('audit_events', 'idempotency_keys', 'approval_decisions', 'proposals', 'evidences', 'tasks', 'cases', 'products'):
                     cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))

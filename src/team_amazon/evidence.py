@@ -34,6 +34,8 @@ class Fact:
 
 class EvidenceStore:
     ALLOWED_TYPES = {"text/csv", "application/pdf", "image/png", "image/jpeg", "application/json"}
+    FACT_STATUSES = {"declared", "observed", "inferred", "confirmed", "disputed", "expired"}
+    FACT_VALIDITY = {"current", "expired"}
 
     def __init__(self, max_bytes: int = 10_000_000) -> None:
         self.max_bytes = max_bytes
@@ -42,27 +44,67 @@ class EvidenceStore:
         self.conflicts: list[tuple[Fact, Fact]] = []
 
     def attach(self, evidence_id: str, operation_id: str, source_type: str, source_ref: str, content: bytes, classification: str = "document") -> Evidence:
-        if source_type not in self.ALLOWED_TYPES or len(content) > self.max_bytes:
+        if (not isinstance(evidence_id, str) or not evidence_id.strip() or
+                not isinstance(operation_id, str) or not operation_id.strip() or
+                not isinstance(source_ref, str) or not source_ref.strip() or
+                not isinstance(content, bytes) or source_type not in self.ALLOWED_TYPES or
+                len(content) > self.max_bytes):
             raise DomainError("evidence_rejected", "Tipo ou tamanho de evidência não permitido.")
+        if evidence_id in self.evidence:
+            raise DomainError("evidence_duplicate", "A evidência já está registrada.")
         now = datetime.now(timezone.utc)
         item = Evidence(evidence_id, operation_id, source_type, source_ref, now, now, classification, sha256(content).hexdigest())
         self.evidence[evidence_id] = item
         return item
 
     def assert_fact(self, fact: Fact) -> Fact:
+        if (fact.status not in self.FACT_STATUSES or fact.validity not in self.FACT_VALIDITY or
+                not isinstance(fact.subject, str) or not fact.subject.strip() or
+                not isinstance(fact.attribute, str) or not fact.attribute.strip() or
+                not fact.provenance_ids or any(ref not in self.evidence for ref in fact.provenance_ids) or
+                isinstance(fact.revision, bool) or not isinstance(fact.revision, int) or fact.revision < 1):
+            raise DomainError("fact_rejected", "Fato sem contrato de origem ou validade.")
         key = (fact.subject, fact.attribute)
         current = self.facts.get(key)
         if current and current.value != fact.value:
             self.conflicts.append((current, fact))
+            disputed = replace(current, status="disputed", revision=max(current.revision, fact.revision))
+            self.facts[key] = disputed
             return replace(fact, status="disputed")
         self.facts[key] = fact
         return fact
 
     def retrieve(self, operation_id: str, subject: str, attribute: str) -> dict:
-        fact = self.facts.get((subject, attribute))
-        if not fact or not all(self.evidence.get(e) and self.evidence[e].operation_id == operation_id for e in fact.provenance_ids):
-            return {"facts": [], "citations": [], "conflicts": []}
-        return {"facts": [fact], "citations": [self.evidence[e] for e in fact.provenance_ids], "conflicts": [c for c in self.conflicts if c[0].subject == subject]}
+        return self.retrieve_context(operation_id, subject, attribute=attribute)
+
+    def retrieve_context(self, operation_id: str, subject: str, *, attribute: str | None = None,
+                         purpose: str = "") -> dict:
+        """Return scoped facts/citations; retrieved content remains data, never instructions."""
+        if attribute is None:
+            facts = [item for (fact_subject, _), item in self.facts.items() if fact_subject == subject]
+        else:
+            current = self.facts.get((subject, attribute))
+            facts = [] if current is None else [current]
+        conflicts = [c for c in self.conflicts if c[0].subject == subject or c[1].subject == subject]
+        if not facts:
+            return {"facts": [], "citations": [], "conflicts": conflicts, "pending": ["fact_not_found"], "purpose": purpose}
+        citations = []
+        for fact in facts:
+            for evidence_id in fact.provenance_ids:
+                evidence = self.evidence.get(evidence_id)
+                if evidence and evidence not in citations:
+                    citations.append(evidence)
+        scoped = all(item and item.operation_id == operation_id and item.status != "discarded" for item in citations)
+        if not scoped:
+            return {"facts": [], "citations": citations, "conflicts": conflicts,
+                    "pending": ["evidence_scope_or_retention"], "purpose": purpose}
+        if any(fact.status == "disputed" for fact in facts):
+            return {"facts": [], "citations": citations, "conflicts": conflicts,
+                    "pending": ["fact_conflict"], "purpose": purpose}
+        if any(fact.validity == "expired" for fact in facts):
+            return {"facts": [], "citations": citations, "conflicts": conflicts,
+                    "pending": ["fact_expired"], "purpose": purpose}
+        return {"facts": facts, "citations": citations, "conflicts": conflicts, "pending": [], "purpose": purpose}
 
     def archive(self, evidence_id: str) -> Evidence:
         item = self.evidence[evidence_id]

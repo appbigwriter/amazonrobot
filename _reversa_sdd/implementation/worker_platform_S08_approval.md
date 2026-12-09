@@ -8,6 +8,7 @@ Incremento backend para as histórias US-07-02 (vincular aprovação à revisão
 
 ## Entregas
 
+- Adicionado `src/team_amazon/approval_service.py` como seam server-side para a API: exige autorização `approve` do ator, valida revisão/hash antes do comando, delega a decisão contextual ao repositório e expõe pré-condição de despacho que rejeita aprovação revogada.
 - Adicionada a tabela `custom_amazonrobot.approval_decisions`, com RLS FORCE, política de contexto explícita e nenhum grant para `anon`/`PUBLIC`.
 - Decisões persistem revisão, payload JSON exato, hash canônico SHA-256, ator, motivo, chave de comando e timestamp.
 - `PostgresPersistence.record_approval(...)` valida contexto, revisão e payload antes de gravar; comandos repetidos com a mesma chave são idempotentes e uma chave reutilizada para outro conteúdo é rejeitada.
@@ -21,6 +22,7 @@ Incremento backend para as histórias US-07-02 (vincular aprovação à revisão
 - `src/team_amazon/migrations/001_custom_amazonrobot.sql`
 - `_reversa_sdd/sql/001_custom_amazonrobot.sql`
 - `tests/test_persistence.py`
+- `tests/test_approval_service.py`
 - `_reversa_sdd/implementation/worker_story_audit_platform.json`
 
 ## Verificação
@@ -33,6 +35,7 @@ python -m pytest -q tests/test_platform_runtime.py tests/test_task_service.py te
 python -m team_amazon.persistence migrate
 python -m pytest -q tests/test_persistence.py -k contextual_roundtrip
 python -m pytest -q tests/test_persistence.py
+python -m pytest -q tests/test_approval_service.py tests/test_persistence.py
 ```
 
 Resultados:
@@ -41,6 +44,9 @@ Resultados:
 - Migração explícita aplicada somente em `custom_amazonrobot`: `{"status":"migrated","versions":["001_custom_amazonrobot.sql"]}`.
 - Roundtrip focalizado: `1 passed, 2 deselected in 7.03s`.
 - Persistência completa: `3 passed in 6.23s`.
+- Serviço server-side + persistência: `6 passed in 6.39s`.
+- Suíte completa após reaplicação da migração: `146 passed in 15.67s` (342 warnings de depreciação do FastAPI).
+- A relação decisão→proposta usa `ON DELETE CASCADE` apenas para teardown/remoção explícita; updates e revogações preservam a trilha imutável.
 - Nenhum segredo foi impresso ou registrado.
 
 ## Pendências
@@ -49,6 +55,7 @@ Resultados:
 - Worker de despacho ainda precisa revalidar decisão revogada antes de qualquer chamada externa.
 - Reconciliação de timeout/aplicação parcial e execução em voo continuam assistidas; a tabela de decisões não afirma cancelamento externo.
 - A integração HTTP deve consumir `record_approval`, `revoke_approval` e `list_approvals`; não editei `api_service.py` neste incremento.
+- A integração HTTP deve consumir `ApprovalService.decide`, `revoke` e `applicable_for_dispatch`, evitando repetir somente a comparação de hash no adaptador.
 
 ## Auto-revisão
 
