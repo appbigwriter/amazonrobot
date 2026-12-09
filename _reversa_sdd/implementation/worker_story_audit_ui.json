@@ -789,11 +789,14 @@
       "evidence_paths": [
         "app/ui/api.ts",
         "app/web/src/ApprovalHistoryPanel.tsx",
+        "app/web/src/ExecutionPanel.tsx",
+        "app/ui/execution.ts",
         "app/web/src/main.tsx",
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Persisted approval history, authorized revocation, exact dispatch revalidation, and versioned assisted execution/reconciliation are connected."
+        "Persisted approval history, authorized revocation, exact dispatch revalidation, and versioned assisted execution/reconciliation are connected.",
+        "Execution history is selectable and filterable while unknown/partial outcomes remain visibly inconclusive."
       ],
       "remaining": [
         "Rejection/change requests and browser verification remain."

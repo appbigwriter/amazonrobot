@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionCanSubmit, decisionFailureState, idempotencyKey, metricDisplay, nextTableQuery, shouldCreateIntent, uniqueRowIds } from '../../app/ui/domain';
 import { contexts } from '../../app/ui/fixtures';
 import { compareReports, reportHistoryCsv } from '../../app/ui/report';
+import { filterExecutions } from '../../app/ui/execution';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -52,5 +53,14 @@ describe('contratos de UI', () => {
     const csv = reportHistoryCsv([left, right]);
     expect(csv).toContain('evidence_id,name,checksum');
     expect(csv).toContain('ev-1,a.csv,a,P1,2,complete,origem,2026-12-01');
+  });
+
+  it('filtra histórico de execução sem perder estados desconhecidos', () => {
+    const items = [
+      { id: 'e1', proposalId: 'p1', revision: 1, payload: {}, payloadHash: 'a', status: 'prepared', mode: 'assisted', idempotencyKey: null, sentAt: null, confirmedAt: null, externalReference: null, verification: {}, version: 1, createdAt: null, updatedAt: null },
+      { id: 'e2', proposalId: 'p1', revision: 1, payload: {}, payloadHash: 'b', status: 'unknown', mode: 'assisted', idempotencyKey: null, sentAt: null, confirmedAt: null, externalReference: null, verification: {}, version: 2, createdAt: null, updatedAt: null },
+    ];
+    expect(filterExecutions(items, 'unknown').map((item) => item.id)).toEqual(['e2']);
+    expect(filterExecutions(items, 'all')).toHaveLength(2);
   });
 });
