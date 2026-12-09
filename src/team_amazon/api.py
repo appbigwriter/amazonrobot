@@ -1896,6 +1896,11 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         imports = [e for e in evidence if e['source_type'] == 'amazon:listings-items']
         last_import = max((e['collected_at'] for e in imports), default=None)
         checkpoint = store._db().get_checkpoint(context, 'amazon:listings')
+        raw_error_code = checkpoint.get('last_error_code') if checkpoint else None
+        safe_error_code = (raw_error_code if isinstance(raw_error_code, str)
+                           and 0 < len(raw_error_code) <= 100
+                           and all(char.isalnum() or char in '_:-' for char in raw_error_code)
+                           else ('sync_failed' if raw_error_code else None))
         try:
             amazon_settings = AmazonSettings.from_env(os.environ)
             configured = (amazon_settings.seller_id == account_id
@@ -1907,7 +1912,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                     'sync_status': checkpoint['status'] if checkpoint else 'not_started',
                     'has_more': bool(checkpoint and checkpoint.get('next_token')),
                     'items_seen': checkpoint['items_seen'] if checkpoint else 0,
-                    'last_error_code': checkpoint.get('last_error_code') if checkpoint else None},
+                    'last_error_code': safe_error_code},
                 'openai': {'configured': bool(os.getenv('OPENAI_API_KEY'))},
                 'database': {'connected': store._db().health()}}
         store._db().append_audit(

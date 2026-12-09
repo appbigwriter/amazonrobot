@@ -14,8 +14,9 @@ SCOPE = {
 
 
 class IntegrationBackend:
-    def __init__(self):
+    def __init__(self, *, error_code=None):
         self.audit = []
+        self.error_code = error_code
 
     def list_evidences(self, _context):
         return [{"source_type": "amazon:listings-items", "collected_at": "2026-12-09T12:00:00Z"},
@@ -24,7 +25,7 @@ class IntegrationBackend:
     def get_checkpoint(self, _context, provider):
         assert provider == "amazon:listings"
         return {"status": "partial", "next_token": "opaque-secret-cursor", "items_seen": 15,
-                "last_error_code": None}
+                "last_error_code": self.error_code}
 
     def health(self):
         return True
@@ -98,3 +99,14 @@ def test_integration_status_marks_disallowed_endpoint_unconfigured(monkeypatch):
         response = client.get("/api/integrations/status", params=SCOPE, headers=headers)
     assert response.status_code == 200, response.text
     assert response.json()["amazon"]["configured"] is False
+
+
+def test_integration_status_redacts_arbitrary_checkpoint_error_code(monkeypatch):
+    headers = _auth(monkeypatch)
+    backend = IntegrationBackend(error_code="database password=secret")
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/status", params=SCOPE, headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["amazon"]["last_error_code"] == "sync_failed"
+    assert "secret" not in response.text
