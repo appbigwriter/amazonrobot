@@ -193,7 +193,7 @@ def test_definition_rejects_invalid_query_parameters_before_network(kwargs, code
         get_product_type_definition(settings(), "SHIRT", client=client, **kwargs)
 
 
-@pytest.mark.parametrize("marketplaces", [["market", 1], ["market", " "], "market", ["other"]])
+@pytest.mark.parametrize("marketplaces", [["market", 1], ["market", " "], ["market", "market"], "market", ["other"]])
 def test_definition_rejects_malformed_or_foreign_marketplace_list(marketplaces):
     def handle(request):
         if request.url.host == "api.amazon.com":
