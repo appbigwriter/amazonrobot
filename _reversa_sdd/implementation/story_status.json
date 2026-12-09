@@ -3593,7 +3593,8 @@
         "app/web/src/ReportHistoryPanel.tsx",
         "app/ui/report.ts",
         "tests/ui/domain.test.ts",
-        "_reversa_sdd/implementation/worker_ui_report_export_scope.md"
+        "_reversa_sdd/implementation/worker_ui_report_export_scope.md",
+        "_reversa_sdd/implementation/worker_ui_export_metadata.md"
       ],
       "remaining": [
         "Native browser download verification remains."
