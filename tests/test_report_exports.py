@@ -50,6 +50,21 @@ def test_not_ready_job_does_not_download():
     assert result["status"] == "not_ready" and result["artifact_ref"] is None
 
 
+def test_download_rejects_malformed_persisted_scope_and_counter():
+    ready = complete_export(job(), artifact_ref="a", generated_at="2026-12-09T12:01:00Z")
+    with pytest.raises(ReportExportError, match="export_scope_invalid"):
+        download_export({**ready, "scope": None}, context=SCOPE, access_allowed=True, now="2026-12-09T12:02:00Z")
+    with pytest.raises(ReportExportError, match="download_count_invalid"):
+        download_export({**ready, "download_count": "1"}, context=SCOPE, access_allowed=True, now="2026-12-09T12:02:00Z")
+
+
+def test_request_export_rejects_blank_or_null_scope_values():
+    with pytest.raises(ReportExportError, match="export_scope_required"):
+        job(scope={"account_id": " "})
+    with pytest.raises(ReportExportError, match="export_scope_required"):
+        job(scope={"account_id": None})
+
+
 @pytest.mark.parametrize("overrides,code", [
     ({"scope": {}}, "export_scope_required"),
     ({"ttl_seconds": 30}, "ttl_invalid"),
