@@ -1,0 +1,108 @@
+"""Evidence-bound case outcome and learning contract (SPEC-25 / US-25-04)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from copy import deepcopy
+from typing import Any
+
+
+class CaseLearningError(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+_CONTEXT_KEYS = ("operation_id", "account_id", "marketplace_id")
+_OUTCOME_STATES = {"confirmed", "unknown", "partial"}
+
+
+def _text(value: Any, code: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise CaseLearningError(code)
+    return value.strip()
+
+
+def _refs(value: Any, code: str = "evidence_refs_invalid") -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, (list, tuple, set)):
+        raise CaseLearningError(code)
+    result: list[str] = []
+    for item in value:
+        item = _text(item, code)
+        if item not in result:
+            result.append(item)
+    return result
+
+
+def _context(value: Any) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        raise CaseLearningError("context_required")
+    return {key: _text(value.get(key), f"{key}_required") for key in _CONTEXT_KEYS}
+
+
+def consolidate_case_result(*, case: Mapping[str, Any], outcome_status: str,
+                            outcome_summary: str, evidence_refs: Sequence[str],
+                            limitations: Sequence[str], follow_up: Mapping[str, Any] | None,
+                            learning: Sequence[Mapping[str, Any]], expected_version: int,
+                            correlation_id: str) -> dict[str, Any]:
+    """Prepare a final/inconclusive result without changing external state."""
+    if not isinstance(case, Mapping):
+        raise CaseLearningError("case_required")
+    case_id = _text(case.get("case_id", case.get("id")), "case_id_required")
+    scope = _context(case.get("context"))
+    if outcome_status not in _OUTCOME_STATES:
+        raise CaseLearningError("outcome_status_invalid")
+    outcome_summary = _text(outcome_summary, "outcome_summary_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise CaseLearningError("case_version_invalid")
+    if case.get("version") != expected_version:
+        raise CaseLearningError("concurrent_update")
+    refs = _refs(evidence_refs)
+    limits = _refs(limitations, "limitations_invalid")
+    if not isinstance(learning, (list, tuple)):
+        raise CaseLearningError("learning_invalid")
+    if follow_up is not None and not isinstance(follow_up, Mapping):
+        raise CaseLearningError("follow_up_invalid")
+    if outcome_status == "confirmed":
+        if case.get("status") != "completed":
+            raise CaseLearningError("confirmed_case_not_completed")
+        if not refs:
+            raise CaseLearningError("confirmation_evidence_required")
+        if follow_up is None:
+            raise CaseLearningError("follow_up_required")
+    else:
+        if case.get("status") == "completed":
+            raise CaseLearningError("unknown_result_cannot_close")
+        if follow_up is None:
+            raise CaseLearningError("follow_up_required")
+        limits = list(dict.fromkeys([*limits, "resultado externo não confirmado"] if outcome_status == "unknown" else limits))
+    known_refs = set(refs)
+    normalized_learning: list[dict[str, Any]] = []
+    if outcome_status == "confirmed":
+        for item in learning:
+            if not isinstance(item, Mapping):
+                raise CaseLearningError("learning_item_invalid")
+            statement = _text(item.get("statement"), "learning_statement_required")
+            item_refs = _refs(item.get("evidence_refs"))
+            if not item_refs or any(ref not in known_refs for ref in item_refs):
+                raise CaseLearningError("learning_evidence_required")
+            scope_label = _text(item.get("scope"), "learning_scope_required")
+            normalized_learning.append({"statement": statement, "scope": scope_label,
+                                       "evidence_refs": item_refs, "confidence": item.get("confidence", "observed")})
+    elif learning:
+        limits = list(dict.fromkeys([*limits, "aprendizado aguardando verificação do resultado"]))
+    follow_up_view = deepcopy(dict(follow_up)) if follow_up is not None else None
+    if follow_up_view is not None:
+        follow_up_view["required"] = True
+    return {"case_id": case_id, "context": scope, "status": "resolved" if outcome_status == "confirmed" else "inconclusive",
+            "outcome_status": outcome_status, "outcome_summary": outcome_summary, "result_known": outcome_status == "confirmed",
+            "evidence_refs": refs, "limitations": limits, "follow_up": follow_up_view,
+            "learning": normalized_learning, "version": expected_version + 1,
+            "correlation_id": correlation_id, "authorization_required": True,
+            "external_mutation": "not_executed"}
+
+
+__all__ = ["CaseLearningError", "consolidate_case_result"]
