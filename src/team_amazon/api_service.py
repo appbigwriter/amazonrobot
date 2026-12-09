@@ -68,6 +68,13 @@ def _missing_required_attribute(value: Any) -> bool:
     return value is None or value == '' or value == [] or (isinstance(value, str) and not value.strip())
 
 
+def _listing_language(context: Any) -> str:
+    try:
+        return listing_language(context.marketplace_id, override=os.getenv('AMAZON_LISTING_LANGUAGE'))
+    except UnknownMarketplace:
+        raise DomainError('unsupported_marketplace', 'O marketplace não possui contrato local validado.') from None
+
+
 def _validate_import_page(page: Any, marketplace_id: str) -> Mapping[str, Any]:
     """Validate provider output before any listing can reach persistence."""
     if not isinstance(page, Mapping):
@@ -1568,11 +1575,8 @@ class WorkerPlatform:
                                  and summary.get('productType').strip()), None)
             if not product_type:
                 raise DomainError('product_type_missing', 'A Amazon não retornou o tipo de produto deste listing.')
-            try:
-                locale = listing_language(context.marketplace_id, override=os.getenv('AMAZON_LISTING_LANGUAGE'))
-            except UnknownMarketplace:
-                raise DomainError('unsupported_marketplace', 'O marketplace não possui contrato local validado.') from None
-            definition = get_product_type_definition(settings, product_type, locale=locale, read_client=reader)
+            definition = get_product_type_definition(settings, product_type,
+                locale=_listing_language(context), read_client=reader)
         finally:
             reader.close()
         evidence = self._record(context, 'amazon:product-type-definition:' + product_type, definition)
@@ -1604,7 +1608,7 @@ class WorkerPlatform:
                 client.close()
         result = generate_listing({**product, 'attributes': attributes}, api_key=os.getenv('OPENAI_API_KEY', ''),
                                   model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'),
-                                  language=listing_language(context.marketplace_id, override=os.getenv('AMAZON_LISTING_LANGUAGE')))
+                                  language=_listing_language(context))
         result['request_key'] = key
         case = self.create_case(context, report='Preparar listing: ' + product['name'], hypothesis='Rascunho editorial exige revisão de categoria e fatos.',
                                 idempotency_key='listing-case:' + key)
