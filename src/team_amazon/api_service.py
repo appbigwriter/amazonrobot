@@ -236,6 +236,10 @@ class WorkerPlatform:
                          eligibility: Mapping[str, Any], alternatives: list[str]) -> dict[str, Any]:
         """Assess Custom locally; the endpoint never enrolls an account or product."""
         self.get_product(context, product_id)
+        evidence_refs = eligibility.get('evidence_refs', []) if isinstance(eligibility, Mapping) else []
+        available_evidence = {str(item['id']) for item in self._db().list_evidences(context)}
+        if isinstance(evidence_refs, list) and any(str(ref) not in available_evidence for ref in evidence_refs):
+            raise DomainError('evidence_scope_denied', 'A prontidão Custom referencia evidência fora do contexto autorizado.')
         facts = {'product_id': product_id, 'account_id': context.account_id,
                  'marketplace_id': context.marketplace_id,
                  'personalization_need': personalization_need,

@@ -26,6 +26,9 @@ class MemoryBackend:
             {"id": "logistics-1", "operation_id": SCOPE["operation_id"], "account_id": SCOPE["account_id"],
              "marketplace_id": SCOPE["marketplace_id"], "source_type": "manual:logistics", "checksum": "logistics-checksum",
              "collected_at": "2026-12-09T09:01:00Z", "metadata": {}},
+            {"id": "eligibility-1", "operation_id": SCOPE["operation_id"], "account_id": SCOPE["account_id"],
+             "marketplace_id": SCOPE["marketplace_id"], "source_type": "manual:eligibility", "checksum": "eligibility-checksum",
+             "collected_at": "2026-12-09T09:02:00Z", "metadata": {}},
         ]
         self.audit: list[dict] = []
         self.next_id = 3
@@ -119,6 +122,13 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     assert readiness.status_code == 200, readiness.text
     assert readiness.json()["status"] == "eligible_for_review"
     assert readiness.json()["external_mutation"] == "not_executed"
+    foreign_readiness = client.post("/api/products/product-1/custom/readiness", headers=operator, json={
+        "context": SCOPE, "personalization_need": True, "regional_availability": "available",
+        "product_suitability": "suitable",
+        "eligibility": {"status": "confirmed", "checked_at": "2026-12-09T10:00:00Z",
+                         "valid_until": "2027-01-01", "evidence_refs": ["foreign-evidence"], "rule_refs": ["rule-1"]},
+    })
+    assert foreign_readiness.status_code == 403
 
     prepared = client.post("/api/products/product-1/custom/proposals", headers=operator,
                            json=_proposal_body())
