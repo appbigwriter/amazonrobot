@@ -184,6 +184,33 @@ def test_inconclusive_review_gets_idempotent_follow_up_without_resolution_claim(
     assert repeated["deduplicated_follow_up"] is True and repeated["version"] == 2
 
 
+def test_strict_follow_up_idempotency_rejects_payload_conflict():
+    planned = prepare_diagnostic_follow_up(
+        review(facts=[]), follow_up_key="strict-missing", owner_id="operator-1",
+        next_action="Solicitar relatório", questions=["Qual período?"], expected_version=1,
+        correlation_id="corr-follow-up", strict_payload=True,
+    )
+    repeated = prepare_diagnostic_follow_up(
+        planned, follow_up_key="strict-missing", owner_id="operator-1",
+        next_action="Solicitar relatório", questions=["Qual período?"], expected_version=2,
+        correlation_id="corr-follow-up-retry", strict_payload=True,
+    )
+    assert repeated["deduplicated_follow_up"] is True
+    assert repeated["follow_up_validation"] == "strict"
+    with pytest.raises(DiagnosticReviewError, match="follow_up_payload_conflict"):
+        prepare_diagnostic_follow_up(
+            planned, follow_up_key="strict-missing", owner_id="other",
+            next_action="Outra ação", questions=["Outra pergunta"], expected_version=2,
+            correlation_id="corr-follow-up-conflict", strict_payload=True,
+        )
+    with pytest.raises(DiagnosticReviewError, match="strict_payload_invalid"):
+        prepare_diagnostic_follow_up(
+            review(facts=[]), follow_up_key="bad", owner_id="operator-1",
+            next_action="Solicitar", questions=["Qual?"], expected_version=1,
+            correlation_id="corr-follow-up", strict_payload="yes",
+        )
+
+
 def test_follow_up_requires_questions_current_version_and_unresolved_review():
     current = review()
     with pytest.raises(DiagnosticReviewError, match="follow_up_questions_required"):

@@ -285,7 +285,8 @@ def resolve_contradiction(review: Mapping[str, Any], *, field: str, selected_fac
 
 def prepare_diagnostic_follow_up(review: Mapping[str, Any], *, follow_up_key: str,
                                  owner_id: str, next_action: str, questions: Sequence[str],
-                                 expected_version: int, correlation_id: str) -> dict[str, Any]:
+                                 expected_version: int, correlation_id: str,
+                                 strict_payload: bool = False) -> dict[str, Any]:
     """Prepare bounded questions for an unresolved review; never marks it resolved."""
     if not isinstance(review, Mapping):
         raise DiagnosticReviewError("review_required")
@@ -294,6 +295,8 @@ def prepare_diagnostic_follow_up(review: Mapping[str, Any], *, follow_up_key: st
     owner_id = _text(owner_id, "follow_up_owner_required")
     next_action = _text(next_action, "follow_up_action_required")
     correlation_id = _text(correlation_id, "correlation_id_required")
+    if not isinstance(strict_payload, bool):
+        raise DiagnosticReviewError("strict_payload_invalid")
     if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
         raise DiagnosticReviewError("review_version_invalid")
     if review.get("version") != expected_version:
@@ -306,12 +309,19 @@ def prepare_diagnostic_follow_up(review: Mapping[str, Any], *, follow_up_key: st
     result = deepcopy(dict(review))
     existing = result.get("follow_up")
     if isinstance(existing, Mapping) and existing.get("follow_up_key") == follow_up_key:
+        if strict_payload:
+            existing_questions = _refs(existing.get("questions"), "follow_up_questions_invalid")
+            if (existing.get("owner_id") != owner_id or existing.get("next_action") != next_action
+                    or existing_questions != questions):
+                raise DiagnosticReviewError("follow_up_payload_conflict")
         result["deduplicated_follow_up"] = True
+        result["follow_up_validation"] = "strict" if strict_payload else "legacy"
         return result
     result["follow_up"] = {"follow_up_key": follow_up_key, "owner_id": owner_id, "next_action": next_action,
                             "questions": questions, "status": "planned", "review_resolved": False}
     result["version"] = expected_version + 1
     result["deduplicated_follow_up"] = False
+    result["follow_up_validation"] = "strict" if strict_payload else "legacy"
     result["events"] = [*deepcopy(review.get("events", [])), _event("DiagnosticFollowUpPrepared",
                                                                        correlation_id=correlation_id,
                                                                        review_id=review.get("review_id"),
