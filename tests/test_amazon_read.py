@@ -106,6 +106,7 @@ def test_empty_access_token_is_invalid_and_not_cached():
     ({'sku': 'sku', 'summaries': {'marketplaceId': 'market'}}, 'invalid_summary_shape'),
     ({'sku': 'sku', 'summaries': [{'marketplaceId': 'other'}]}, 'marketplace_mismatch'),
     ({'sku': 'sku', 'summaries': [{'marketplaceId': 'market', 'status': [True]}]}, 'invalid_status'),
+    ({'sku': 'sku', 'summaries': [{'marketplaceId': 'market', 'status': []}]}, 'invalid_status'),
     ({'sku': 'sku', 'issues': {'severity': 'ERROR'}}, 'invalid_issue_shape'),
     ({'sku': 'sku', 'issues': [{'severity': 1}]}, 'invalid_issue_shape'),
     ({'sku': 'sku', 'attributes': []}, 'invalid_attribute_shape'),
@@ -130,6 +131,17 @@ def test_search_rejects_repeated_skus_before_returning_page():
         return httpx.Response(200, json={'items': [{'sku': 'same'}, {'sku': 'same'}]})
     client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'), httpx.Client(transport=httpx.MockTransport(handle)))
     with pytest.raises(AmazonReadError, match='duplicate_sku_page'):
+        client.search_listings()
+
+
+def test_search_rejects_oversized_sku_shape():
+    def handle(request):
+        if request.url.host == 'api.amazon.com':
+            return httpx.Response(200, json={'access_token': 'token', 'expires_in': 3600})
+        return httpx.Response(200, json={'items': [{'sku': 's' * 201}]})
+    client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),
+                              httpx.Client(transport=httpx.MockTransport(handle)))
+    with pytest.raises(AmazonReadError, match='invalid_listing_shape'):
         client.search_listings()
 
 

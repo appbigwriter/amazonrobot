@@ -36,13 +36,14 @@ def _validate_status(value: Any) -> None:
         if not value:
             raise AmazonReadError('amazon_invalid_status')
         return
-    if isinstance(value, list) and all(isinstance(status, str) and status for status in value):
+    if isinstance(value, list) and value and all(isinstance(status, str) and status for status in value):
         return
     raise AmazonReadError('amazon_invalid_status')
 
 
 def _validate_listing_item(item: Any, marketplace_id: str, *, expected_sku: str | None = None) -> dict:
-    if not isinstance(item, dict) or not isinstance(item.get('sku'), str) or not item['sku']:
+    if (not isinstance(item, dict) or not isinstance(item.get('sku'), str)
+            or not item['sku'] or len(item['sku']) > 200):
         raise AmazonReadError('amazon_invalid_listing_shape')
     if expected_sku is not None and item['sku'] != expected_sku:
         raise AmazonReadError('amazon_listing_identity_mismatch')
