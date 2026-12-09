@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from uuid import uuid4
+from datetime import datetime, timezone
 
 import pytest
 
@@ -39,6 +40,12 @@ def test_proposal_revision_links_predecessor_and_rejects_stale_context():
             original = db.create_proposal(scope, case_id=case["id"], offer_ref="product-1", revision=1, payload={"title": "Original"}, idempotency_key="proposal")
             revised = db.create_proposal_revision(scope, original["id"], expected_revision=1, payload={"title": "Updated", "bullet_points": ["fact"]}, idempotency_key="revision")
             assert revised["revision"] == 2 and revised["supersedes_id"] == original["id"] and len(revised["payload_hash"]) == 64
+            evidence = db.create_evidence(scope, source_type="text/plain", source_ref="listing-facts.txt", checksum="listing-facts-1", classification="operator", observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc))
+            attachments = db.attach_proposal_evidence(scope, revised["id"], revision=2, evidence_ids=[evidence["id"]], actor_id="operator-1")
+            assert attachments["evidence_ids"] == [evidence["id"]] and attachments["attached_count"] == 1
+            assert db.attach_proposal_evidence(scope, revised["id"], revision=2, evidence_ids=[evidence["id"]], actor_id="operator-1")["attached_count"] == 1
+            with pytest.raises(DomainError, match="contexto"):
+                db.attach_proposal_evidence(foreign, revised["id"], revision=2, evidence_ids=[evidence["id"]], actor_id="operator-1")
             repeated = db.create_proposal_revision(scope, original["id"], expected_revision=1, payload={"title": "Different"}, idempotency_key="revision")
             assert repeated["id"] == revised["id"]
             with pytest.raises(ConflictError, match="alterada"):
@@ -52,6 +59,8 @@ def test_proposal_revision_links_predecessor_and_rejects_stale_context():
         with db:
             with db._scoped(scope) as cur:
                 cur.execute("DELETE FROM custom_amazonrobot.approval_decisions WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+                cur.execute("DELETE FROM custom_amazonrobot.proposal_evidence_refs WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
                 cur.execute("DELETE FROM custom_amazonrobot.proposals WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+                cur.execute("DELETE FROM custom_amazonrobot.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
                 cur.execute("DELETE FROM custom_amazonrobot.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
         db.close()

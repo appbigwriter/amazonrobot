@@ -139,6 +139,13 @@ class ProposalRevisionPayload(BaseModel):
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
+class ProposalEvidencePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    revision_id: int = Field(ge=1)
+    evidence_ids: list[str] = Field(min_length=1, max_length=100)
+
+
 class ProposalApprovalPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -751,6 +758,24 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  object_type='proposal', object_id=result['id'], result='recorded',
                                  metadata={'supersedes_id': result['supersedes_id'], 'revision': result['revision']})
         return result
+
+    @application.post("/api/proposals/{proposal_id}/attachments")
+    def attach_proposal_evidence(proposal_id: str, body: ProposalEvidencePayload,
+                                 credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.attach_proposal_evidence(body.context, proposal_id, revision=body.revision_id,
+                                                 evidence_ids=body.evidence_ids, actor_id=actor)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='proposal:attach_evidence',
+                                 object_type='proposal', object_id=proposal_id, result='recorded',
+                                 metadata={'revision': body.revision_id, 'evidence_ids': result['evidence_ids']})
+        return result
+
+    @application.get("/api/proposals/{proposal_id}/attachments")
+    def list_proposal_evidence(proposal_id: str, revision_id: int, operation_id: str, account_id: str,
+                               marketplace_id: str, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {'items': store.list_proposal_evidence(context, proposal_id, revision=revision_id)}
 
     @application.post("/api/proposals/{proposal_id}/approve")
     def approve_proposal(proposal_id: str, body: ProposalApprovalPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

@@ -741,11 +741,11 @@
         "app/ui/components.tsx"
       ],
       "criteria_checked": [
-        "Proposal list and local diff dialog exist; no server decision.",
-        "Revision evidence is rendered with explicit access state and never treated as confirmed when unavailable."
+        "Proposal list and diff dialog exist; evidence is rendered with explicit access state and never treated as confirmed when unavailable.",
+        "Authorized reviewer/admin actions are exposed only for a server-authorized draft and use explicit loading/error states."
       ],
       "remaining": [
-        "Review dialog is local/read-only; decision submission and revocation remain."
+        "Browser acceptance and end-to-end evidence of the decision flow remain."
       ]
     },
     {
@@ -761,11 +761,11 @@
         "_reversa_sdd/implementation/worker_ui_proposal_review.md"
       ],
       "criteria_checked": [
-        "Proposal list and local diff dialog exist; no server decision.",
-        "Before/after comparison includes the factual evidence base, payload hash and server-authoritative caveat."
+        "Before/after comparison includes the factual evidence base, payload hash and server-authoritative caveat.",
+        "Decision controls require a reason for rejection/change requests and do not treat unavailable evidence as confirmation."
       ],
       "remaining": [
-        "Review dialog is local/read-only; decision submission and revocation remain."
+        "Browser acceptance remains."
       ]
     },
     {
@@ -782,10 +782,11 @@
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Selected revision approval envelope and role gate exist locally."
+        "Selected revision approval envelope and role gate exist locally.",
+        "Approve, reject, and request-changes calls use the selected revision hash, scoped context, stable idempotency, and server confirmation."
       ],
       "remaining": [
-        "Server-authoritative approval and revocation/browser acceptance remain."
+        "Browser acceptance remains; server-side role and payload checks are authoritative."
       ]
     },
     {
@@ -808,7 +809,7 @@
         "Execution history is selectable and filterable while unknown/partial outcomes remain visibly inconclusive."
       ],
       "remaining": [
-        "Rejection/change requests and browser verification remain."
+        "Browser verification remains."
       ]
     },
     {
