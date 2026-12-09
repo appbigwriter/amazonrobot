@@ -96,6 +96,23 @@ def test_invalid_required_fields_are_rejected(required):
         get_product_type_definition(settings(), "SHIRT", client=client)
 
 
+def test_blank_product_type_version_is_rejected_before_document_download():
+    calls = []
+
+    def handle(request):
+        calls.append(request)
+        if request.url.host == "api.amazon.com":
+            return httpx.Response(200, json={"access_token": "token", "expires_in": 3600})
+        if request.url.path.startswith("/definitions/"):
+            return httpx.Response(200, json={**definition(), "productTypeVersion": {"version": " "}})
+        pytest.fail("schema document should not be downloaded")
+
+    client = httpx.Client(transport=httpx.MockTransport(handle))
+    with pytest.raises(AmazonSchemaError, match="invalid_definition"):
+        get_product_type_definition(settings(), "SHIRT", client=client)
+    assert len(calls) == 2
+
+
 def test_definition_forbidden_is_explicit_missing_access():
     def handle(request):
         if request.url.host == "api.amazon.com":

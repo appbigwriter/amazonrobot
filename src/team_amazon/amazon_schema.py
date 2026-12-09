@@ -69,9 +69,10 @@ def _public_document_url(value: str) -> str:
 def _definition_version(definition: Mapping[str, Any]) -> str | None:
     version = definition.get("productTypeVersion")
     if isinstance(version, Mapping) and isinstance(version.get("version"), str):
-        return version["version"]
+        value = version["version"]
+        return value if value.strip() else None
     if isinstance(version, str):
-        return version
+        return version if version.strip() else None
     return None
 
 
@@ -155,6 +156,8 @@ class AmazonSchemaClient:
             raise AmazonSchemaError("amazon_schema_marketplace_mismatch")
         if definition.get("productType") not in (None, product_type):
             raise AmazonSchemaError("amazon_schema_product_type_mismatch")
+        if definition.get("productTypeVersion") is not None and _definition_version(definition) is None:
+            raise AmazonSchemaError("amazon_schema_invalid_definition")
         link = definition.get("schema")
         if not isinstance(link, Mapping):
             raise AmazonSchemaError("amazon_schema_missing_document")
