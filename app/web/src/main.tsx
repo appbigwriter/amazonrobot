@@ -22,6 +22,7 @@ import { NotificationsPanel } from './NotificationsPanel';
 import { AdsExposurePanel } from './AdsExposurePanel';
 import { UsagePanel } from './UsagePanel';
 import { IntegrationStatusPanel } from './IntegrationStatusPanel';
+import { routeAriaCurrent } from '../../ui/navigation';
 
 type Route = { path: string; label: string; group: string };
 const routes: Route[] = [
@@ -95,7 +96,7 @@ function App() {
 
   const isConnected = connectionState === 'connected' && Boolean(session) && !demoEnabled;
   return <div className="app-shell">
-    <aside className="sidebar"><div className="brand"><span className="brand-mark">TA</span><span>Team Amazon</span></div><nav aria-label="Navegação principal">{['Operação', 'Catálogo', 'Expansão', 'Governança', 'Sistema'].map((group) => <div key={group}><div className="nav-section">{group}</div>{routes.filter((route) => route.group === group).map((route) => <a key={route.path} href={route.path} className={`nav-link ${path === route.path ? 'active' : ''}`} onClick={(event) => { event.preventDefault(); navigate(route.path); }}>{route.label}</a>)}</div>)}</nav><div className="sidebar-footer">{isConnected ? 'Conectado · dados atualizados' : demoEnabled ? 'Demonstração local ativada' : 'Offline · conecte para consultar'}</div></aside>
+    <aside className="sidebar"><div className="brand"><span className="brand-mark">TA</span><span>Team Amazon</span></div><nav aria-label="Navegação principal">{['Operação', 'Catálogo', 'Expansão', 'Governança', 'Sistema'].map((group) => <div key={group}><div className="nav-section">{group}</div>{routes.filter((route) => route.group === group).map((route) => <a key={route.path} href={route.path} aria-current={routeAriaCurrent(path, route.path)} className={`nav-link ${path === route.path ? 'active' : ''}`} onClick={(event) => { event.preventDefault(); navigate(route.path); }}>{route.label}</a>)}</div>)}</nav><div className="sidebar-footer">{isConnected ? 'Conectado · dados atualizados' : demoEnabled ? 'Demonstração local ativada' : 'Offline · conecte para consultar'}</div></aside>
     <div className="main"><header className="topbar"><ContextSelector active={active} options={availableContexts} onChange={changeContext} /><ConnectionPanel state={connectionState} notice={connectionNotice} demoEnabled={demoEnabled} connected={isConnected} onConnect={connect} onDemo={optIntoDemo} onLeaveDemo={leaveDemo} onSignOut={signOut} /></header><main className="main-content"><DemoDataBanner enabled={demoEnabled} connected={isConnected} />{path === '/visao-geral' ? <Dashboard active={active} data={data} integrationStatus={integrationStatus} state={dataState} connected={isConnected} demoEnabled={demoEnabled} onReload={() => void loadData()} /> : <Page route={activeRoute} active={active} authorizedContexts={availableContexts} data={data} integrationStatus={integrationStatus} state={dataState} api={api} connected={isConnected} demoEnabled={demoEnabled} onReload={() => void loadData()} onNavigate={navigate} />}</main></div>
   </div>;
 }

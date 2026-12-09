@@ -15,10 +15,16 @@ import { economicsStatusClass, economicsStatusLabel } from '../../app/ui/economi
 import { taskStatusClass, taskStatusLabel } from '../../app/ui/task';
 import { approvalDecisionClass, approvalDecisionLabel } from '../../app/ui/approval';
 import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
+import { routeAriaCurrent } from '../../app/ui/navigation';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
     expect(metricDisplay({ id: 'visits', label: 'Visitas', value: null, unit: 'visitas', state: 'empty', period: 'demo', updatedAt: null, source: null, definition: 'fixture' })).toBe('Indisponível');
+  });
+
+  it('anuncia somente a rota ativa para tecnologia assistiva', () => {
+    expect(routeAriaCurrent('/relatorios', '/relatorios')).toBe('page');
+    expect(routeAriaCurrent('/relatorios', '/notificacoes')).toBeUndefined();
   });
 
   it('invalida página e seleção quando filtro muda', () => {
