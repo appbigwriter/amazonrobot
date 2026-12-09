@@ -14,7 +14,7 @@ import { reportComparisonStatusClass, reportComparisonStatusLabel } from '../../
 import { economicsStatusClass, economicsStatusLabel } from '../../app/ui/economics';
 import { taskStatusClass, taskStatusLabel } from '../../app/ui/task';
 import { approvalDecisionClass, approvalDecisionLabel } from '../../app/ui/approval';
-import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
+import { casePlanLabel, caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { parseAppLocation, routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
 import { contextNoticeLive, contextNoticeRole, contextPermissionLabel } from '../../app/ui/context';
@@ -272,6 +272,9 @@ describe('contratos de UI', () => {
     expect(caseStatusLabel('unexpected')).toBe('Estado desconhecido');
     expect(caseStatusClass('unexpected')).toBe('status-empty');
     expect(caseStatusLabel('completed')).toBe('Concluído');
+    expect(casePlanLabel('blocked')).toBe('Bloqueado · próxima ação não informada');
+    expect(casePlanLabel('blocked', 'Reunir evidência')).toContain('Reunir evidência');
+    expect(casePlanLabel('investigating')).toBe('Próxima ação não informada');
     expect(caseStatusClass('completed')).toBe('status-ready');
   });
 

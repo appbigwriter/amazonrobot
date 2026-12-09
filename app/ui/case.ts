@@ -10,3 +10,8 @@ export function caseStatusClass(status: string): 'status-pending' | 'status-stal
   if (status === 'detected' || status === 'investigating' || status === 'prepared' || status === 'executing') return 'status-pending';
   return 'status-empty';
 }
+
+export function casePlanLabel(status: string, nextAction?: string): string {
+  if (status === 'blocked') return nextAction ? `Bloqueado · próxima ação: ${nextAction}` : 'Bloqueado · próxima ação não informada';
+  return nextAction ? `Próxima ação: ${nextAction}` : 'Próxima ação não informada';
+}

@@ -28,3 +28,9 @@ tsc -b && vite build
 ## Limites
 
 Timeline imutável, reabertura auditada e smoke browser ainda dependem de capacidades/ambiente não disponíveis; nenhum evento ou transição é simulado no cliente.
+## Slice US-13-03 — plano e bloqueios
+
+- O detalhe do caso agora explicita a próxima ação retornada pelo servidor e diferencia bloqueio sem próxima ação informada de acompanhamento normal.
+- Nenhum bloqueio ou resultado é inventado quando o contrato não fornece `next_action`.
+
+Evidência: `npm test -- --run` (73 testes), `npm run build` (passou). A validação browser/API live continua pendente.
