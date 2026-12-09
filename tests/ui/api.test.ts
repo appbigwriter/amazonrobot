@@ -382,15 +382,19 @@ describe('cliente API da UI', () => {
     const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {
       calls.push({ input: String(input), body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {} });
       if (String(input).includes('/exports/executions')) return new Response(JSON.stringify({ id: 'export-1', kind: 'executions', checksum: 'c'.repeat(64), expires_at: '2026-12-09T13:00:00Z', payload: { items: [{ id: 'e1' }] } }), { status: 201 });
+      if (String(input).includes('/metadata')) return new Response(JSON.stringify({ id: 'export-1', kind: 'executions', checksum: 'c'.repeat(64), created_by: 'operator-1', created_at: '2026-12-09T12:00:00Z', expires_at: '2026-12-09T13:00:00Z', schema: 'team_amazon.execution_export.v1', item_count: 1, coverage: 'complete' }), { status: 200 });
       return new Response(JSON.stringify({ id: 'export-1', kind: 'executions', checksum: 'c'.repeat(64), created_by: 'operator-1', expires_at: '2026-12-09T13:00:00Z', payload: { schema: 'team_amazon.execution_export.v1', items: [{ id: 'e1' }] } }), { status: 200 });
     });
     const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
     const created = await client.createExecutionExport(context, 300, 'export-key');
+    const metadata = await client.getExecutionExportMetadata(context, created.id);
     const exported = await client.getExecutionExport(context, created.id);
     expect(created).toMatchObject({ id: 'export-1', kind: 'executions', itemCount: 1 });
+    expect(metadata).toMatchObject({ id: 'export-1', checksum: 'c'.repeat(64), itemCount: 1, coverage: 'complete' });
     expect(exported).toMatchObject({ id: 'export-1', checksum: 'c'.repeat(64), payload: { schema: 'team_amazon.execution_export.v1' } });
     expect(calls[0].body).toMatchObject({ ttl_seconds: 300, idempotency_key: 'export-key', context: { operation_id: 'op-1' } });
-    expect(calls[1].input).toContain('/exports/export-1?account_id=a1');
+    expect(calls[1].input).toContain('/exports/export-1/metadata?account_id=a1');
+    expect(calls[2].input).toContain('/exports/export-1?account_id=a1');
   });
 
   it('converte validação FastAPI 422 em mensagem legível com localização', async () => {
