@@ -83,6 +83,16 @@ def test_change_metric_identity_mismatch_stays_inconclusive():
         )
 
 
+@pytest.mark.parametrize("value", [True, float("nan"), float("inf"), "100"])
+def test_change_rejects_non_finite_or_non_numeric_values(value):
+    with pytest.raises(AnalysisQualityError, match="change_value_invalid"):
+        evaluate_change(
+            baseline={"value": value, "currency": "BRL", "scope": "a"},
+            current={"value": 100, "currency": "BRL", "scope": "a"},
+            metric_ref="sessions", confounders=[], evidence_refs=[],
+        )
+
+
 @pytest.mark.parametrize("kwargs,code", [
     ({"observations": []}, "observations_required"),
     ({"observations": [{"metric_id": "x", "status": "bad"}]}, "observation_status_invalid"),

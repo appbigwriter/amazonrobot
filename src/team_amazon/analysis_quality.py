@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import math
 from typing import Any
 
 
@@ -107,6 +108,18 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
         return {"classification": "inconclusive", "reason": "incompatible_metric", "metric_ref": metric_ref,
                 "observed_metric_ids": sorted(observed_metric_ids), "evidence_refs": refs,
                 "causal_claim": False, "next_action": "align metric identity before comparing"}
+    for item in (baseline, current):
+        value = item.get("value")
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            raise AnalysisQualityError("change_value_invalid")
+        try:
+            finite = math.isfinite(value)
+        except (TypeError, ValueError, OverflowError):
+            raise AnalysisQualityError("change_value_invalid") from None
+        if not finite:
+            raise AnalysisQualityError("change_value_invalid")
     if baseline.get("currency") != current.get("currency"):
         return {"classification": "inconclusive", "reason": "incompatible_currency", "metric_ref": metric_ref,
                 "evidence_refs": refs, "causal_claim": False, "next_action": "align currency or define FX"}
