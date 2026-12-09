@@ -87,6 +87,70 @@ def add_onboarding_product(session: Mapping[str, Any], *, product: Mapping[str, 
     return result
 
 
+def add_onboarding_source(session: Mapping[str, Any], *, source: Mapping[str, Any], expected_revision: int) -> dict[str, Any]:
+    """Attach an authorized source with optimistic revision and stable dedupe."""
+    if not isinstance(session, Mapping):
+        raise OnboardingError("session_required")
+    if not isinstance(source, Mapping):
+        raise OnboardingError("source_required")
+    if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1:
+        raise OnboardingError("expected_revision_invalid")
+    if session.get("revision") != expected_revision:
+        raise OnboardingError("session_revision_conflict")
+    source_ref = _text(source.get("source_ref"), "source_ref_required")
+    mode = source.get("mode", source.get("source_type"))
+    if mode not in _SOURCES:
+        raise OnboardingError("source_type_invalid")
+    sources = list(session.get("sources", []))
+    existing = next((item for item in sources if isinstance(item, Mapping) and item.get("source_ref") == source_ref), None)
+    if existing is not None:
+        if existing.get("mode") != mode:
+            raise OnboardingError("source_conflict")
+        return deepcopy(dict(session))
+    result = deepcopy(dict(session))
+    sources.append({"source_ref": source_ref, "mode": mode, "label": source.get("label"),
+                    "scope": source.get("scope"), "status": source.get("status", "available")})
+    result["sources"] = sources
+    result["revision"] = expected_revision + 1
+    result["missing_data"] = _missing(result)
+    result["status"] = "waiting_data" if result["missing_data"] or result.get("contradictions") else "draft"
+    return result
+
+
+def resolve_onboarding_contradiction(session: Mapping[str, Any], *, field: str, value: Any,
+                                     source_type: str, source_ref: str, expected_revision: int) -> dict[str, Any]:
+    """Select a cited answer for one contradiction; never silently merge values."""
+    if not isinstance(session, Mapping):
+        raise OnboardingError("session_required")
+    if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1:
+        raise OnboardingError("expected_revision_invalid")
+    if session.get("revision") != expected_revision:
+        raise OnboardingError("session_revision_conflict")
+    field = _text(field, "field_required")
+    if source_type not in _SOURCES:
+        raise OnboardingError("source_type_invalid")
+    source_ref = _text(source_ref, "source_ref_required")
+    contradictions = list(session.get("contradictions", []))
+    conflict = next((item for item in contradictions if isinstance(item, Mapping) and item.get("field") == field), None)
+    if conflict is None:
+        raise OnboardingError("contradiction_not_found")
+    candidates = [conflict.get("previous"), conflict.get("current")]
+    if not any(isinstance(candidate, Mapping) and candidate.get("source_ref") == source_ref for candidate in candidates):
+        raise OnboardingError("source_not_in_contradiction")
+    result = deepcopy(dict(session))
+    answers = dict(result.get("answers", {}))
+    unknown = value is None or value == "not_known" or (isinstance(value, Mapping) and value.get("status") == "unknown")
+    answers[field] = {"value": None if unknown else value, "known": not unknown,
+                      "source_type": source_type, "source_ref": source_ref}
+    result["answers"] = answers
+    result["contradictions"] = [item for item in contradictions if not isinstance(item, Mapping) or item.get("field") != field]
+    result["revision"] = expected_revision + 1
+    result["missing_data"] = _missing(result)
+    result["status"] = "waiting_data" if result["missing_data"] or result.get("contradictions") else "draft"
+    result.setdefault("resolution_history", []).append({"field": field, "source_ref": source_ref, "value": answers[field]["value"]})
+    return result
+
+
 def _missing(session: Mapping[str, Any]) -> list[str]:
     answers = session.get("answers", {})
     missing: list[str] = []
@@ -143,4 +207,5 @@ def prepare_diagnostic(session: Mapping[str, Any], *, command_id: str, access_av
             "tasks_created": False, "external_mutation": "not_executed"}
 
 
-__all__ = ["OnboardingError", "create_onboarding_session", "save_onboarding_answer", "add_onboarding_product", "next_onboarding_questions", "prepare_diagnostic"]
+__all__ = ["OnboardingError", "create_onboarding_session", "save_onboarding_answer", "add_onboarding_product",
+           "add_onboarding_source", "resolve_onboarding_contradiction", "next_onboarding_questions", "prepare_diagnostic"]

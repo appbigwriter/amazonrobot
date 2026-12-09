@@ -1,7 +1,8 @@
 import pytest
 
-from team_amazon.onboarding_flow import (OnboardingError, add_onboarding_product, create_onboarding_session,
-                                         next_onboarding_questions, prepare_diagnostic, save_onboarding_answer)
+from team_amazon.onboarding_flow import (OnboardingError, add_onboarding_product, add_onboarding_source,
+                                         create_onboarding_session, next_onboarding_questions, prepare_diagnostic,
+                                         resolve_onboarding_contradiction, save_onboarding_answer)
 
 
 def session(**context):
@@ -77,3 +78,41 @@ def test_revision_conflict_and_invalid_source_are_stable():
         save_onboarding_answer(current, field="objective", value="x", source_type="provided", source_ref="f", expected_revision=2)
     with pytest.raises(OnboardingError, match="source_type_invalid"):
         save_onboarding_answer(current, field="objective", value="x", source_type="guess", source_ref="f", expected_revision=1)
+
+
+def test_source_mapping_is_versioned_and_idempotent_without_direct_session_mutation():
+    current = session()
+    mapped = add_onboarding_source(current, source={"source_ref": "report-1", "mode": "observed", "label": "Health report"},
+                                    expected_revision=1)
+    assert mapped["revision"] == 2 and mapped["sources"][0]["source_ref"] == "report-1"
+    repeated = add_onboarding_source(mapped, source={"source_ref": "report-1", "mode": "observed"}, expected_revision=2)
+    assert repeated == mapped
+    with pytest.raises(OnboardingError, match="source_conflict"):
+        add_onboarding_source(mapped, source={"source_ref": "report-1", "mode": "provided"}, expected_revision=2)
+
+
+def test_contradiction_resolution_selects_cited_source_and_clears_question():
+    current = session()
+    current = save_onboarding_answer(current, field="objective", value="catalog", source_type="provided",
+                                      source_ref="form-1", expected_revision=1)
+    current = save_onboarding_answer(current, field="objective", value="ads", source_type="observed",
+                                      source_ref="report-1", expected_revision=2)
+    resolved = resolve_onboarding_contradiction(current, field="objective", value="catalog", source_type="provided",
+                                                 source_ref="form-1", expected_revision=3)
+    assert resolved["status"] == "waiting_data"  # other onboarding fields are still missing.
+    assert resolved["contradictions"] == [] and resolved["answers"]["objective"]["value"] == "catalog"
+    assert resolved["resolution_history"][0]["source_ref"] == "form-1"
+    assert not any(question["purpose"] == "resolve_contradiction" for question in next_onboarding_questions(resolved)["questions"])
+
+
+def test_contradiction_resolution_rejects_uncited_source_and_stale_revision():
+    current = save_onboarding_answer(session(), field="objective", value="catalog", source_type="provided",
+                                     source_ref="form-1", expected_revision=1)
+    current = save_onboarding_answer(current, field="objective", value="ads", source_type="observed",
+                                     source_ref="report-1", expected_revision=2)
+    with pytest.raises(OnboardingError, match="source_not_in_contradiction"):
+        resolve_onboarding_contradiction(current, field="objective", value="x", source_type="provided",
+                                         source_ref="other", expected_revision=3)
+    with pytest.raises(OnboardingError, match="session_revision_conflict"):
+        resolve_onboarding_contradiction(current, field="objective", value="catalog", source_type="provided",
+                                         source_ref="form-1", expected_revision=2)
