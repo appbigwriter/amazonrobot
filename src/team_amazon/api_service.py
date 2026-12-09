@@ -280,8 +280,13 @@ class WorkerPlatform:
         evidence = self._record(context, 'operator:custom-readiness', result)
         return {**result, 'evidence_id': evidence['id']}
 
-    def custom_readiness_history(self, context: Any, product_id: str) -> dict[str, Any]:
+    def custom_readiness_history(self, context: Any, product_id: str, *,
+                                 limit: int = 50, cursor: int = 0) -> dict[str, Any]:
         """Return a redacted, context-bound timeline of readiness assessments."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise DomainError('invalid_limit', 'O limite deve estar entre 1 e 100.')
+        if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
+            raise DomainError('cursor_invalid', 'Cursor inválido.')
         self.get_product(context, product_id)
         records = [e for e in self._db().list_evidences(context)
                    if e.get('source_type') == 'operator:custom-readiness'
@@ -310,7 +315,9 @@ class WorkerPlatform:
         if not items:
             raise DomainError('custom_readiness_not_found', 'Nenhuma avaliação Custom encontrada no contexto autorizado.')
         items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
-        return {'product_id': product_id, 'items': items, 'next_cursor': None,
+        page = items[cursor:cursor + limit]
+        next_cursor = cursor + len(page) if cursor + len(page) < len(items) else None
+        return {'product_id': product_id, 'items': page, 'next_cursor': next_cursor,
                 'external_mutation': 'not_executed'}
 
     def prepare_custom_proposal(self, context: Any, product_id: str, *, proposal_id: str,

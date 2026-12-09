@@ -130,6 +130,9 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     assert readiness_history_body["items"][0]["evidence_id"] == readiness.json()["evidence_id"]
     assert readiness_history_body["items"][0]["evidence_refs"] == ["eligibility-1"]
     assert any(item["action"] == "custom:readiness-history" for item in backend.audit)
+    invalid_history_limit = client.get("/api/products/product-1/custom/readiness/history",
+                                       headers=operator, params={**SCOPE, "limit": 101})
+    assert invalid_history_limit.status_code == 422
     foreign_readiness = client.post("/api/products/product-1/custom/readiness", headers=operator, json={
         "context": SCOPE, "personalization_need": True, "regional_availability": "available",
         "product_suitability": "suitable",
