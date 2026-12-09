@@ -32,6 +32,8 @@ export function ProductDossierConnected({ active, selected, api, connected }: { 
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const requestRef = useRef(0);
+  const offlineRef = useRef<HTMLDivElement | null>(null);
+  const wasConnectedRef = useRef(connected);
   useEffect(() => {
     const requestId = ++requestRef.current;
     let cancelled = false;
@@ -41,6 +43,7 @@ export function ProductDossierConnected({ active, selected, api, connected }: { 
     void api.productDetail(active, selected.id).then((value) => { if (!cancelled && requestId === requestRef.current) { setDossier(value); setStatus('idle'); } }).catch((error) => { if (!cancelled && requestId === requestRef.current) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o dossiê do produto.'); } });
     return () => { cancelled = true; };
   }, [active?.id, connected, selected?.id, api]);
+  useEffect(() => { if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [connected]);
   async function retryDossier() {
     if (!active || !selected || !connected) return;
     const requestId = ++requestRef.current;
@@ -49,5 +52,5 @@ export function ProductDossierConnected({ active, selected, api, connected }: { 
     catch (error) { if (requestId !== requestRef.current) return; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o dossiê do produto.'); }
   }
   if (!selected) return null;
-  return <section className="panel" aria-busy={status === 'loading'}><div className="panel-heading"><div><h2>Dossiê persistido</h2><p className="muted">Detalhes retornados pelo contexto autorizado para {selected.name}.</p></div>{dossier && <span className="status-chip status-ready">Versão {dossier.version}</span>}</div>{status === 'loading' && <StateView state="loading">Consultando o dossiê atual…</StateView>}{status === 'error' && <StateView state="error" onRetry={() => void retryDossier()}>{message}</StateView>}{!connected && <StateView state="empty">Conecte uma chave de acesso para consultar o dossiê persistido.</StateView>}{dossier && <div className="dossier-grid"><div><strong>Identificadores</strong><p>ASIN: {dossier.product.asin} · SKU: {dossier.product.sku}</p><p>Situação: {dossier.product.state} · marketplace: {dossier.product.marketplaceId}</p></div><div><strong>Observação</strong><pre className="dossier-json">{Object.keys(dossier.observed).length ? JSON.stringify(dossier.observed, null, 2) : 'Nenhuma observação retornada.'}</pre></div><div><strong>Atributos</strong><pre className="dossier-json">{Object.keys(dossier.attributes).length ? JSON.stringify(dossier.attributes, null, 2) : 'Nenhum atributo retornado.'}</pre></div><div><strong>Rastreabilidade</strong><p>Versão {dossier.version} · atualizado em {dossier.updatedAt ?? 'não informado'} · moeda {dossier.currency ?? 'não informada'}</p></div></div>}</section>;
+  return <section className="panel" aria-busy={status === 'loading'}><div className="panel-heading"><div><h2>Dossiê persistido</h2><p className="muted">Detalhes retornados pelo contexto autorizado para {selected.name}.</p></div>{connected && dossier && <span className="status-chip status-ready">Versão {dossier.version}</span>}</div>{connected && status === 'loading' && <StateView state="loading">Consultando o dossiê atual…</StateView>}{connected && status === 'error' && <StateView state="error" onRetry={() => void retryDossier()}>{message}</StateView>}{!connected && <div ref={offlineRef} tabIndex={-1}><StateView state="empty">Conecte uma chave de acesso para consultar o dossiê persistido.</StateView></div>}{connected && dossier && <div className="dossier-grid"><div><strong>Identificadores</strong><p>ASIN: {dossier.product.asin} · SKU: {dossier.product.sku}</p><p>Situação: {dossier.product.state} · marketplace: {dossier.product.marketplaceId}</p></div><div><strong>Observação</strong><pre className="dossier-json">{Object.keys(dossier.observed).length ? JSON.stringify(dossier.observed, null, 2) : 'Nenhuma observação retornada.'}</pre></div><div><strong>Atributos</strong><pre className="dossier-json">{Object.keys(dossier.attributes).length ? JSON.stringify(dossier.attributes, null, 2) : 'Nenhum atributo retornado.'}</pre></div><div><strong>Rastreabilidade</strong><p>Versão {dossier.version} · atualizado em {dossier.updatedAt ?? 'não informado'} · moeda {dossier.currency ?? 'não informada'}</p></div></div>}</section>;
 }

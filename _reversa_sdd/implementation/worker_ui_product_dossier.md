@@ -11,6 +11,7 @@ Incremento SPEC-14 usando o endpoint existente `GET /api/products/{product_id}`.
 - Troca de contexto limpa produto e proposta selecionados antes de consultar o novo contexto.
 - Dossiê sem atributos/observações mostra ausência explícita, sem inventar valores.
 - Carga inicial e retry usam guarda de requisição para não aplicar resposta de produto/contexto anterior.
+- Ao perder conexão, o dossiê e seus estados transitórios deixam de ser renderizados e o aviso offline recebe foco.
 
 ## Evidências
 
