@@ -131,6 +131,15 @@ def test_compare_normalizes_manual_result_names():
     assert result.name == "sales" and result.value == Decimal("2")
 
 
+def test_compare_preserves_unavailable_and_estimated_quality():
+    unavailable = compare(MetricResult("sales", 12, "not_calculable", "x", {}),
+                           MetricResult("sales", 10, "calculated", "x", {}), "BRL", "BRL")
+    assert unavailable.status == "unavailable"
+    estimated = compare(MetricResult("sales", 12, "estimated", "x", {}),
+                        MetricResult("sales", 10, "calculated", "x", {}), "BRL", "BRL")
+    assert estimated.status == "estimated" and estimated.caveats == ("estimated_input",)
+
+
 def test_compare_blocks_explicit_scope_mismatch_and_preserves_context():
     result = compare(
         MetricResult("sales", 12, "calculated", "x", {"scope": "account/a"}),

@@ -151,7 +151,11 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
         return MetricResult(current_name, None, "blocked", "comparison", comparison_inputs, ("incompatible_currency",))
     if current.value is None or previous.value is None:
         return MetricResult(current_name, None, "unavailable", "comparison", comparison_inputs, ("incomplete_period",))
-    return MetricResult(current_name, current.value - previous.value, "compared", "current-previous", comparison_inputs)
+    if current.status in {"unavailable", "not_calculable"} or previous.status in {"unavailable", "not_calculable"}:
+        return MetricResult(current_name, None, "unavailable", "comparison", comparison_inputs, ("incomplete_period",))
+    status = "estimated" if current.status == "estimated" or previous.status == "estimated" else "compared"
+    caveats = ("estimated_input",) if status == "estimated" else ()
+    return MetricResult(current_name, current.value - previous.value, status, "current-previous", comparison_inputs, caveats)
 
 
 def calculate_margin(revenue: Decimal | int | float | None, costs: dict[str, Decimal | int | float | None], *, required_costs: tuple[str, ...] = ()) -> MetricResult:
