@@ -114,3 +114,5 @@ def test_analysis_contract_rejects_invalid_refs_and_history_flag():
     with pytest.raises(AnalysisQualityError, match="history_available_invalid"):
         establish_baseline(baseline_ref="base", period={"from": "2026-11-01", "to": "2026-11-30", "timezone": "UTC"},
                            metric_refs=["sessions"], history_available=1)
+    with pytest.raises(AnalysisQualityError, match="currency_invalid"):
+        assess_series_quality([observation(currency={"code": "BRL"})])

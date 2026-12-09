@@ -61,7 +61,10 @@ def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, An
         if isinstance(item.get("scope"), str):
             scopes.add(item["scope"])
         if item.get("currency") is not None:
-            currencies.add(str(item["currency"]))
+            currency = item["currency"]
+            if not isinstance(currency, str) or len(currency) != 3 or not currency.isupper():
+                raise AnalysisQualityError("currency_invalid")
+            currencies.add(currency)
         refs.extend(_refs(item.get("evidence_refs"), "evidence_refs_invalid"))
     if len(scopes) > 1:
         missing.append("incompatible_scope")
