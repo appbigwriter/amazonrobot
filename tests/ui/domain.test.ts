@@ -18,7 +18,7 @@ import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { parseAppLocation, routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
 import { contextNoticeLive, contextNoticeRole, contextPermissionLabel } from '../../app/ui/context';
-import { dashboardIntegrationIsStale, dashboardShellStatus } from '../../app/ui/dashboard';
+import { dashboardIntegrationIsStale, dashboardShellStatus, formatDashboardTimestamp } from '../../app/ui/dashboard';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -40,6 +40,11 @@ describe('contratos de UI', () => {
     expect(dashboardShellStatus(true, false, 'stale')).toBe('Conectado · snapshot antigo');
     expect(dashboardIntegrationIsStale('stale')).toBe(true);
     expect(dashboardIntegrationIsStale('ready')).toBe(false);
+  });
+
+  it('não apresenta data inválida como horário factual', () => {
+    expect(formatDashboardTimestamp('not-a-date')).toBe('horário não reconhecido');
+    expect(formatDashboardTimestamp(null)).toBeNull();
   });
 
   it('invalida página e seleção quando filtro muda', () => {

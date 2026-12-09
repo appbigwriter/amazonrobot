@@ -19,3 +19,9 @@ export function dashboardShellStatus(connected: boolean, demoEnabled: boolean, s
 export function dashboardIntegrationIsStale(state: DataState): boolean {
   return state === 'partial' || state === 'stale';
 }
+
+export function formatDashboardTimestamp(value: string | null): string | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? 'horário não reconhecido' : parsed.toLocaleString('pt-BR');
+}
