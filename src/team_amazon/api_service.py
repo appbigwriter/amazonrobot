@@ -309,7 +309,9 @@ class WorkerPlatform:
             monitor = monitor_ads_budget(scope={'operation_id': context.operation_id, 'account_id': context.account_id,
                 'marketplace_id': context.marketplace_id}, currency=currency, observed_spend=observed_spend,
                 observed_at=observed_at, limit=limit, reserved=reserved, tolerance_seconds=tolerance_seconds,
-                policy_revision=policy_revision, current_policy_revision=current_policy_revision)
+                policy_revision=policy_revision, current_policy_revision=current_policy_revision,
+                native_limit_verified=(budget_context.get('native_limit_verified')
+                                       if budget_context is not None else None))
             stop = evaluate_stop_rules(prepared.get('stop_rules', []), metrics=metrics, observed_spend=observed_spend)
             adjustment = assess_ads_adjustment(monitor, increase=increase, authorization_ref=authorization_ref)
         except (AdsMonitoringError, StopRuleError) as exc:
@@ -317,7 +319,9 @@ class WorkerPlatform:
         if stop['status'] == 'triggered' and adjustment.get('status') != 'blocked':
             adjustment = {"status": "blocked", "reason": "stop_rule_triggered",
                           "triggered": stop['triggered'], "external_mutation": "not_executed"}
-        if budget_context and not budget_context['native_limit_verified'] and adjustment.get('status') != 'blocked':
+        if (budget_context and not budget_context['native_limit_verified']
+                and (adjustment.get('status') != 'blocked'
+                     or adjustment.get('reason') == 'monitor_guardrail')):
             try:
                 increase_value = Decimal(str(increase))
             except (InvalidOperation, TypeError, ValueError):

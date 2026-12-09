@@ -41,6 +41,14 @@ def test_limit_and_policy_change_are_explicit():
     assert changed["status"] == "stale" and "policy_changed" in changed["reasons"]
 
 
+def test_unverified_native_limit_blocks_increase_without_marking_fresh_spend_stale():
+    result = monitor(native_limit_verified=False)
+    assert result["status"] == "current"
+    assert result["increase_blocked"] is True
+    assert "native_limit_unverified" in result["reasons"]
+    assert result["containment"] == "propose_authorized_review"
+
+
 def test_future_spend_reading_is_rejected_fail_closed():
     with pytest.raises(AdsMonitoringError, match="observed_at_future"):
         monitor(observed_at=(NOW + timedelta(seconds=1)).isoformat(), now=NOW)
@@ -65,6 +73,7 @@ def test_adjustment_exceeding_remaining_is_blocked():
     ({"limit": "NaN"}, "limit_invalid"),
     ({"tolerance_seconds": -1}, "tolerance_invalid"),
     ({"observed_at": "later"}, "observed_at_invalid"),
+    ({"native_limit_verified": "no"}, "native_limit_verification_invalid"),
 ])
 def test_monitor_contract_rejects_invalid_shapes(override, code):
     with pytest.raises(AdsMonitoringError, match=code):

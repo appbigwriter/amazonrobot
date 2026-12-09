@@ -46,7 +46,8 @@ def _instant(value: Any, code: str) -> datetime:
 def monitor_ads_budget(*, scope: Mapping[str, Any], currency: str, observed_spend: Any,
                        observed_at: str | None, limit: Any, reserved: Any,
                        tolerance_seconds: int, now: datetime | None = None,
-                       policy_revision: str, current_policy_revision: str) -> dict[str, Any]:
+                       policy_revision: str, current_policy_revision: str,
+                       native_limit_verified: bool | None = None) -> dict[str, Any]:
     """Return a conservative monitoring state; no pause or budget mutation occurs."""
     if not isinstance(scope, Mapping) or not scope:
         raise AdsMonitoringError("scope_required")
@@ -58,6 +59,8 @@ def monitor_ads_budget(*, scope: Mapping[str, Any], currency: str, observed_spen
     spend = _number(observed_spend, "observed_spend_invalid", allow_none=True)
     if isinstance(tolerance_seconds, bool) or not isinstance(tolerance_seconds, int) or tolerance_seconds < 0:
         raise AdsMonitoringError("tolerance_invalid")
+    if native_limit_verified is not None and not isinstance(native_limit_verified, bool):
+        raise AdsMonitoringError("native_limit_verification_invalid")
     now = now or datetime.now(timezone.utc)
     reasons: list[str] = []
     if policy_revision != current_policy_revision:
@@ -72,7 +75,10 @@ def monitor_ads_budget(*, scope: Mapping[str, Any], currency: str, observed_spen
             reasons.append("spend_stale")
     if spend is not None and spend + reserved_value >= limit_value:
         reasons.append("budget_limit_reached")
-    status = "paused" if any(reason == "budget_limit_reached" for reason in reasons) else "stale" if reasons else "current"
+    if native_limit_verified is False:
+        reasons.append("native_limit_unverified")
+    freshness_reasons = {"policy_changed", "spend_unknown", "spend_stale"}
+    status = "paused" if "budget_limit_reached" in reasons else "stale" if any(reason in freshness_reasons for reason in reasons) else "current"
     remaining = None if spend is None else limit_value - spend - reserved_value
     increase_blocked = bool(reasons)
     return {"status": status, "scope": dict(scope), "currency": currency,
