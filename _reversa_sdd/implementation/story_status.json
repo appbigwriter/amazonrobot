@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 155,
-    "pending_review": 37
+    "partial": 156,
+    "pending_review": 36
   },
   "stories": [
     {
@@ -139,7 +139,9 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_approval_service.py::test_decide_requires_approver_and_binds_revision_and_hash",
+        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision"
       ],
       "remaining": [
         "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
@@ -790,7 +792,9 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_approval_service.py::test_decide_requires_approver_and_binds_revision_and_hash",
+        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision"
       ],
       "remaining": [
         "Approver competence/policy evaluation and external budget source remain pending."
@@ -864,7 +868,8 @@
       "acceptance_status": "partial",
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope",
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_approval_service.py::test_dispatch_precondition_rejects_revoked_approval"
       ],
       "remaining": [
         "Dispatch worker revalidation and external action reconciliation remain pending."
@@ -1739,10 +1744,11 @@
       "evidence": [
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "app/web/src/CaseLifecyclePanel.tsx"
       ],
       "remaining": [
-        "Case lifecycle persistence and close/reopen controls are not implemented."
+        "Timeline and browser verification remain."
       ]
     },
     {
@@ -1842,10 +1848,11 @@
       "evidence": [
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "app/web/src/CaseLifecyclePanel.tsx"
       ],
       "remaining": [
-        "Case lifecycle persistence and close/reopen controls are not implemented."
+        "Dependency timeline and browser verification remain."
       ]
     },
     {
@@ -1891,10 +1898,14 @@
         "US-48-03",
         "US-48-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/api.ts",
+        "app/web/src/CaseLifecyclePanel.tsx",
+        "tests/ui/api.test.ts"
+      ],
       "remaining": [
-        "Case lifecycle persistence and close/reopen controls are not implemented."
+        "Reopening/timeline audit and browser verification remain."
       ]
     },
     {
