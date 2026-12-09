@@ -27,6 +27,7 @@ from .listing_ai import generate_listing, ListingAIError
 from .workflow import Workflow
 from .marketplace import listing_language
 from .report_import import parse_business_report
+from .result_reports import ResultReportError, build_comparison_report
 from .interview_ai import advise_operation
 from .amazon_schema import get_product_type_definition
 from .economics import EconomicInputs, calculate_economics
@@ -238,6 +239,23 @@ class WorkerPlatform:
                           'coverage': 'partial' if metadata.get('warnings') else 'complete',
                           'warnings': list(metadata.get('warnings') or []), 'collected_at': report['collected_at']})
         return {'items': items, 'coverage': 'complete'}
+    def compare_reports(self, context: Any, *, report_id: str, period: Mapping[str, Any],
+                        baseline: Mapping[str, Any], current: Mapping[str, Any], metric_ref: str,
+                        confounders: list[str], evidence_refs: list[str]) -> dict[str, Any]:
+        available = {str(item['id']) for item in self._db().list_evidences(context)}
+        missing = [ref for ref in evidence_refs if ref not in available]
+        if missing:
+            raise DomainError('evidence_scope_denied', 'A comparação referencia evidência fora do contexto autorizado.')
+        scope = {'operation_id': context.operation_id, 'account_id': context.account_id,
+                 'marketplace_id': context.marketplace_id}
+        try:
+            result = build_comparison_report(report_id=report_id, context=scope, period=period,
+                baseline=baseline, current=current, metric_ref=metric_ref,
+                confounders=confounders, evidence_refs=evidence_refs)
+        except ResultReportError as exc:
+            raise DomainError('report_invalid', f'Relatório inválido: {exc.code}.') from exc
+        result['external_mutation'] = False
+        return result
     def check_dispatch(self, context: Any, proposal_id: str, revision_id: str, *, payload: Mapping[str, Any]) -> dict[str, Any]:
         if not str(revision_id).isdigit() or int(revision_id) < 1:
             raise DomainError('invalid_revision', 'Revisão de proposta inválida.')

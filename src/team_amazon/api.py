@@ -411,6 +411,18 @@ class ReportPayload(BaseModel):
     expected_checksum: str | None = Field(default=None, min_length=64, max_length=64)
 
 
+class ReportComparisonPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    report_id: str = Field(min_length=1, max_length=200)
+    period: dict[str, Any]
+    baseline: dict[str, Any]
+    current: dict[str, Any]
+    metric_ref: str = Field(min_length=1, max_length=200)
+    confounders: list[str] = Field(default_factory=list, max_length=100)
+    evidence_refs: list[str] = Field(default_factory=list, max_length=100)
+
+
 class TaskTransitionPayload(BaseModel):
     context: ContextPayload
     status: str
@@ -1240,6 +1252,14 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
         context_auth(context, None, 'read', credentials)
         return store.report_history(context)
+
+    @application.post('/api/reports/compare')
+    def compare_reports(body: ReportComparisonPayload,
+                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, 'read', credentials)
+        return store.compare_reports(body.context, report_id=body.report_id, period=body.period,
+            baseline=body.baseline, current=body.current, metric_ref=body.metric_ref,
+            confounders=body.confounders, evidence_refs=body.evidence_refs)
 
     @application.get('/api/integrations/status')
     def integration_status(operation_id: str, account_id: str, marketplace_id: str,
