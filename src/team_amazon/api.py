@@ -2032,11 +2032,35 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     @application.post('/api/products/{product_id}/listing-draft')
     def listing_draft(product_id: str, body: ListingDraftPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         context = body.context
-        context_auth(context, None, 'prepare', credentials)
+        actor, _access = context_auth(context, None, 'prepare', credentials)
         if body.product_id is not None and body.product_id != product_id:
             raise HTTPException(status_code=400, detail={'code': 'product_identity_mismatch'})
         key = str(body.idempotency_key or uuid.uuid4())
-        return store.listing_draft(context, product_id, key)
+        try:
+            result = store.listing_draft(context, product_id, key)
+        except AmazonReadError as exc:
+            error_code = _safe_amazon_error_code(exc.code, 'amazon_listing_draft_failed')
+            exc.code = error_code
+            store._db().append_audit(
+                context, actor_id=actor, actor_type='human', action='amazon:listing-draft',
+                object_type='listing_draft', object_id=product_id, result='failed',
+                metadata={'error_code': error_code, 'idempotency_key': key},
+            )
+            raise
+        except DomainError as exc:
+            error_code = _safe_amazon_error_code(getattr(exc, 'code', None), 'amazon_listing_draft_failed')
+            store._db().append_audit(
+                context, actor_id=actor, actor_type='human', action='amazon:listing-draft',
+                object_type='listing_draft', object_id=product_id, result='failed',
+                metadata={'error_code': error_code, 'idempotency_key': key},
+            )
+            raise
+        store._db().append_audit(
+            context, actor_id=actor, actor_type='human', action='amazon:listing-draft',
+            object_type='listing_draft', object_id=product_id, result='prepared',
+            metadata={'idempotency_key': key, 'status': result.get('status') if isinstance(result, dict) else None},
+        )
+        return result
 
     @application.get('/api/products/{product_id}/economics')
     def economics(product_id: str, operation_id: str, account_id: str, marketplace_id: str,
