@@ -28,9 +28,9 @@ export function ReportImportPanel({ active, api, connected, onReload }: { active
 
   function chooseFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    const requestId = ++requestRef.current;
     if (!file) return;
     if (file.size > MAX_REPORT_BYTES) { setMessageKind('error'); setMessage('O arquivo excede o limite de 5 MB.'); return; }
-    const requestId = ++requestRef.current;
     setName(file.name);
     const reader = new FileReader();
     reader.onload = () => { if (requestId !== requestRef.current) return; setContent(typeof reader.result === 'string' ? reader.result : ''); setMessageKind('status'); setMessage('Arquivo carregado para validação; ainda não foi enviado.'); };
