@@ -807,6 +807,7 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
+        "app/ui/report.ts",
         "app/web/src/ReportImportPanel.tsx",
         "app/web/src/ReportHistoryPanel.tsx",
         "app/web/src/AuditTimelinePanel.tsx",
@@ -815,10 +816,11 @@
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Persisted report history and context-bound audit timeline with opaque cursor are connected."
+        "Persisted report history and context-bound audit timeline with opaque cursor are connected.",
+        "Two persisted reports can be compared by metadata and authorized history metadata can be exported as CSV."
       ],
       "remaining": [
-        "Generated operational report, comparison and export remain."
+        "Generated operational report and browser verification remain."
       ]
     },
     {
@@ -829,6 +831,7 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
+        "app/ui/report.ts",
         "app/web/src/ReportImportPanel.tsx",
         "app/web/src/ReportHistoryPanel.tsx",
         "app/web/src/main.tsx",
@@ -836,10 +839,11 @@
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Imported report history preserves period, checksum, coverage and warnings without hiding partial coverage."
+        "Imported report history preserves period, checksum, coverage and warnings without hiding partial coverage.",
+        "Export is limited to authorized persisted metadata and comparison highlights explicit deltas."
       ],
       "remaining": [
-        "Generated comparative report and export remain."
+        "Generated comparative report and browser verification remain."
       ]
     },
     {

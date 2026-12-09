@@ -1,0 +1,19 @@
+import type { ReportHistoryItem } from './api';
+
+function csvCell(value: string | number | null): string {
+  const text = value == null ? '' : String(value);
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** Exporta somente metadados persistidos já autorizados pelo endpoint de histórico. */
+export function reportHistoryCsv(items: ReportHistoryItem[]): string {
+  const rows = items.map((item) => [item.evidenceId, item.name, item.checksum, item.period, item.rowsCount, item.coverage, item.warnings.join(' | '), item.collectedAt]);
+  return [['evidence_id', 'name', 'checksum', 'period', 'rows_count', 'coverage', 'warnings', 'collected_at'], ...rows].map((row) => row.map((value) => csvCell(value as string | number | null)).join(',')).join('\n');
+}
+
+export interface ReportComparison { rowDelta: number; coverageChanged: boolean; periodChanged: boolean; checksumChanged: boolean; warningsAdded: string[]; }
+
+export function compareReports(left: ReportHistoryItem, right: ReportHistoryItem): ReportComparison {
+  const beforeWarnings = new Set(left.warnings);
+  return { rowDelta: right.rowsCount - left.rowsCount, coverageChanged: left.coverage !== right.coverage, periodChanged: left.period !== right.period, checksumChanged: left.checksum !== right.checksum, warningsAdded: right.warnings.filter((warning) => !beforeWarnings.has(warning)) };
+}

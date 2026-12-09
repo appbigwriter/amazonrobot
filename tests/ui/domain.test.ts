@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionCanSubmit, decisionFailureState, idempotencyKey, metricDisplay, nextTableQuery, shouldCreateIntent, uniqueRowIds } from '../../app/ui/domain';
 import { contexts } from '../../app/ui/fixtures';
+import { compareReports, reportHistoryCsv } from '../../app/ui/report';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -42,5 +43,14 @@ describe('contratos de UI', () => {
     expect(decisionCanSubmit(true, 'draft', 'idle')).toBe(true);
     expect(decisionCanSubmit(true, 'draft', 'loading')).toBe(false);
     expect(decisionCanSubmit(true, 'draft', 'unknown')).toBe(false);
+  });
+
+  it('compara histórico e exporta apenas metadados autorizados', () => {
+    const left = { evidenceId: 'ev-1', name: 'a.csv', checksum: 'a', period: 'P1', rowsCount: 2, coverage: 'complete', warnings: ['origem'], collectedAt: '2026-12-01' };
+    const right = { evidenceId: 'ev-2', name: 'b.csv', checksum: 'b', period: 'P2', rowsCount: 4, coverage: 'partial', warnings: ['origem', 'lacuna'], collectedAt: '2026-12-02' };
+    expect(compareReports(left, right)).toMatchObject({ rowDelta: 2, coverageChanged: true, periodChanged: true, checksumChanged: true, warningsAdded: ['lacuna'] });
+    const csv = reportHistoryCsv([left, right]);
+    expect(csv).toContain('evidence_id,name,checksum');
+    expect(csv).toContain('ev-1,a.csv,a,P1,2,complete,origem,2026-12-01');
   });
 });
