@@ -90,9 +90,14 @@ class MetricSeries:
 
     def average(self) -> Decimal | None:
         available: list[Decimal] = []
+        normalized_periods: set[str] = set()
         for period, value in self.values.items():
             if not isinstance(period, str) or not period.strip():
                 raise ValueError("metric_period_invalid")
+            normalized_period = period.strip()
+            if normalized_period in normalized_periods:
+                raise ValueError("metric_period_conflict")
+            normalized_periods.add(normalized_period)
             if value is not None:
                 available.append(_finite_decimal(value))
         return sum(available, Decimal(0)) / len(available) if available else None
