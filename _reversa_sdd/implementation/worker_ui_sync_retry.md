@@ -19,6 +19,7 @@ Fechamento frontend dos contratos de sincronização Amazon e das tentativas rep
 - Diagnóstico e conversa limpam resultado pendente ao trocar contexto e descartam respostas tardias, mantendo perguntas/análises no escopo original.
 - Produtos e seleção de dossiê não são renderizados com dados antigos quando a sessão fica offline.
 - Sincronização Amazon oculta progresso/mensagens server-side sem conexão e move foco ao aviso offline.
+- Ações de importação e reinício não são renderizadas no estado offline, evitando rótulos de progresso sem autoridade ativa.
 
 ## Evidências
 
