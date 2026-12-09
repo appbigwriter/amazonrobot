@@ -185,3 +185,12 @@ def test_dossier_history_rejects_stale_top_level_version_after_fact_resolution()
         append_history(resolved, {"event_id": "evt-stale", "kind": "x"}, expected_version=1)
     updated = append_history(resolved, {"event_id": "evt-current", "kind": "fact_reviewed"}, expected_version=2)
     assert updated["version"] == 3 and updated["history"]["version"] == 3
+
+
+def test_dossier_history_rejects_malformed_evidence_or_context_before_version_change():
+    current = build_product_dossier(product(), context=CONTEXT, history=[], modules={})
+    with pytest.raises(ProductDossierError, match="history_evidence_refs_invalid"):
+        append_history(current, {"event_id": "evt", "kind": "x", "evidence_refs": [""]}, expected_version=1)
+    malformed = {**current, "context": {"operation_id": "op-1", "account_id": "acct-1"}}
+    with pytest.raises(ProductDossierError, match="marketplace_id_required"):
+        append_history(malformed, {"event_id": "evt", "kind": "x"}, expected_version=1)

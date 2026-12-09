@@ -296,6 +296,7 @@ def append_history(dossier: Mapping[str, Any], event: Mapping[str, Any], *, expe
     """Return a new dossier revision, refusing stale writes and malformed events."""
     if not isinstance(dossier, Mapping) or not isinstance(event, Mapping):
         raise ProductDossierError("history_inputs_required")
+    _context(dossier.get("context"))
     if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
         raise ProductDossierError("history_version_invalid")
     if dossier.get("version", expected_version) != expected_version:
@@ -314,8 +315,10 @@ def append_history(dossier: Mapping[str, Any], event: Mapping[str, Any], *, expe
     new_event = {"event_id": event_id, "kind": kind, "occurred_at": event.get("occurred_at"),
                  "actor": event.get("actor"), "status": event.get("status"),
                  "evidence_refs": deepcopy(event.get("evidence_refs", []))}
-    if not isinstance(new_event["evidence_refs"], list):
+    if (not isinstance(new_event["evidence_refs"], list)
+            or any(not isinstance(ref, str) or not ref.strip() for ref in new_event["evidence_refs"])):
         raise ProductDossierError("history_evidence_refs_invalid")
+    new_event["evidence_refs"] = list(dict.fromkeys(ref.strip() for ref in new_event["evidence_refs"]))
     result["history"] = {"state": "available", "version": expected_version + 1,
                           "events": [*deepcopy(events), new_event], "missing_data": []}
     result["version"] = int(dossier.get("version", 1)) + 1
