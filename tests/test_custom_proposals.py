@@ -1,7 +1,7 @@
 import pytest
 
 from team_amazon.custom_proposals import (CustomProposalError, approve_custom_proposal,
-                                          create_custom_proposal, revise_custom_proposal)
+                                          create_custom_proposal, prepare_custom_activation, revise_custom_proposal)
 
 
 def flow(**overrides):
@@ -61,6 +61,41 @@ def test_pending_proposal_cannot_be_approved():
     with pytest.raises(CustomProposalError, match="proposal_not_ready"):
         approve_custom_proposal(make(status="pending", production_spec=None, missing_data=["custom_costs"]),
                                 expected_revision=1, actor_id="operator-1", authorization_ref="auth-1")
+
+
+def approved():
+    return approve_custom_proposal(make(), expected_revision=1, actor_id="approver-1", authorization_ref="auth-1")
+
+
+def test_activation_guard_revalidates_approved_context_and_versions_without_execution():
+    result = prepare_custom_activation(approved(), context={"account_id": "acct-1", "marketplace_id": "mkt-1", "product_id": "p-1"},
+                                       actor_id="operator-1", authorization_ref="auth-1", correlation_id="cmd-1",
+                                       current_model_version="model-v1", current_rule_version="custom-v1")
+    assert result["status"] == "pending_external"
+    assert result["activation_status"] == "not_started" and result["activation_requested"] is False
+    assert result["verify_after"] is True and result["external_mutation"] == "not_executed"
+
+
+def test_activation_guard_blocks_stale_model_or_rule_before_handoff():
+    model_stale = prepare_custom_activation(approved(), context={"account_id": "acct-1", "marketplace_id": "mkt-1", "product_id": "p-1"},
+                                            actor_id="operator-1", authorization_ref="auth-1", correlation_id="cmd-1",
+                                            current_model_version="model-v2", current_rule_version="custom-v1")
+    assert model_stale["status"] == "stale" and model_stale["reason"] == "model_version_changed"
+    rule_stale = prepare_custom_activation(approved(), context={"account_id": "acct-1", "marketplace_id": "mkt-1", "product_id": "p-1"},
+                                           actor_id="operator-1", authorization_ref="auth-1", correlation_id="cmd-1",
+                                           current_model_version="model-v1", current_rule_version="custom-v2")
+    assert rule_stale["status"] == "stale" and rule_stale["reason"] == "rule_version_changed"
+
+
+def test_activation_guard_rejects_wrong_context_or_authorization():
+    with pytest.raises(CustomProposalError, match="authorization_reference_mismatch"):
+        prepare_custom_activation(approved(), context={"account_id": "acct-1", "marketplace_id": "mkt-1", "product_id": "p-1"},
+                                  actor_id="operator-1", authorization_ref="wrong", correlation_id="cmd-1",
+                                  current_model_version="model-v1", current_rule_version="custom-v1")
+    with pytest.raises(CustomProposalError, match="activation_context_mismatch"):
+        prepare_custom_activation(approved(), context={"account_id": "other", "marketplace_id": "mkt-1", "product_id": "p-1"},
+                                  actor_id="operator-1", authorization_ref="auth-1", correlation_id="cmd-1",
+                                  current_model_version="model-v1", current_rule_version="custom-v1")
 
 
 @pytest.mark.parametrize("kwargs,code", [

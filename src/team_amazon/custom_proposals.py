@@ -120,4 +120,39 @@ def approve_custom_proposal(proposal: Mapping[str, Any], *, expected_revision: i
     return result
 
 
-__all__ = ["CustomProposalError", "create_custom_proposal", "revise_custom_proposal", "approve_custom_proposal"]
+def prepare_custom_activation(proposal: Mapping[str, Any], *, context: Mapping[str, Any],
+                              actor_id: str, authorization_ref: str, correlation_id: str,
+                              current_model_version: str, current_rule_version: str | None) -> dict[str, Any]:
+    """Prepare activation handoff only after revalidating the approved revision."""
+    if not isinstance(proposal, Mapping) or not isinstance(context, Mapping):
+        raise CustomProposalError("activation_inputs_required")
+    if proposal.get("status") != "approved":
+        raise CustomProposalError("proposal_not_approved")
+    actor_id = _text(actor_id, "actor_id_required")
+    authorization_ref = _text(authorization_ref, "authorization_ref_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if proposal.get("approval", {}).get("authorization_ref") != authorization_ref:
+        raise CustomProposalError("authorization_reference_mismatch")
+    for key in ("account_id", "marketplace_id", "product_id"):
+        if proposal.get(key) != context.get(key):
+            raise CustomProposalError("activation_context_mismatch")
+    if _text(current_model_version, "current_model_version_required") != proposal.get("model_version"):
+        return {"status": "stale", "reason": "model_version_changed", "proposal_id": proposal.get("proposal_id"),
+                "activation_requested": False, "external_mutation": "not_executed"}
+    proposal_rule = proposal.get("rule_version")
+    if proposal_rule is not None and proposal_rule != current_rule_version:
+        return {"status": "stale", "reason": "rule_version_changed", "proposal_id": proposal.get("proposal_id"),
+                "activation_requested": False, "external_mutation": "not_executed"}
+    spec = proposal.get("production_spec")
+    if not isinstance(spec, Mapping) or not spec:
+        raise CustomProposalError("production_spec_required")
+    return {"status": "pending_external", "proposal_id": proposal.get("proposal_id"),
+            "account_id": proposal.get("account_id"), "marketplace_id": proposal.get("marketplace_id"),
+            "product_id": proposal.get("product_id"), "revision": proposal.get("revision"),
+            "production_spec": deepcopy(dict(spec)), "actor_id": actor_id,
+            "authorization_ref": authorization_ref, "correlation_id": correlation_id,
+            "verify_after": True, "activation_status": "not_started",
+            "activation_requested": False, "external_mutation": "not_executed"}
+
+
+__all__ = ["CustomProposalError", "create_custom_proposal", "revise_custom_proposal", "approve_custom_proposal", "prepare_custom_activation"]
