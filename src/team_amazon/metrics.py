@@ -44,15 +44,24 @@ class MetricDictionary:
                   definition.scope, definition.source)
         if any(not isinstance(value, str) or not value.strip() for value in fields):
             raise ValueError("metric_definition_invalid")
-        existing = self.definitions.get(definition.name)
-        if existing is not None and existing != definition:
-            raise ValueError("metric_definition_conflict")
-        self.definitions[definition.name] = definition
+        normalized = tuple(value.strip() for value in fields)
+        key = normalized[0]
+        existing = self.definitions.get(key)
+        if existing is not None:
+            existing_fields = tuple(getattr(existing, field).strip() for field in
+                                    ("name", "numerator", "denominator", "scope", "source"))
+            if existing_fields != normalized:
+                raise ValueError("metric_definition_conflict")
+        self.definitions[key] = definition
         return definition
 
     def require_compatible(self, name: str, *, numerator: str, denominator: str, scope: str) -> MetricDefinition:
-        definition = self.definitions.get(name)
-        if not definition or (definition.numerator, definition.denominator, definition.scope) != (numerator, denominator, scope):
+        fields = (name, numerator, denominator, scope)
+        if any(not isinstance(value, str) or not value.strip() for value in fields):
+            raise ValueError("metric_definition_invalid")
+        definition = self.definitions.get(name.strip())
+        normalized = tuple(value.strip() for value in fields)
+        if not definition or (definition.numerator.strip(), definition.denominator.strip(), definition.scope.strip()) != normalized[1:]:
             raise ValueError("incompatible_metric_definition")
         return definition
 
