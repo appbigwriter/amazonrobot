@@ -18,6 +18,7 @@ Fechamento frontend dos contratos de sincronização Amazon e das tentativas rep
 - Cadastro de produto invalida a intenção visual ao trocar contexto e não limpa formulário nem atualiza a lista de outra conta quando a resposta chega tarde.
 - Diagnóstico e conversa limpam resultado pendente ao trocar contexto e descartam respostas tardias, mantendo perguntas/análises no escopo original.
 - Produtos e seleção de dossiê não são renderizados com dados antigos quando a sessão fica offline.
+- Sincronização Amazon oculta progresso/mensagens server-side sem conexão e move foco ao aviso offline.
 
 ## Evidências
 
