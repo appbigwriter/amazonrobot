@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { ApprovalDecision } from '../../ui/api';
 import type { OperationContext, ProposalRevision } from '../../ui/domain';
+import { contextKey } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 import { approvalDecisionClass, approvalDecisionLabel } from '../../ui/approval';
 
@@ -20,6 +21,7 @@ export function ApprovalHistoryPanel({ active, proposal, api, connected, onReloa
   const offlineRef = useRef<HTMLDivElement | null>(null);
   const wasConnectedRef = useRef(connected);
   const latest = items[items.length - 1];
+  const scopeKey = active ? contextKey(active) : '';
   const canRevoke = Boolean(connected && active && (active.permission === 'approve' || active.permission === 'admin') && latest?.decision === 'approved' && proposal?.revision === latest.revision);
   useEffect(() => { if (status === 'error' || checkMessage || (status === 'idle' && items.length === 0 && proposal)) messageRef.current?.focus(); else if (status === 'idle' && items.length > 0) historyRef.current?.focus(); }, [status, checkMessage, items, proposal]);
 
@@ -32,7 +34,7 @@ export function ApprovalHistoryPanel({ active, proposal, api, connected, onReloa
     setStatus('loading');
     void api.proposalApprovals(active, proposal.proposalId).then((value) => { if (!cancelled && requestId === historyRequestRef.current) { setItems(value); setStatus('idle'); } }).catch((error) => { if (!cancelled && requestId === historyRequestRef.current) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o histórico da decisão.'); } });
     return () => { cancelled = true; };
-  }, [active?.id, connected, proposal?.proposalId, proposal?.revision, api]);
+  }, [scopeKey, connected, proposal?.proposalId, proposal?.revision, api]);
   useEffect(() => { if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [connected]);
 
   async function retryHistory() {
@@ -46,7 +48,7 @@ export function ApprovalHistoryPanel({ active, proposal, api, connected, onReloa
   async function revoke() {
     if (!active || !proposal || !canRevoke || reason.trim().length < 10) return;
     const actionId = ++actionRequestRef.current;
-    const key = `${active.id}\0${proposal.proposalId}\0${proposal.revision}\0${reason.trim()}`;
+    const key = `${scopeKey}\0${proposal.proposalId}\0${proposal.revision}\0${reason.trim()}`;
     if (!requestRef.current || requestRef.current.key !== key) requestRef.current = { key, id: crypto.randomUUID() };
     setStatus('saving'); setMessage('Registrando revogação…');
     try { const decision = await api.revokeProposal(active, proposal.proposalId, proposal.revision, reason.trim(), requestRef.current.id); if (actionId !== actionRequestRef.current) return; setItems((current) => [...current, decision]); requestRef.current = null; setReason(''); setStatus('idle'); setMessage('Revogação registrada pelo servidor; nenhuma publicação externa foi feita.'); onReload(); }

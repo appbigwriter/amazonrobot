@@ -6,6 +6,7 @@
 - Histórico recebe foco após atualização; erro, empty e retorno da revalidação de despacho recebem foco recuperável.
 - Revalidação e revogação continuam sujeitas ao servidor, papel autorizado e revisão atual; nenhuma publicação externa é feita.
 - Offline, a proposta não exibe decisões antigas como atuais: o histórico fica vazio e o aviso de conexão recebe foco.
+- A invalidação e a chave idempotente usam conta, marketplace e operação do contexto, evitando revogação ou leitura reaproveitada entre escopos com o mesmo ID.
 
 ## Evidências
 
