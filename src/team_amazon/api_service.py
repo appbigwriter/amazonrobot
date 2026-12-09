@@ -1589,6 +1589,10 @@ class WorkerPlatform:
                                  and summary.get('productType').strip()), None)
             if not product_type:
                 raise DomainError('product_type_missing', 'A Amazon não retornou o tipo de produto deste listing.')
+            attributes = listing.get('attributes')
+            if attributes is not None and not isinstance(attributes, Mapping):
+                raise DomainError('amazon_listing_invalid_attributes',
+                                  'A Amazon retornou atributos de listing em formato inválido.')
             definition = get_product_type_definition(settings, product_type,
                 locale=_listing_language(context), read_client=reader)
         finally:

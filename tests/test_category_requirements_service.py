@@ -55,6 +55,13 @@ class WrongSkuReader(CategoryReader):
         return listing
 
 
+class MalformedAttributesReader(CategoryReader):
+    def get_listing(self, sku):
+        listing = super().get_listing(sku)
+        listing["attributes"] = ["not", "an", "object"]
+        return listing
+
+
 def configure(monkeypatch):
     monkeypatch.setenv("AMAZON_SP_API_CLIENT_ID", "id")
     monkeypatch.setenv("AMAZON_SP_API_CLIENT_SECRET", "secret")
@@ -127,3 +134,19 @@ def test_category_requirements_rejects_listing_for_different_sku(monkeypatch):
         platform.category_requirements(CONTEXT, "p-1")
 
     assert error.value.code == "amazon_listing_identity_mismatch"
+
+
+def test_category_requirements_rejects_malformed_attributes_before_schema_lookup(monkeypatch):
+    configure(monkeypatch)
+    monkeypatch.setattr(service, "AmazonReadClient", MalformedAttributesReader)
+    schema_calls = []
+    monkeypatch.setattr(service, "get_product_type_definition",
+                        lambda *args, **kwargs: schema_calls.append(True))
+    platform = WorkerPlatform(CategoryBackend())
+    platform.get_product = lambda _context, _product_id: {"id": "p-1", "sku": "SKU-1"}
+
+    with pytest.raises(DomainError) as error:
+        platform.category_requirements(CONTEXT, "p-1")
+
+    assert error.value.code == "amazon_listing_invalid_attributes"
+    assert schema_calls == []
