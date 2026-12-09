@@ -1046,6 +1046,7 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
+        "app/web/src/ReadinessPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/components.tsx",
         "tests/ui/domain.test.ts"
@@ -2442,6 +2443,7 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
+        "app/web/src/ReadinessPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
         "tests/ui/api.test.ts"
@@ -2648,6 +2650,7 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
+        "app/web/src/ReadinessPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
         "tests/ui/api.test.ts"
