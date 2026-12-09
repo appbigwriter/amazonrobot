@@ -45,6 +45,11 @@ export function dashboardSuccessNotice(): string {
   return 'Consulta concluída; dados e conexões foram retornados pelo servidor.';
 }
 
+export function dashboardQueueBadge(demoEnabled: boolean, stale: boolean): string {
+  if (demoEnabled) return 'Exemplo local';
+  return stale ? 'Última observação' : 'Persistido';
+}
+
 export function formatDashboardTimestamp(value: string | null): string | null {
   if (!value) return null;
   const parsed = new Date(value);
