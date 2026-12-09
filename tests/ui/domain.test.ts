@@ -11,6 +11,7 @@ import { integrationConfigLabel, integrationSyncClass, integrationSyncLabel } fr
 import { requirementsStatusClass, requirementsStatusLabel } from '../../app/ui/requirements';
 import { proposalStatusClass, proposalStatusLabel } from '../../app/ui/proposal';
 import { reportComparisonStatusClass, reportComparisonStatusLabel } from '../../app/ui/report';
+import { economicsStatusClass, economicsStatusLabel } from '../../app/ui/economics';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -138,6 +139,13 @@ describe('contratos de UI', () => {
     expect(reportComparisonStatusClass('inconclusive')).toBe('status-stale');
     expect(reportComparisonStatusLabel('unexpected')).toBe('Resultado desconhecido');
     expect(reportComparisonStatusClass('unexpected')).toBe('status-empty');
+  });
+
+  it('mantém estimativa econômica desconhecida sem presumir margem', () => {
+    expect(economicsStatusLabel('unknown')).toBe('Estado desconhecido');
+    expect(economicsStatusClass('unknown')).toBe('status-empty');
+    expect(economicsStatusLabel('estimated')).toBe('Estimativa');
+    expect(economicsStatusClass('estimated')).toBe('status-pending');
   });
 
   it('nomeia exportação de relatório pelo escopo autorizado', () => {
