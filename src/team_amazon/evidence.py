@@ -124,6 +124,8 @@ class EvidenceStore:
                 "total_facts": len(facts), "coverage": "scoped_evidence"}
 
     def archive(self, evidence_id: str) -> Evidence:
+        if not isinstance(evidence_id, str) or not evidence_id.strip():
+            raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
         if evidence_id not in self.evidence:
             raise DomainError("evidence_not_found", "A evidência não foi encontrada.")
         item = self.evidence[evidence_id]
@@ -133,6 +135,8 @@ class EvidenceStore:
 
     def request_discard(self, evidence_id: str, *, retention_expired: bool, policy_approved: bool) -> dict:
         """Never silently delete; keep a minimum tombstone/reference."""
+        if not isinstance(evidence_id, str) or not evidence_id.strip():
+            raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
         if not retention_expired or not policy_approved:
             return {"status": "retained", "evidence_id": evidence_id, "reason": "retention_policy"}
         if evidence_id not in self.evidence:
