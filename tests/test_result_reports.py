@@ -85,6 +85,10 @@ def test_report_context_and_export_scope_are_independent_copies():
     nested = report(context={"account_id": "acct-1", "product_ids": ["p-1"]})
     nested["context"]["product_ids"].append("p-2")
     assert nested["export_scope"]["product_ids"] == ["p-1"]
+    normalized_products = report(context={"account_id": "acct-1", "product_ids": [" p-1 ", "p-1"]})
+    assert normalized_products["context"]["product_ids"] == ["p-1"]
+    with pytest.raises(ResultReportError, match="report_context_invalid"):
+        report(context={"account_id": "acct-1", "product_ids": [None]})
 
 
 def test_report_normalizes_explicit_evidence_refs():

@@ -20,3 +20,5 @@ serviço.
 `context` e `export_scope` são cópias profundas independentes no resultado,
 evitando aliasing mutável entre visualização e exportação, inclusive em listas
 aninhadas.
+
+`product_ids`, quando presente, exige IDs textuais, é normalizado e deduplicado.

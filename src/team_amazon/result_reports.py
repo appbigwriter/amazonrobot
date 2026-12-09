@@ -34,6 +34,12 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
             if not isinstance(normalized_context[key], str) or not normalized_context[key].strip():
                 raise ResultReportError("report_context_invalid")
             normalized_context[key] = normalized_context[key].strip()
+    if "product_ids" in normalized_context:
+        product_ids = normalized_context["product_ids"]
+        if (not isinstance(product_ids, (list, tuple))
+                or any(not isinstance(product_id, str) or not product_id.strip() for product_id in product_ids)):
+            raise ResultReportError("report_context_invalid")
+        normalized_context["product_ids"] = list(dict.fromkeys(product_id.strip() for product_id in product_ids))
     if not isinstance(period, Mapping):
         raise ResultReportError("report_period_required")
     if (not isinstance(period.get("from"), str) or not period["from"].strip()
