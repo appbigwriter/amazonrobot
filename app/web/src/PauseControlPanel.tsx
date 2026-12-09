@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { PauseBarrier } from '../../ui/api';
+import { contextKey } from '../../ui/domain';
 import type { OperationContext } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 import { pauseStatusClass, pauseStatusLabel } from '../../ui/pause';
@@ -14,6 +15,7 @@ export function PauseControlPanel({ active, api, connected }: { active: Operatio
   const offlineRef = useRef<HTMLDivElement | null>(null);
   const messageRef = useRef<HTMLDivElement | null>(null);
   const wasConnectedRef = useRef(connected);
+  const scopeKey = active ? contextKey(active) : '';
   const canDecide = Boolean(active && (active.permission === 'approve' || active.permission === 'admin'));
 
   async function load(requestId = ++requestRef.current) {
@@ -34,7 +36,7 @@ export function PauseControlPanel({ active, api, connected }: { active: Operatio
     if (!connected && wasConnectedRef.current) offlineRef.current?.focus();
     wasConnectedRef.current = connected;
     if (active && connected) void load(requestId);
-  }, [active?.id, connected, api]);
+  }, [scopeKey, connected, api]);
   useEffect(() => { if (status === 'error' || message) messageRef.current?.focus(); }, [status, message]);
 
   async function mutate(action: 'request' | 'confirm' | 'resume') {

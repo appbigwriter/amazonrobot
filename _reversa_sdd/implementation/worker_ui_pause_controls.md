@@ -20,7 +20,7 @@ Conectado aos contratos `GET /api/pause`, `POST /api/pause/request`, `POST /api/
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       67 passed (67)
+Tests       69 passed (69)
 
 npm run build
 tsc -b && vite build
