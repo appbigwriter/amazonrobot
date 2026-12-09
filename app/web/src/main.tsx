@@ -83,11 +83,11 @@ function App() {
     const dashboardFailed = dashboardResult.status === 'rejected';
     const integrationsFailed = integrationsResult.status === 'rejected';
     const dashboardForbidden = dashboardFailed && dashboardResult.reason instanceof ApiError && dashboardResult.reason.status === 403;
-    const hasExistingData = data.metrics.length > 0 || data.products.length > 0 || data.cases.length > 0 || data.tasks.length > 0 || data.proposals.length > 0;
+    const hasExistingData = data.metrics.length > 0 || data.products.length > 0 || data.evidence.length > 0 || data.cases.length > 0 || data.tasks.length > 0 || data.proposals.length > 0;
     if (!dashboardFailed) {
       const next = dashboardResult.value;
       setData(next);
-      setDataState(next.metrics.length || next.products.length || next.cases.length || next.tasks.length || next.proposals.length ? integrationsFailed ? 'partial' : 'ready' : integrationsFailed ? 'stale' : 'empty');
+      setDataState(next.metrics.length || next.products.length || next.evidence.length || next.cases.length || next.tasks.length || next.proposals.length ? integrationsFailed ? 'partial' : 'ready' : integrationsFailed ? 'stale' : 'empty');
     } else {
       const error = dashboardResult.reason;
       if (dashboardForbidden) { setData(emptyOperationalData()); setIntegrationStatus(null); }
