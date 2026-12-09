@@ -27,7 +27,7 @@ from .persistence import PostgresPersistence
 from .amazon_read import AmazonReadClient, AmazonReadError, AmazonSettings
 from .listing_ai import generate_listing, ListingAIError
 from .workflow import Workflow
-from .marketplace import listing_language
+from .marketplace import UnknownMarketplace, listing_language
 from .report_import import parse_business_report
 from .result_reports import ResultReportError, build_comparison_report
 from .interview_ai import advise_operation
@@ -1568,8 +1568,11 @@ class WorkerPlatform:
                                  and summary.get('productType').strip()), None)
             if not product_type:
                 raise DomainError('product_type_missing', 'A Amazon não retornou o tipo de produto deste listing.')
-            definition = get_product_type_definition(settings, product_type,
-                locale=listing_language(context.marketplace_id, override=os.getenv('AMAZON_LISTING_LANGUAGE')), read_client=reader)
+            try:
+                locale = listing_language(context.marketplace_id, override=os.getenv('AMAZON_LISTING_LANGUAGE'))
+            except UnknownMarketplace:
+                raise DomainError('unsupported_marketplace', 'O marketplace não possui contrato local validado.') from None
+            definition = get_product_type_definition(settings, product_type, locale=locale, read_client=reader)
         finally:
             reader.close()
         evidence = self._record(context, 'amazon:product-type-definition:' + product_type, definition)

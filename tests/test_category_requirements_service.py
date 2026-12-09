@@ -79,3 +79,16 @@ def test_category_requirements_rejects_blank_product_type_before_schema_lookup(m
         platform.category_requirements(CONTEXT, "p-1")
 
     assert error.value.code == "product_type_missing"
+
+
+def test_category_requirements_rejects_unsupported_marketplace_as_domain_error(monkeypatch):
+    configure(monkeypatch)
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", "unsupported-market")
+    unsupported = SimpleNamespace(**{**CONTEXT.__dict__, "marketplace_id": "unsupported-market"})
+    platform = WorkerPlatform(CategoryBackend())
+    platform.get_product = lambda _context, _product_id: {"id": "p-1", "sku": "SKU-1"}
+
+    with pytest.raises(DomainError) as error:
+        platform.category_requirements(unsupported, "p-1")
+
+    assert error.value.code == "unsupported_marketplace"
