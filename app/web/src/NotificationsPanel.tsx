@@ -4,6 +4,7 @@ import type { NotificationDeliveryPreview, NotificationDeliveryReconciliation, N
 import type { OperationContext } from '../../ui/domain';
 import { groupNotifications, notificationDeliveryClass, notificationDeliveryLabel, notificationSeverityClass, notificationSeverityLabel } from '../../ui/notifications';
 import { StateView } from '../../ui/components';
+import { contextNoticeLive, contextNoticeRole } from '../../ui/context';
 
 const channelLabels: Record<string, string> = { internal: 'Dentro da aplicação', email: 'E-mail', sms: 'SMS', webhook: 'Webhook' };
 const providerStatuses: Array<[string, string]> = [['unknown', 'Desconhecido / timeout'], ['accepted', 'Aceito'], ['delivered', 'Entregue'], ['failed', 'Falhou'], ['suppressed', 'Suprimido'], ['expired', 'Expirado']];
@@ -24,8 +25,8 @@ function NotificationRow({ item, saving, canPrepare, onRead, onPrepare, onReconc
       {!item.read && <button className="button button-subtle" onClick={() => onRead(item)} disabled={saving}>Marcar como lida</button>}
       {canPrepare && <><label>Canal<select value={channel} onChange={(event) => setChannel(event.target.value)} disabled={saving}><option value="internal">Interno</option><option value="email">E-mail</option><option value="sms">SMS</option><option value="webhook">Webhook</option></select></label><button className="button button-subtle" onClick={() => void prepare()} disabled={saving}>{saving ? 'Preparando…' : 'Preparar prévia'}</button><label>Retorno<select value={providerStatus} onChange={(event) => setProviderStatus(event.target.value)} disabled={saving}>{providerStatuses.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label><button className="button button-subtle" onClick={() => void reconcile()} disabled={saving}>{saving ? 'Reconciliando…' : 'Reconciliar status'}</button></>}
     </div>
-    {preview && <div className={`state ${preview.status === 'pending' ? 'state-pending' : preview.status === 'suppressed' ? 'state-stale' : 'state-error'}`} role="status">Prévia {notificationDeliveryLabel(preview.status).toLowerCase()}. {preview.reason ? `Motivo: ${preview.reason}.` : 'Nenhum envio foi executado.'}</div>}
-    {reconciliation && <div className={`state ${reconciliation.status === 'delivered' ? 'state-pending' : reconciliation.status === 'unknown' ? 'state-stale' : reconciliation.status === 'failed' ? 'state-error' : 'state-pending'}`} role="status">Reconciliação: {notificationDeliveryLabel(reconciliation.status).toLowerCase()}. {reconciliation.retry === 'reconcile_first' ? 'Confirme o retorno antes de repetir.' : reconciliation.retry === true ? 'Nova tentativa idempotente pode ser avaliada pelo servidor.' : 'Nenhum envio foi executado pela UI.'}</div>}
+    {preview && <div className={`state ${preview.status === 'pending' ? 'state-pending' : preview.status === 'suppressed' ? 'state-stale' : 'state-error'}`} role={contextNoticeRole(preview.status)} aria-live={contextNoticeLive(preview.status)}>Prévia {notificationDeliveryLabel(preview.status).toLowerCase()}. {preview.reason ? `Motivo: ${preview.reason}.` : 'Nenhum envio foi executado.'}</div>}
+    {reconciliation && <div className={`state ${reconciliation.status === 'delivered' ? 'state-pending' : reconciliation.status === 'unknown' ? 'state-stale' : reconciliation.status === 'failed' ? 'state-error' : 'state-pending'}`} role={contextNoticeRole(reconciliation.status)} aria-live={contextNoticeLive(reconciliation.status)}>Reconciliação: {notificationDeliveryLabel(reconciliation.status).toLowerCase()}. {reconciliation.retry === 'reconcile_first' ? 'Confirme o retorno antes de repetir.' : reconciliation.retry === true ? 'Nova tentativa idempotente pode ser avaliada pelo servidor.' : 'Nenhum envio foi executado pela UI.'}</div>}
   </li>;
 }
 
@@ -47,6 +48,8 @@ export function NotificationsPanel({ active, api, connected }: { active: Operati
   const focusMessageRef = useRef(false);
   const focusListRef = useRef(false);
   const loadRequestRef = useRef(0);
+  const offlineRef = useRef<HTMLDivElement | null>(null);
+  const wasConnectedRef = useRef(connected);
 
   async function load(focus = false, reset = true, filterOverride?: { severity?: string; eventType?: string }) {
     const requestId = ++loadRequestRef.current;
@@ -57,6 +60,7 @@ export function NotificationsPanel({ active, api, connected }: { active: Operati
     catch (error) { if (requestId !== loadRequestRef.current) return; focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar notificações.'); }
   }
   useEffect(() => { setItems([]); setNextCursor(null); setPreferences(null); setPreferenceDraft(null); setSeverityFilter(''); setEventTypeFilter(''); void load(false, true, { severity: '', eventType: '' }); }, [active?.id, connected, unreadOnly]);
+  useEffect(() => { if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [connected]);
   function applyFilters(event: React.FormEvent<HTMLFormElement>) { event.preventDefault(); setItems([]); setNextCursor(null); void load(true, true); }
 
   async function markRead(item: NotificationItem) {
@@ -95,7 +99,7 @@ export function NotificationsPanel({ active, api, connected }: { active: Operati
 
   return <section className="panel" aria-busy={status === 'loading' || status === 'saving'}>
     <div className="panel-heading"><div><h2>Notificações</h2><p className="muted">Avisos internos persistidos no contexto atual, com agrupamento e preferências server-authoritative.</p></div><button className="button button-subtle" onClick={() => void load(true)} disabled={!connected || status === 'loading' || status === 'saving'}>Atualizar</button></div>
-    {!connected ? <StateView state="empty">Conecte uma chave de acesso para consultar notificações.</StateView> : status === 'loading' && !preferences ? <StateView state="loading">Consultando notificações persistidas…</StateView> : status === 'error' && !preferences ? <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => void load(true)}>{message}</StateView></div> : <>
+    {!connected ? <div ref={offlineRef} tabIndex={-1}><StateView state="empty">Conecte uma chave de acesso para consultar notificações.</StateView></div> : status === 'loading' && !preferences ? <StateView state="loading">Consultando notificações persistidas…</StateView> : status === 'error' && !preferences ? <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => void load(true)}>{message}</StateView></div> : <>
       <form className="filter-row" onSubmit={applyFilters}><label className="inline-check"><input type="checkbox" checked={unreadOnly} onChange={(event) => setUnreadOnly(event.target.checked)} disabled={status === 'saving'} /> Somente não lidas</label><label>Severidade<select value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)} disabled={status === 'saving'}><option value="">Todas</option><option value="critical">Crítico</option><option value="warning">Atenção</option><option value="notice">Aviso</option><option value="info">Informativo</option></select></label><label>Tipo de evento<input value={eventTypeFilter} onChange={(event) => setEventTypeFilter(event.target.value)} placeholder="opcional" disabled={status === 'saving'} /></label><button className="button button-subtle" disabled={status === 'loading' || status === 'saving'}>Filtrar</button><span className="muted">{items.filter((item) => !item.read).length} não lida(s) · {groups.length} grupo(s)</span></form>
       {items.length === 0 ? <div ref={emptyRef} tabIndex={-1}><StateView state="empty">Nenhuma notificação encontrada neste contexto.</StateView></div> : <ol ref={listRef} tabIndex={-1} aria-live="polite" className="notification-list">{groups.map((group) => <li key={group.key} className="notification-group"><div className="panel-heading"><strong>{group.key === group.items[0].id ? 'Aviso individual' : `Grupo ${group.key}`}</strong><span className="status-chip status-empty">{group.items.length} aviso(s)</span></div><ol>{group.items.map((item) => <NotificationRow item={item} saving={status === 'saving'} canPrepare={canConfigure} onRead={markRead} onPrepare={prepareDelivery} onReconcile={reconcileDelivery} key={item.id} />)}</ol></li>)}</ol>}
       {nextCursor !== null && <button className="button button-subtle" onClick={() => void load(true, false)} disabled={status === 'loading' || status === 'saving'}>{status === 'loading' ? 'Carregando…' : 'Carregar notificações anteriores'}</button>}
