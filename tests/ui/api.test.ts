@@ -488,4 +488,13 @@ describe('cliente API da UI', () => {
     const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
     await client.notifications(context, { severity: 'critical', eventType: 'case.updated' });
   });
+
+  it('envia correlação ao consultar auditoria', async () => {
+    const client = new ApiClient('/api', async (input: RequestInfo | URL) => {
+      expect(String(input)).toContain('correlation_id=req-1');
+      return new Response(JSON.stringify({ items: [], next_cursor: null, coverage: 'complete' }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    await client.auditPage(context, { correlationId: 'req-1' });
+  });
 });
