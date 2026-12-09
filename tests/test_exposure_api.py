@@ -15,6 +15,12 @@ class AuditSink:
     def append_audit(self, _context, **kwargs):
         self.events.append(kwargs)
 
+    def list_audit_page(self, _context, *, limit=50, cursor=None, object_type=None, **_filters):
+        assert object_type == "ads_exposure"
+        items = [dict(event, id=f"event-{index}", occurred_at=f"2026-12-09T12:0{index}:00Z")
+                 for index, event in enumerate(self.events) if event.get("action") == "ads:exposure-preview"]
+        return {"items": items[:limit], "next_cursor": None, "coverage": "complete"}
+
 
 def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
     scope = {"operation_id": "exposure-op", "account_id": "exposure-account", "marketplace_id": "A2Q3Y263D00KWC"}
@@ -41,6 +47,12 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
         assert result["freshness"]["increase_blocked"] is True
         assert any(event["action"] == "ads:exposure-preview" and event["result"] == "stale"
                    for event in backend.events)
+
+        history = client.get("/api/ads/exposure/history", params={**scope, "limit": 10}, headers=headers)
+        assert history.status_code == 200, history.text
+        assert history.json()["items"][0]["policy_revision"] == "policy-v1"
+        assert history.json()["items"][0]["increase_blocked"] is True
+        assert any(event["action"] == "ads:exposure-history" for event in backend.events)
 
         duplicate = client.post("/api/ads/exposure/preview", json={**body, "reservations": [{"ref": "same", "amount": "1"}], "pending_estimates": [{"ref": "same", "amount": "1"}]}, headers=headers)
         assert duplicate.status_code == 400 and duplicate.json()["error"]["code"] == "duplicate_exposure_ref"

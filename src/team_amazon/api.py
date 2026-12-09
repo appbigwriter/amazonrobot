@@ -916,6 +916,19 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                            'increase_blocked': result['freshness'].get('increase_blocked', True)})
         return result
 
+    @application.get("/api/ads/exposure/history")
+    def ads_exposure_history(operation_id: str, account_id: str, marketplace_id: str,
+                             currency: str = "USD", timezone: str = "UTC", limit: int = 50,
+                             cursor: str | None = None,
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, _access = context_auth(context, None, "read", credentials)
+        result = store.ads_exposure_history(context, limit=limit, cursor=cursor)
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='ads:exposure-history',
+                                 object_type='ads_exposure', object_id=operation_id, result='recorded',
+                                 metadata={'count': len(result['items']), 'limit': limit})
+        return result
+
     @application.post("/api/ads/limited-tests", status_code=201)
     def prepare_limited_test(body: LimitedTestPayload,
                              credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

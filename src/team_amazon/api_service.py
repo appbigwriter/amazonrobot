@@ -113,6 +113,30 @@ class WorkerPlatform:
                 'source': 'operator_input', 'external_mutation': False,
                 'formula': snapshot['formula']}
 
+    def ads_exposure_history(self, context: Any, *, limit: int = 50,
+                             cursor: str | None = None) -> dict[str, Any]:
+        """Return safe, paginated exposure observations for one context."""
+        try:
+            page = self._db().list_audit_page(context, limit=limit, cursor=cursor,
+                                              object_type='ads_exposure')
+        except AttributeError as exc:
+            raise DomainError('ads_exposure_history_unavailable',
+                              'O histórico de exposição ainda não está disponível neste repositório.') from exc
+        items: list[dict[str, Any]] = []
+        for event in page.get('items', []):
+            if event.get('action') != 'ads:exposure-preview':
+                continue
+            metadata = event.get('metadata') if isinstance(event.get('metadata'), Mapping) else {}
+            items.append({
+                'event_id': event.get('id'),
+                'occurred_at': event.get('occurred_at'),
+                'result': event.get('result'),
+                'policy_revision': metadata.get('policy_revision'),
+                'increase_blocked': bool(metadata.get('increase_blocked', True)),
+            })
+        return {'items': items, 'next_cursor': page.get('next_cursor'),
+                'coverage': page.get('coverage', 'complete'), 'external_mutation': False}
+
     def prepare_limited_test(self, context: Any, product_id: str, *, test_id: str, region: str,
                              objective: str, targeting: list[Mapping[str, Any]], budget: Mapping[str, Any],
                              duration: str, stop_rules: list[str], product_evidence_refs: list[str],
