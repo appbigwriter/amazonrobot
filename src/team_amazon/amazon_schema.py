@@ -148,7 +148,8 @@ class AmazonSchemaClient:
         if not isinstance(definition, dict):
             raise AmazonSchemaError("amazon_schema_invalid_definition")
         marketplaces = definition.get("marketplaceIds")
-        if not isinstance(marketplaces, list) or any(not isinstance(item, str) for item in marketplaces):
+        if (not isinstance(marketplaces, list)
+                or any(not isinstance(item, str) or not item.strip() for item in marketplaces)):
             raise AmazonSchemaError("amazon_schema_invalid_definition")
         if self.settings.marketplace_id not in marketplaces:
             raise AmazonSchemaError("amazon_schema_marketplace_mismatch")
