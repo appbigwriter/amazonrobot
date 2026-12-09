@@ -96,6 +96,17 @@ def test_change_rejects_non_finite_or_non_numeric_values(value):
         )
 
 
+def test_change_rejects_blank_confounders_and_deduplicates_labels():
+    with pytest.raises(AnalysisQualityError, match="confounders_invalid"):
+        evaluate_change(baseline={"value": 1, "currency": "BRL", "scope": "a"},
+                        current={"value": 2, "currency": "BRL", "scope": "a"}, metric_ref="sessions",
+                        confounders=[""], evidence_refs=[])
+    result = evaluate_change(baseline={"value": 1, "currency": "BRL", "scope": "a"},
+                             current={"value": 2, "currency": "BRL", "scope": "a"}, metric_ref="sessions",
+                             confounders=[" stockout ", "stockout"], evidence_refs=[])
+    assert result["confounders"] == ["stockout"]
+
+
 @pytest.mark.parametrize("kwargs,code", [
     ({"observations": []}, "observations_required"),
     ({"observations": [{"metric_id": "x", "status": "bad"}]}, "observation_status_invalid"),
