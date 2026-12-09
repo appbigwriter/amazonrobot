@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from team_amazon.api import create_app
 from team_amazon.api_service import WorkerPlatform
 from team_amazon.amazon_read import AmazonReadError
+from team_amazon.contracts import DomainError
 
 
 SCOPE = {
@@ -101,3 +102,16 @@ def test_amazon_import_redacts_arbitrary_provider_error_code(monkeypatch):
     assert "super-secret" not in response.text
     event = next(event for event in backend.audit if event["action"] == "amazon:listings-import")
     assert event["metadata"] == {"restart": False, "error_code": "amazon_import_failed"}
+
+
+def test_amazon_import_audits_provider_validation_domain_error(monkeypatch):
+    headers = _auth(monkeypatch)
+    backend = ImportBackend()
+    platform = ImportPlatform(backend, error=DomainError("amazon_invalid_page", "invalid fixture"))
+    with TestClient(create_app(platform)) as client:
+        response = client.post("/api/amazon/import", json={"context": SCOPE}, headers=headers)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "amazon_invalid_page"
+    event = next(event for event in backend.audit if event["action"] == "amazon:listings-import")
+    assert event["result"] == "failed"
+    assert event["metadata"] == {"restart": False, "error_code": "amazon_invalid_page"}

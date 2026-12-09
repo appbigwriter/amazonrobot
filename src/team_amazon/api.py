@@ -1832,6 +1832,19 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                 metadata={'restart': body.restart, 'error_code': error_code},
             )
             raise
+        except DomainError as exc:
+            error_code = _safe_amazon_error_code(getattr(exc, 'code', None), 'amazon_import_failed')
+            store._db().append_audit(
+                context,
+                actor_id=actor,
+                actor_type='human',
+                action='amazon:listings-import',
+                object_type='amazon_import',
+                object_id=context.operation_id,
+                result='failed',
+                metadata={'restart': body.restart, 'error_code': error_code},
+            )
+            raise
         store._db().append_audit(
             context,
             actor_id=actor,
