@@ -264,6 +264,10 @@ class EvidenceStore:
         """Never silently delete; keep a minimum tombstone/reference."""
         if not isinstance(evidence_id, str) or not evidence_id.strip():
             raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
+        if not isinstance(retention_expired, bool):
+            raise DomainError("retention_expired_invalid", "Expiração de retenção deve ser booleana.")
+        if not isinstance(policy_approved, bool):
+            raise DomainError("policy_approved_invalid", "Aprovação de política deve ser booleana.")
         if operation_id is not None and (not isinstance(operation_id, str) or not operation_id.strip()):
             raise DomainError("operation_id_invalid", "Operação de evidência inválida.")
         if evidence_id not in self.evidence:

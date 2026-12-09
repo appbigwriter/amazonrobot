@@ -287,3 +287,15 @@ def test_retention_mutations_validate_optional_operation_ids():
     with pytest.raises(DomainError) as discard_error:
         store.request_discard("e1", operation_id=[], retention_expired=True, policy_approved=True)
     assert discard_error.value.code == "operation_id_invalid"
+
+
+def test_retention_discard_requires_explicit_boolean_policy_signals():
+    store = EvidenceStore()
+    store.attach("e1", "op", "application/json", "facts.json", b"payload")
+    with pytest.raises(DomainError) as expired_error:
+        store.request_discard("e1", retention_expired="yes", policy_approved=True)
+    assert expired_error.value.code == "retention_expired_invalid"
+    with pytest.raises(DomainError) as approval_error:
+        store.request_discard("e1", retention_expired=True, policy_approved=1)
+    assert approval_error.value.code == "policy_approved_invalid"
+    assert store.get_evidence_metadata("op", "e1")["evidence"]["status"] == "active"
