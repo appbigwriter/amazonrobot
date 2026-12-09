@@ -44,6 +44,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - O botão de atualização fica indisponível durante `loading`, evitando requisições concorrentes; continua disponível para recuperação após `partial`, `stale` ou erro quando há conexão.
 - Filas vazias agora distinguem demonstração, desconexão, falta de permissão e consulta `stale`; o cliente não afirma “nenhum item persistido” quando não pôde confirmar a resposta.
 - Quando dashboard e integrações falham juntos, o painel de conexões preserva o estado `stale` mesmo sem resposta de integrações, em vez de voltar a “Não consultadas”.
+- O aviso textual do cabeçalho da visão operacional é uma região `status` polida e atômica, anunciando mudanças de consulta/frescor sem duplicar o aviso de erro ou parcial.
 
 ## Evidências
 
