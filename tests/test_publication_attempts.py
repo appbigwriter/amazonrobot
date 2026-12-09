@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from team_amazon.api import create_app
 from team_amazon.api_service import WorkerPlatform
-from team_amazon.contracts import ConflictError
+from team_amazon.contracts import ConflictError, DomainError
 from team_amazon.persistence import PostgresPersistence
 
 
@@ -37,8 +37,10 @@ def test_publication_attempt_is_approved_idempotent_scoped_and_reconciled():
             proposal = db.create_proposal(scope, case_id=case["id"], offer_ref="product-1", revision=1, payload=payload, idempotency_key="publication-proposal")
             db.record_approval(scope, proposal["id"], revision=1, payload=payload, actor_id="reviewer-1", decision="approved", reason="reviewed", idempotency_key="publication-approval")
             prepared = db.prepare_publication_attempt(scope, proposal_id=proposal["id"], revision=1, payload=payload, idempotency_key="attempt-once", actor_id="operator-1")
-            repeated = db.prepare_publication_attempt(scope, proposal_id=proposal["id"], revision=1, payload={"title": "changed"}, idempotency_key="attempt-once", actor_id="operator-1")
+            repeated = db.prepare_publication_attempt(scope, proposal_id=proposal["id"], revision=1, payload=payload, idempotency_key="attempt-once", actor_id="operator-1")
             assert repeated["id"] == prepared["id"]
+            with pytest.raises(DomainError, match="conteúdo"):
+                db.prepare_publication_attempt(scope, proposal_id=proposal["id"], revision=1, payload={"title": "changed"}, idempotency_key="attempt-once", actor_id="operator-1")
             assert db.get_publication_attempt(foreign, prepared["id"]) is None
             sent = db.send_publication_attempt(scope, prepared["id"], expected_version=1, idempotency_key="send-once")
             assert sent["status"] == "sent_assisted" and sent["version"] == 2
