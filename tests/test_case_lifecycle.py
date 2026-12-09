@@ -354,8 +354,16 @@ def test_dispatch_plan_exposes_ready_and_blocked_tasks_without_execution():
 def test_dispatch_plan_rejects_cycle_and_does_not_treat_in_progress_as_new_work():
     current = case(tasks=[{"task_id": "task-a", "status": "in_progress", "depends_on": []}], version=1)
     plan = prepare_case_dispatch(current, correlation_id="corr-dispatch")
-    assert plan["status"] == "blocked" and plan["dispatchable_task_ids"] == []
+    assert plan["status"] == "waiting_verification" and plan["dispatchable_task_ids"] == []
     cyclic = case(tasks=[{"task_id": "task-a", "status": "ready", "depends_on": ["task-b"]},
                          {"task_id": "task-b", "status": "ready", "depends_on": ["task-a"]}], version=1)
     with pytest.raises(CaseLifecycleError, match="dependency_cycle"):
         prepare_case_dispatch(cyclic, correlation_id="corr-cycle")
+
+
+def test_dispatch_plan_distinguishes_waiting_verification_from_completed():
+    waiting = case(tasks=[{"task_id": "task-a", "status": "in_progress", "depends_on": []}], version=1)
+    assert prepare_case_dispatch(waiting, correlation_id="corr-wait")["status"] == "waiting_verification"
+    complete = case(tasks=[{"task_id": "task-a", "status": "completed", "verified": True, "depends_on": []}], version=1)
+    result = prepare_case_dispatch(complete, correlation_id="corr-complete")
+    assert result["status"] == "completed" and result["dispatchable_task_ids"] == []

@@ -523,7 +523,15 @@ def prepare_case_dispatch(case: Mapping[str, Any], *, correlation_id: str) -> di
         else:
             blocked.append({"task_id": task_id, "status": status, "pending_dependencies": pending,
                             "reason": "dependency_pending" if pending else "task_not_ready"})
-    return {"status": "ready" if ready else "blocked", "case_id": case_id, "context": scope,
+    if ready:
+        plan_status = "ready"
+    elif blocked:
+        plan_status = "blocked"
+    elif any(item.get("status") in {"in_progress", "waiting_information"} for item in tasks):
+        plan_status = "waiting_verification"
+    else:
+        plan_status = "completed"
+    return {"status": plan_status, "case_id": case_id, "context": scope,
             "dispatchable_task_ids": ready, "blocked_task_ids": [item["task_id"] for item in blocked],
             "blocked": blocked, "missing_data": [], "correlation_id": correlation_id,
             "authorization_required": True, "external_mutation": "not_executed"}
