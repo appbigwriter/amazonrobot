@@ -3193,7 +3193,7 @@
         "app/ui/components.tsx"
       ],
       "remaining": [
-        "Review dialog is local/read-only; decision submission and revocation remain."
+        "Browser acceptance and end-to-end evidence of the decision flow remain."
       ]
     },
     {
@@ -3240,7 +3240,7 @@
         "_reversa_sdd/implementation/worker_ui_proposal_review.md"
       ],
       "remaining": [
-        "Review dialog is local/read-only; decision submission and revocation remain."
+        "Browser acceptance remains."
       ]
     },
     {
@@ -3292,7 +3292,7 @@
         "tests/ui/api.test.ts"
       ],
       "remaining": [
-        "Server-authoritative approval and revocation/browser acceptance remain."
+        "Browser acceptance remains; server-side role and payload checks are authoritative."
       ]
     },
     {
@@ -3346,7 +3346,7 @@
         "tests/ui/api.test.ts"
       ],
       "remaining": [
-        "Rejection/change requests and browser verification remain."
+        "Browser verification remains."
       ]
     },
     {

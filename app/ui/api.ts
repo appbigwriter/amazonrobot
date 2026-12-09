@@ -127,6 +127,7 @@ function normalizeProductDossier(value: unknown): ProductDossier | null {
 }
 
 function normalizeEvidence(value: unknown): EvidenceRef | null {
+  if (typeof value === 'string' && value.trim()) return { id: value, title: value, revision: 'unknown', source: 'Referência de evidência', access: 'unavailable', observedAt: null };
   const item = record(value);
   const id = stringValue(item.id ?? item.ref ?? item.evidence_id);
   if (!id) return null;
