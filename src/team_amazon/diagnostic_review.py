@@ -30,6 +30,12 @@ def _text(value: Any, code: str) -> str:
     return value.strip()
 
 
+def _strict_evidence_flag(value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise DiagnosticReviewError("strict_evidence_invalid")
+    return value
+
+
 def _context(value: Any) -> dict[str, str]:
     if not isinstance(value, Mapping):
         raise DiagnosticReviewError("context_required")
@@ -56,7 +62,7 @@ def _event(kind: str, *, correlation_id: str, **payload: Any) -> dict[str, Any]:
 
 
 def _validate_review_evidence(review: Mapping[str, Any], refs: Sequence[str], *,
-                              strict: bool) -> None:
+                              strict: bool, fact_ids: Sequence[str] | None = None) -> None:
     """Validate refs against the review readback, not only its aggregate list.
 
     The aggregate ``evidence_refs`` field is kept for backwards compatibility,
@@ -73,10 +79,13 @@ def _validate_review_evidence(review: Mapping[str, Any], refs: Sequence[str], *,
     facts = review.get("facts", [])
     if not isinstance(facts, list):
         raise DiagnosticReviewError("facts_invalid")
+    selected_fact_ids = set(fact_ids) if fact_ids is not None else None
     fact_refs: set[str] = set()
     for fact in facts:
         if not isinstance(fact, Mapping):
             raise DiagnosticReviewError("fact_must_be_object")
+        if selected_fact_ids is not None and fact.get("fact_id") not in selected_fact_ids:
+            continue
         fact_refs.update(_refs(fact.get("evidence_refs")))
     if any(ref not in fact_refs for ref in refs):
         raise DiagnosticReviewError("evidence_not_linked")
@@ -203,8 +212,9 @@ def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classif
         raise DiagnosticReviewError("review_version_invalid")
     if review.get("version") != expected_version:
         raise DiagnosticReviewError("concurrent_update")
+    strict = _strict_evidence_flag(strict_evidence)
     refs = _refs(evidence_refs)
-    _validate_review_evidence(review, refs, strict=strict_evidence)
+    _validate_review_evidence(review, refs, strict=strict)
     if classification == "confirmed" and not refs:
         raise DiagnosticReviewError("confirmation_evidence_required")
     if classification == "confirmed" and any(item.get("status") == "unresolved" for item in review.get("conflicts", [])):
@@ -218,7 +228,7 @@ def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classif
     selected.update({"classification": classification, "explanation": explanation, "evidence_refs": refs})
     result = deepcopy(dict(review))
     result["hypotheses"] = hypotheses
-    result["evidence_validation"] = "strict" if strict_evidence else "legacy"
+    result["evidence_validation"] = "strict" if strict else "legacy"
     result["version"] = expected_version + 1
     unresolved = [item for item in hypotheses if item.get("classification") == "hypothesis"]
     result["status"] = "in_review" if unresolved else ("inconclusive" if any(item.get("classification") == "inconclusive" for item in hypotheses) else "resolved")
@@ -243,10 +253,10 @@ def resolve_contradiction(review: Mapping[str, Any], *, field: str, selected_fac
         raise DiagnosticReviewError("review_version_invalid")
     if review.get("version") != expected_version:
         raise DiagnosticReviewError("concurrent_update")
+    strict = _strict_evidence_flag(strict_evidence)
     refs = _refs(evidence_refs)
     if not refs:
         raise DiagnosticReviewError("contradiction_evidence_required")
-    _validate_review_evidence(review, refs, strict=strict_evidence)
     conflicts = deepcopy(review.get("conflicts", []))
     if not isinstance(conflicts, list):
         raise DiagnosticReviewError("conflicts_invalid")
@@ -257,11 +267,13 @@ def resolve_contradiction(review: Mapping[str, Any], *, field: str, selected_fac
         raise DiagnosticReviewError("contradiction_already_resolved")
     if selected_fact_id not in conflict.get("fact_ids", []):
         raise DiagnosticReviewError("selected_fact_not_in_conflict")
+    _validate_review_evidence(review, refs, strict=strict,
+                              fact_ids=conflict.get("fact_ids") if strict else None)
     conflict["status"] = "resolved"
     conflict["resolution"] = {"selected_fact_id": selected_fact_id, "rationale": rationale, "evidence_refs": refs}
     result = deepcopy(dict(review))
     result["conflicts"] = conflicts
-    result["evidence_validation"] = "strict" if strict_evidence else "legacy"
+    result["evidence_validation"] = "strict" if strict else "legacy"
     result["missing_data"] = [item for item in result.get("missing_data", []) if item != f"fact_conflict:{field}"]
     result["version"] = expected_version + 1
     result["status"] = "waiting_data" if result["missing_data"] else "ready_for_review"

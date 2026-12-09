@@ -148,6 +148,28 @@ def test_strict_contradiction_resolution_rejects_foreign_readback_scope():
         )
 
 
+def test_strict_contradiction_requires_evidence_on_the_conflicting_facts():
+    current = review(facts=[
+        {"fact_id": "fact-1", "name": "status", "value": "A", "evidence_refs": ["ev-status"]},
+        {"fact_id": "fact-2", "name": "status", "value": "B", "evidence_refs": ["ev-status"]},
+        {"fact_id": "fact-price", "name": "price", "value": 10, "evidence_refs": ["ev-price"]},
+    ], evidence_records={
+        "ev-status": {"status": "validated", "context": CASE["context"]},
+        "ev-price": {"status": "validated", "context": CASE["context"]},
+    })
+    with pytest.raises(DiagnosticReviewError, match="evidence_not_linked"):
+        resolve_contradiction(current, field="status", selected_fact_id="fact-1",
+                              rationale="Fonte não sustenta o conflito", evidence_refs=["ev-price"],
+                              expected_version=1, correlation_id="corr-strict", strict_evidence=True)
+
+
+def test_diagnostic_strict_evidence_flag_is_boolean():
+    with pytest.raises(DiagnosticReviewError, match="strict_evidence_invalid"):
+        resolve_hypothesis(review(), hypothesis_id="hyp-1", classification="discarded",
+                           explanation="Modo inválido", evidence_refs=[], expected_version=1,
+                           correlation_id="corr-strict", strict_evidence="yes")
+
+
 def test_inconclusive_review_gets_idempotent_follow_up_without_resolution_claim():
     current = review(facts=[])
     planned = prepare_diagnostic_follow_up(current, follow_up_key="missing-facts", owner_id="operator-1",
