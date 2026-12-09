@@ -64,6 +64,15 @@ export function dashboardQueueState(state: DataState): 'loading' | 'error' | 'fo
   return state === 'ready' ? 'empty' : state;
 }
 
+export function dashboardMetricEmptyMessage(state: DataState, connected: boolean, demoEnabled: boolean): string {
+  if (demoEnabled) return 'A demonstração não inclui indicadores para este bloco.';
+  if (state === 'loading') return 'Consultando indicadores do servidor…';
+  if (state === 'error') return 'A consulta de indicadores falhou; tente novamente.';
+  if (state === 'forbidden') return 'Este contexto não autoriza a leitura dos indicadores.';
+  if (!connected) return 'Nenhum dado local está ativo.';
+  return 'Não há indicadores disponíveis para este contexto.';
+}
+
 export function formatDashboardTimestamp(value: string | null): string | null {
   if (!value) return null;
   const parsed = new Date(value);
