@@ -40,7 +40,19 @@ def _instant(value: Any, code: str) -> datetime:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         raise AdsMonitoringError(f"{code}_invalid") from None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _reference_now(value: Any) -> datetime:
+    if value is None:
+        return datetime.now(timezone.utc)
+    if not isinstance(value, datetime):
+        raise AdsMonitoringError("now_invalid")
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def monitor_ads_budget(*, scope: Mapping[str, Any], currency: str, observed_spend: Any,
@@ -61,7 +73,7 @@ def monitor_ads_budget(*, scope: Mapping[str, Any], currency: str, observed_spen
         raise AdsMonitoringError("tolerance_invalid")
     if native_limit_verified is not None and not isinstance(native_limit_verified, bool):
         raise AdsMonitoringError("native_limit_verification_invalid")
-    now = now or datetime.now(timezone.utc)
+    now = _reference_now(now)
     reasons: list[str] = []
     if policy_revision != current_policy_revision:
         reasons.append("policy_changed")

@@ -54,6 +54,16 @@ def test_future_spend_reading_is_rejected_fail_closed():
         monitor(observed_at=(NOW + timedelta(seconds=1)).isoformat(), now=NOW)
 
 
+def test_naive_reference_clock_is_interpreted_as_utc_without_type_error():
+    result = monitor(now=datetime(2026, 12, 9, 12), observed_at="2026-12-09T08:59:00-03:00")
+    assert result["status"] == "current"
+
+
+def test_reference_clock_rejects_non_datetime_values():
+    with pytest.raises(AdsMonitoringError, match="now_invalid"):
+        monitor(now="2026-12-09T12:00:00Z")
+
+
 def test_adjustment_requires_guardrail_and_authorization():
     current = monitor()
     assert assess_ads_adjustment(current, increase="10")["reason"] == "authorization_required"
