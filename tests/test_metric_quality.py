@@ -82,6 +82,12 @@ def test_compare_requires_same_metric_scope_currency_and_current_sources():
     assert partial.status == "partial"
 
 
+def test_compare_status_blocks_residual_values_marked_unavailable():
+    result = compare_metric(obs("sales", "120", status="not_calculable"), obs("sales", "100"))
+    assert result.status == "missing"
+    assert result.warnings == ("incomplete_period",)
+
+
 def test_derive_metric_rejects_missing_identity_or_observation_shapes():
     with pytest.raises(MetricQualityError, match="derived_metric_id_required"):
         derive_metric(" ", obs("spend", 1), obs("sales", 2))

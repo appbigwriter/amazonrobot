@@ -154,6 +154,8 @@ def compare_metric(current: MetricObservation, previous: MetricObservation) -> D
         return DerivedMetric(current.metric_id, None, "blocked", formula, inputs, evidence, ("incompatible_currency",))
     if current.value is None or previous.value is None:
         return DerivedMetric(current.metric_id, None, "missing", formula, inputs, evidence, ("incomplete_period",))
+    if current.status in {"missing", "not_calculable"} or previous.status in {"missing", "not_calculable"}:
+        return DerivedMetric(current.metric_id, None, "missing", formula, inputs, evidence, ("incomplete_period",))
     if current.status in {"stale", "partial"} or previous.status in {"stale", "partial"}:
         return DerivedMetric(current.metric_id, None, "partial", formula, inputs, evidence, ("source_not_current",))
     status = "estimated" if "estimated" in {current.status, previous.status} else "available"
