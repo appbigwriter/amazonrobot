@@ -33,10 +33,10 @@ def _strip_sensitive_headers(request: httpx.Request) -> None:
 
 def _validate_status(value: Any) -> None:
     if isinstance(value, str):
-        if not value:
+        if not value.strip():
             raise AmazonReadError('amazon_invalid_status')
         return
-    if isinstance(value, list) and value and all(isinstance(status, str) and status for status in value):
+    if isinstance(value, list) and value and all(isinstance(status, str) and status.strip() for status in value):
         return
     raise AmazonReadError('amazon_invalid_status')
 

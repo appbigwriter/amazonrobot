@@ -117,6 +117,8 @@ def test_invalid_token_expiry_is_not_cached(expires_in):
     ({'sku': 'sku', 'summaries': [{'marketplaceId': 'other'}]}, 'marketplace_mismatch'),
     ({'sku': 'sku', 'summaries': [{'marketplaceId': 'market', 'status': [True]}]}, 'invalid_status'),
     ({'sku': 'sku', 'summaries': [{'marketplaceId': 'market', 'status': []}]}, 'invalid_status'),
+    ({'sku': 'sku', 'summaries': [{'marketplaceId': 'market', 'status': ' '}]}, 'invalid_status'),
+    ({'sku': 'sku', 'summaries': [{'marketplaceId': 'market', 'status': [' ']}]}, 'invalid_status'),
     ({'sku': 'sku', 'issues': {'severity': 'ERROR'}}, 'invalid_issue_shape'),
     ({'sku': 'sku', 'issues': [{'severity': 1}]}, 'invalid_issue_shape'),
     ({'sku': 'sku', 'attributes': []}, 'invalid_attribute_shape'),
