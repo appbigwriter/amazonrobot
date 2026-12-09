@@ -185,6 +185,8 @@ def test_strict_finding_rejects_evidence_linked_to_another_hypothesis():
         record_finding(linked, hypothesis_id="hyp-1", classification="confirmed",
                        explanation="Vínculo pertence a outra hipótese", evidence_refs=["other-hypothesis"],
                        correlation_id="corr-find", actor_id="analyst-1", strict_evidence=True)
+    with pytest.raises(CaseLifecycleError, match="hypothesis_not_found"):
+        validate_case_evidence_refs(linked, ["other-hypothesis"], hypothesis_id="missing-hypothesis")
 
 
 def test_strict_evidence_flag_integrates_with_finding_and_case_transition():

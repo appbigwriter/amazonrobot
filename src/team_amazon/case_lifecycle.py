@@ -120,6 +120,10 @@ def validate_case_evidence_refs(case: Mapping[str, Any], evidence_refs: Sequence
     refs = _strings(evidence_refs, "evidence_refs_invalid")
     if hypothesis_id is not None:
         hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
+        hypotheses = case.get("hypotheses", [])
+        if not isinstance(hypotheses, list) or not any(
+                isinstance(item, Mapping) and item.get("id") == hypothesis_id for item in hypotheses):
+            raise CaseLifecycleError("hypothesis_not_found")
     if not refs:
         return {"status": "missing", "evidence_refs": [],
                 "pending": ["evidence_required"], "external_mutation": False}
