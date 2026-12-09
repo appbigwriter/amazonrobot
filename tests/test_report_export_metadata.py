@@ -30,6 +30,9 @@ class ExportBackend:
     def list_evidences(self, _context):
         return []
 
+    def create_evidence(self, _context, **kwargs):
+        return {"id": "evidence-report-1", "checksum": kwargs["checksum"]}
+
 
 def test_report_metadata_preserves_nested_period_coverage_and_safe_flags():
     platform = WorkerPlatform(ExportBackend())
@@ -84,3 +87,15 @@ def test_export_download_and_metadata_routes_audit_without_payload_details():
     assert comparison.status_code == 200, comparison.text
     assert ("report:compare", "compare-1") in {
         (event["action"], event["object_id"]) for event in backend.audit}
+
+    csv_text = "sku,date,sessions\nSKU-1,2026-12-01,10\n"
+    preview = client.post("/api/reports/preview", headers=headers,
+                          json={"context": scope, "csv_text": csv_text})
+    assert preview.status_code == 200, preview.text
+    imported = client.post("/api/reports/import", headers=headers,
+                           json={"context": scope, "csv_text": csv_text, "name": "ops.csv"})
+    assert imported.status_code == 200, imported.text
+    report_actions = {(event["action"], event["object_type"]) for event in backend.audit}
+    assert ("report:preview", "report") in report_actions
+    assert ("report:import", "report") in report_actions
+    assert all("rows" not in event.get("metadata", {}) for event in backend.audit)

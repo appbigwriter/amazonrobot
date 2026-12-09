@@ -1600,13 +1600,22 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
 
     @application.post('/api/reports/import')
     def import_report(body: ReportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
-        context_auth(body.context, None, 'import', credentials)
-        return store.import_report(body.context, body.csv_text, body.name, body.expected_checksum)
+        actor, _access = context_auth(body.context, None, 'import', credentials)
+        result = store.import_report(body.context, body.csv_text, body.name, body.expected_checksum)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='report:import',
+                                 object_type='report', object_id=result.get('evidence_id', body.name),
+                                 result=result.get('status', 'recorded'),
+                                 metadata={'checksum': result.get('checksum'), 'rows_count': result.get('rows_count', 0)})
+        return result
 
     @application.post('/api/reports/preview')
     def preview_report(body: ReportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
-        context_auth(body.context, None, 'read', credentials)
-        return store.preview_report(body.context, body.csv_text)
+        actor, _access = context_auth(body.context, None, 'read', credentials)
+        result = store.preview_report(body.context, body.csv_text)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='report:preview',
+                                 object_type='report', object_id=result.get('checksum', 'preview'), result='recorded',
+                                 metadata={'checksum': result.get('checksum'), 'rows_count': result.get('rows_count', 0)})
+        return result
 
     @application.get('/api/reports/history')
     def report_history(operation_id: str, account_id: str, marketplace_id: str,
