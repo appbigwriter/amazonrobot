@@ -12,6 +12,7 @@ Extensão do histórico persistido de relatórios em `/relatorios`. A UI compara
 - Mensagem explícita sobre limites: exportação não contém credenciais nem recria dados brutos.
 - Estado vazio, loading, erro/retry e ausência de conexão preservados.
 - Estado de download distingue preparação, sucesso informado ao operador e indisponibilidade do navegador; sucesso não é afirmado antes de preparar o link.
+- Falhas da comparação operacional e da exportação autorizada agora usam o alvo de foco recuperável, para que teclado/leitor de tela alcance o erro renderizado.
 
 ## Evidências
 
