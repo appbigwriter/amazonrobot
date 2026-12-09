@@ -127,7 +127,14 @@ def monitor_guardrails(state: Mapping[str, Any], *, now: datetime | None = None)
     """Apply conservative pause when cost/capacity data reaches or loses validity."""
     if not isinstance(state, Mapping):
         raise ExperimentError("guardrail_state_required")
-    now = now or datetime.now(timezone.utc)
+    if now is None:
+        now = datetime.now(timezone.utc)
+    elif not isinstance(now, datetime):
+        raise ExperimentError("now_invalid")
+    elif now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    else:
+        now = now.astimezone(timezone.utc)
     spent = _decimal(state.get("spent", 0), "spent_invalid")
     max_cost = _decimal(state.get("max_cost"), "max_cost_required")
     reasons: list[str] = []

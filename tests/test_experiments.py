@@ -46,6 +46,10 @@ def test_guardrail_pauses_on_cost_capacity_or_stale_protection():
     assert "cost_limit_reached" in paused["reasons"]
     stale = monitor_guardrails({"spent": "1", "max_cost": "50", "capacity_ok": True, "observed_at": "2026-12-09T10:00:00Z", "max_age_seconds": 60}, now=now)
     assert "protection_data_stale" in stale["reasons"]
+    naive = monitor_guardrails({"spent": "1", "max_cost": "50", "capacity_ok": True, "observed_at": "2026-12-09T11:59:00Z", "max_age_seconds": 3600}, now=datetime(2026, 12, 9, 12))
+    assert naive["status"] == "running"
+    with pytest.raises(ExperimentError, match="now_invalid"):
+        monitor_guardrails({"spent": "1", "max_cost": "50", "capacity_ok": True, "observed_at": "2026-12-09T11:59:00Z"}, now="2026-12-09T12:00:00Z")
 
 
 def test_inconclusive_small_or_deviant_data_does_not_claim_success():

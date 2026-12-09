@@ -19,3 +19,6 @@ Amazon/Ads e não valida políticas externas ou suficiência estatística.
 
 `evaluate_experiment` também normaliza `observed_effect` e rejeita tipos não
 textuais antes de classificar resultado.
+
+`monitor_guardrails` normaliza `now` para UTC e rejeita tipos não datetime,
+evitando comparações de timestamps com fusos incompatíveis.
