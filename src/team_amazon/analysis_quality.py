@@ -82,7 +82,7 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
             if not isinstance(item.get(field), str) or not item[field].strip():
                 missing.append(f"{prefix}:{field}")
         if isinstance(item.get("metric_id"), str) and item["metric_id"].strip():
-            metric_ids.add(item["metric_id"])
+            metric_ids.add(item["metric_id"].strip())
         if isinstance(item.get("period"), str) and item["period"].strip():
             periods.add(item["period"].strip())
         if isinstance(item.get("source_ref"), str) and item["source_ref"].strip():
@@ -95,13 +95,13 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
         if not isinstance(status, str) or status not in {"available", "missing", "stale", "partial", "estimated", "not_calculable"}:
             raise AnalysisQualityError("observation_status_invalid")
         statuses.append(status)
-        if isinstance(item.get("scope"), str):
-            scopes.add(item["scope"])
+        if isinstance(item.get("scope"), str) and item["scope"].strip():
+            scopes.add(item["scope"].strip())
         if item.get("currency") is not None:
             currency = item["currency"]
-            if not isinstance(currency, str) or len(currency) != 3 or not currency.isupper():
+            if not isinstance(currency, str) or len(currency.strip()) != 3 or not currency.strip().isupper():
                 raise AnalysisQualityError("currency_invalid")
-            currencies.add(currency)
+            currencies.add(currency.strip())
         refs.extend(_refs(item.get("evidence_refs"), "evidence_refs_invalid"))
     if len(scopes) > 1:
         missing.append("incompatible_scope")

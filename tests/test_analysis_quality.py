@@ -22,6 +22,17 @@ def test_quality_accepts_zero_and_preserves_metadata():
     assert result["observed_at"] == ["2026-12-09T10:00:00Z"]
 
 
+def test_quality_normalizes_metric_scope_and_currency_identity():
+    result = assess_series_quality([
+        observation(metric_id=" sessions ", scope=" acct/mkt/p1 ", currency=" BRL "),
+        observation(metric_id="sessions", scope="acct/mkt/p1", currency="BRL"),
+    ])
+    assert result["status"] == "ready"
+    assert result["metric_ids"] == ["sessions"]
+    assert result["scopes"] == ["acct/mkt/p1"]
+    assert result["currencies"] == ["BRL"]
+
+
 def test_quality_blocks_missing_stale_currency_or_scope_mixes():
     missing = assess_series_quality([observation(value=None, status="missing")])
     assert missing["status"] == "inconclusive"
