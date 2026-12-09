@@ -235,6 +235,7 @@ def update_case_task(case: Mapping[str, Any], *, task_id: str, target_status: st
     """Transition a task and release dependents only after verified completion."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
+    _context(case.get("context"))
     if case.get("status") in _TERMINAL:
         raise CaseLifecycleError("case_terminal")
     task_id = _text(task_id, "task_id_required")
@@ -295,6 +296,7 @@ def verify_case_task(case: Mapping[str, Any], *, task_id: str, observed_status: 
     """Record independent task readback; only confirmed criteria release dependents."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
+    _context(case.get("context"))
     if case.get("status") in _TERMINAL:
         raise CaseLifecycleError("case_terminal")
     task_id = _text(task_id, "task_id_required")
@@ -351,6 +353,7 @@ def prioritize_case_task(case: Mapping[str, Any], *, task_id: str, expected_vers
     """Score a task with bounded finite inputs; priority never dispatches work."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
+    _context(case.get("context"))
     if case.get("status") in _TERMINAL:
         raise CaseLifecycleError("case_terminal")
     task_id = _text(task_id, "task_id_required")
@@ -390,6 +393,7 @@ def record_case_recurrence(case: Mapping[str, Any], *, recurrence_key: str, reas
     """Record a recurrence once; never auto-reopens or dispatches a correction."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
+    _context(case.get("context"))
     recurrence_key = _text(recurrence_key, "recurrence_key_required")
     reason = _text(reason, "recurrence_reason_required")
     actor_id = _text(actor_id, "actor_id_required")
@@ -431,6 +435,7 @@ def prepare_recurrence_follow_up(case: Mapping[str, Any], *, recurrence_key: str
     """Prepare a follow-up envelope; does not reopen the case or create work."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
+    _context(case.get("context"))
     recurrence_key = _text(recurrence_key, "recurrence_key_required")
     owner_id = _text(owner_id, "follow_up_owner_required")
     next_action = _text(next_action, "follow_up_action_required")
@@ -530,6 +535,7 @@ def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classificatio
     """Record a supported or discarded hypothesis; unsupported confirmation fails closed."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
+    _context(case.get("context"))
     _check_optional_version(case, expected_version)
     hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
     explanation = _text(explanation, "finding_explanation_required")
@@ -563,6 +569,7 @@ def link_case_evidence(case: Mapping[str, Any], *, hypothesis_id: str, evidence:
     """Link source metadata to a hypothesis without treating quarantine as proof."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
+    _context(case.get("context"))
     _check_optional_version(case, expected_version)
     hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
     correlation_id = _text(correlation_id, "correlation_id_required")
@@ -610,6 +617,7 @@ def transition_case(case: Mapping[str, Any], *, target_status: str, expected_ver
     """Apply one guarded transition; completion requires verification evidence."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
+    _context(case.get("context"))
     current = _text(case.get("status"), "case_status_required")
     if target_status not in _ALLOWED.get(current, set()):
         raise CaseLifecycleError("invalid_transition")
@@ -670,6 +678,7 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
     """Reopen a resolved case on a documented recurrence, retaining resolution history."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
+    _context(case.get("context"))
     if case.get("status") != "completed":
         raise CaseLifecycleError("reopen_requires_completed")
     if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:

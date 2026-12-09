@@ -121,6 +121,15 @@ def test_auxiliary_case_mutations_support_optimistic_version_checks():
                            expected_version=1)
 
 
+def test_case_mutations_fail_closed_when_context_scope_is_incomplete():
+    malformed = {**case(), "context": {"operation_id": "op-1", "account_id": "acct-1"}}
+    with pytest.raises(CaseLifecycleError, match="marketplace_id_required"):
+        add_case_task(malformed, task_id="task-1", title="Task", assignee="ops", criterion="done", correlation_id="corr")
+    with pytest.raises(CaseLifecycleError, match="marketplace_id_required"):
+        transition_case(malformed, target_status="investigating", expected_version=1,
+                        actor_id="ops", correlation_id="corr")
+
+
 def test_case_transition_requires_version_reason_and_completion_evidence():
     investigating = transition_case(case(), target_status="investigating", expected_version=1,
                                     actor_id="analyst-1", correlation_id="corr-transition")
