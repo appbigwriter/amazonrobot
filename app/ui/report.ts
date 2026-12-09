@@ -1,4 +1,4 @@
-import type { ReportHistoryItem } from './api';
+import type { ReportComparisonResult, ReportHistoryItem } from './api';
 import type { OperationContext } from './domain';
 
 function csvCell(value: string | number | null): string {
@@ -15,6 +15,15 @@ export function reportHistoryCsv(items: ReportHistoryItem[]): string {
 export function reportHistoryFilename(context: OperationContext): string {
   const safe = (value: string) => value.replace(/[^a-zA-Z0-9._-]+/g, '_');
   return `historico-relatorios-${safe(context.accountId)}-${safe(context.marketplaceId)}.csv`;
+}
+
+export function comparisonReportJson(result: ReportComparisonResult): string {
+  return JSON.stringify({ scope: result.context, period: result.period, report_id: result.reportId, metric_ref: result.metricRef, quality: result.quality, comparison: result.comparison, coverage: result.coverage, limitations: result.limitations, evidence_refs: result.evidenceRefs, causal_claim: result.causalClaim, external_mutation: result.externalMutation }, null, 2);
+}
+
+export function comparisonReportFilename(context: OperationContext, reportId: string): string {
+  const safe = (value: string) => value.replace(/[^a-zA-Z0-9._-]+/g, '_');
+  return `comparacao-relatorio-${safe(context.accountId)}-${safe(context.marketplaceId)}-${safe(reportId)}.json`;
 }
 
 export interface ReportComparison { rowDelta: number; coverageChanged: boolean; periodChanged: boolean; checksumChanged: boolean; warningsAdded: string[]; }

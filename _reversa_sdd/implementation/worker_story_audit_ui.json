@@ -313,7 +313,8 @@
       "evidence_paths": [
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_comparison_export.md"
       ],
       "criteria_checked": [
         "Diagnostic request/result mapping and missing-data display exist locally.",
@@ -445,7 +446,8 @@
       "evidence_paths": [
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_comparison_export.md"
       ],
       "criteria_checked": [
         "Listing draft request and review fields exist locally.",
@@ -877,11 +879,13 @@
         "app/web/src/ReportHistoryPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_comparison_export.md"
       ],
       "criteria_checked": [
         "Imported report history preserves period, checksum, coverage and warnings without hiding partial coverage.",
-        "Export is limited to authorized persisted metadata and comparison highlights explicit deltas."
+        "Export is limited to authorized persisted metadata and comparison highlights explicit deltas.",
+        "Server-generated operational comparison can be exported with scope, quality, limitations and evidence references preserved."
       ],
       "remaining": [
         "Generated comparative report and browser verification remain."
@@ -898,12 +902,14 @@
         "app/ui/api.ts",
         "app/web/src/ReportHistoryPanel.tsx",
         "tests/ui/api.test.ts",
-        "app/ui/report.ts"
+        "app/ui/report.ts",
+        "_reversa_sdd/implementation/worker_ui_comparison_export.md"
       ],
       "criteria_checked": [
         "Operational comparison is submitted to POST /api/reports/compare with scoped context, period, metric, observations and evidence references.",
         "Server status, coverage, limitations and causal_claim are rendered without upgrading inconclusive results to success.",
-        "Local metadata comparison keeps visible row, period, checksum and warning deltas."
+        "Local metadata comparison keeps visible row, period, checksum and warning deltas.",
+        "Comparison JSON export preserves the server result without adding unsupported totals or causal claims."
       ],
       "remaining": [
         "Browser verification and a native end-to-end flow with persisted metric observations remain."
@@ -924,6 +930,7 @@
         "app/ui/report.ts",
         "tests/ui/domain.test.ts",
         "_reversa_sdd/implementation/worker_ui_report_export_scope.md",
+        "_reversa_sdd/implementation/worker_ui_comparison_export.md",
         "_reversa_sdd/implementation/worker_ui_export_metadata.md"
       ],
       "criteria_checked": [

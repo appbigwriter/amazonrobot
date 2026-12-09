@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionCanSubmit, decisionFailureState, focusLoopIndex, idempotencyKey, metricDisplay, nextTableQuery, shouldCreateIntent, uniqueRowIds } from '../../app/ui/domain';
 import { contexts } from '../../app/ui/fixtures';
-import { compareReports, reportHistoryCsv, reportHistoryFilename } from '../../app/ui/report';
+import { comparisonReportFilename, comparisonReportJson, compareReports, reportHistoryCsv, reportHistoryFilename } from '../../app/ui/report';
 import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../app/ui/execution';
 import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryLabel } from '../../app/ui/notifications';
 import { auditCoverageClass, auditCoverageLabel } from '../../app/ui/audit';
@@ -102,6 +102,13 @@ describe('contratos de UI', () => {
     const csv = reportHistoryCsv([left, right]);
     expect(csv).toContain('evidence_id,name,checksum');
     expect(csv).toContain('ev-1,a.csv,a,P1,2,complete,origem,2026-12-01');
+  });
+
+  it('exporta comparação server-authoritative com escopo e limitações', () => {
+    const result = { status: 'inconclusive', reportId: 'ev/1', context: { account_id: 'a1' }, period: { from: '2026-12-01', to: '2026-12-02' }, metricRef: 'orders', quality: {}, comparison: { classification: 'inconclusive' }, evidenceRefs: ['ev-1'], coverage: 'partial', limitations: ['currency_missing'], causalClaim: false, externalMutation: 'not_executed' };
+    expect(comparisonReportJson(result)).toContain('currency_missing');
+    expect(comparisonReportJson(result)).toContain('external_mutation');
+    expect(comparisonReportFilename({ id: 'op', accountId: 'a/1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' }, 'ev/1')).toBe('comparacao-relatorio-a_1-br-ev_1.json');
   });
 
   it('filtra histórico de execução sem perder estados desconhecidos', () => {
