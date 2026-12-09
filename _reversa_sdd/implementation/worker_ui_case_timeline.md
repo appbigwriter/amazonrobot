@@ -11,13 +11,14 @@ Extensão do ciclo de casos em `/equipe` usando `GET /api/audit` filtrado por `o
 - Estados loading, vazio e indisponível permanecem explícitos.
 - Troca de caso/contexto limpa a timeline anterior antes da nova consulta.
 - Transições continuam usando versão do caso e autorização server-authoritative.
+- Detalhe e timeline usam a chave contextual completa para invalidar leituras ao trocar conta ou marketplace; nenhuma resposta tardia de outro escopo substitui o caso atual.
 
 ## Evidências
 
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       33 passed (33)
+Tests       69 passed (69)
 
 npm run build
 tsc -b && vite build

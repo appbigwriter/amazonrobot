@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { ApiCase, AuditEvent } from '../../ui/api';
+import { contextKey } from '../../ui/domain';
 import type { OperationContext } from '../../ui/domain';
 import { caseStatusClass, caseStatusLabel } from '../../ui/case';
 import { auditResultClass, auditResultLabel } from '../../ui/audit';
@@ -17,12 +18,13 @@ export function CaseLifecyclePanel({ active, cases, api, connected, onReload }: 
   const [timelineStatus, setTimelineStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const messageRef = useRef<HTMLDivElement | null>(null);
   const detailRef = useRef<HTMLDivElement | null>(null);
+  const scopeKey = active ? contextKey(active) : '';
   const selected = detail ?? cases.find((item) => item.id === caseId) ?? null;
   const canOperate = Boolean(connected && active && (active.permission === 'operate' || active.permission === 'admin'));
 
-  useEffect(() => { setCaseId((current) => cases.some((item) => item.id === current) ? current : cases[0]?.id ?? ''); setDetail(null); setMessage(''); setStatus('idle'); }, [active?.id, cases]);
-  useEffect(() => { let cancelled = false; if (!active || !connected || !caseId) return () => { cancelled = true; }; setDetail(null); setStatus('loading'); void api.caseDetail(active, caseId).then((value) => { if (!cancelled) { setDetail(value); setStatus('idle'); } }).catch((error) => { if (!cancelled) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o caso.'); } }); return () => { cancelled = true; }; }, [active?.id, caseId, connected, api]);
-  useEffect(() => { let cancelled = false; setTimeline([]); if (!active || !connected || !caseId) return () => { cancelled = true; }; setTimelineStatus('loading'); void api.auditPage(active, { limit: 50, objectType: 'case' }).then((page) => { if (!cancelled) { setTimeline(page.items.filter((item) => item.objectId === caseId)); setTimelineStatus('idle'); } }).catch(() => { if (!cancelled) setTimelineStatus('error'); }); return () => { cancelled = true; }; }, [active?.id, caseId, connected, api]);
+  useEffect(() => { setCaseId((current) => cases.some((item) => item.id === current) ? current : cases[0]?.id ?? ''); setDetail(null); setMessage(''); setStatus('idle'); }, [scopeKey, cases]);
+  useEffect(() => { let cancelled = false; if (!active || !connected || !caseId) return () => { cancelled = true; }; setDetail(null); setStatus('loading'); void api.caseDetail(active, caseId).then((value) => { if (!cancelled) { setDetail(value); setStatus('idle'); } }).catch((error) => { if (!cancelled) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o caso.'); } }); return () => { cancelled = true; }; }, [scopeKey, caseId, connected, api]);
+  useEffect(() => { let cancelled = false; setTimeline([]); if (!active || !connected || !caseId) return () => { cancelled = true; }; setTimelineStatus('loading'); void api.auditPage(active, { limit: 50, objectType: 'case' }).then((page) => { if (!cancelled) { setTimeline(page.items.filter((item) => item.objectId === caseId)); setTimelineStatus('idle'); } }).catch(() => { if (!cancelled) setTimelineStatus('error'); }); return () => { cancelled = true; }; }, [scopeKey, caseId, connected, api]);
   useEffect(() => { if (status === 'error' || (status === 'idle' && message)) messageRef.current?.focus(); else if (status === 'idle' && selected) detailRef.current?.focus(); }, [status, message, selected]);
 
   async function transition(nextStatus: string) {
