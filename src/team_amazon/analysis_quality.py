@@ -210,6 +210,9 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
                 "evidence_refs": refs, "causal_claim": False, "next_action": "align currency or define FX"}
     baseline_scope = _optional_scope(baseline.get("scope"))
     current_scope = _optional_scope(current.get("scope"))
+    if baseline_scope is None or current_scope is None:
+        return {"classification": "inconclusive", "reason": "missing_scope", "metric_ref": metric_ref,
+                "evidence_refs": refs, "causal_claim": False, "next_action": "provide compatible analysis scope"}
     if baseline_scope != current_scope:
         return {"classification": "inconclusive", "reason": "incompatible_scope", "metric_ref": metric_ref,
                 "evidence_refs": refs, "causal_claim": False, "next_action": "align analysis scope"}

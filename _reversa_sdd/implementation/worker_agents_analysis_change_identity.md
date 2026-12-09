@@ -15,5 +15,6 @@ ou inferência de FX.
 ## Limitações
 
 Escopo ausente continua permitido para compatibilidade com observações mínimas;
-relatórios completos devem fornecer contexto e evidências. Nenhuma API externa
-é consultada.
+na avaliação de mudança, porém, a ausência em qualquer período agora mantém o
+resultado inconclusivo. Relatórios completos devem fornecer contexto e
+evidências. Nenhuma API externa é consultada.
