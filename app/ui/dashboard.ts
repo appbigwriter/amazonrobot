@@ -51,7 +51,7 @@ export function dashboardQueueBadge(demoEnabled: boolean, stale: boolean): strin
 }
 
 export function dashboardMetricState(metricState: DataState, snapshotStale: boolean): DataState {
-  return snapshotStale ? 'stale' : metricState;
+  return snapshotStale && metricState === 'ready' ? 'stale' : metricState;
 }
 
 export function formatDashboardTimestamp(value: string | null): string | null {

@@ -57,6 +57,8 @@ describe('contratos de UI', () => {
     expect(dashboardQueueBadge(true, true)).toBe('Exemplo local');
     expect(dashboardMetricState('ready', true)).toBe('stale');
     expect(dashboardMetricState('error', false)).toBe('error');
+    expect(dashboardMetricState('error', true)).toBe('error');
+    expect(dashboardMetricState('forbidden', true)).toBe('forbidden');
   });
 
   it('não apresenta data inválida como horário factual', () => {
