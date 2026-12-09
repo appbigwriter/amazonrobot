@@ -916,11 +916,15 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def prepare_limited_test(body: LimitedTestPayload,
                              credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, "prepare", credentials)
-        return store.prepare_limited_test(body.context, body.product_id,
+        result = store.prepare_limited_test(body.context, body.product_id,
             test_id=body.test_id, region=body.region, objective=body.objective,
             targeting=body.targeting, budget=body.budget, duration=body.duration,
             stop_rules=body.stop_rules, product_evidence_refs=body.product_evidence_refs,
             actor=actor, idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='ads:limited-test-prepare',
+                                 object_type='ads_test', object_id=body.test_id, result=result.get('status', 'recorded'),
+                                 metadata={'evidence_id': result.get('evidence_id'), 'product_id': body.product_id})
+        return result
 
     @application.post("/api/ads/limited-tests/{test_id}/monitor")
     def monitor_limited_test(test_id: str, body: AdsMonitoringPayload,
@@ -928,12 +932,18 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         actor, _access = context_auth(body.context, None, "prepare", credentials)
         if test_id != body.test_id:
             raise HTTPException(status_code=400, detail={"code": "test_identity_mismatch"})
-        return store.monitor_limited_test(body.context, test_id=body.test_id, currency=body.currency,
+        result = store.monitor_limited_test(body.context, test_id=body.test_id, currency=body.currency,
             observed_spend=body.observed_spend, observed_at=body.observed_at, limit=body.limit,
             reserved=body.reserved, tolerance_seconds=body.tolerance_seconds,
             policy_revision=body.policy_revision, current_policy_revision=body.current_policy_revision,
             increase=body.increase, authorization_ref=body.authorization_ref,
             metrics=body.metrics, actor=actor)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='ads:limited-test-monitor',
+                                 object_type='ads_test', object_id=body.test_id,
+                                 result=result.get('adjustment', {}).get('status', 'recorded'),
+                                 metadata={'evidence_id': result.get('evidence_id'),
+                                           'stop_status': result.get('stop_evaluation', {}).get('status')})
+        return result
 
     @application.post("/api/ads/limited-tests/{test_id}/evaluate")
     def evaluate_limited_test(test_id: str, body: LimitedTestEvaluationPayload,
@@ -941,10 +951,15 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         actor, _access = context_auth(body.context, None, "prepare", credentials)
         if test_id != body.test_id:
             raise HTTPException(status_code=400, detail={"code": "test_identity_mismatch"})
-        return store.evaluate_limited_test(body.context, test_id=body.test_id, version=body.version,
+        result = store.evaluate_limited_test(body.context, test_id=body.test_id, version=body.version,
             design=body.design, minimum_samples=body.minimum_samples, sample_count=body.sample_count,
             evidence_refs=body.evidence_refs, observed_effect=body.observed_effect,
             decision_rules=body.decision_rules, deviation=body.deviation, actor=actor)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='ads:limited-test-evaluate',
+                                 object_type='ads_test', object_id=body.test_id,
+                                 result=result.get('status', 'recorded'),
+                                 metadata={'evidence_id': result.get('evidence_id'), 'version': body.version})
+        return result
 
     @application.get("/api/budgets/{envelope_ref}/reservations")
     def budget_reservations(envelope_ref: str, operation_id: str, account_id: str, marketplace_id: str,
