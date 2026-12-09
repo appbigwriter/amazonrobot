@@ -59,7 +59,12 @@ def proposal_hash(payload: Mapping[str, Any]) -> str:
 
 
 def _ensure_listing_identity(product: Mapping[str, Any], listing: Mapping[str, Any]) -> None:
-    actual_asins = {s.get('asin') for s in listing.get('summaries', []) if s.get('asin')}
+    if not isinstance(listing, Mapping) or listing.get('sku') != product.get('sku'):
+        raise DomainError('amazon_listing_identity_mismatch', 'O listing retornado não corresponde ao SKU consultado.')
+    summaries = listing.get('summaries', [])
+    if not isinstance(summaries, list) or any(not isinstance(summary, Mapping) for summary in summaries):
+        raise DomainError('amazon_listing_identity_mismatch', 'O listing retornado possui resumo inválido.')
+    actual_asins = {s.get('asin') for s in summaries if s.get('asin')}
     if product.get('asin') and actual_asins and product['asin'] not in actual_asins:
         raise DomainError('asin_sku_mismatch', 'O ASIN cadastrado não corresponde ao SKU retornado pela Amazon. Revise o vínculo antes de continuar.')
 

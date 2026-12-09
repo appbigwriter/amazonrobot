@@ -48,6 +48,13 @@ class InvalidProductTypeReader(CategoryReader):
         return listing
 
 
+class WrongSkuReader(CategoryReader):
+    def get_listing(self, sku):
+        listing = super().get_listing(sku)
+        listing["sku"] = "SKU-OTHER"
+        return listing
+
+
 def configure(monkeypatch):
     monkeypatch.setenv("AMAZON_SP_API_CLIENT_ID", "id")
     monkeypatch.setenv("AMAZON_SP_API_CLIENT_SECRET", "secret")
@@ -108,3 +115,15 @@ def test_listing_draft_rejects_unsupported_marketplace_before_generation(monkeyp
         platform.listing_draft(unsupported, "p-1", "draft-key")
 
     assert error.value.code == "unsupported_marketplace"
+
+
+def test_category_requirements_rejects_listing_for_different_sku(monkeypatch):
+    configure(monkeypatch)
+    monkeypatch.setattr(service, "AmazonReadClient", WrongSkuReader)
+    platform = WorkerPlatform(CategoryBackend())
+    platform.get_product = lambda _context, _product_id: {"id": "p-1", "sku": "SKU-1"}
+
+    with pytest.raises(DomainError) as error:
+        platform.category_requirements(CONTEXT, "p-1")
+
+    assert error.value.code == "amazon_listing_identity_mismatch"
