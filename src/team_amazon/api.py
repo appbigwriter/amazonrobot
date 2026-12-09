@@ -1953,10 +1953,11 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         has_more = (sync_status in {'partial', 'failed'}
                     and isinstance(raw_cursor, str) and bool(raw_cursor.strip()))
         try:
+            marketplace_defaults(marketplace_id)
             amazon_settings = AmazonSettings.from_env(os.environ)
             configured = (amazon_settings.seller_id == account_id
                           and amazon_settings.marketplace_id == marketplace_id)
-        except AmazonReadError:
+        except (AmazonReadError, UnknownMarketplace):
             configured = False
         result = {'amazon': {'configured': configured,
                     'mode': 'read_only', 'last_import_at': last_import,
@@ -1991,10 +1992,11 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         context = query_context(operation_id, account_id, marketplace_id)
         actor, _access = context_auth(context, None, 'read', credentials)
         try:
+            marketplace_defaults(marketplace_id)
             amazon_settings = AmazonSettings.from_env(os.environ)
             configured = (amazon_settings.seller_id == account_id
                           and amazon_settings.marketplace_id == marketplace_id)
-        except AmazonReadError:
+        except (AmazonReadError, UnknownMarketplace):
             configured = False
         capability = {
             'id': 'amazon:listings-read',

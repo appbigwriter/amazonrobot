@@ -9,7 +9,7 @@ from team_amazon.api_service import WorkerPlatform
 SCOPE = {
     "operation_id": "integration-capabilities-op",
     "account_id": "integration-capabilities-account",
-    "marketplace_id": "integration-capabilities-market",
+    "marketplace_id": "A2Q3Y263D00KWC",
 }
 
 
@@ -81,3 +81,16 @@ def test_capabilities_denies_foreign_context_before_audit(monkeypatch):
                               params={**SCOPE, "account_id": "foreign-account"}, headers=headers)
     assert response.status_code == 403
     assert backend.audit == []
+
+
+def test_capabilities_marks_unknown_marketplace_unavailable(monkeypatch):
+    headers = _auth(monkeypatch)
+    _amazon_env(monkeypatch, marketplace_id="unknown-market")
+    backend = CapabilitiesBackend()
+    unknown_scope = {**SCOPE, "marketplace_id": "unknown-market"}
+    monkeypatch.setenv("AUTHORITY_READER_MARKETPLACES", "unknown-market")
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/capabilities", params=unknown_scope, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["coverage"] == "unavailable"
+    assert response.json()["items"][0]["read_mode"] == "unavailable"
