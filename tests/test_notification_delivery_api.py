@@ -128,6 +128,14 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert reconciled.status_code == 200, reconciled.text
     assert reconciled.json()["delivery_status"] == "unknown"
     assert reconciled.json()["reconciliation"]["retry"] == "reconcile_first"
+    reconciled_history = client.get("/api/notifications/notification-1/delivery-history",
+                                    headers=headers, params=SCOPE)
+    assert reconciled_history.status_code == 200, reconciled_history.text
+    history_items = reconciled_history.json()["items"]
+    assert any(item["action"] == "notification:delivery-reconcile"
+               and item["provider_status"] == "timeout" and item["version"] == 2
+               for item in history_items)
+    assert all("title" not in item and "content" not in item for item in history_items)
 
     read = client.post("/api/notifications/notification-1/read", headers=headers,
                        json={"context": SCOPE, "expected_version": 1})
