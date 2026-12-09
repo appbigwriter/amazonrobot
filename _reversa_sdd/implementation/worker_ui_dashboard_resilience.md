@@ -19,6 +19,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Filas exibidas durante a demonstração recebem `Exemplo local`; o rótulo `Persistido` fica reservado às respostas server-authoritative.
 - Estados vazios no modo demonstração informam ausência de exemplos persistidos, sem solicitar conexão ou sugerir que a sessão local esteja desconectada.
 - Quando o dashboard fica `partial` por falha da consulta de integrações, o card preserva a última resposta conhecida, mas a identifica como `Última observação`; o estado retornado atual não é simulado.
+- No modo demonstração, o card de conexões informa que integrações não são consultadas, em vez de solicitar uma chave de acesso.
 
 ## Evidências
 
