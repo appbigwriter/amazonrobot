@@ -33,6 +33,7 @@ class EconomicInputs(BaseModel):
     packaging: Decimal
     currency: Literal["USD", "BRL"]
     observed_on: date
+    valid_until: date | None = None
     unit: Literal["per_item"] = "per_item"
     missing_costs: tuple[Literal["unit_cost", "fees", "shipping", "taxes", "packaging"], ...] = ()
 
@@ -93,6 +94,7 @@ def calculate_economics(inputs: EconomicInputs | Mapping[str, Any]) -> dict[str,
         "currency": data.currency,
         "unit": data.unit,
         "observed_on": data.observed_on.isoformat(),
+        "valid_until": None if data.valid_until is None else data.valid_until.isoformat(),
         "total_reported_cost": _decimal_text(total_cost),
         "unit_contribution": _decimal_text(contribution),
         "contribution_pct": None if contribution_pct is None else _decimal_text(contribution_pct),

@@ -645,6 +645,59 @@ class WorkerPlatform:
         evidence = self._record(context, 'operator:pricing-scenarios', payload)
         return {**payload, 'evidence_id': evidence['id']}
 
+    def prepare_commercial_change(self, context: Any, product_id: str, *, proposed_price: Any,
+                                  effective_from: str, effective_until: str,
+                                  verification_plan: list[str], actor: str,
+                                  expected_economic_version: int | None = None,
+                                  idempotency_key: str | None = None) -> dict[str, Any]:
+        """Prepare a reviewable price change; it never publishes externally."""
+        self.get_product(context, product_id)
+        try:
+            start = datetime.strptime(effective_from, '%Y-%m-%d').date()
+            end = datetime.strptime(effective_until, '%Y-%m-%d').date()
+        except (TypeError, ValueError):
+            raise DomainError('commercial_period_invalid', 'A vigência deve usar datas ISO.') from None
+        if end < start:
+            raise DomainError('commercial_period_invalid', 'A vigência final não pode preceder a inicial.')
+        if not isinstance(verification_plan, list) or not verification_plan or any(not isinstance(item, str) or not item.strip() for item in verification_plan):
+            raise DomainError('verification_plan_required', 'O plano de conferência é obrigatório.')
+        records = [e for e in self._db().list_evidences(context)
+                   if e['source_type'] == 'operator:economics' and e['metadata'].get('product_id') == product_id]
+        if not records:
+            raise DomainError('economics_not_found', 'Nenhuma estimativa registrada para este produto.')
+        latest = max(records, key=lambda e: e['collected_at'])
+        metadata = latest['metadata']
+        economic_version = int(metadata.get('economic_version', 0))
+        if expected_economic_version is not None and expected_economic_version != economic_version:
+            raise ConflictError('O modelo de custo mudou; recarregue antes de preparar a alteração.')
+        try:
+            inputs = EconomicInputs.model_validate(metadata['inputs'])
+        except Exception:
+            raise DomainError('economics_invalid', 'O modelo de custo não pode ser revalidado.') from None
+        stale = inputs.valid_until is None or inputs.valid_until < datetime.now(timezone.utc).date()
+        base = calculate_economics(inputs)
+        payload: dict[str, Any] = {'product_id': product_id, 'economic_version': economic_version,
+                                   'cost_evidence_id': str(latest['id']), 'effective_from': start.isoformat(),
+                                   'effective_until': end.isoformat(), 'verification_plan': list(dict.fromkeys(item.strip() for item in verification_plan)),
+                                   'before': {'price': str(inputs.price), 'margin': base},
+                                   'after': None, 'approval_required': True, 'external_mutation': False,
+                                   'declared_by': actor}
+        if stale:
+            payload.update({'status': 'blocked', 'reason': 'cost_model_stale',
+                            'revalidation_required': True, 'missing_data': ['valid_cost_model']})
+        else:
+            proposed = inputs.model_copy(update={'price': proposed_price})
+            after = calculate_economics(proposed)
+            payload.update({'status': 'ready_for_review', 'reason': None, 'revalidation_required': False,
+                            'after': {'price': str(proposed.price), 'margin': after}, 'missing_data': []})
+        safe_payload = json.loads(json.dumps(payload, default=str))
+        now = datetime.now(timezone.utc)
+        checksum = hashlib.sha256(json.dumps(safe_payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
+        evidence = self._db().create_evidence(context, source_type='operator:commercial-change',
+            source_ref='operator:commercial-change', checksum=checksum, classification='proposal',
+            observed_at=now, collected_at=now, metadata=safe_payload, idempotency_key=idempotency_key)
+        return {**safe_payload, 'evidence_id': evidence['id']}
+
     def listing_draft(self, context: Any, product_id: str, key: str) -> dict:
         with self._generation_lock:
             return self._listing_draft_locked(context, product_id, key)

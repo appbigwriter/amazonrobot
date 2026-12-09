@@ -487,6 +487,17 @@ class EconomicsPayload(BaseModel):
     inputs: EconomicInputs
 
 
+class CommercialChangePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    proposed_price: Decimal = Field(ge=0)
+    effective_from: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    effective_until: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    verification_plan: list[str] = Field(min_length=1, max_length=20)
+    expected_economic_version: int | None = Field(default=None, ge=1)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class PricingScenariosPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -1421,6 +1432,16 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                        logistics_options=body.logistics_options,
                                        personalization_required=body.personalization_required,
                                        actor=actor, idempotency_key=body.idempotency_key)
+
+    @application.post('/api/products/{product_id}/commercial-change')
+    def prepare_commercial_change(product_id: str, body: CommercialChangePayload,
+                                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, 'prepare', credentials)
+        return store.prepare_commercial_change(body.context, product_id,
+            proposed_price=body.proposed_price, effective_from=body.effective_from,
+            effective_until=body.effective_until, verification_plan=body.verification_plan,
+            expected_economic_version=body.expected_economic_version,
+            idempotency_key=body.idempotency_key, actor=actor)
 
     @application.get('/api/products/{product_id}/recommendations')
     def recommendations(product_id: str, operation_id: str, account_id: str, marketplace_id: str,
