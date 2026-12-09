@@ -28,6 +28,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Quando dashboard e integrações falham juntos por 403, o aviso mantém a negativa de autorização e não afirma que os dados principais foram consultados.
 - Métricas em carregamento usam o estilo visual pendente existente; nenhum estado fica sem classe por causa de `status-loading` inexistente.
 - Evidências também contam como conteúdo retornado/existente ao classificar snapshots; respostas sem métricas, mas com fontes persistidas, não são marcadas como vazias por engano.
+- Filas do dashboard agora têm destinos internos acessíveis: casos e tarefas abrem Equipe, propostas abrem Aprovações; seleção profunda por ID ainda depende de suporte de rota e não foi simulada.
 
 ## Evidências
 
