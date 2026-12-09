@@ -17,6 +17,10 @@ SCOPE = {
 class RequirementsBackend:
     def __init__(self):
         self.calls = []
+        self.audit = []
+
+    def append_audit(self, _context, **kwargs):
+        self.audit.append(kwargs)
 
 
 class RequirementsPlatform(WorkerPlatform):
@@ -57,6 +61,12 @@ def test_category_requirements_route_is_contextual_and_returns_provenance(monkey
     assert response.json()["evidence_id"] == "ev-schema"
     assert backend.calls[0][0].account_id == SCOPE["account_id"]
     assert backend.calls[0][1] == "product-1"
+    assert backend.audit[0]["action"] == "amazon:category-requirements"
+    assert backend.audit[0]["metadata"] == {
+        "product_type": "SHIRT", "schema_version": "v-1", "evidence_id": "ev-schema",
+        "required_count": 1, "missing_count": 1,
+    }
+    assert "required_fields" not in backend.audit[0]["metadata"]
 
 
 def test_category_requirements_route_denies_foreign_context_before_service(monkeypatch):

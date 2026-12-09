@@ -1963,8 +1963,25 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def category_requirements(product_id: str, operation_id: str, account_id: str, marketplace_id: str,
                               credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         context = query_context(operation_id, account_id, marketplace_id)
-        context_auth(context, None, 'read', credentials)
-        return store.category_requirements(context, product_id)
+        actor, _access = context_auth(context, None, 'read', credentials)
+        result = store.category_requirements(context, product_id)
+        store._db().append_audit(
+            context,
+            actor_id=actor,
+            actor_type='human',
+            action='amazon:category-requirements',
+            object_type='product_category_requirements',
+            object_id=product_id,
+            result=result.get('status', 'recorded'),
+            metadata={
+                'product_type': result.get('product_type'),
+                'schema_version': result.get('schema_version'),
+                'evidence_id': result.get('evidence_id'),
+                'required_count': len(result.get('required_fields', [])),
+                'missing_count': len(result.get('missing_fields', [])),
+            },
+        )
+        return result
 
     @application.api_route("/api", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
     @application.api_route("/api/{unknown_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
