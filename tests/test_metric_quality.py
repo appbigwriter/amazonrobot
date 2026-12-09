@@ -66,6 +66,13 @@ def test_compare_requires_same_metric_scope_currency_and_current_sources():
     assert partial.status == "partial"
 
 
+def test_derive_metric_rejects_missing_identity_or_observation_shapes():
+    with pytest.raises(MetricQualityError, match="derived_metric_id_required"):
+        derive_metric(" ", obs("spend", 1), obs("sales", 2))
+    with pytest.raises(MetricQualityError, match="metric_observations_invalid"):
+        derive_metric("acos", {"value": 1}, obs("sales", 2))
+
+
 @pytest.mark.parametrize("kwargs", [
     {"metric_id": "", "value": "1"},
     {"metric_id": "x", "value": "NaN"},

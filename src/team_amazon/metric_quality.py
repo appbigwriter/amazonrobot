@@ -85,7 +85,11 @@ class DerivedMetric:
 def derive_metric(metric_id: str, numerator: MetricObservation,
                   denominator: MetricObservation) -> DerivedMetric:
     """Derive a ratio while preserving quality, scope and evidence metadata."""
-    key = metric_id.strip().lower() if isinstance(metric_id, str) else ""
+    if not isinstance(metric_id, str) or not metric_id.strip():
+        raise MetricQualityError("derived_metric_id_required")
+    if not isinstance(numerator, MetricObservation) or not isinstance(denominator, MetricObservation):
+        raise MetricQualityError("metric_observations_invalid")
+    key = metric_id.strip().lower()
     formula, scale = _FORMULAS.get(key, (f"{key}=numerator / denominator", Decimal("1")))
     evidence = tuple(dict.fromkeys((*numerator.evidence_ids, *denominator.evidence_ids)))
     inputs = {"numerator": numerator.value, "denominator": denominator.value}
