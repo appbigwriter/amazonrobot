@@ -1119,13 +1119,19 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def custom_proposal(product_id: str, body: CustomProposalPayload,
                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, "prepare", credentials)
-        return store.prepare_custom_proposal(body.context, product_id,
+        result = store.prepare_custom_proposal(body.context, product_id,
             proposal_id=body.proposal_id, model_version=body.model_version,
             options=body.options, pricing_rules=body.pricing_rules,
             production_handoff=body.production_handoff, captured=body.captured,
             production=body.production, costs_validated=body.costs_validated,
             logistics_validated=body.logistics_validated, rule_version=body.rule_version,
             actor=actor, idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='custom:proposal-prepare',
+                                 object_type='custom_proposal', object_id=body.proposal_id,
+                                 result=result.get('status', 'recorded'),
+                                 metadata={'product_id': product_id, 'revision': result.get('revision'),
+                                           'evidence_id': result.get('evidence_id')})
+        return result
 
     @application.post("/api/products/{product_id}/custom/proposals/{proposal_id}/revision")
     def revise_custom_proposal(proposal_id: str, product_id: str, body: CustomProposalRevisionPayload,
@@ -1134,9 +1140,15 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         candidate = store._latest_custom_proposal(body.context, proposal_id)
         if candidate.get('product_id') != product_id:
             raise HTTPException(status_code=403, detail={'code': 'custom_context_mismatch'})
-        return store.revise_custom_proposal(body.context, proposal_id,
+        result = store.revise_custom_proposal(body.context, proposal_id,
             expected_revision=body.expected_revision, production_spec=body.production_spec,
             rule_version=body.rule_version, actor=actor, idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='custom:proposal-revision',
+                                 object_type='custom_proposal', object_id=proposal_id,
+                                 result=result.get('status', 'recorded'),
+                                 metadata={'product_id': product_id, 'revision': result.get('revision'),
+                                           'evidence_id': result.get('evidence_id')})
+        return result
 
     @application.post("/api/products/{product_id}/custom/proposals/{proposal_id}/approve")
     def approve_custom_proposal(proposal_id: str, product_id: str, body: CustomProposalApprovalPayload,
@@ -1148,6 +1160,10 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         proposal = store.approve_custom_proposal(body.context, proposal_id,
             expected_revision=body.expected_revision, actor=actor,
             authorization_ref=body.authorization_ref, idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='custom:proposal-approve',
+                                 object_type='custom_proposal', object_id=proposal_id, result='approved',
+                                 metadata={'product_id': product_id, 'revision': proposal.get('revision'),
+                                           'evidence_id': proposal.get('evidence_id')})
         return proposal
 
     @application.post("/api/products/{product_id}/custom/proposals/{proposal_id}/activation-check")
@@ -1157,10 +1173,16 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         proposal = store._latest_custom_proposal(body.context, proposal_id)
         if proposal.get('product_id') != product_id:
             raise HTTPException(status_code=403, detail={'code': 'custom_context_mismatch'})
-        return store.custom_activation_check(body.context, proposal_id, actor=actor,
+        result = store.custom_activation_check(body.context, proposal_id, actor=actor,
             authorization_ref=body.authorization_ref, correlation_id=body.correlation_id,
             current_model_version=body.current_model_version,
             current_rule_version=body.current_rule_version)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='custom:activation-check',
+                                 object_type='custom_proposal', object_id=proposal_id,
+                                 result=result.get('status', 'recorded'),
+                                 metadata={'revision': result.get('revision'), 'evidence_id': result.get('evidence_id'),
+                                           'correlation_id': body.correlation_id})
+        return result
 
     @application.get("/api/products/{product_id}/custom/proposals/{proposal_id}/history")
     def custom_proposal_history(product_id: str, proposal_id: str, operation_id: str, account_id: str,

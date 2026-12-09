@@ -116,6 +116,7 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     assert prepared.status_code == 201, prepared.text
     assert prepared.json()["status"] == "ready_for_review"
     assert prepared.json()["revision"] == 1
+    assert any(item["action"] == "custom:proposal-prepare" for item in backend.audit)
     repeated = client.post("/api/products/product-1/custom/proposals", headers=operator,
                            json=_proposal_body())
     assert repeated.status_code == 201, repeated.text
@@ -128,6 +129,7 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     assert revised.status_code == 200, revised.text
     assert revised.json()["revision"] == 2
     assert revised.json()["status"] == "ready_for_review"
+    assert any(item["action"] == "custom:proposal-revision" for item in backend.audit)
 
     stale_revision = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/revision",
                                  headers=operator, json={"context": SCOPE, "expected_revision": 1,
@@ -140,6 +142,8 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "approved"
     assert approved.json()["external_mutation"] == "not_executed"
+    assert any(item["action"] == "custom:proposal-approve" and item["result"] == "approved"
+               for item in backend.audit)
 
     activation = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/activation-check",
                              headers=operator, json={"context": SCOPE,
@@ -149,6 +153,8 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     assert activation.json()["status"] == "pending_external"
     assert activation.json()["activation_requested"] is False
     assert activation.json()["external_mutation"] == "not_executed"
+    assert any(item["action"] == "custom:activation-check" and item["result"] == "pending_external"
+               for item in backend.audit)
     replay = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/activation-check",
                          headers=operator, json={"context": SCOPE,
                          "authorization_ref": "human-review-1", "correlation_id": "corr-1",
