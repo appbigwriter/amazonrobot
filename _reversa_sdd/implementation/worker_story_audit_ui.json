@@ -1119,12 +1119,19 @@
       "spec": "SPEC-24",
       "title": "Acompanhar entrega e acesso",
       "sprint": "S22",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/ui/notifications.ts",
+        "app/web/src/NotificationsPanel.tsx",
+        "tests/ui/domain.test.ts",
+        "_reversa_sdd/implementation/worker_ui_notification_delivery.md"
+      ],
+      "criteria_checked": [
+        "Server delivery status, attempts and evidence references are rendered with explicit pending/failed/unknown semantics and do not imply external delivery."
+      ],
       "remaining": [
-        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+        "Real external delivery and browser verification remain."
       ]
     },
     {

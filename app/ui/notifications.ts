@@ -27,3 +27,16 @@ export function groupNotifications(items: NotificationItem[]): NotificationGroup
   }
   return groups;
 }
+
+export function notificationDeliveryLabel(status: string): string {
+  const labels: Record<string, string> = { internal: 'Interna', pending: 'Pendente', delivered: 'Entregue', failed: 'Falhou', blocked: 'Bloqueada', unknown: 'Desconhecida' };
+  return labels[status] ?? (status || 'Desconhecida');
+}
+
+export function notificationDeliveryClass(status: string): 'status-ready' | 'status-pending' | 'status-stale' | 'status-error' | 'status-empty' {
+  if (status === 'delivered') return 'status-ready';
+  if (status === 'failed' || status === 'blocked') return 'status-error';
+  if (status === 'pending' || status === 'internal') return 'status-pending';
+  if (status === 'unknown') return 'status-stale';
+  return 'status-empty';
+}

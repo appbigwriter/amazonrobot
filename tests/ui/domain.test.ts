@@ -3,7 +3,7 @@ import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionC
 import { contexts } from '../../app/ui/fixtures';
 import { compareReports, reportHistoryCsv } from '../../app/ui/report';
 import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../app/ui/execution';
-import { attentionEvents, groupNotifications } from '../../app/ui/notifications';
+import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryLabel } from '../../app/ui/notifications';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -61,6 +61,13 @@ describe('contratos de UI', () => {
     const item = (id: string, groupKey: string | null): import('../../app/ui/api').NotificationItem => ({ id, groupKey, eventId: `event-${id}`, eventType: 'notice', severity: 'notice', title: id, objectRef: `object:${id}`, occurredAt: null, read: false, readAt: null, deliveryStatus: 'internal', deliveryAttempts: 0, evidenceRefs: [], version: 1 });
     const groups = groupNotifications([item('n1', 'case-1'), item('n2', 'case-1'), item('n3', null)]);
     expect(groups.map((group) => [group.key, group.items.map((entry) => entry.id)])).toEqual([['case-1', ['n1', 'n2']], ['n3', ['n3']]]);
+  });
+
+  it('expõe estado de entrega sem presumir canal externo', () => {
+    expect(notificationDeliveryLabel('pending')).toBe('Pendente');
+    expect(notificationDeliveryClass('pending')).toBe('status-pending');
+    expect(notificationDeliveryClass('failed')).toBe('status-error');
+    expect(notificationDeliveryLabel('unexpected')).toBe('unexpected');
   });
 
   it('exige evidência para concluir workflow', () => {

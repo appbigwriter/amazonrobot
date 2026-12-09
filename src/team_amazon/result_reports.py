@@ -1,0 +1,60 @@
+"""Context-bound comparison reports with explicit coverage limits (SPEC-21)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from .analysis_quality import AnalysisQualityError, assess_series_quality, evaluate_change
+
+
+class ResultReportError(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+def _text(value: Any, code: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ResultReportError(code)
+    return value.strip()
+
+
+def build_comparison_report(*, report_id: str, context: Mapping[str, Any], period: Mapping[str, Any],
+                            baseline: Mapping[str, Any], current: Mapping[str, Any], metric_ref: str,
+                            confounders: list[str], evidence_refs: list[str]) -> dict[str, Any]:
+    """Generate a comparison snapshot; incompatible blocks never get summed."""
+    report_id = _text(report_id, "report_id_required")
+    if not isinstance(context, Mapping) or not context:
+        raise ResultReportError("report_context_required")
+    if not isinstance(period, Mapping) or not period.get("from") or not period.get("to"):
+        raise ResultReportError("report_period_required")
+    if not isinstance(baseline, Mapping) or not isinstance(current, Mapping):
+        raise ResultReportError("report_observations_required")
+    if not isinstance(evidence_refs, list) or any(not isinstance(ref, str) or not ref.strip() for ref in evidence_refs):
+        raise ResultReportError("report_evidence_invalid")
+    observations = [baseline, current]
+    try:
+        quality = assess_series_quality(observations)
+    except AnalysisQualityError as exc:
+        raise ResultReportError(exc.code) from None
+    comparison: dict[str, Any]
+    if quality["status"] != "ready":
+        comparison = {"classification": "inconclusive", "reason": "incompatible_or_incomplete_series",
+                      "missing_data": list(quality["missing_data"]), "causal_claim": False}
+    else:
+        try:
+            comparison = evaluate_change(baseline=baseline, current=current, metric_ref=metric_ref,
+                                         confounders=confounders, evidence_refs=evidence_refs)
+        except AnalysisQualityError as exc:
+            raise ResultReportError(exc.code) from None
+    refs = list(dict.fromkeys([*quality["evidence_refs"], *evidence_refs]))
+    return {"status": "ready" if comparison.get("classification") == "supported" else "inconclusive",
+            "report_id": report_id, "context": dict(context), "period": dict(period),
+            "metric_ref": metric_ref, "quality": quality, "comparison": comparison,
+            "evidence_refs": refs, "coverage": quality["coverage"],
+            "limitations": ["observed_difference_is_not_causal", *quality["missing_data"]],
+            "causal_claim": False, "export_scope": dict(context), "external_mutation": "not_executed"}
+
+
+__all__ = ["ResultReportError", "build_comparison_report"]

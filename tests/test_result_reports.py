@@ -1,0 +1,64 @@
+import pytest
+
+from team_amazon.result_reports import ResultReportError, build_comparison_report
+
+
+def observation(**overrides):
+    value = {"metric_id": "conversion", "scope": "acct-1/mkt-1", "period": "2026-12-01/2026-12-07",
+             "source_ref": "report-1", "observed_at": "2026-12-09T10:00:00Z", "status": "available",
+             "currency": "BRL", "value": 10, "evidence_refs": ["ev-observed"]}
+    value.update(overrides)
+    return value
+
+
+def report(**overrides):
+    value = {"report_id": "r-1", "context": {"account_id": "acct-1", "marketplace_id": "mkt-1"},
+             "period": {"from": "2026-12-01", "to": "2026-12-14"}, "baseline": observation(value=10),
+             "current": observation(value=12, period="2026-12-08/2026-12-14", source_ref="report-2"),
+             "metric_ref": "conversion", "confounders": [], "evidence_refs": ["ev-report"]}
+    value.update(overrides)
+    return build_comparison_report(**value)
+
+
+def test_compatible_report_exposes_formula_quality_and_delta_without_causality():
+    result = report()
+    assert result["status"] == "ready"
+    assert result["comparison"]["delta"] == 2
+    assert result["causal_claim"] is False
+    assert result["export_scope"]["account_id"] == "acct-1"
+
+
+def test_currency_mismatch_blocks_aggregate_with_limitation():
+    result = report(current=observation(value=12, currency="USD"))
+    assert result["status"] == "inconclusive"
+    assert "incompatible_currency" in result["comparison"]["missing_data"]
+    assert result["comparison"]["causal_claim"] is False
+
+
+def test_stale_or_missing_observation_is_partial_not_zero():
+    result = report(current=observation(status="stale", value=None))
+    assert result["status"] == "inconclusive"
+    assert result["coverage"] == "partial"
+    assert "source_not_current" in result["limitations"]
+
+
+def test_confounders_keep_observed_delta_inconclusive():
+    result = report(confounders=["price_change"])
+    assert result["status"] == "inconclusive"
+    assert result["comparison"]["reason"] == "confounders_present"
+    assert result["comparison"]["delta"] == 2
+
+
+def test_scope_mismatch_is_not_combined():
+    result = report(current=observation(value=12, scope="acct-2/mkt-1"))
+    assert result["status"] == "inconclusive"
+    assert "incompatible_scope" in result["comparison"]["missing_data"]
+
+
+@pytest.mark.parametrize("kwargs,code", [
+    ({"report_id": "", "context": {}, "period": {}, "baseline": observation(), "current": observation(), "metric_ref": "m", "confounders": [], "evidence_refs": []}, "report_id_required"),
+    ({"report_id": "r", "context": {}, "period": {"from": "x", "to": "y"}, "baseline": observation(), "current": observation(), "metric_ref": "m", "confounders": [], "evidence_refs": []}, "report_context_required"),
+])
+def test_report_shape_errors_are_stable(kwargs, code):
+    with pytest.raises(ResultReportError, match=code):
+        build_comparison_report(**kwargs)
