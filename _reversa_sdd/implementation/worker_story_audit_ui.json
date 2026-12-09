@@ -467,7 +467,9 @@
       "evidence_paths": [
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "app/web/src/IntegrationStatusPanel.tsx",
+        "_reversa_sdd/implementation/worker_ui_integration_status.md"
       ],
       "criteria_checked": [
         "Listing draft request and review fields exist locally.",
@@ -957,10 +959,11 @@
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Integration status and import entry are connected."
+        "Integration status and import entry are connected.",
+        "Configuration route refreshes integration status with explicit loading, stale, forbidden and empty states without exposing credentials."
       ],
       "remaining": [
-        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+        "User/role administration, autonomy policies and browser verification remain."
       ]
     },
     {
