@@ -4,7 +4,7 @@ import { contexts } from '../../app/ui/fixtures';
 import { comparisonReportFilename, comparisonReportJson, compareReports, reportHistoryCsv, reportHistoryFilename } from '../../app/ui/report';
 import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../app/ui/execution';
 import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryLabel, notificationSeverityClass, notificationSeverityLabel } from '../../app/ui/notifications';
-import { auditCoverageClass, auditCoverageLabel } from '../../app/ui/audit';
+import { auditCoverageClass, auditCoverageLabel, auditResultClass, auditResultLabel } from '../../app/ui/audit';
 import { exposureStatusClass, exposureStatusLabel } from '../../app/ui/exposure';
 import { readinessStatusClass, readinessStatusLabel } from '../../app/ui/readiness';
 import { integrationConfigLabel, integrationSyncClass, integrationSyncLabel } from '../../app/ui/integration';
@@ -88,6 +88,13 @@ describe('contratos de UI', () => {
     expect(auditCoverageClass('unknown')).toBe('status-empty');
     expect(auditCoverageLabel('partial')).toBe('Cobertura parcial');
     expect(auditCoverageClass('partial')).toBe('status-stale');
+  });
+
+  it('mantém resultado de auditoria desconhecido fora de sucesso', () => {
+    expect(auditResultLabel('unknown')).toBe('Desconhecido');
+    expect(auditResultClass('unknown')).toBe('status-stale');
+    expect(auditResultLabel('recorded')).toBe('Registrado');
+    expect(auditResultClass('recorded')).toBe('status-ready');
   });
 
   it('expõe estado de exposição e freshness sem fingir disponibilidade', () => {

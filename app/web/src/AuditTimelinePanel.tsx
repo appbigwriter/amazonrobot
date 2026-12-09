@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { AuditEvent, AuditPage } from '../../ui/api';
 import type { OperationContext } from '../../ui/domain';
-import { auditCoverageClass, auditCoverageLabel } from '../../ui/audit';
+import { auditCoverageClass, auditCoverageLabel, auditResultClass, auditResultLabel } from '../../ui/audit';
 import { StateView } from '../../ui/components';
 
 type LoadStatus = 'idle' | 'loading' | 'error' | 'stale' | 'forbidden';
@@ -18,6 +18,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   const [detailStatus, setDetailStatus] = useState<DetailStatus>('idle');
   const detailRef = useRef<HTMLElement | null>(null);
   const originRef = useRef<HTMLButtonElement | null>(null);
+  const messageRef = useRef<HTMLDivElement | null>(null);
 
   async function load(reset: boolean) {
     if (!active || !connected) return;
@@ -45,6 +46,8 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
     if (selected && detailStatus === 'idle') detailRef.current?.focus();
   }, [selected, detailStatus]);
 
+  useEffect(() => { if (status === 'error' || status === 'stale' || status === 'forbidden' || detailStatus === 'error' || detailStatus === 'forbidden') messageRef.current?.focus(); }, [status, detailStatus]);
+
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || !selected) return;
@@ -71,13 +74,13 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
     {!connected ? <StateView state="empty">Conecte uma chave de acesso para consultar a auditoria.</StateView> : <>
       <form className="filter-row" onSubmit={applyFilters}><label htmlFor="audit-result-filter">Resultado<input id="audit-result-filter" value={resultFilter} onChange={(event) => setResultFilter(event.target.value)} placeholder="recorded, failed…" /></label><label htmlFor="audit-object-filter">Tipo de objeto<input id="audit-object-filter" value={objectType} onChange={(event) => setObjectType(event.target.value)} placeholder="proposal, task…" /></label><button className="button button-subtle" disabled={status === 'loading'}>Filtrar</button></form>
       {status === 'loading' && page.items.length === 0 && <StateView state="loading">Consultando eventos…</StateView>}
-      {status === 'error' && <StateView state="error" onRetry={() => void load(true)}>{message}</StateView>}
-      {status === 'forbidden' && <StateView state="forbidden">O servidor não autorizou consultar a auditoria neste contexto.</StateView>}
-      {status === 'stale' && <StateView state="stale"><span>{message || 'A leitura mais recente falhou; os eventos exibidos podem estar desatualizados.'}</span><button className="button button-subtle" onClick={() => void load(true)}>Atualizar auditoria</button></StateView>}
+      {status === 'error' && <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => void load(true)}>{message}</StateView></div>}
+      {status === 'forbidden' && <div ref={messageRef} tabIndex={-1}><StateView state="forbidden">O servidor não autorizou consultar a auditoria neste contexto.</StateView></div>}
+      {status === 'stale' && <div ref={messageRef} tabIndex={-1}><StateView state="stale"><span>{message || 'A leitura mais recente falhou; os eventos exibidos podem estar desatualizados.'}</span><button className="button button-subtle" onClick={() => void load(true)}>Atualizar auditoria</button></StateView></div>}
       {showItems && page.items.length === 0 && status !== 'loading' && status !== 'stale' && <StateView state="empty">Nenhum evento de auditoria neste contexto.</StateView>}
-      {showItems && page.items.length > 0 && <ol className="audit-timeline">{page.items.map((item) => <li key={item.id}><button className="link-button" aria-haspopup="dialog" aria-expanded={selected?.id === item.id} onClick={(event) => void open(item.id, event.currentTarget)}><strong>{item.action}</strong></button><span>{item.objectType}/{item.objectId} · {item.result} · {item.occurredAt ?? 'data não informada'}</span><small>{item.actorId ?? 'ator não informado'} · correlação {item.correlationId ?? 'não informada'}</small></li>)}</ol>}
+      {showItems && page.items.length > 0 && <ol className="audit-timeline" aria-live="polite">{page.items.map((item) => <li key={item.id}><button className="link-button" aria-haspopup="dialog" aria-expanded={selected?.id === item.id} onClick={(event) => void open(item.id, event.currentTarget)}><strong>{item.action}</strong></button><span>{item.objectType}/{item.objectId} · <span className={`status-chip ${auditResultClass(item.result)}`}>{auditResultLabel(item.result)}</span> · {item.occurredAt ?? 'data não informada'}</span><small>{item.actorId ?? 'ator não informado'} · correlação {item.correlationId ?? 'não informada'}</small></li>)}</ol>}
       {showItems && page.nextCursor && <button className="button button-subtle" onClick={() => void load(false)} disabled={status === 'loading'}>{status === 'loading' ? 'Carregando…' : 'Carregar eventos anteriores'}</button>}
-      {selected && <article ref={detailRef} className="audit-detail" role="dialog" aria-modal="false" aria-labelledby="audit-detail-title" tabIndex={-1}><div className="panel-heading"><h3 id="audit-detail-title">Evento {selected.id}</h3><div className="button-row"><span className="status-chip status-pending">{selected.result}</span><button className="button button-subtle" onClick={closeDetail}>Fechar</button></div></div>{detailStatus === 'loading' && <StateView state="loading">Consultando detalhe do evento…</StateView>}{detailStatus === 'forbidden' && <StateView state="forbidden">O servidor não autorizou o detalhe deste evento.</StateView>}{detailStatus === 'error' && <StateView state="error" onRetry={() => originRef.current && void open(selected.id, originRef.current)}>{message}</StateView>}{detailStatus === 'idle' && <><p>{selected.action} · {selected.objectType}/{selected.objectId}</p><p className="muted">Ator: {selected.actorId ?? 'não informado'} · {selected.occurredAt ?? 'data não informada'}</p><pre className="dossier-json">{JSON.stringify(selected.metadata, null, 2)}</pre>{selected.references.length > 0 && <p className="muted">Referências autorizadas: {selected.references.map((reference) => reference.id).join(', ')}</p>}</>}</article>}
+      {selected && <article ref={detailRef} className="audit-detail" role="dialog" aria-modal="false" aria-labelledby="audit-detail-title" tabIndex={-1}><div className="panel-heading"><h3 id="audit-detail-title">Evento {selected.id}</h3><div className="button-row"><span className={`status-chip ${auditResultClass(selected.result)}`}>{auditResultLabel(selected.result)}</span><button className="button button-subtle" onClick={closeDetail}>Fechar</button></div></div>{detailStatus === 'loading' && <StateView state="loading">Consultando detalhe do evento…</StateView>}{detailStatus === 'forbidden' && <div ref={messageRef} tabIndex={-1}><StateView state="forbidden">O servidor não autorizou o detalhe deste evento.</StateView></div>}{detailStatus === 'error' && <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => originRef.current && void open(selected.id, originRef.current)}>{message}</StateView></div>}{detailStatus === 'idle' && <><p>{selected.action} · {selected.objectType}/{selected.objectId}</p><p className="muted">Ator: {selected.actorId ?? 'não informado'} · {selected.occurredAt ?? 'data não informada'}</p><pre className="dossier-json">{JSON.stringify(selected.metadata, null, 2)}</pre>{selected.references.length > 0 && <p className="muted">Referências autorizadas: {selected.references.map((reference) => reference.id).join(', ')}</p>}</>}</article>}
     </>}
   </section>;
 }
