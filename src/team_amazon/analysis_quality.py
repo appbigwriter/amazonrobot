@@ -221,6 +221,23 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
     if baseline_scope != current_scope:
         return {"classification": "inconclusive", "reason": "incompatible_scope", "metric_ref": metric_ref,
                 "evidence_refs": refs, "causal_claim": False, "next_action": "align analysis scope"}
+    allowed_statuses = {"available", "missing", "stale", "partial", "estimated", "not_calculable"}
+    statuses: list[str] = []
+    for item in (baseline, current):
+        status = item.get("status")
+        if status is not None:
+            if not isinstance(status, str) or status not in allowed_statuses:
+                raise AnalysisQualityError("observation_status_invalid")
+            statuses.append(status)
+    if any(status in {"missing", "not_calculable"} for status in statuses):
+        return {"classification": "inconclusive", "reason": "incomplete_observation", "metric_ref": metric_ref,
+                "evidence_refs": refs, "causal_claim": False, "next_action": "collect complete observations"}
+    if any(status in {"stale", "partial"} for status in statuses):
+        return {"classification": "inconclusive", "reason": "source_not_current", "metric_ref": metric_ref,
+                "evidence_refs": refs, "causal_claim": False, "next_action": "refresh compatible observations"}
+    if any(status == "estimated" for status in statuses):
+        return {"classification": "inconclusive", "reason": "estimated_observation", "metric_ref": metric_ref,
+                "evidence_refs": refs, "causal_claim": False, "next_action": "replace estimates with observed data"}
     if baseline.get("value") is None or current.get("value") is None:
         return {"classification": "inconclusive", "reason": "missing_value", "metric_ref": metric_ref,
                 "evidence_refs": refs, "causal_claim": False, "next_action": "collect compatible observations"}

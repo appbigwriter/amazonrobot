@@ -208,6 +208,31 @@ def test_change_without_scope_stays_inconclusive():
     assert result["reason"] == "missing_scope"
 
 
+@pytest.mark.parametrize("status,reason", [
+    ("stale", "source_not_current"),
+    ("partial", "source_not_current"),
+    ("estimated", "estimated_observation"),
+    ("missing", "incomplete_observation"),
+])
+def test_change_respects_observation_quality_status(status, reason):
+    result = evaluate_change(
+        baseline={"value": 1, "currency": "BRL", "scope": "a", "status": status},
+        current={"value": 2, "currency": "BRL", "scope": "a", "status": "available"},
+        metric_ref="sessions", confounders=[], evidence_refs=[],
+    )
+    assert result["classification"] == "inconclusive"
+    assert result["reason"] == reason
+
+
+def test_change_rejects_invalid_observation_status():
+    with pytest.raises(AnalysisQualityError, match="observation_status_invalid"):
+        evaluate_change(
+            baseline={"value": 1, "currency": "BRL", "scope": "a", "status": []},
+            current={"value": 2, "currency": "BRL", "scope": "a"},
+            metric_ref="sessions", confounders=[], evidence_refs=[],
+        )
+
+
 @pytest.mark.parametrize("value", [True, float("nan"), float("inf"), "100"])
 def test_change_rejects_non_finite_or_non_numeric_values(value):
     with pytest.raises(AnalysisQualityError, match="change_value_invalid"):
