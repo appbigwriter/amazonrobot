@@ -151,6 +151,9 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     foreign_history = client.get("/api/products/product-1/custom/readiness/history",
                                  headers=operator, params={**SCOPE, "account_id": "foreign-account"})
     assert foreign_history.status_code == 403
+    missing_history = client.get("/api/products/other-product/custom/readiness/history",
+                                 headers=operator, params=SCOPE)
+    assert missing_history.status_code == 404
     foreign_readiness = client.post("/api/products/product-1/custom/readiness", headers=operator, json={
         "context": SCOPE, "personalization_need": True, "regional_availability": "available",
         "product_suitability": "suitable",
