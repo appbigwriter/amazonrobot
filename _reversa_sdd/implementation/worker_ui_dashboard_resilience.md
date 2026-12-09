@@ -47,6 +47,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Falha isolada do dashboard não rebaixa uma resposta de integrações concluída: o card mostra “Estado retornado” quando sua consulta atual teve sucesso.
 - Filas com itens antigos recebem “Última observação” quando o dashboard está `stale`; o selo “Persistido” fica reservado à consulta confirmada.
 - Durante um refresh, o status de integrações anterior é identificado como “Última observação” até a nova resposta chegar; o snapshot não é apagado nem tratado como fresco.
+- Em uma primeira falha sem snapshot de integrações, o selo é “Não confirmadas”, não “Última observação”; o cliente não sugere histórico que não recebeu.
 - O aviso textual do cabeçalho da visão operacional é uma região `status` polida e atômica, anunciando mudanças de consulta/frescor sem duplicar o aviso de erro ou parcial.
 - Resposta principal vazia com integração complementar falhando agora é `partial`, não `stale`: a consulta principal respondeu e não há snapshot antigo inventado.
 - Retry concluído com dashboard e integrações bem-sucedidos substitui o aviso anterior de erro/parcial por confirmação factual da consulta; falhas parciais continuam preservadas.
