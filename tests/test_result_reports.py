@@ -29,6 +29,8 @@ def test_compatible_report_exposes_formula_quality_and_delta_without_causality()
     assert result["source_refs"] == ["report-1", "report-2"]
     assert result["statuses"] == ["available", "available"]
     assert result["observation_periods"] == ["2026-12-01/2026-12-07", "2026-12-08/2026-12-14"]
+    assert result["status_counts"] == {"available": 2}
+    assert result["observation_count"] == 2
 
 
 def test_currency_mismatch_blocks_aggregate_with_limitation():

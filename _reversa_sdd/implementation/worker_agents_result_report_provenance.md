@@ -13,6 +13,9 @@ e é normalizado; timezone, quando fornecido, segue a mesma regra.
 Referências explícitas do relatório também são normalizadas e deduplicadas
 antes de compor o envelope final.
 
+O envelope também propaga `status_counts` e `observation_count` para consumo
+direto da UI/exportação.
+
 ## Verificação
 
 - `python -m pytest -q tests/test_result_reports.py tests/test_analysis_quality.py tests/test_metric_quality.py tests/test_metrics.py tests/test_platform_runtime.py`
