@@ -654,7 +654,7 @@ class WorkerPlatform:
         """Return redacted delivery preparation/reconciliation events for one notification."""
         try:
             page = self._db().list_audit_page(
-                context, limit=limit, cursor=cursor, object_type='notification', object_id=notification_id)
+                context, limit=limit, cursor=cursor, object_type='notification_delivery', object_id=notification_id)
         except AttributeError as exc:
             raise DomainError('notification_delivery_history_unavailable',
                               'O histórico de entrega ainda não está disponível neste repositório.') from exc

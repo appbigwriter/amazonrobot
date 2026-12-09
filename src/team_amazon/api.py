@@ -873,7 +873,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         result = store.prepare_notification_delivery(body.context, notification_id,
                                                       actor_id=actor, channel=body.channel)
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='notification:delivery-preview',
-                                 object_type='notification', object_id=notification_id,
+                                 object_type='notification_delivery', object_id=notification_id,
                                  result=result['status'], metadata={'channel': body.channel,
                                                                      'configured': result['configured']})
         return result
@@ -886,7 +886,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             actor_id=actor, provider_status=body.provider_status,
             expected_version=body.expected_version)
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='notification:delivery-reconcile',
-                                 object_type='notification', object_id=notification_id,
+                                 object_type='notification_delivery', object_id=notification_id,
                                  result=result['reconciliation']['status'],
                                  metadata={'provider_status': body.provider_status, 'version': result['version']})
         return result
