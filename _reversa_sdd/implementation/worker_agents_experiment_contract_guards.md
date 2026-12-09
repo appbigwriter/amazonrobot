@@ -1,0 +1,18 @@
+# Worker agents — guards do contrato de experimentos (SPEC-36)
+
+## Entrega
+
+`draft_experiment` agora normaliza design, população e referências, deduplica
+sets/listas de forma determinística e rejeita refs não textuais. Planos não
+ficam `ready` por objetos truthy usados como proposal/policy; erros retornam
+códigos estáveis e nenhuma intervenção é executada.
+
+## Verificação
+
+- `python -m pytest -q tests/test_experiments.py`
+- Resultado: testes focados verdes.
+
+## Limitações
+
+O módulo continua local/review-only: não inicia experimento, não escreve
+Amazon/Ads e não valida políticas externas ou suficiência estatística.

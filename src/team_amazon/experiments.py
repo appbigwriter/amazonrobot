@@ -30,7 +30,15 @@ def _refs(value: Any, code: str = "evidence_refs_invalid") -> list[str]:
         return []
     if not isinstance(value, (list, tuple, set)):
         raise ExperimentError(code)
-    return list(dict.fromkeys(ref for ref in value if isinstance(ref, str) and ref.strip()))
+    items = sorted(value, key=str) if isinstance(value, set) else value
+    refs: list[str] = []
+    for ref in items:
+        if not isinstance(ref, str) or not ref.strip():
+            raise ExperimentError(code)
+        clean = ref.strip()
+        if clean not in refs:
+            refs.append(clean)
+    return refs
 
 
 def _decimal(value: Any, code: str) -> Decimal:
@@ -65,15 +73,22 @@ def draft_experiment(*, experiment_id: str, hypothesis: str, design: str, popula
     primary_metric = _text(primary_metric, "primary_metric_required")
     baseline_ref = _text(baseline_ref, "baseline_ref_required")
     version = _text(version, "experiment_version_required")
-    if design not in DESIGNS:
+    if not isinstance(design, str) or not design.strip() or design.strip() not in DESIGNS:
         raise ExperimentError("experiment_design_invalid")
     if not isinstance(population, list) or not population or any(not isinstance(item, str) or not item.strip() for item in population):
         raise ExperimentError("experiment_population_required")
+    population = list(dict.fromkeys(item.strip() for item in population))
     if not isinstance(guardrails, list) or not guardrails or any(not isinstance(item, Mapping) for item in guardrails):
         raise ExperimentError("experiment_guardrails_required")
     if not isinstance(decision_rules, list) or not decision_rules or any(not isinstance(item, Mapping) for item in decision_rules):
         raise ExperimentError("experiment_decision_rules_required")
     missing: list[str] = []
+    if intervention_proposal_ref is not None and (not isinstance(intervention_proposal_ref, str) or not intervention_proposal_ref.strip()):
+        raise ExperimentError("intervention_proposal_ref_invalid")
+    if budget_policy_ref is not None and (not isinstance(budget_policy_ref, str) or not budget_policy_ref.strip()):
+        raise ExperimentError("budget_policy_ref_invalid")
+    intervention_proposal_ref = intervention_proposal_ref.strip() if isinstance(intervention_proposal_ref, str) else None
+    budget_policy_ref = budget_policy_ref.strip() if isinstance(budget_policy_ref, str) else None
     if not intervention_proposal_ref:
         missing.append("intervention_proposal_ref")
     if not budget_policy_ref:
@@ -82,8 +97,8 @@ def draft_experiment(*, experiment_id: str, hypothesis: str, design: str, popula
     if not refs:
         missing.append("evidence_refs")
     status = "ready" if not missing else "draft"
-    return {"experiment_id": experiment_id, "version": version, "hypothesis": hypothesis, "design": design,
-            "population": list(dict.fromkeys(population)), "intervention_proposal_ref": intervention_proposal_ref,
+    return {"experiment_id": experiment_id, "version": version, "hypothesis": hypothesis, "design": design.strip(),
+            "population": population, "intervention_proposal_ref": intervention_proposal_ref,
             "primary_metric": primary_metric, "guardrails": [dict(item) for item in guardrails],
             "baseline_ref": baseline_ref, "decision_rules": [dict(item) for item in decision_rules],
             "budget_policy_ref": budget_policy_ref, "evidence_refs": refs, "status": status,

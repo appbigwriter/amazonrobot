@@ -75,3 +75,27 @@ def test_mature_controlled_result_preserves_original_rules():
 def test_experiment_contract_rejects_invalid_shapes(kwargs, code):
     with pytest.raises(ExperimentError, match=code):
         draft_experiment(**experiment(**kwargs))
+
+
+def test_experiment_normalizes_refs_and_population():
+    result = draft_experiment(**experiment(
+        design=" controlled ", population=[" p-1 ", "p-1"],
+        intervention_proposal_ref=" prop-1 ", budget_policy_ref=" policy-1 ",
+        evidence_refs=[" ev-2 ", "ev-1", "ev-2"],
+    ))
+    assert result["design"] == "controlled"
+    assert result["population"] == ["p-1"]
+    assert result["intervention_proposal_ref"] == "prop-1"
+    assert result["budget_policy_ref"] == "policy-1"
+    assert result["evidence_refs"] == ["ev-2", "ev-1"]
+
+
+@pytest.mark.parametrize("kwargs,code", [
+    ({"design": []}, "experiment_design_invalid"),
+    ({"evidence_refs": [None]}, "evidence_refs_invalid"),
+    ({"intervention_proposal_ref": 1}, "intervention_proposal_ref_invalid"),
+    ({"budget_policy_ref": {}}, "budget_policy_ref_invalid"),
+])
+def test_experiment_rejects_non_textual_contract_inputs(kwargs, code):
+    with pytest.raises(ExperimentError, match=code):
+        draft_experiment(**experiment(**kwargs))
