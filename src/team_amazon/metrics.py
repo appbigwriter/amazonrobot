@@ -97,6 +97,8 @@ def calculate(name: str, numerator: Decimal | int | float | None, denominator: D
 
 
 def compare(current: MetricResult, previous: MetricResult, currency: str, previous_currency: str) -> MetricResult:
+    if not isinstance(current, MetricResult) or not isinstance(previous, MetricResult):
+        raise ValueError("metric_results_invalid")
     if (not isinstance(current.name, str) or not current.name.strip()
             or not isinstance(previous.name, str) or not previous.name.strip()):
         raise ValueError("metric_name_invalid")
@@ -107,6 +109,10 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
         return MetricResult(current.name, None, "blocked", "comparison", {}, ("incompatible_metric",))
     if currency != previous_currency:
         return MetricResult(current.name, None, "blocked", "comparison", {}, ("incompatible_currency",))
+    if current.value is not None:
+        _finite_decimal(current.value)
+    if previous.value is not None:
+        _finite_decimal(previous.value)
     if current.value is None or previous.value is None:
         return MetricResult(current.name, None, "unavailable", "comparison", {}, ("incomplete_period",))
     return MetricResult(current.name, current.value - previous.value, "compared", "current-previous", {"current": current.value, "previous": previous.value})

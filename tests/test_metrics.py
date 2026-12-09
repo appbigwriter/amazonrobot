@@ -64,3 +64,11 @@ def test_metric_dictionary_rejects_invalid_or_conflicting_definitions():
         dictionary.register(MetricDefinition("orders_per_click", "orders", "sessions", "same_period", "report"))
     with pytest.raises(ValueError, match="metric_definition_invalid"):
         dictionary.register(MetricDefinition("", "orders", "clicks", "same_period", "report"))
+
+
+def test_compare_rejects_invalid_result_shapes_and_values():
+    with pytest.raises(ValueError, match="metric_results_invalid"):
+        compare({"name": "sales"}, MetricResult("sales", 1, "calculated", "x", {}), "BRL", "BRL")
+    with pytest.raises(ValueError, match="metric_value_invalid"):
+        compare(MetricResult("sales", float("nan"), "calculated", "x", {}),
+                MetricResult("sales", 1, "calculated", "x", {}), "BRL", "BRL")
