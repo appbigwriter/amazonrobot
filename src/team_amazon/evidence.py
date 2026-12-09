@@ -22,6 +22,17 @@ class Evidence:
 
 
 @dataclass(frozen=True)
+class EvidenceLifecycleEvent:
+    event_id: str
+    evidence_id: str
+    operation_id: str
+    from_status: str | None
+    to_status: str
+    occurred_at: datetime
+    reason: str
+
+
+@dataclass(frozen=True)
 class Fact:
     subject: str
     attribute: str
@@ -40,8 +51,18 @@ class EvidenceStore:
     def __init__(self, max_bytes: int = 10_000_000) -> None:
         self.max_bytes = max_bytes
         self.evidence: dict[str, Evidence] = {}
+        self.retention_events: dict[str, list[EvidenceLifecycleEvent]] = {}
         self.facts: dict[tuple[str, str], Fact] = {}
         self.conflicts: list[tuple[Fact, Fact]] = []
+
+    def _record_lifecycle(self, item: Evidence, from_status: str | None,
+                          to_status: str, reason: str) -> None:
+        events = self.retention_events.setdefault(item.id, [])
+        events.append(EvidenceLifecycleEvent(
+            event_id=f"{item.id}:lifecycle:{len(events) + 1}",
+            evidence_id=item.id, operation_id=item.operation_id,
+            from_status=from_status, to_status=to_status,
+            occurred_at=datetime.now(timezone.utc), reason=reason))
 
     def attach(self, evidence_id: str, operation_id: str, source_type: str, source_ref: str, content: bytes, classification: str = "document") -> Evidence:
         if (not isinstance(evidence_id, str) or not evidence_id.strip() or
@@ -55,6 +76,7 @@ class EvidenceStore:
         now = datetime.now(timezone.utc)
         item = Evidence(evidence_id, operation_id, source_type, source_ref, now, now, classification, sha256(content).hexdigest())
         self.evidence[evidence_id] = item
+        self._record_lifecycle(item, None, "active", "attached")
         return item
 
     def assert_fact(self, fact: Fact) -> Fact:
@@ -175,6 +197,24 @@ class EvidenceStore:
                               "access_scope": item.access_scope, "status": item.status},
                 "pending": [], "content_available": False}
 
+    def get_evidence_lifecycle(self, operation_id: str, evidence_id: str) -> dict:
+        """Return immutable retention transitions, scoped without content."""
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise DomainError("operation_id_invalid", "Operação de evidência inválida.")
+        if not isinstance(evidence_id, str) or not evidence_id.strip():
+            raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
+        item = self.evidence.get(evidence_id)
+        if item is None:
+            raise DomainError("evidence_not_found", "A evidência não foi encontrada.")
+        if item.operation_id != operation_id:
+            return {"events": [], "pending": ["evidence_scope_or_retention"],
+                    "content_available": False}
+        events = [{"event_id": event.event_id, "evidence_id": event.evidence_id,
+                   "from_status": event.from_status, "to_status": event.to_status,
+                   "occurred_at": event.occurred_at, "reason": event.reason}
+                  for event in self.retention_events.get(evidence_id, [])]
+        return {"events": events, "pending": [], "content_available": False}
+
     def archive(self, evidence_id: str) -> Evidence:
         if not isinstance(evidence_id, str) or not evidence_id.strip():
             raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
@@ -187,6 +227,7 @@ class EvidenceStore:
             return item
         archived = replace(item, status="archived")
         self.evidence[evidence_id] = archived
+        self._record_lifecycle(item, "active", "archived", "archive_requested")
         return archived
 
     def request_discard(self, evidence_id: str, *, retention_expired: bool, policy_approved: bool) -> dict:
@@ -195,9 +236,12 @@ class EvidenceStore:
             raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
         if evidence_id not in self.evidence:
             raise DomainError("evidence_not_found", "A evidência não foi encontrada.")
+        item = self.evidence[evidence_id]
+        if item.status == "discarded":
+            return {"status": "discarded", "evidence_id": evidence_id, "checksum": item.checksum}
         if not retention_expired or not policy_approved:
             return {"status": "retained", "evidence_id": evidence_id, "reason": "retention_policy"}
-        item = self.evidence[evidence_id]
         self.evidence[evidence_id] = replace(item, status="discarded")
+        self._record_lifecycle(item, item.status, "discarded", "retention_expired_and_policy_approved")
         return {"status": "discarded", "evidence_id": evidence_id, "checksum": item.checksum}
 

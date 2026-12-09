@@ -200,3 +200,36 @@ def test_get_evidence_metadata_validates_ids_and_hides_unknown_content():
     with pytest.raises(DomainError) as missing_error:
         store.get_evidence_metadata("op", "missing")
     assert missing_error.value.code == "evidence_not_found"
+
+
+def test_evidence_lifecycle_records_attach_archive_discard_once_and_is_scoped():
+    store = EvidenceStore()
+    store.attach("e1", "op", "application/json", "facts.json", b"payload")
+    store.archive("e1")
+    assert store.request_discard("e1", retention_expired=True, policy_approved=True)["status"] == "discarded"
+    repeated = store.request_discard("e1", retention_expired=False, policy_approved=False)
+    assert repeated["status"] == "discarded"
+
+    history = store.get_evidence_lifecycle("op", "e1")
+    assert [event["to_status"] for event in history["events"]] == ["active", "archived", "discarded"]
+    assert history["events"][0]["from_status"] is None
+    assert history["events"][1]["reason"] == "archive_requested"
+    assert history["events"][2]["reason"] == "retention_expired_and_policy_approved"
+    assert history["content_available"] is False
+
+    foreign = store.get_evidence_lifecycle("other", "e1")
+    assert foreign == {"events": [], "pending": ["evidence_scope_or_retention"],
+                       "content_available": False}
+
+
+def test_evidence_lifecycle_validates_ids_and_unknown_records():
+    store = EvidenceStore()
+    with pytest.raises(DomainError) as operation_error:
+        store.get_evidence_lifecycle("", "e1")
+    assert operation_error.value.code == "operation_id_invalid"
+    with pytest.raises(DomainError) as evidence_error:
+        store.get_evidence_lifecycle("op", "")
+    assert evidence_error.value.code == "evidence_id_invalid"
+    with pytest.raises(DomainError) as missing_error:
+        store.get_evidence_lifecycle("op", "missing")
+    assert missing_error.value.code == "evidence_not_found"
