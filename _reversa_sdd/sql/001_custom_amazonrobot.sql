@@ -152,6 +152,28 @@ CREATE TABLE IF NOT EXISTS custom_amazonrobot.executions (
     UNIQUE (operation_id, idempotency_key)
 );
 
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.publication_attempts (
+    id uuid PRIMARY KEY,
+    proposal_id uuid NOT NULL REFERENCES custom_amazonrobot.proposals(id),
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    revision integer NOT NULL CHECK (revision > 0),
+    payload jsonb NOT NULL,
+    payload_hash text NOT NULL,
+    status text NOT NULL CHECK (status IN ('prepared','sent_assisted','confirmed','partial','unknown','failed')),
+    idempotency_key text,
+    send_idempotency_key text,
+    external_reference text,
+    verification jsonb NOT NULL DEFAULT '{}'::jsonb,
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    created_by text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (operation_id, idempotency_key),
+    UNIQUE (operation_id, send_idempotency_key)
+);
+
 CREATE TABLE IF NOT EXISTS custom_amazonrobot.pause_barriers (
     operation_id text NOT NULL,
     account_id text NOT NULL,
@@ -338,6 +360,7 @@ CREATE INDEX IF NOT EXISTS proposals_supersedes_idx ON custom_amazonrobot.propos
 CREATE INDEX IF NOT EXISTS proposal_evidence_scope_idx ON custom_amazonrobot.proposal_evidence_refs(operation_id, account_id, marketplace_id, proposal_id, revision);
 CREATE INDEX IF NOT EXISTS approval_decisions_scope_idx ON custom_amazonrobot.approval_decisions(operation_id, account_id, marketplace_id, proposal_id, revision, created_at);
 CREATE INDEX IF NOT EXISTS executions_scope_idx ON custom_amazonrobot.executions(operation_id, account_id, marketplace_id, created_at);
+CREATE INDEX IF NOT EXISTS publication_attempts_scope_idx ON custom_amazonrobot.publication_attempts(operation_id, account_id, marketplace_id, proposal_id, created_at);
 CREATE INDEX IF NOT EXISTS pause_barriers_scope_idx ON custom_amazonrobot.pause_barriers(operation_id, account_id, marketplace_id, status);
 CREATE INDEX IF NOT EXISTS export_jobs_scope_idx ON custom_amazonrobot.export_jobs(operation_id, account_id, marketplace_id, created_at);
 
@@ -364,7 +387,7 @@ DO $$
 DECLARE
     table_name text;
 BEGIN
-    FOREACH table_name IN ARRAY ARRAY['products','cases','tasks','evidences','proposals','proposal_evidence_refs','approval_decisions','executions','pause_barriers','export_jobs','audit_events','idempotency_keys','sync_checkpoints','notification_preferences','notifications','budget_envelopes','budget_reservations'] LOOP
+    FOREACH table_name IN ARRAY ARRAY['products','cases','tasks','evidences','proposals','proposal_evidence_refs','approval_decisions','executions','publication_attempts','pause_barriers','export_jobs','audit_events','idempotency_keys','sync_checkpoints','notification_preferences','notifications','budget_envelopes','budget_reservations'] LOOP
         EXECUTE format('ALTER TABLE custom_amazonrobot.%I ENABLE ROW LEVEL SECURITY', table_name);
         EXECUTE format('ALTER TABLE custom_amazonrobot.%I FORCE ROW LEVEL SECURITY', table_name);
         EXECUTE format('DROP POLICY IF EXISTS operation_scope ON custom_amazonrobot.%I', table_name);
@@ -388,8 +411,8 @@ DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
         EXECUTE 'REVOKE ALL ON SCHEMA custom_amazonrobot FROM anon';
-        EXECUTE 'REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.proposal_evidence_refs, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.notification_preferences, custom_amazonrobot.notifications, custom_amazonrobot.budget_envelopes, custom_amazonrobot.budget_reservations, custom_amazonrobot.schema_migrations FROM anon';
+        EXECUTE 'REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.proposal_evidence_refs, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.publication_attempts, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.notification_preferences, custom_amazonrobot.notifications, custom_amazonrobot.budget_envelopes, custom_amazonrobot.budget_reservations, custom_amazonrobot.schema_migrations FROM anon';
     END IF;
 END $$;
 
-REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.proposal_evidence_refs, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.notification_preferences, custom_amazonrobot.notifications, custom_amazonrobot.budget_envelopes, custom_amazonrobot.budget_reservations, custom_amazonrobot.schema_migrations FROM PUBLIC;
+REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.proposal_evidence_refs, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.publication_attempts, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.notification_preferences, custom_amazonrobot.notifications, custom_amazonrobot.budget_envelopes, custom_amazonrobot.budget_reservations, custom_amazonrobot.schema_migrations FROM PUBLIC;

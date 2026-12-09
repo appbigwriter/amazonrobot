@@ -802,11 +802,14 @@
         "app/web/src/ExecutionPanel.tsx",
         "app/ui/execution.ts",
         "app/web/src/main.tsx",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "tests/ui/domain.test.ts",
+        "_reversa_sdd/implementation/worker_ui_execution_readback.md"
       ],
       "criteria_checked": [
         "Persisted approval history, authorized revocation, exact dispatch revalidation, and versioned assisted execution/reconciliation are connected.",
-        "Execution history is selectable and filterable while unknown/partial outcomes remain visibly inconclusive."
+        "Execution history is selectable and filterable while unknown/partial outcomes remain visibly inconclusive.",
+        "Readback failures preserve the last observed history as stale; retryable send/reconcile outcomes do not claim publication or confirmation."
       ],
       "remaining": [
         "Browser verification remains."

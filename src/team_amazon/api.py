@@ -205,6 +205,31 @@ class ExecutionReconcilePayload(BaseModel):
     verification: dict[str, Any] = Field(default_factory=dict)
 
 
+class PublicationPreparePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    proposal_id: str
+    revision_id: str
+    payload: dict[str, Any]
+    idempotency_key: str = Field(min_length=1, max_length=200)
+
+
+class PublicationSendPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int = Field(ge=1)
+    idempotency_key: str = Field(min_length=1, max_length=200)
+
+
+class PublicationReconcilePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int = Field(ge=1)
+    outcome: Literal['confirmed', 'partial', 'unknown', 'failed']
+    external_reference: str | None = Field(default=None, max_length=500)
+    verification: dict[str, Any] = Field(default_factory=dict)
+
+
 class PauseRequestPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -912,6 +937,51 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  object_type='execution', object_id=execution_id, result=body.outcome,
                                  metadata={'version': execution['version'], 'external_execution': False})
         return execution
+
+    @application.post("/api/publications/prepare", status_code=201)
+    def prepare_publication(body: PublicationPreparePayload,
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        attempt = store.prepare_publication_attempt(body.context, proposal_id=body.proposal_id,
+                                                    revision_id=body.revision_id, payload=body.payload,
+                                                    idempotency_key=body.idempotency_key, actor_id=actor)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='publication:prepare',
+                                 object_type='publication_attempt', object_id=attempt['id'], result='recorded',
+                                 metadata={'proposal_id': body.proposal_id, 'revision': body.revision_id, 'external_mutation': False})
+        return attempt
+
+    @application.get("/api/publications")
+    def publications(operation_id: str, account_id: str, marketplace_id: str, proposal_id: str | None = None,
+                     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {'items': store.list_publication_attempts(context, proposal_id=proposal_id), 'external_mutation': False}
+
+    @application.post("/api/publications/{attempt_id}/send")
+    def send_publication(attempt_id: str, body: PublicationSendPayload,
+                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        attempt = store.send_publication_attempt(body.context, attempt_id,
+                                                 expected_version=body.expected_version,
+                                                 idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='publication:send_assisted',
+                                 object_type='publication_attempt', object_id=attempt_id, result=attempt['status'],
+                                 metadata={'version': attempt['version'], 'external_mutation': False})
+        return attempt
+
+    @application.post("/api/publications/{attempt_id}/reconcile")
+    def reconcile_publication(attempt_id: str, body: PublicationReconcilePayload,
+                              credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        attempt = store.reconcile_publication_attempt(body.context, attempt_id,
+                                                      expected_version=body.expected_version,
+                                                      outcome=body.outcome,
+                                                      external_reference=body.external_reference,
+                                                      verification=body.verification)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='publication:reconcile',
+                                 object_type='publication_attempt', object_id=attempt_id, result=attempt['status'],
+                                 metadata={'version': attempt['version'], 'external_mutation': False})
+        return attempt
 
     @application.get("/api/pause")
     def pause_state(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",

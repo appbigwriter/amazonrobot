@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionCanSubmit, decisionFailureState, idempotencyKey, metricDisplay, nextTableQuery, shouldCreateIntent, uniqueRowIds } from '../../app/ui/domain';
 import { contexts } from '../../app/ui/fixtures';
 import { compareReports, reportHistoryCsv } from '../../app/ui/report';
-import { filterExecutions } from '../../app/ui/execution';
+import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../app/ui/execution';
 import { attentionEvents } from '../../app/ui/notifications';
 
 describe('contratos de UI', () => {
@@ -32,6 +32,17 @@ describe('contratos de UI', () => {
     const key = idempotencyKey('acct-demo:br', 'pergunta', 1);
     expect(shouldCreateIntent(keys, key)).toBe(true);
     expect(shouldCreateIntent(keys, key)).toBe(false);
+  });
+
+  it('mantém estados inconclusivos de execução como stale e exige readback', () => {
+    expect(executionStatusClass('unknown')).toBe('status-stale');
+    expect(executionStatusClass('partial')).toBe('status-stale');
+    expect(executionStatusClass('sent_assisted')).toBe('status-pending');
+    expect(executionStatusClass('sent_assisted', true)).toBe('status-stale');
+    expect(executionStatusClass('failed')).toBe('status-error');
+    expect(executionStatusClass('confirmed')).toBe('status-ready');
+    expect(executionNeedsReadback('sent_assisted')).toBe(true);
+    expect(executionNeedsReadback('prepared')).toBe(false);
   });
 
   it('exige evidência para concluir workflow', () => {

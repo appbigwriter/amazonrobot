@@ -231,6 +231,35 @@ class WorkerPlatform:
         return self._db().prepare_execution(context, proposal_id=proposal_id, revision=int(revision_id), payload=payload, idempotency_key=idempotency_key, mode=mode)
     def list_executions(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
         return self._db().list_executions(context, proposal_id=proposal_id)
+    def prepare_publication_attempt(self, context: Any, *, proposal_id: str, revision_id: str,
+                                    payload: Mapping[str, Any], idempotency_key: str,
+                                    actor_id: str) -> dict[str, Any]:
+        if not str(revision_id).isdigit() or int(revision_id) < 1:
+            raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
+        result = self._db().prepare_publication_attempt(context, proposal_id=proposal_id,
+                                                        revision=int(revision_id), payload=payload,
+                                                        idempotency_key=idempotency_key, actor_id=actor_id)
+        result['external_mutation'] = False
+        return result
+    def list_publication_attempts(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
+        return self._db().list_publication_attempts(context, proposal_id=proposal_id)
+    def send_publication_attempt(self, context: Any, attempt_id: str, *, expected_version: int,
+                                 idempotency_key: str) -> dict[str, Any]:
+        result = self._db().send_publication_attempt(context, attempt_id,
+                                                     expected_version=expected_version,
+                                                     idempotency_key=idempotency_key)
+        result['external_mutation'] = False
+        return result
+    def reconcile_publication_attempt(self, context: Any, attempt_id: str, *, expected_version: int,
+                                      outcome: str, external_reference: str | None = None,
+                                      verification: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        result = self._db().reconcile_publication_attempt(context, attempt_id,
+                                                           expected_version=expected_version,
+                                                           outcome=outcome,
+                                                           external_reference=external_reference,
+                                                           verification=verification)
+        result['external_mutation'] = False
+        return result
     def send_execution(self, context: Any, execution_id: str, *, expected_version: int, idempotency_key: str) -> dict[str, Any]:
         return self._db().send_execution(context, execution_id, expected_version=expected_version, idempotency_key=idempotency_key)
     def reconcile_execution(self, context: Any, execution_id: str, *, expected_version: int, outcome: str, external_reference: str | None = None, verification: Mapping[str, Any] | None = None) -> dict[str, Any]:

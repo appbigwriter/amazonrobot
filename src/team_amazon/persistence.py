@@ -591,6 +591,100 @@ class PostgresPersistence:
             rows = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,decision,actor_id,reason,command_key,created_at FROM {SCHEMA}.approval_decisions WHERE {where} ORDER BY created_at,id", params).fetchall()
             return [self._response(row) for row in rows]
 
+    def prepare_publication_attempt(self, context: Any, *, proposal_id: UUID | str, revision: int,
+                                    payload: Mapping[str, Any], idempotency_key: str,
+                                    actor_id: str, attempt_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(revision, int) or isinstance(revision, bool) or revision < 1 or not isinstance(idempotency_key, str) or not idempotency_key.strip() or not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("publication_attempt_invalid", "Tentativa exige revisão, chave e ator.")
+        normalized, payload_hash = _payload_hash(payload)
+        attempt_id = attempt_id or uuid4()
+        columns = "id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,idempotency_key,send_idempotency_key,external_reference,verification,version,created_by,created_at,updated_at"
+        with self._scoped(context) as cur:
+            self._assert_pause_open(cur, operation_id, account_id, marketplace_id)
+            prior = cur.execute(f"SELECT {columns} FROM {SCHEMA}.publication_attempts WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
+            if prior:
+                if prior["account_id"] != account_id or prior["marketplace_id"] != marketplace_id or prior["proposal_id"] != UUID(str(proposal_id)) or prior["revision"] != revision or prior["payload_hash"] != payload_hash:
+                    raise DomainError("idempotency_scope_conflict", "Chave de publicação já foi usada para outro conteúdo.")
+                return self._response(prior)
+            proposal = cur.execute(f"SELECT id,revision,payload,status FROM {SCHEMA}.proposals WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(proposal_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not proposal:
+                raise DomainError("proposal_not_found", "Proposta não encontrada no contexto autorizado.")
+            if proposal["revision"] != revision or proposal["payload"] != normalized or proposal["status"] != "approved":
+                raise ConflictError("Publicação exige a proposta aprovada e o payload exato.")
+            approval = cur.execute(f"SELECT decision,payload_hash FROM {SCHEMA}.approval_decisions WHERE proposal_id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND revision=%s ORDER BY created_at DESC,id DESC LIMIT 1", (str(proposal_id), operation_id, account_id, marketplace_id, revision)).fetchone()
+            if not approval or approval["decision"] != "approved" or approval["payload_hash"] != payload_hash:
+                raise ConflictError("Aprovação aplicável não encontrada para publicação.")
+            row = cur.execute(f"INSERT INTO {SCHEMA}.publication_attempts(id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,idempotency_key,created_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'prepared',%s,%s) RETURNING {columns}", (attempt_id, str(proposal_id), operation_id, account_id, marketplace_id, revision, Jsonb(normalized), payload_hash, idempotency_key, actor_id.strip())).fetchone()
+            assert row is not None
+            return self._response(row)
+
+    def get_publication_attempt(self, context: Any, attempt_id: UUID | str) -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        columns = "id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,idempotency_key,send_idempotency_key,external_reference,verification,version,created_by,created_at,updated_at"
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT {columns} FROM {SCHEMA}.publication_attempts WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(attempt_id), operation_id, account_id, marketplace_id)).fetchone()
+            return self._response(row) if row else None
+
+    def list_publication_attempts(self, context: Any, *, proposal_id: UUID | str | None = None) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        columns = "id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,idempotency_key,send_idempotency_key,external_reference,verification,version,created_by,created_at,updated_at"
+        predicates = ["operation_id=%s", "account_id=%s", "marketplace_id=%s"]
+        params: list[Any] = [operation_id, account_id, marketplace_id]
+        if proposal_id is not None:
+            predicates.append("proposal_id=%s")
+            params.append(str(proposal_id))
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT {columns} FROM {SCHEMA}.publication_attempts WHERE {' AND '.join(predicates)} ORDER BY created_at,id", params).fetchall()
+            return [self._response(row) for row in rows]
+
+    def send_publication_attempt(self, context: Any, attempt_id: UUID | str, *, expected_version: int,
+                                 idempotency_key: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(expected_version, int) or expected_version < 1 or not isinstance(idempotency_key, str) or not idempotency_key.strip():
+            raise DomainError("publication_send_invalid", "Envio assistido exige versão e chave.")
+        columns = "id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,idempotency_key,send_idempotency_key,external_reference,verification,version,created_by,created_at,updated_at"
+        with self._scoped(context) as cur:
+            self._assert_pause_open(cur, operation_id, account_id, marketplace_id)
+            prior = cur.execute(f"SELECT {columns} FROM {SCHEMA}.publication_attempts WHERE operation_id=%s AND send_idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
+            if prior:
+                if prior["account_id"] != account_id or prior["marketplace_id"] != marketplace_id or prior["id"] != UUID(str(attempt_id)):
+                    raise DomainError("idempotency_scope_conflict", "Chave de envio já pertence a outra tentativa.")
+                return self._response(prior)
+            current = cur.execute(f"SELECT status,version FROM {SCHEMA}.publication_attempts WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(attempt_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not current:
+                raise DomainError("publication_attempt_not_found", "Tentativa de publicação não encontrada.")
+            if current["status"] != "prepared":
+                raise ConflictError("Tentativa não está preparada para envio.")
+            if current["version"] != expected_version:
+                raise ConflictError()
+            row = cur.execute(f"UPDATE {SCHEMA}.publication_attempts SET status='sent_assisted',send_idempotency_key=%s,version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND status='prepared' AND version=%s RETURNING {columns}", (idempotency_key, str(attempt_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            if not row:
+                raise ConflictError()
+            return self._response(row)
+
+    def reconcile_publication_attempt(self, context: Any, attempt_id: UUID | str, *, expected_version: int,
+                                      outcome: str, external_reference: str | None = None,
+                                      verification: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        status_map = {"confirmed": "confirmed", "partial": "partial", "unknown": "unknown", "failed": "failed"}
+        if outcome not in status_map:
+            raise DomainError("invalid_publication_reconciliation", "Resultado de publicação inválido.")
+        columns = "id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,idempotency_key,send_idempotency_key,external_reference,verification,version,created_by,created_at,updated_at"
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT {columns} FROM {SCHEMA}.publication_attempts WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s FOR UPDATE", (str(attempt_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not row:
+                raise DomainError("publication_attempt_not_found", "Tentativa de publicação não encontrada.")
+            if row["version"] != expected_version:
+                raise ConflictError()
+            if row["status"] not in {"sent_assisted", "unknown", "partial"}:
+                raise ConflictError("Reconciliação exige tentativa enviada ou em estado incerto.")
+            target = status_map[outcome]
+            updated = cur.execute(f"UPDATE {SCHEMA}.publication_attempts SET status=%s,external_reference=%s,verification=%s,version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING {columns}", (target, external_reference, Jsonb(verification or {}), str(attempt_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            if not updated:
+                raise ConflictError()
+            return self._response(updated)
+
     @staticmethod
     def _pause_select(cur: Any, operation_id: str, account_id: str, marketplace_id: str) -> Any:
         cur.execute(f"INSERT INTO {SCHEMA}.pause_barriers(operation_id,account_id,marketplace_id,status) VALUES (%s,%s,%s,'running') ON CONFLICT (operation_id,account_id,marketplace_id) DO NOTHING", (operation_id, account_id, marketplace_id))
