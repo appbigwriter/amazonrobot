@@ -13,6 +13,7 @@ Melhoria do comparador modal de propostas em `/aprovacoes`.
 - Reviewer/admin pode aprovar, rejeitar ou solicitar ajustes em revisão `draft`; rejeição/ajustes exigem motivo mínimo de 10 caracteres.
 - Rejeição e ajustes enviam `payload_hash`, `revision_id`, contexto e `idempotency_key` aos endpoints reais `/api/proposals/{id}/reject` e `/api/proposals/{id}/request-changes`; a modal só fecha após confirmação do servidor.
 - Falhas retryable permanecem como resultado desconhecido, sem afirmar que a decisão foi registrada; a chave é reutilizada em nova tentativa.
+- Aprovação, rejeição e solicitação de ajustes descartam respostas de uma revisão anterior se a revisão do comparador mudar durante a ação.
 
 ## Evidências
 

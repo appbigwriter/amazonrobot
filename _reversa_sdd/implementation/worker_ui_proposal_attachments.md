@@ -11,6 +11,7 @@ Vínculo de evidências já persistidas ao comparador de proposta, sem upload ou
 - Reviewer/admin/operador só pode anexar fontes `available` já retornadas pelo contexto; IDs proibidos, inativos ou fora do escopo são rejeitados pelo servidor.
 - Seleção, loading, erro/403, sucesso e ausência de fontes são visíveis; nenhum arquivo local é enviado e nenhuma mutação Amazon ocorre.
 - A ação de anexar usa o mesmo comparador e atualiza os vínculos após confirmação do servidor.
+- Carregamento e anexação descartam respostas antigas quando a revisão muda enquanto o modal permanece aberto.
 
 ## Evidências
 
