@@ -96,7 +96,7 @@ function App() {
     }
     if (!integrationsFailed) {
       if (!dashboardForbidden) setIntegrationStatus(integrationsResult.value);
-    } else {
+    } else if (!dashboardForbidden) {
       const error = integrationsResult.reason;
       setConnectionNotice(error instanceof ApiError ? `Dados principais consultados, mas conexões não foram atualizadas: ${error.message}` : 'Dados principais consultados, mas conexões não foram atualizadas.');
     }
