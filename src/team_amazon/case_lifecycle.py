@@ -395,6 +395,31 @@ def prepare_recurrence_follow_up(case: Mapping[str, Any], *, recurrence_key: str
     return result
 
 
+def paginate_case_timeline(case: Mapping[str, Any], *, cursor: int = 0, limit: int = 25) -> dict[str, Any]:
+    """Return deterministic local events with a bounded cursor page."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    case_id = _text(case.get("case_id", case.get("id")), "case_id_required")
+    scope = _context(case.get("context"))
+    if isinstance(cursor, bool) or not isinstance(cursor, int) or cursor < 0:
+        raise CaseLifecycleError("timeline_cursor_invalid")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise CaseLifecycleError("timeline_limit_invalid")
+    events = case.get("events", [])
+    if not isinstance(events, list) or any(not isinstance(item, Mapping) for item in events):
+        raise CaseLifecycleError("timeline_events_invalid")
+    total = len(events)
+    page = []
+    for index, event in enumerate(events[cursor:cursor + limit], start=cursor + 1):
+        item = deepcopy(dict(event))
+        item["sequence"] = index
+        page.append(item)
+    next_cursor = cursor + limit if cursor + limit < total else None
+    return {"case_id": case_id, "context": scope, "items": page, "cursor": cursor,
+            "next_cursor": next_cursor, "total": total, "coverage": "local_events",
+            "missing_data": [] if total else ["timeline_events"], "external_mutation": "not_executed"}
+
+
 def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classification: str,
                    explanation: str, evidence_refs: Sequence[str], correlation_id: str,
                    actor_id: str) -> dict[str, Any]:
@@ -565,5 +590,5 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
 
 
 __all__ = ["CaseLifecycleError", "open_case", "add_case_task", "update_case_task", "prioritize_case_task",
-           "record_case_recurrence", "prepare_recurrence_follow_up", "record_finding", "link_case_evidence",
+           "record_case_recurrence", "prepare_recurrence_follow_up", "paginate_case_timeline", "record_finding", "link_case_evidence",
            "transition_case", "close_case", "reopen_case"]

@@ -1,9 +1,9 @@
 import pytest
 
 from team_amazon.case_lifecycle import (CaseLifecycleError, add_case_task, close_case, link_case_evidence,
-                                        open_case, prepare_recurrence_follow_up, prioritize_case_task,
-                                        record_case_recurrence, record_finding, reopen_case, transition_case,
-                                        update_case_task)
+                                        open_case, paginate_case_timeline, prepare_recurrence_follow_up,
+                                        prioritize_case_task, record_case_recurrence, record_finding, reopen_case,
+                                        transition_case, update_case_task)
 
 
 CONTEXT = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
@@ -257,3 +257,27 @@ def test_recurrence_follow_up_requires_existing_key_and_current_version():
         prepare_recurrence_follow_up(current, recurrence_key="missing", owner_id="operator-2",
                                      next_action="Review", expected_version=1, actor_id="manager",
                                      correlation_id="corr")
+
+
+def test_case_timeline_is_contextual_deterministic_and_paginated():
+    current = case()
+    current["events"] = [{"kind": "CaseCreated", "correlation_id": "c1"},
+                          {"kind": "TaskCreated", "correlation_id": "c2"},
+                          {"kind": "TaskTransitioned", "correlation_id": "c3"}]
+    first = paginate_case_timeline(current, cursor=0, limit=2)
+    assert first["total"] == 3 and first["next_cursor"] == 2
+    assert [item["sequence"] for item in first["items"]] == [1, 2]
+    second = paginate_case_timeline(current, cursor=first["next_cursor"], limit=2)
+    assert second["next_cursor"] is None and second["items"][0]["kind"] == "TaskTransitioned"
+    assert second["context"] == CONTEXT and second["external_mutation"] == "not_executed"
+
+
+def test_case_timeline_validates_cursor_limit_events_and_context():
+    with pytest.raises(CaseLifecycleError, match="timeline_cursor_invalid"):
+        paginate_case_timeline(case(), cursor=-1)
+    with pytest.raises(CaseLifecycleError, match="timeline_limit_invalid"):
+        paginate_case_timeline(case(), limit=101)
+    with pytest.raises(CaseLifecycleError, match="timeline_events_invalid"):
+        paginate_case_timeline({**case(), "events": ["invalid"]})
+    empty = paginate_case_timeline({**case(), "events": []})
+    assert empty["missing_data"] == ["timeline_events"]
