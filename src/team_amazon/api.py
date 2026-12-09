@@ -431,6 +431,18 @@ class ReportComparisonPayload(BaseModel):
     evidence_refs: list[str] = Field(default_factory=list, max_length=100)
 
 
+class PilotQualificationPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    isolation_verified: bool
+    access_denial_verified: bool
+    secret_redaction_verified: bool
+    audit_verified: bool
+    restore_verified: bool
+    external_actions_unknown: bool = False
+    evidence_refs: list[str] = Field(min_length=1, max_length=100)
+
+
 class TaskTransitionPayload(BaseModel):
     context: ContextPayload
     status: str
@@ -1280,6 +1292,22 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         return store.compare_reports(body.context, report_id=body.report_id, period=body.period,
             baseline=body.baseline, current=body.current, metric_ref=body.metric_ref,
             confounders=body.confounders, evidence_refs=body.evidence_refs)
+
+    @application.post('/api/pilot/qualify')
+    def qualify_pilot_route(body: PilotQualificationPayload,
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, 'approve', credentials)
+        result = store.qualify_pilot(body.context, isolation_verified=body.isolation_verified,
+            access_denial_verified=body.access_denial_verified,
+            secret_redaction_verified=body.secret_redaction_verified,
+            audit_verified=body.audit_verified, restore_verified=body.restore_verified,
+            external_actions_unknown=body.external_actions_unknown,
+            evidence_refs=body.evidence_refs, actor_id=actor)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='pilot:qualify',
+                                 object_type='pilot_release', object_id=body.context.operation_id,
+                                 result=result['status'], metadata={'blockers': result['blockers'],
+                                                                    'evidence_refs': result['evidence_refs']})
+        return result
 
     @application.get('/api/integrations/status')
     def integration_status(operation_id: str, account_id: str, marketplace_id: str,

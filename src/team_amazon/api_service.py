@@ -34,6 +34,7 @@ from .economics import EconomicInputs, calculate_economics
 from .security import Redactor
 from .approval_service import ApprovalService
 from .exposure import assess_freshness, build_envelope_snapshot
+from .pilot_gate import PilotGateError, qualify_pilot
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -256,6 +257,22 @@ class WorkerPlatform:
             raise DomainError('report_invalid', f'Relatório inválido: {exc.code}.') from exc
         result['external_mutation'] = False
         return result
+    def qualify_pilot(self, context: Any, *, isolation_verified: bool,
+                      access_denial_verified: bool, secret_redaction_verified: bool,
+                      audit_verified: bool, restore_verified: bool,
+                      external_actions_unknown: bool, evidence_refs: list[str],
+                      actor_id: str) -> dict[str, Any]:
+        available = {str(item['id']) for item in self._db().list_evidences(context)}
+        try:
+            return qualify_pilot(isolation_verified=isolation_verified,
+                access_denial_verified=access_denial_verified,
+                secret_redaction_verified=secret_redaction_verified,
+                audit_verified=audit_verified, restore_verified=restore_verified,
+                external_actions_unknown=external_actions_unknown,
+                evidence_refs=evidence_refs, available_evidence_refs=available,
+                actor_id=actor_id)
+        except PilotGateError as exc:
+            raise DomainError('pilot_qualification_invalid', f'Qualificação inválida: {exc.code}.') from exc
     def check_dispatch(self, context: Any, proposal_id: str, revision_id: str, *, payload: Mapping[str, Any]) -> dict[str, Any]:
         if not str(revision_id).isdigit() or int(revision_id) < 1:
             raise DomainError('invalid_revision', 'Revisão de proposta inválida.')

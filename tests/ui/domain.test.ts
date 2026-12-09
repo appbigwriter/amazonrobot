@@ -4,6 +4,7 @@ import { contexts } from '../../app/ui/fixtures';
 import { compareReports, reportHistoryCsv, reportHistoryFilename } from '../../app/ui/report';
 import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../app/ui/execution';
 import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryLabel } from '../../app/ui/notifications';
+import { auditCoverageClass, auditCoverageLabel } from '../../app/ui/audit';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -68,6 +69,13 @@ describe('contratos de UI', () => {
     expect(notificationDeliveryClass('pending')).toBe('status-pending');
     expect(notificationDeliveryClass('failed')).toBe('status-error');
     expect(notificationDeliveryLabel('unexpected')).toBe('unexpected');
+  });
+
+  it('não declara auditoria completa quando a cobertura é desconhecida', () => {
+    expect(auditCoverageLabel('unknown')).toBe('Cobertura desconhecida');
+    expect(auditCoverageClass('unknown')).toBe('status-empty');
+    expect(auditCoverageLabel('partial')).toBe('Cobertura parcial');
+    expect(auditCoverageClass('partial')).toBe('status-stale');
   });
 
   it('nomeia exportação de relatório pelo escopo autorizado', () => {

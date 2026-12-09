@@ -1139,7 +1139,10 @@
         "app/ui/domain.ts",
         "app/ui/components.tsx",
         "tests/ui/domain.test.ts",
-        "_reversa_sdd/implementation/worker_ui_accessibility_focus.md"
+        "_reversa_sdd/implementation/worker_ui_accessibility_focus.md",
+        "app/ui/audit.ts",
+        "app/web/src/AuditTimelinePanel.tsx",
+        "_reversa_sdd/implementation/worker_ui_audit_accessibility_recovery.md"
       ],
       "remaining": [
         "Browser-level screen-reader acceptance and full route composition remain."
