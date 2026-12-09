@@ -107,6 +107,7 @@ tr:focus-visible { outline: 3px solid #6ab8bd; outline-offset: -3px; }
 .audit-timeline li { display: grid; gap: 4px; padding: 10px 12px; border-left: 3px solid #b7c8d8; background: #fbfcfd; }
 .audit-timeline li span, .audit-timeline li small { color: #64798f; }
 .audit-detail { margin-top: 16px; padding: 14px; border: 1px solid #dce5ee; border-radius: 10px; background: #fbfcfd; }
+.execution-detail { margin-top: 16px; padding: 14px; border: 1px solid #dce5ee; border-radius: 10px; background: #fbfcfd; }
 .evidence-card { padding: 18px; }
 .evidence-heading { display: flex; justify-content: space-between; gap: 8px; }
 .evidence-card h3 { margin: 12px 0 6px; }

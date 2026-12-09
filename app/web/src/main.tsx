@@ -15,6 +15,7 @@ import { CaseLifecyclePanel } from './CaseLifecyclePanel';
 import { ApprovalHistoryPanel } from './ApprovalHistoryPanel';
 import { ReportHistoryPanel } from './ReportHistoryPanel';
 import { AuditTimelinePanel } from './AuditTimelinePanel';
+import { ExecutionPanel } from './ExecutionPanel';
 
 type Route = { path: string; label: string; group: string };
 const routes: Route[] = [
@@ -112,7 +113,7 @@ function Page({ route, active, data, integrationStatus, state, api, connected, d
   const content: Record<string, React.ReactNode> = {
     '/produtos': <div className="stack"><AmazonImportButtonV2 active={active} api={api} connected={connected} syncStatus={integrationStatus?.amazon} onReload={onReload} /><ProductManagerConnected active={active} products={data.products} evidence={data.evidence} state={state} connected={connected} api={api} onSelect={setSelectedProduct} onReload={onReload} selected={selectedProduct} onClose={() => setSelectedProduct(null)} /><ProductDossierConnected active={active} selected={selectedProduct} api={api} connected={connected} /></div>,
     '/diagnosticos': <DiagnosticPanelConnected active={active} products={data.products} api={api} connected={connected} demoEnabled={demoEnabled} />,
-    '/aprovacoes': <div className="stack"><ProposalPanel proposals={data.proposals} connected={connected} onCompare={(proposal) => { setSelectedProposal(proposal); setCompareOpen(true); }} /><ApprovalHistoryPanel active={active} proposal={selectedProposal} api={api} connected={connected} onReload={onReload} /></div>,
+    '/aprovacoes': <div className="stack"><ProposalPanel proposals={data.proposals} connected={connected} onCompare={(proposal) => { setSelectedProposal(proposal); setCompareOpen(true); }} /><ApprovalHistoryPanel active={active} proposal={selectedProposal} api={api} connected={connected} onReload={onReload} /><ExecutionPanel active={active} proposal={selectedProposal} api={api} connected={connected} onReload={onReload} /></div>,
     '/conversa': <ConversationConnected active={active} api={api} connected={connected} demoEnabled={demoEnabled} onNavigate={onNavigate} />,
     '/equipe': <div className="stack"><CaseLifecyclePanel active={active} cases={data.cases} api={api} connected={connected} onReload={onReload} /><TaskBoard active={active} tasks={data.tasks} cases={data.cases} evidence={data.evidence} api={api} connected={connected} onReload={onReload} /></div>,
     '/relatorios': <div className="stack"><ReportImportPanel active={active} api={api} connected={connected} onReload={onReload} /><ReportHistoryPanel active={active} api={api} connected={connected} /></div>,

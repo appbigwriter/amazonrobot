@@ -179,6 +179,18 @@ class ExecutionReconcilePayload(BaseModel):
     verification: dict[str, Any] = Field(default_factory=dict)
 
 
+class PauseRequestPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    reason: str = Field(min_length=5, max_length=2000)
+
+
+class PauseVersionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int = Field(ge=1)
+
+
 class DiagnosticPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -610,6 +622,40 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  object_type='execution', object_id=execution_id, result=body.outcome,
                                  metadata={'version': execution['version'], 'external_execution': False})
         return execution
+
+    @application.get("/api/pause")
+    def pause_state(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        return store.get_pause(context)
+
+    @application.post("/api/pause/request")
+    def request_pause(body: PauseRequestPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "approve", credentials)
+        result = store.request_pause(body.context, actor_id=actor, reason=body.reason)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='pause:request',
+                                 object_type='pause_barrier', object_id=body.context.operation_id, result=result['status'],
+                                 metadata={'generation': result['generation'], 'version': result['version']})
+        return result
+
+    @application.post("/api/pause/confirm")
+    def confirm_pause(body: PauseVersionPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "approve", credentials)
+        result = store.confirm_pause(body.context, actor_id=actor, expected_version=body.expected_version)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='pause:confirm',
+                                 object_type='pause_barrier', object_id=body.context.operation_id, result=result['status'],
+                                 metadata={'generation': result['generation'], 'version': result['version']})
+        return result
+
+    @application.post("/api/pause/resume")
+    def resume_pause(body: PauseVersionPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "approve", credentials)
+        result = store.resume_pause(body.context, actor_id=actor, expected_version=body.expected_version)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='pause:resume',
+                                 object_type='pause_barrier', object_id=body.context.operation_id, result=result['status'],
+                                 metadata={'generation': result['generation'], 'version': result['version']})
+        return result
 
     @application.post("/api/diagnostics/run")
     def diagnostics(body: DiagnosticPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

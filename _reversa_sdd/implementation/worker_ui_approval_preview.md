@@ -20,6 +20,8 @@
   somente para reviewer/admin, revisão atual aprovada e motivo informado.
 - A autorização de despacho da revisão aprovada pode ser revalidada sem executar
   ação externa; divergência permanece erro do servidor.
+- O fluxo de execução assistida preserva versão/status e exige reconciliação;
+  `unknown` continua desconhecido e não vira sucesso local.
 
 ## Prévia de relatório
 
@@ -32,7 +34,7 @@
 ## Evidência
 
 - `npm run build`: sucesso.
-- `npm test -- --run`: 2 arquivos / 25 testes passando.
+- `npm test -- --run`: 2 arquivos / 27 testes passando.
 - Testes verificam proposta selecionada via cliente de aprovação, hash/contexto,
   preview, checksum, período objeto e duplicata.
 

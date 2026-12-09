@@ -135,6 +135,14 @@ class WorkerPlatform:
         return self._db().send_execution(context, execution_id, expected_version=expected_version, idempotency_key=idempotency_key)
     def reconcile_execution(self, context: Any, execution_id: str, *, expected_version: int, outcome: str, external_reference: str | None = None, verification: Mapping[str, Any] | None = None) -> dict[str, Any]:
         return self._db().reconcile_execution(context, execution_id, expected_version=expected_version, outcome=outcome, external_reference=external_reference, verification=verification)
+    def get_pause(self, context: Any) -> dict[str, Any]:
+        return self._db().get_pause(context)
+    def request_pause(self, context: Any, *, actor_id: str, reason: str) -> dict[str, Any]:
+        return self._db().request_pause(context, actor_id=actor_id, reason=reason)
+    def confirm_pause(self, context: Any, *, actor_id: str, expected_version: int) -> dict[str, Any]:
+        return self._db().confirm_pause(context, actor_id=actor_id, expected_version=expected_version)
+    def resume_pause(self, context: Any, *, actor_id: str, expected_version: int) -> dict[str, Any]:
+        return self._db().resume_pause(context, actor_id=actor_id, expected_version=expected_version)
     def run_diagnostic(self, scope: ContextScope, specialty: str, payload: Mapping[str, Any]) -> dict[str, Any]: return _diagnostic(scope, specialty, payload)
     def converse(self, scope: ContextScope, **kwargs: Any) -> dict[str, Any]:
         with self._generation_lock:

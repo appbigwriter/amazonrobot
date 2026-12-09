@@ -486,6 +486,63 @@ class PostgresPersistence:
             rows = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,decision,actor_id,reason,command_key,created_at FROM {SCHEMA}.approval_decisions WHERE {where} ORDER BY created_at,id", params).fetchall()
             return [self._response(row) for row in rows]
 
+    @staticmethod
+    def _pause_select(cur: Any, operation_id: str, account_id: str, marketplace_id: str) -> Any:
+        cur.execute(f"INSERT INTO {SCHEMA}.pause_barriers(operation_id,account_id,marketplace_id,status) VALUES (%s,%s,%s,'running') ON CONFLICT (operation_id,account_id,marketplace_id) DO NOTHING", (operation_id, account_id, marketplace_id))
+        return cur.execute(f"SELECT operation_id,account_id,marketplace_id,status,generation,version,requested_by,reason,requested_at,paused_at,resumed_at FROM {SCHEMA}.pause_barriers WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s FOR UPDATE", (operation_id, account_id, marketplace_id)).fetchone()
+
+    @classmethod
+    def _assert_pause_open(cls, cur: Any, operation_id: str, account_id: str, marketplace_id: str) -> None:
+        barrier = cls._pause_select(cur, operation_id, account_id, marketplace_id)
+        if barrier and barrier["status"] in {"requested", "paused"}:
+            raise DomainError("pause_barrier_active", "Despacho retido pela barreira de pausa persistida.")
+
+    def get_pause(self, context: Any) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = self._pause_select(cur, operation_id, account_id, marketplace_id)
+            assert row is not None
+            return self._response(row)
+
+    def request_pause(self, context: Any, *, actor_id: str, reason: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not actor_id.strip() or not reason.strip():
+            raise DomainError("pause_request_invalid", "Pausa precisa identificar ator e motivo.")
+        with self._scoped(context) as cur:
+            row = self._pause_select(cur, operation_id, account_id, marketplace_id)
+            assert row is not None
+            if row["status"] == "running":
+                row = cur.execute(f"UPDATE {SCHEMA}.pause_barriers SET status='requested',requested_by=%s,reason=%s,requested_at=now(),version=version+1 WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s RETURNING operation_id,account_id,marketplace_id,status,generation,version,requested_by,reason,requested_at,paused_at,resumed_at", (actor_id.strip(), reason.strip(), operation_id, account_id, marketplace_id)).fetchone()
+            return self._response(row)
+
+    def confirm_pause(self, context: Any, *, expected_version: int, actor_id: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = self._pause_select(cur, operation_id, account_id, marketplace_id)
+            assert row is not None
+            if row["status"] == "paused":
+                return self._response(row)
+            if row["status"] != "requested":
+                raise ConflictError("Pausa precisa ser solicitada antes da confirmação.")
+            updated = cur.execute(f"UPDATE {SCHEMA}.pause_barriers SET status='paused',generation=generation+1,version=version+1,paused_at=now() WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING operation_id,account_id,marketplace_id,status,generation,version,requested_by,reason,requested_at,paused_at,resumed_at", (operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            if not updated:
+                raise ConflictError("Barreira de pausa foi alterada; recarregue o estado.")
+            return self._response(updated)
+
+    def resume_pause(self, context: Any, *, expected_version: int, actor_id: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = self._pause_select(cur, operation_id, account_id, marketplace_id)
+            assert row is not None
+            if row["status"] == "running":
+                return self._response(row)
+            if row["status"] != "paused":
+                raise ConflictError("Pausa precisa ser confirmada antes da retomada.")
+            updated = cur.execute(f"UPDATE {SCHEMA}.pause_barriers SET status='running',generation=generation+1,version=version+1,resumed_at=now() WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING operation_id,account_id,marketplace_id,status,generation,version,requested_by,reason,requested_at,paused_at,resumed_at", (operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            if not updated:
+                raise ConflictError("Barreira de pausa foi alterada; recarregue o estado.")
+            return self._response(updated)
+
     def prepare_execution(self, context: Any, *, proposal_id: UUID | str, revision: int, payload: Mapping[str, Any], idempotency_key: str, mode: str = "assisted", execution_id: UUID | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         if not idempotency_key or len(idempotency_key) > 200:
@@ -497,6 +554,7 @@ class PostgresPersistence:
         normalized, payload_hash = _payload_hash(payload)
         execution_id = execution_id or uuid4()
         with self._scoped(context) as cur:
+            self._assert_pause_open(cur, operation_id, account_id, marketplace_id)
             existing = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
             if existing:
                 if existing["account_id"] != account_id or existing["marketplace_id"] != marketplace_id or existing["proposal_id"] != UUID(str(proposal_id)) or existing["revision"] != revision or existing["payload_hash"] != payload_hash:
@@ -534,6 +592,7 @@ class PostgresPersistence:
         if not idempotency_key or len(idempotency_key) > 200:
             raise DomainError("idempotency_key_required", "Envio assistido precisa de chave idempotente.")
         with self._scoped(context) as cur:
+            self._assert_pause_open(cur, operation_id, account_id, marketplace_id)
             row = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(execution_id), operation_id, account_id, marketplace_id)).fetchone()
             if not row:
                 raise ConflictError("Execução não encontrada no contexto atual.")

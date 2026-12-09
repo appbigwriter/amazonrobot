@@ -138,6 +138,21 @@ CREATE TABLE IF NOT EXISTS custom_amazonrobot.executions (
     UNIQUE (operation_id, idempotency_key)
 );
 
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.pause_barriers (
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    status text NOT NULL CHECK (status IN ('running','requested','paused')),
+    generation bigint NOT NULL DEFAULT 0 CHECK (generation >= 0),
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    requested_by text,
+    reason text,
+    requested_at timestamptz,
+    paused_at timestamptz,
+    resumed_at timestamptz,
+    PRIMARY KEY (operation_id, account_id, marketplace_id)
+);
+
 CREATE TABLE IF NOT EXISTS custom_amazonrobot.audit_events (
     id uuid PRIMARY KEY,
     operation_id text NOT NULL,
@@ -201,6 +216,7 @@ CREATE INDEX IF NOT EXISTS evidences_scope_idx ON custom_amazonrobot.evidences(o
 CREATE INDEX IF NOT EXISTS proposals_scope_idx ON custom_amazonrobot.proposals(operation_id, account_id, marketplace_id);
 CREATE INDEX IF NOT EXISTS approval_decisions_scope_idx ON custom_amazonrobot.approval_decisions(operation_id, account_id, marketplace_id, proposal_id, revision, created_at);
 CREATE INDEX IF NOT EXISTS executions_scope_idx ON custom_amazonrobot.executions(operation_id, account_id, marketplace_id, created_at);
+CREATE INDEX IF NOT EXISTS pause_barriers_scope_idx ON custom_amazonrobot.pause_barriers(operation_id, account_id, marketplace_id, status);
 
 -- Keep the relationship safe for pre-existing installs created before the
 -- approval table was added. Deleting a proposal explicitly removes only its
@@ -220,7 +236,7 @@ DO $$
 DECLARE
     table_name text;
 BEGIN
-    FOREACH table_name IN ARRAY ARRAY['products','cases','tasks','evidences','proposals','approval_decisions','executions','audit_events','idempotency_keys','sync_checkpoints'] LOOP
+    FOREACH table_name IN ARRAY ARRAY['products','cases','tasks','evidences','proposals','approval_decisions','executions','pause_barriers','audit_events','idempotency_keys','sync_checkpoints'] LOOP
         EXECUTE format('ALTER TABLE custom_amazonrobot.%I ENABLE ROW LEVEL SECURITY', table_name);
         EXECUTE format('ALTER TABLE custom_amazonrobot.%I FORCE ROW LEVEL SECURITY', table_name);
         EXECUTE format('DROP POLICY IF EXISTS operation_scope ON custom_amazonrobot.%I', table_name);
@@ -244,8 +260,8 @@ DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
         EXECUTE 'REVOKE ALL ON SCHEMA custom_amazonrobot FROM anon';
-        EXECUTE 'REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.schema_migrations FROM anon';
+        EXECUTE 'REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.pause_barriers, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.schema_migrations FROM anon';
     END IF;
 END $$;
 
-REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.schema_migrations FROM PUBLIC;
+REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.pause_barriers, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.schema_migrations FROM PUBLIC;

@@ -268,6 +268,29 @@ describe('cliente API da UI', () => {
     expect(calls[1]).toContain('object_type=proposal');
   });
 
+  it('prepara, envia e reconcilia execução assistida por versão', async () => {
+    const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
+    const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input: String(input), body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {} });
+      if (String(input).includes('/executions/prepare')) return new Response(JSON.stringify({ id: 'exec-1', proposal_id: 'p1', revision: 2, payload: { title: 'Depois' }, payload_hash: 'a'.repeat(64), status: 'prepared', mode: 'assisted', version: 1 }), { status: 200 });
+      if (String(input).includes('/executions?')) return new Response(JSON.stringify({ items: [{ id: 'exec-1', proposal_id: 'p1', revision: 2, payload: { title: 'Depois' }, payload_hash: 'a'.repeat(64), status: 'prepared', mode: 'assisted', version: 1 }] }), { status: 200 });
+      if (String(input).includes('/send')) return new Response(JSON.stringify({ id: 'exec-1', proposal_id: 'p1', revision: 2, payload: { title: 'Depois' }, payload_hash: 'a'.repeat(64), status: 'sent_assisted', mode: 'assisted', version: 2 }), { status: 200 });
+      return new Response(JSON.stringify({ id: 'exec-1', proposal_id: 'p1', revision: 2, payload: { title: 'Depois' }, payload_hash: 'a'.repeat(64), status: 'unknown', mode: 'assisted', version: 3, verification: { note: 'Ainda não reconciliado' } }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const prepared = await client.prepareExecution(context, 'p1', 2, { title: 'Depois' }, 'prepare-uuid');
+    const executions = await client.executions(context, 'p1');
+    const sent = await client.sendExecution(context, executions[0].id, executions[0].version, 'send-uuid');
+    const reconciled = await client.reconcileExecution(context, sent.id, sent.version, 'unknown', undefined, { note: 'Ainda não reconciliado' });
+    expect(prepared).toMatchObject({ proposalId: 'p1', status: 'prepared', version: 1 });
+    expect(executions[0]).toMatchObject({ proposalId: 'p1', status: 'prepared', version: 1 });
+    expect(sent.status).toBe('sent_assisted');
+    expect(reconciled).toMatchObject({ status: 'unknown', version: 3 });
+    expect(calls[0].body).toMatchObject({ proposal_id: 'p1', revision_id: '2', idempotency_key: 'prepare-uuid', mode: 'assisted' });
+    expect(calls[2].body).toMatchObject({ expected_version: 1, idempotency_key: 'send-uuid' });
+    expect(calls[3].body).toMatchObject({ expected_version: 2, outcome: 'unknown', verification: { note: 'Ainda não reconciliado' } });
+  });
+
   it('converte validação FastAPI 422 em mensagem legível com localização', async () => {
     const client = new ApiClient('/api', async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'inputs', 'price'], msg: 'valor inválido', type: 'value_error' }] }), { status: 422 }));
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject({ status: 422, message: 'valor inválido (body.inputs.price)' });
