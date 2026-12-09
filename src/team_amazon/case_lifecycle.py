@@ -101,6 +101,42 @@ def _ensure_usable_evidence(case: Mapping[str, Any], refs: Sequence[str]) -> Non
         raise CaseLifecycleError("evidence_not_usable")
 
 
+def validate_case_evidence_refs(case: Mapping[str, Any], evidence_refs: Sequence[str]) -> dict[str, Any]:
+    """Strictly validate linked, usable evidence before a case decision.
+
+    Legacy lifecycle operations may accept unresolved IDs for a future adapter;
+    this explicit contract is for callers that require local proof now.
+    """
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    scope = _context(case.get("context"))
+    refs = _strings(evidence_refs, "evidence_refs_invalid")
+    if not refs:
+        return {"status": "missing", "evidence_refs": [],
+                "pending": ["evidence_required"], "external_mutation": False}
+    links = case.get("evidence_links", [])
+    if not isinstance(links, list):
+        raise CaseLifecycleError("evidence_links_invalid")
+    by_id = {item.get("evidence_id"): item for item in links if isinstance(item, Mapping)
+             and isinstance(item.get("evidence_id"), str)}
+    missing = [ref for ref in refs if ref not in by_id]
+    if missing:
+        raise CaseLifecycleError("evidence_not_linked")
+    for ref in refs:
+        link = by_id[ref]
+        status = link.get("status")
+        if status not in _EVIDENCE_STATES:
+            raise CaseLifecycleError("evidence_status_invalid")
+        if status not in {"active", "validated"}:
+            raise CaseLifecycleError("evidence_not_usable")
+        for key in _CONTEXT_KEYS:
+            linked_scope = link.get(key)
+            if linked_scope is not None and linked_scope != scope[key]:
+                raise CaseLifecycleError("evidence_scope_denied")
+    return {"status": "usable", "evidence_refs": refs, "pending": [],
+            "external_mutation": False}
+
+
 def _check_optional_version(case: Mapping[str, Any], expected_version: int | None) -> None:
     if expected_version is None:
         return
@@ -714,5 +750,5 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
 
 __all__ = ["CaseLifecycleError", "open_case", "add_case_task", "update_case_task", "verify_case_task", "prioritize_case_task",
            "record_case_recurrence", "prepare_recurrence_follow_up", "paginate_case_timeline", "prepare_case_dispatch",
-           "record_finding", "link_case_evidence",
+           "record_finding", "link_case_evidence", "validate_case_evidence_refs",
            "transition_case", "close_case", "reopen_case"]

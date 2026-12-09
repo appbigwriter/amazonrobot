@@ -3,7 +3,8 @@ import pytest
 from team_amazon.case_lifecycle import (CaseLifecycleError, add_case_task, close_case, link_case_evidence,
                                         open_case, paginate_case_timeline, prepare_case_dispatch,
                                         prepare_recurrence_follow_up, prioritize_case_task, record_case_recurrence,
-                                        record_finding, reopen_case, transition_case, update_case_task)
+                                        record_finding, reopen_case, transition_case, update_case_task,
+                                        validate_case_evidence_refs)
 from team_amazon.case_lifecycle import verify_case_task
 
 
@@ -102,6 +103,30 @@ def test_evidence_link_requires_source_and_deduplicates_ids():
                            evidence={"evidence_id": "upload-1", "source_type": "text/csv",
                                      "source_ref": "upload/ref2", "observed_at": "2026-12-09T10:00:00Z"},
                            correlation_id="corr-evidence-2", actor_id="operator-1")
+
+
+def test_strict_case_evidence_validation_requires_linked_usable_scoped_refs():
+    current = case()
+    with pytest.raises(CaseLifecycleError, match="evidence_not_linked"):
+        validate_case_evidence_refs(current, ["unknown-ref"])
+    linked = link_case_evidence(current, hypothesis_id="hyp-1",
+                                evidence={"evidence_id": "linked-1", "source_type": "text/csv",
+                                          "source_ref": "upload/ref", "observed_at": "2026-12-09T10:00:00Z",
+                                          "status": "active", "operation_id": "op-1"},
+                                correlation_id="corr-evidence", actor_id="operator-1")
+    assert validate_case_evidence_refs(linked, ["linked-1"])["status"] == "usable"
+    with pytest.raises(CaseLifecycleError, match="evidence_scope_denied"):
+        validate_case_evidence_refs({**linked, "evidence_links": [{**linked["evidence_links"][0],
+                                                                      "operation_id": "other"}]}, ["linked-1"])
+    quarantined = link_case_evidence(current, hypothesis_id="hyp-1",
+                                     evidence={"evidence_id": "q-1", "source_type": "text/csv",
+                                               "source_ref": "upload/q", "observed_at": "2026-12-09T10:00:00Z",
+                                               "status": "quarantined"},
+                                     correlation_id="corr-q", actor_id="operator-1")
+    with pytest.raises(CaseLifecycleError, match="evidence_not_usable"):
+        validate_case_evidence_refs(quarantined, ["q-1"])
+    missing = validate_case_evidence_refs(current, [])
+    assert missing["status"] == "missing" and missing["external_mutation"] is False
 
 
 def test_auxiliary_case_mutations_support_optimistic_version_checks():
