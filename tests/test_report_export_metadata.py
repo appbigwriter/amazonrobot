@@ -45,6 +45,20 @@ class ExportBackend:
         return {"id": "evidence-report-1", "checksum": kwargs["checksum"]}
 
 
+class ReportHistoryBackend(ExportBackend):
+    def list_evidences(self, _context):
+        return [
+            {"id": "report-1", "source_type": "manual:business_report", "source_ref": "first.csv",
+             "checksum": "checksum-1", "collected_at": "2026-12-09T10:00:00Z",
+             "metadata": {"period": {"from": "2026-12-01", "to": "2026-12-01"},
+                          "rows": [{"sku": "SKU-1"}], "warnings": []}},
+            {"id": "report-2", "source_type": "manual:business_report", "source_ref": "second.csv",
+             "checksum": "checksum-2", "collected_at": "2026-12-08T10:00:00Z",
+             "metadata": {"period": {"from": "2026-12-02", "to": "2026-12-02"},
+                          "rows": [{"sku": "SKU-2"}], "warnings": ["delayed source"]}},
+        ]
+
+
 def test_report_metadata_preserves_nested_period_coverage_and_safe_flags():
     platform = WorkerPlatform(ExportBackend())
     metadata = platform.get_export_metadata(SimpleNamespace(), "export-1")
@@ -91,6 +105,10 @@ def test_export_download_and_metadata_routes_audit_without_payload_details():
     history = client.get("/api/reports/history", params=scope, headers=headers)
     assert history.status_code == 200, history.text
     assert history.json()["items"] == []
+    invalid_history_limit = client.get("/api/reports/history", params={**scope, "limit": 101}, headers=headers)
+    assert invalid_history_limit.status_code == 422
+    invalid_history_cursor = client.get("/api/reports/history", params={**scope, "cursor": -1}, headers=headers)
+    assert invalid_history_cursor.status_code == 422
     assert ("report:history", "operator") in {
         (event["action"], event["object_id"]) for event in backend.audit}
 
@@ -131,3 +149,19 @@ def test_report_export_rejects_evidence_outside_context_before_create():
             "evidence_refs": ["foreign-evidence"],
         }, actor_id="operator-1")
     assert exc.value.code == "evidence_scope_denied"
+
+
+def test_report_history_is_bounded_paginated_and_aggregates_partial_coverage():
+    scope = SimpleNamespace(operation_id="history-op", account_id="history-account", marketplace_id="history-market")
+    platform = WorkerPlatform(ReportHistoryBackend())
+    first = platform.report_history(scope, limit=1)
+    assert first["total"] == 2
+    assert len(first["items"]) == 1
+    assert first["next_cursor"] == 1
+    assert first["coverage"] == "partial"
+    second = platform.report_history(scope, limit=1, cursor=1)
+    assert len(second["items"]) == 1
+    assert second["next_cursor"] is None
+    with pytest.raises(DomainError) as invalid_limit:
+        platform.report_history(scope, limit=101)
+    assert invalid_limit.value.code == "invalid_limit"

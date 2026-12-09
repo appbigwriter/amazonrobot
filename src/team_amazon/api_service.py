@@ -736,7 +736,11 @@ class WorkerPlatform:
                                                           expected_version=expected_version, actor_id=actor_id)
     def list_audit_page(self, context: Any, **filters: Any) -> dict[str, Any]:
         return self._db().list_audit_page(context, **filters)
-    def report_history(self, context: Any) -> dict[str, Any]:
+    def report_history(self, context: Any, *, limit: int = 50, cursor: int = 0) -> dict[str, Any]:
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise DomainError('invalid_limit', 'O limite deve estar entre 1 e 100.')
+        if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
+            raise DomainError('cursor_invalid', 'Cursor inválido.')
         reports = [item for item in self._db().list_evidences(context) if item.get('source_type') == 'manual:business_report']
         reports.sort(key=lambda item: (str(item.get('collected_at', '')), str(item.get('id', ''))), reverse=True)
         items = []
@@ -747,7 +751,10 @@ class WorkerPlatform:
                           'period': metadata.get('period'), 'rows_count': len(rows),
                           'coverage': 'partial' if metadata.get('warnings') else 'complete',
                           'warnings': list(metadata.get('warnings') or []), 'collected_at': report['collected_at']})
-        return {'items': items, 'coverage': 'complete'}
+        page = items[cursor:cursor + limit]
+        next_cursor = cursor + len(page) if cursor + len(page) < len(items) else None
+        coverage = 'partial' if any(item['coverage'] == 'partial' for item in items) else 'complete'
+        return {'items': page, 'next_cursor': next_cursor, 'total': len(items), 'coverage': coverage}
     def compare_reports(self, context: Any, *, report_id: str, period: Mapping[str, Any],
                         baseline: Mapping[str, Any], current: Mapping[str, Any], metric_ref: str,
                         confounders: list[str], evidence_refs: list[str]) -> dict[str, Any]:
