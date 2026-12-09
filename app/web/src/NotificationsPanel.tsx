@@ -61,30 +61,34 @@ export function NotificationsPanel({ active, api, connected }: { active: Operati
 
   async function markRead(item: NotificationItem) {
     if (!active || item.read) return;
+    const requestId = loadRequestRef.current;
     setStatus('saving'); setMessage('Marcando como lida…');
-    try { const updated = await api.markNotificationRead(active, item.id, item.version); setItems((current) => current.map((entry) => entry.id === updated.id ? updated : entry)); focusMessageRef.current = true; setStatus('idle'); setMessage('Notificação marcada como lida.'); }
-    catch (error) { focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível marcar a notificação.'); }
+    try { const updated = await api.markNotificationRead(active, item.id, item.version); if (requestId !== loadRequestRef.current) return; setItems((current) => current.map((entry) => entry.id === updated.id ? updated : entry)); focusMessageRef.current = true; setStatus('idle'); setMessage('Notificação marcada como lida.'); }
+    catch (error) { if (requestId !== loadRequestRef.current) return; focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível marcar a notificação.'); }
   }
 
   async function prepareDelivery(item: NotificationItem, channel: string): Promise<NotificationDeliveryPreview | null> {
     if (!active || !canConfigure) return null;
+    const requestId = loadRequestRef.current;
     setStatus('saving'); setMessage('Preparando prévia de entrega; nenhum envio será executado…');
-    try { const result = await api.prepareNotificationDelivery(active, item.id, channel); focusMessageRef.current = true; setStatus('idle'); setMessage(result.status === 'pending' ? 'Prévia preparada; nenhum envio foi executado.' : `Entrega ${notificationDeliveryLabel(result.status).toLowerCase()}.`); return result; }
-    catch (error) { focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar a prévia de entrega.'); return null; }
+    try { const result = await api.prepareNotificationDelivery(active, item.id, channel); if (requestId !== loadRequestRef.current) return null; focusMessageRef.current = true; setStatus('idle'); setMessage(result.status === 'pending' ? 'Prévia preparada; nenhum envio foi executado.' : `Entrega ${notificationDeliveryLabel(result.status).toLowerCase()}.`); return result; }
+    catch (error) { if (requestId !== loadRequestRef.current) return null; focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar a prévia de entrega.'); return null; }
   }
 
   async function reconcileDelivery(item: NotificationItem, providerStatus: string | null): Promise<NotificationDeliveryReconciliation | null> {
     if (!active || !canConfigure) return null;
+    const requestId = loadRequestRef.current;
     setStatus('saving'); setMessage('Reconciliando retorno de entrega; nenhum provider será chamado…');
-    try { const result = await api.reconcileNotificationDelivery(active, item.id, providerStatus, item.version); setItems((current) => current.map((entry) => entry.id === result.item.id ? result.item : entry)); focusMessageRef.current = true; setStatus('idle'); setMessage(`Status de entrega atualizado: ${notificationDeliveryLabel(result.reconciliation.status)}.`); return result; }
-    catch (error) { focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível reconciliar o status de entrega.'); return null; }
+    try { const result = await api.reconcileNotificationDelivery(active, item.id, providerStatus, item.version); if (requestId !== loadRequestRef.current) return null; setItems((current) => current.map((entry) => entry.id === result.item.id ? result.item : entry)); focusMessageRef.current = true; setStatus('idle'); setMessage(`Status de entrega atualizado: ${notificationDeliveryLabel(result.reconciliation.status)}.`); return result; }
+    catch (error) { if (requestId !== loadRequestRef.current) return null; focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível reconciliar o status de entrega.'); return null; }
   }
 
   async function savePreferences(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!active || !preferences || !preferenceDraft || !canConfigure) return;
+    const requestId = loadRequestRef.current;
     setStatus('saving'); setMessage('Salvando preferências…');
-    try { const updated = await api.updateNotificationPreferences(active, { channels: preferenceDraft.channels, frequency: preferenceDraft.frequency, quietHours: preferences.quietHours, expectedVersion: preferences.version }); setPreferences(updated); setPreferenceDraft({ channels: Object.fromEntries(Object.keys(channelLabels).map((channel) => [channel, Boolean(updated.requestedChannels[channel] ?? updated.channels[channel])])), frequency: updated.frequency }); focusMessageRef.current = true; setStatus('idle'); setMessage('Preferências salvas; canais externos continuam pendentes de configuração/autorização.'); }
-    catch (error) { focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível salvar preferências.'); }
+    try { const updated = await api.updateNotificationPreferences(active, { channels: preferenceDraft.channels, frequency: preferenceDraft.frequency, quietHours: preferences.quietHours, expectedVersion: preferences.version }); if (requestId !== loadRequestRef.current) return; setPreferences(updated); setPreferenceDraft({ channels: Object.fromEntries(Object.keys(channelLabels).map((channel) => [channel, Boolean(updated.requestedChannels[channel] ?? updated.channels[channel])])), frequency: updated.frequency }); focusMessageRef.current = true; setStatus('idle'); setMessage('Preferências salvas; canais externos continuam pendentes de configuração/autorização.'); }
+    catch (error) { if (requestId !== loadRequestRef.current) return; focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível salvar preferências.'); }
   }
 
   useEffect(() => { if (focusMessageRef.current) { focusMessageRef.current = false; messageRef.current?.focus(); } else if (focusListRef.current && status === 'idle') { focusListRef.current = false; (items.length ? listRef.current : emptyRef.current)?.focus(); } }, [status, items, preferences, message]);
