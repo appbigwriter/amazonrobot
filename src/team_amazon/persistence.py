@@ -963,7 +963,8 @@ class PostgresPersistence:
         with self._scoped(context) as cur:
             prior = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,reservation_ref,amount,status,idempotency_key,external_reference,version,created_by,created_at,updated_at FROM {SCHEMA}.budget_reservations WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
             if prior:
-                if tuple(prior[key] for key in ("account_id", "marketplace_id", "envelope_ref", "period_start", "period_end", "currency")) != (account_id, marketplace_id, envelope_ref, period_start, period_end, currency):
+                prior_scope = (prior["account_id"], prior["marketplace_id"], prior["envelope_ref"], str(prior["period_start"]), str(prior["period_end"]), prior["currency"])
+                if prior_scope != (account_id, marketplace_id, envelope_ref, period_start, period_end, currency):
                     raise DomainError("idempotency_scope_conflict", "Chave de reserva já pertence a outro contexto.")
                 return self._response(prior)
             key = (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)
