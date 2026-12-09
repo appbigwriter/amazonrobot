@@ -646,10 +646,16 @@ class WorkerPlatform:
         if not export:
             return None
         payload = export.get('payload') or {}
+        report = payload.get('report') if isinstance(payload.get('report'), Mapping) else {}
+        definitions = payload.get('definitions') if isinstance(payload.get('definitions'), Mapping) else {}
         return {'id': export['id'], 'kind': export['kind'], 'checksum': export['checksum'],
                 'created_by': export['created_by'], 'created_at': export['created_at'],
                 'expires_at': export['expires_at'], 'schema': payload.get('schema'),
-                'item_count': len(payload.get('items') or []), 'coverage': payload.get('coverage', 'complete')}
+                'report_id': report.get('report_id'), 'period': report.get('period'),
+                'item_count': len(payload.get('items') or []),
+                'coverage': report.get('coverage') or definitions.get('coverage', 'complete'),
+                'causal_claim': bool(report.get('causal_claim', definitions.get('causal_claim', False))),
+                'external_mutation': False}
     def run_diagnostic(self, scope: ContextScope, specialty: str, payload: Mapping[str, Any]) -> dict[str, Any]: return _diagnostic(scope, specialty, payload)
     def converse(self, scope: ContextScope, **kwargs: Any) -> dict[str, Any]:
         with self._generation_lock:
