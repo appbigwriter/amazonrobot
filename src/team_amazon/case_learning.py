@@ -69,6 +69,11 @@ def consolidate_case_result(*, case: Mapping[str, Any], outcome_status: str,
     if outcome_status == "confirmed":
         if case.get("status") != "completed":
             raise CaseLearningError("confirmed_case_not_completed")
+        tasks = case.get("tasks", [])
+        if not isinstance(tasks, list) or any(not isinstance(task, Mapping) for task in tasks):
+            raise CaseLearningError("tasks_invalid")
+        if any(task.get("status") != "completed" or task.get("verified") is not True for task in tasks):
+            raise CaseLearningError("tasks_not_verified")
         if not refs:
             raise CaseLearningError("confirmation_evidence_required")
         if follow_up is None:

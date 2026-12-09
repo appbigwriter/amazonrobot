@@ -52,3 +52,12 @@ def test_case_result_requires_version_and_scope():
         consolidate_case_result(**base(expected_version=2))
     with pytest.raises(CaseLearningError, match="marketplace_id_required"):
         consolidate_case_result(**base(case={"case_id": "case-1", "context": {"operation_id": "op-1", "account_id": "acct-1"}}))
+
+
+def test_confirmed_learning_requires_all_case_tasks_verified():
+    unverified = {**CASE, "tasks": [{"task_id": "task-1", "status": "completed", "verified": False}]}
+    with pytest.raises(CaseLearningError, match="tasks_not_verified"):
+        consolidate_case_result(**base(case=unverified))
+    verified = {**CASE, "tasks": [{"task_id": "task-1", "status": "completed", "verified": True}]}
+    result = consolidate_case_result(**base(case=verified))
+    assert result["result_known"] is True
