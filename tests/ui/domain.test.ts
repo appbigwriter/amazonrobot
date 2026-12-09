@@ -10,6 +10,7 @@ import { readinessStatusClass, readinessStatusLabel } from '../../app/ui/readine
 import { integrationConfigLabel, integrationSyncClass, integrationSyncLabel } from '../../app/ui/integration';
 import { requirementsStatusClass, requirementsStatusLabel } from '../../app/ui/requirements';
 import { proposalStatusClass, proposalStatusLabel } from '../../app/ui/proposal';
+import { reportComparisonStatusClass, reportComparisonStatusLabel } from '../../app/ui/report';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -123,6 +124,13 @@ describe('contratos de UI', () => {
     expect(proposalStatusClass('changes_requested')).toBe('status-stale');
     expect(proposalStatusLabel('unexpected')).toBe('Estado desconhecido');
     expect(proposalStatusClass('approved')).toBe('status-ready');
+  });
+
+  it('mantém comparação de relatório inconclusiva e desconhecida explícitas', () => {
+    expect(reportComparisonStatusLabel('inconclusive')).toBe('Inconclusivo');
+    expect(reportComparisonStatusClass('inconclusive')).toBe('status-stale');
+    expect(reportComparisonStatusLabel('unexpected')).toBe('Resultado desconhecido');
+    expect(reportComparisonStatusClass('unexpected')).toBe('status-empty');
   });
 
   it('nomeia exportação de relatório pelo escopo autorizado', () => {

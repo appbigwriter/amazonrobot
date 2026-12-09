@@ -32,3 +32,15 @@ export function compareReports(left: ReportHistoryItem, right: ReportHistoryItem
   const beforeWarnings = new Set(left.warnings);
   return { rowDelta: right.rowsCount - left.rowsCount, coverageChanged: left.coverage !== right.coverage, periodChanged: left.period !== right.period, checksumChanged: left.checksum !== right.checksum, warningsAdded: right.warnings.filter((warning) => !beforeWarnings.has(warning)) };
 }
+
+export function reportComparisonStatusLabel(status: string): string {
+  if (status === 'ready') return 'Resultado suportado';
+  if (status === 'inconclusive') return 'Inconclusivo';
+  return 'Resultado desconhecido';
+}
+
+export function reportComparisonStatusClass(status: string): 'status-pending' | 'status-stale' | 'status-empty' {
+  if (status === 'ready') return 'status-pending';
+  if (status === 'inconclusive') return 'status-stale';
+  return 'status-empty';
+}
