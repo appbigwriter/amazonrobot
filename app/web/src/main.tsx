@@ -25,7 +25,7 @@ import { IntegrationStatusPanel } from './IntegrationStatusPanel';
 import { parseAppLocation, routeAriaCurrent } from '../../ui/navigation';
 import { contextPermissionLabel } from '../../ui/context';
 import { proposalStatusClass, proposalStatusLabel } from '../../ui/proposal';
-import { dashboardCanRefresh, dashboardIntegrationEmptyState, dashboardIntegrationIsStale, dashboardQueueEmpty, dashboardResponseState, dashboardShellStatus, formatDashboardTimestamp } from '../../ui/dashboard';
+import { dashboardCanRefresh, dashboardIntegrationEmptyState, dashboardIntegrationIsStale, dashboardQueueEmpty, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../ui/dashboard';
 
 type Route = { path: string; label: string; group: string };
 const routes: Route[] = [
@@ -102,6 +102,7 @@ function App() {
       const error = integrationsResult.reason;
       setConnectionNotice(error instanceof ApiError ? `Dados principais consultados, mas conexões não foram atualizadas: ${error.message}` : 'Dados principais consultados, mas conexões não foram atualizadas.');
     }
+    if (!dashboardFailed && !integrationsFailed) setConnectionNotice(dashboardSuccessNotice());
   }
   useEffect(() => { if (session && active) void loadData(active); }, [session, active]);
   async function changeContext(next: OperationContext) { loadRequestRef.current += 1; if (demoEnabled) { setActive(next); return; } if (!session) throw new Error('Sessão ausente.'); const previous = active; try { await api.dashboard(next); setData(emptyOperationalData()); setIntegrationStatus(null); setDataState('loading'); setActive(next); } catch (error) { setActive(previous); throw error; } }
