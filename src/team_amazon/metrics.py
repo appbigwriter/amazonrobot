@@ -121,20 +121,31 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
         raise ValueError("metric_name_invalid")
     current_name = current.name.strip()
     previous_name = previous.name.strip()
+    current_scope = current.inputs.get("scope") if isinstance(current.inputs, dict) else None
+    previous_scope = previous.inputs.get("scope") if isinstance(previous.inputs, dict) else None
+    for scope in (current_scope, previous_scope):
+        if scope is not None and not isinstance(scope, str):
+            raise ValueError("metric_context_invalid")
+    comparison_inputs: dict[str, object] = {"current": current.value, "previous": previous.value}
+    if current_scope or previous_scope:
+        comparison_inputs["current_scope"] = current_scope
+        comparison_inputs["previous_scope"] = previous_scope
     for value in (currency, previous_currency):
         if not isinstance(value, str) or len(value) != 3 or not value.isupper():
             raise ValueError("currency_invalid")
     if current_name != previous_name:
-        return MetricResult(current_name, None, "blocked", "comparison", {}, ("incompatible_metric",))
+        return MetricResult(current_name, None, "blocked", "comparison", comparison_inputs, ("incompatible_metric",))
+    if current_scope != previous_scope and (current_scope or previous_scope):
+        return MetricResult(current_name, None, "blocked", "comparison", comparison_inputs, ("incompatible_scope",))
     if currency != previous_currency:
-        return MetricResult(current.name, None, "blocked", "comparison", {}, ("incompatible_currency",))
+        return MetricResult(current_name, None, "blocked", "comparison", comparison_inputs, ("incompatible_currency",))
     if current.value is not None:
         _finite_decimal(current.value)
     if previous.value is not None:
         _finite_decimal(previous.value)
     if current.value is None or previous.value is None:
-        return MetricResult(current_name, None, "unavailable", "comparison", {}, ("incomplete_period",))
-    return MetricResult(current_name, current.value - previous.value, "compared", "current-previous", {"current": current.value, "previous": previous.value})
+        return MetricResult(current_name, None, "unavailable", "comparison", comparison_inputs, ("incomplete_period",))
+    return MetricResult(current_name, current.value - previous.value, "compared", "current-previous", comparison_inputs)
 
 
 def calculate_margin(revenue: Decimal | int | float | None, costs: dict[str, Decimal | int | float | None], *, required_costs: tuple[str, ...] = ()) -> MetricResult:

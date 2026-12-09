@@ -110,3 +110,14 @@ def test_compare_normalizes_manual_result_names():
     result = compare(MetricResult(" sales ", 12, "calculated", "x", {}),
                       MetricResult("sales", 10, "calculated", "x", {}), "BRL", "BRL")
     assert result.name == "sales" and result.value == Decimal("2")
+
+
+def test_compare_blocks_explicit_scope_mismatch_and_preserves_context():
+    result = compare(
+        MetricResult("sales", 12, "calculated", "x", {"scope": "account/a"}),
+        MetricResult("sales", 10, "calculated", "x", {"scope": "account/b"}),
+        "BRL", "BRL",
+    )
+    assert result.status == "blocked"
+    assert result.caveats == ("incompatible_scope",)
+    assert result.inputs["current_scope"] == "account/a"
