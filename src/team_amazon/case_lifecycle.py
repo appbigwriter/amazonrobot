@@ -357,6 +357,44 @@ def record_case_recurrence(case: Mapping[str, Any], *, recurrence_key: str, reas
     return result
 
 
+def prepare_recurrence_follow_up(case: Mapping[str, Any], *, recurrence_key: str,
+                                 owner_id: str, next_action: str, expected_version: int,
+                                 actor_id: str, correlation_id: str) -> dict[str, Any]:
+    """Prepare a follow-up envelope; does not reopen the case or create work."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    recurrence_key = _text(recurrence_key, "recurrence_key_required")
+    owner_id = _text(owner_id, "follow_up_owner_required")
+    next_action = _text(next_action, "follow_up_action_required")
+    actor_id = _text(actor_id, "actor_id_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise CaseLifecycleError("case_version_invalid")
+    if case.get("version") != expected_version:
+        raise CaseLifecycleError("concurrent_update")
+    recurrences = deepcopy(case.get("recurrences", []))
+    if not isinstance(recurrences, list):
+        raise CaseLifecycleError("recurrences_invalid")
+    recurrence = next((item for item in recurrences if isinstance(item, Mapping) and item.get("recurrence_key") == recurrence_key), None)
+    if recurrence is None:
+        raise CaseLifecycleError("recurrence_not_found")
+    if recurrence.get("follow_up") is not None:
+        result = deepcopy(dict(case))
+        result["deduplicated_follow_up"] = True
+        return result
+    recurrence["follow_up"] = {"owner_id": owner_id, "next_action": next_action, "status": "planned",
+                                "case_reopened": False}
+    result = deepcopy(dict(case))
+    result["recurrences"] = recurrences
+    result["version"] = expected_version + 1
+    result["deduplicated_follow_up"] = False
+    result["events"] = [*deepcopy(case.get("events", [])), _event("RecurrenceFollowUpPrepared", correlation_id=correlation_id,
+                                                                    actor_id=actor_id, case_id=case.get("case_id"),
+                                                                    recurrence_key=recurrence_key, owner_id=owner_id,
+                                                                    next_action=next_action)]
+    return result
+
+
 def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classification: str,
                    explanation: str, evidence_refs: Sequence[str], correlation_id: str,
                    actor_id: str) -> dict[str, Any]:
@@ -527,5 +565,5 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
 
 
 __all__ = ["CaseLifecycleError", "open_case", "add_case_task", "update_case_task", "prioritize_case_task",
-           "record_case_recurrence", "record_finding", "link_case_evidence",
+           "record_case_recurrence", "prepare_recurrence_follow_up", "record_finding", "link_case_evidence",
            "transition_case", "close_case", "reopen_case"]

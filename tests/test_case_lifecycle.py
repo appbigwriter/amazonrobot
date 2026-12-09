@@ -1,8 +1,9 @@
 import pytest
 
 from team_amazon.case_lifecycle import (CaseLifecycleError, add_case_task, close_case, link_case_evidence,
-                                        open_case, prioritize_case_task, record_case_recurrence,
-                                        record_finding, reopen_case, transition_case, update_case_task)
+                                        open_case, prepare_recurrence_follow_up, prioritize_case_task,
+                                        record_case_recurrence, record_finding, reopen_case, transition_case,
+                                        update_case_task)
 
 
 CONTEXT = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
@@ -230,3 +231,29 @@ def test_recurrence_is_evidence_bound_idempotent_and_does_not_auto_reopen():
     with pytest.raises(CaseLifecycleError, match="recurrence_evidence_required"):
         record_case_recurrence(recorded, recurrence_key="new", reason="Sem fonte", evidence_refs=[], expected_version=2,
                                actor_id="operator-1", correlation_id="corr")
+
+
+def test_recurrence_follow_up_is_planned_idempotently_without_reopening_or_creating_task():
+    current = case(status="completed", version=1)
+    recorded = record_case_recurrence(current, recurrence_key="low-traffic", reason="Voltou",
+                                      evidence_refs=["ev-recurrence"], expected_version=1, actor_id="operator-1",
+                                      correlation_id="corr-recurrence")
+    planned = prepare_recurrence_follow_up(recorded, recurrence_key="low-traffic", owner_id="operator-2",
+                                           next_action="Revalidar readback", expected_version=2,
+                                           actor_id="manager", correlation_id="corr-follow-up")
+    follow_up = planned["recurrences"][0]["follow_up"]
+    assert planned["version"] == 3 and planned["status"] == "completed"
+    assert follow_up["status"] == "planned" and follow_up["case_reopened"] is False
+    assert planned["events"][-1]["kind"] == "RecurrenceFollowUpPrepared"
+    repeated = prepare_recurrence_follow_up(planned, recurrence_key="low-traffic", owner_id="other",
+                                            next_action="Other", expected_version=3, actor_id="manager",
+                                            correlation_id="corr-follow-up-2")
+    assert repeated["deduplicated_follow_up"] is True and repeated["version"] == 3
+
+
+def test_recurrence_follow_up_requires_existing_key_and_current_version():
+    current = case(status="completed", version=1)
+    with pytest.raises(CaseLifecycleError, match="recurrence_not_found"):
+        prepare_recurrence_follow_up(current, recurrence_key="missing", owner_id="operator-2",
+                                     next_action="Review", expected_version=1, actor_id="manager",
+                                     correlation_id="corr")
