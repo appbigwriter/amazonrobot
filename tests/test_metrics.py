@@ -17,6 +17,11 @@ def test_calculate_rejects_non_finite_and_boolean_values():
         calculate("sessions", 1, 2, source=None)
 
 
+def test_calculate_preserves_normalized_context_when_input_is_missing():
+    result = calculate("sessions", None, 2, scope=" account ", source=" report ")
+    assert result.inputs == {"numerator": None, "denominator": 2, "scope": "account", "source": "report"}
+
+
 def test_series_rejects_non_finite_values_without_mutating_state():
     series = MetricSeries()
     series.put("2026-01", 2)

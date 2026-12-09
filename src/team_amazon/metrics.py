@@ -99,8 +99,12 @@ def calculate(name: str, numerator: Decimal | int | float | None, denominator: D
     if not isinstance(scope, str) or not isinstance(source, str):
         raise ValueError("metric_context_invalid")
     name = name.strip()
+    scope = scope.strip()
+    source = source.strip()
     if numerator is None or denominator is None:
-        return MetricResult(name, None, "unavailable", f"{name}=numerator/denominator", {"numerator": numerator, "denominator": denominator}, ("missing_input",))
+        return MetricResult(name, None, "unavailable", f"{name}=numerator/denominator",
+                            {"numerator": numerator, "denominator": denominator, "scope": scope, "source": source},
+                            ("missing_input",))
     n, d = _finite_decimal(numerator), _finite_decimal(denominator)
     if d == 0:
         return MetricResult(name, None, "not_calculable", f"{name}=numerator/denominator", {"numerator": n, "denominator": d}, ("division_by_zero",))
