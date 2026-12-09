@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 167, 'pending_review': 25}
+Total: 192 stories. Contagem: {'partial': 168, 'pending_review': 24}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -191,7 +191,7 @@ Total: 192 stories. Contagem: {'partial': 167, 'pending_review': 25}
 | S21 | US-36-03 | Monitorar proteções e desvios | partial |
 | S21 | US-36-04 | Avaliar e registrar decisão | partial |
 | S21 | US-16-04 | Relacionar experimento e decisão | pending_review |
-| S21 | US-21-03 | Comparar resultados e limitações | pending_review |
+| S21 | US-21-03 | Comparar resultados e limitações | partial |
 | S21 | US-21-04 | Exportar escopo autorizado | partial |
 | S22 | US-24-03 | Configurar preferências e canais | partial |
 | S22 | US-24-04 | Acompanhar entrega e acesso | partial |

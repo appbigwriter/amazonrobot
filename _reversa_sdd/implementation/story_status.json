@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 167,
-    "pending_review": 25
+    "partial": 168,
+    "pending_review": 24
   },
   "stories": [
     {
@@ -3533,10 +3533,15 @@
         "US-44-03",
         "US-44-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/api.ts",
+        "app/web/src/ReportHistoryPanel.tsx",
+        "tests/ui/api.test.ts",
+        "app/ui/report.ts"
+      ],
       "remaining": [
-        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+        "Browser verification and a native end-to-end flow with persisted metric observations remain."
       ]
     },
     {
