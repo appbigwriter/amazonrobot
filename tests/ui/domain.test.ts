@@ -16,6 +16,7 @@ import { taskStatusClass, taskStatusLabel } from '../../app/ui/task';
 import { approvalDecisionClass, approvalDecisionLabel } from '../../app/ui/approval';
 import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { routeAriaCurrent } from '../../app/ui/navigation';
+import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -136,6 +137,12 @@ describe('contratos de UI', () => {
     expect(requirementsStatusClass('unknown')).toBe('status-stale');
     expect(requirementsStatusLabel('forbidden')).toBe('Acesso não autorizado');
     expect(requirementsStatusClass('forbidden')).toBe('status-error');
+  });
+
+  it('mantém a barreira de pausa desconhecida fora de um estado ativo', () => {
+    expect(pauseStatusLabel('unexpected')).toBe('Estado da pausa desconhecido');
+    expect(pauseStatusClass('unexpected')).toBe('status-empty');
+    expect(pauseStatusClass('paused')).toBe('status-stale');
   });
 
   it('normaliza estado da proposta sem exibir código cru', () => {

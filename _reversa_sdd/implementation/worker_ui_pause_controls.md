@@ -11,13 +11,16 @@ Conectado aos contratos `GET /api/pause`, `POST /api/pause/request`, `POST /api/
 - Papéis de leitura/operação veem o estado, mas não recebem controles de mutação.
 - Toda mutação envia `expected_version`; conflito permanece erro server-authoritative com retry de leitura.
 - Troca de contexto limpa estado e carrega a barreira do novo contexto.
+- Respostas tardias de leitura ou mutação são descartadas quando o contexto, conexão ou requisição muda; nenhuma barreira antiga reaparece.
+- Ao ficar offline, a barreira e o badge são limpos, os controles desaparecem e o estado vazio recebe foco programático.
+- Estados desconhecidos são normalizados para estado vazio, sem exibir um valor cru como se fosse ativo.
 
 ## Evidências
 
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       28 passed (28)
+Tests       67 passed (67)
 
 npm run build
 tsc -b && vite build
