@@ -994,7 +994,9 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  object_type='ads_test', object_id=body.test_id,
                                  result=result.get('adjustment', {}).get('status', 'recorded'),
                                  metadata={'evidence_id': result.get('evidence_id'),
-                                           'stop_status': result.get('stop_evaluation', {}).get('status')})
+                                           'stop_status': result.get('stop_evaluation', {}).get('status'),
+                                           'budget_source': result.get('budget_source'),
+                                           'budget_envelope_ref': (result.get('budget_envelope') or {}).get('envelope_ref')})
         return result
 
     @application.post("/api/ads/limited-tests/{test_id}/evaluate")

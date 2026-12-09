@@ -30,7 +30,8 @@ class AdsAuditPlatform(WorkerPlatform):
         self.monitor_kwargs.append(kwargs)
         return {"test_id": kwargs["test_id"], "adjustment": {"status": "blocked"},
                 "stop_evaluation": {"status": "triggered"}, "evidence_id": "evidence-monitor",
-                "external_mutation": False}
+                "budget_source": "persisted_envelope",
+                "budget_envelope": {"envelope_ref": "ads-daily"}, "external_mutation": False}
 
     def evaluate_limited_test(self, _context, **kwargs):
         self.evaluate_kwargs = kwargs
@@ -79,4 +80,7 @@ def test_ads_limited_phase_audits_are_contextual_and_payload_minimal(monkeypatch
     assert {"ads:limited-test-prepare", "ads:limited-test-monitor", "ads:limited-test-evaluate"}.issubset(actions)
     assert all("budget" not in event.get("metadata", {}) and "metrics" not in event.get("metadata", {})
                for event in backend.events)
+    monitor_audit = next(event for event in backend.events if event["action"] == "ads:limited-test-monitor")
+    assert monitor_audit["metadata"]["budget_source"] == "persisted_envelope"
+    assert monitor_audit["metadata"]["budget_envelope_ref"] == "ads-daily"
 
