@@ -862,7 +862,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         actor, _access = context_auth(context, None, "read", credentials)
         result = store.notification_delivery_history(context, notification_id, limit=limit, cursor=cursor)
         store._db().append_audit(context, actor_id=actor, actor_type='human', action='notification:delivery-history',
-                                 object_type='notification', object_id=notification_id, result='recorded',
+                                 object_type='notification_delivery_history', object_id=notification_id, result='recorded',
                                  metadata={'count': len(result['items']), 'limit': limit})
         return result
 
@@ -946,7 +946,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         actor, _access = context_auth(context, None, "read", credentials)
         result = store.ads_exposure_history(context, limit=limit, cursor=cursor)
         store._db().append_audit(context, actor_id=actor, actor_type='human', action='ads:exposure-history',
-                                 object_type='ads_exposure', object_id=operation_id, result='recorded',
+                                 object_type='ads_exposure_history', object_id=operation_id, result='recorded',
                                  metadata={'count': len(result['items']), 'limit': limit})
         return result
 

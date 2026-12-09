@@ -89,7 +89,8 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
                                   headers=headers, params=SCOPE)
     assert delivery_history.status_code == 200, delivery_history.text
     assert delivery_history.json()["items"][0]["action"] == "notification:delivery-preview"
-    assert any(item["action"] == "notification:delivery-history" for item in backend.audit)
+    assert any(item["action"] == "notification:delivery-history"
+               and item["object_type"] == "notification_delivery_history" for item in backend.audit)
 
     email = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
                         json={"context": SCOPE, "channel": "email"})

@@ -18,7 +18,8 @@ class AuditSink:
     def list_audit_page(self, _context, *, limit=50, cursor=None, object_type=None, **_filters):
         assert object_type == "ads_exposure"
         items = [dict(event, id=f"event-{index}", occurred_at=f"2026-12-09T12:0{index}:00Z")
-                 for index, event in enumerate(self.events) if event.get("action") == "ads:exposure-preview"]
+                 for index, event in enumerate(self.events)
+                 if event.get("object_type") == "ads_exposure" and event.get("action") == "ads:exposure-preview"]
         offset = int(cursor or 0)
         page = items[offset:offset + limit]
         next_cursor = str(offset + len(page)) if offset + len(page) < len(items) else None
@@ -58,7 +59,8 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
         assert history.json()["items"][0]["observed_spend_status"] == "known"
         assert history.json()["items"][0]["spend_age_seconds"] == 301
         assert history.json()["items"][0]["calculated_at"] == "2026-12-09T12:00:00Z"
-        assert any(event["action"] == "ads:exposure-history" for event in backend.events)
+        assert any(event["action"] == "ads:exposure-history"
+                   and event["object_type"] == "ads_exposure_history" for event in backend.events)
 
         second_preview = client.post("/api/ads/exposure/preview",
                                      json={**body, "calculated_at": "2026-12-09T13:00:00Z"}, headers=headers)
