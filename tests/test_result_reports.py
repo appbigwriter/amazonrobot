@@ -78,6 +78,12 @@ def test_report_normalizes_period_and_rejects_non_textual_dates():
         report(context={"account_id": {"id": "acct-1"}})
 
 
+def test_report_context_and_export_scope_are_independent_copies():
+    result = report()
+    result["context"]["account_id"] = "other"
+    assert result["export_scope"]["account_id"] == "acct-1"
+
+
 def test_report_validates_metric_and_confounders_before_quality_gate():
     with pytest.raises(ResultReportError, match="report_metric_required"):
         report(metric_ref="", current=observation(status="missing", value=None))

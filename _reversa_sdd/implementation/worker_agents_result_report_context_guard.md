@@ -16,3 +16,6 @@ no resultado e em `export_scope`, evitando refletir objetos ou IDs vazios.
 O contrato não exige conta/marketplace para preservar compatibilidade com
 relatórios unitários; autorização e isolamento continuam responsabilidade do
 serviço.
+
+`context` e `export_scope` são cópias independentes no resultado, evitando
+aliasing mutável entre visualização e exportação.
