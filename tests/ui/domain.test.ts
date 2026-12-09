@@ -12,6 +12,7 @@ import { requirementsStatusClass, requirementsStatusLabel } from '../../app/ui/r
 import { proposalStatusClass, proposalStatusLabel } from '../../app/ui/proposal';
 import { reportComparisonStatusClass, reportComparisonStatusLabel } from '../../app/ui/report';
 import { economicsStatusClass, economicsStatusLabel } from '../../app/ui/economics';
+import { taskStatusClass, taskStatusLabel } from '../../app/ui/task';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -146,6 +147,13 @@ describe('contratos de UI', () => {
     expect(economicsStatusClass('unknown')).toBe('status-empty');
     expect(economicsStatusLabel('estimated')).toBe('Estimativa');
     expect(economicsStatusClass('estimated')).toBe('status-pending');
+  });
+
+  it('normaliza estados de tarefa desconhecidos e bloqueados', () => {
+    expect(taskStatusLabel('blocked')).toBe('Bloqueada');
+    expect(taskStatusClass('blocked')).toBe('status-error');
+    expect(taskStatusLabel('unexpected')).toBe('Estado desconhecido');
+    expect(taskStatusClass('unexpected')).toBe('status-empty');
   });
 
   it('nomeia exportação de relatório pelo escopo autorizado', () => {
