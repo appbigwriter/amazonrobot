@@ -37,6 +37,7 @@ export function ProductDossierConnected({ active, selected, api, connected }: { 
   const requestRef = useRef(0);
   const offlineRef = useRef<HTMLDivElement | null>(null);
   const wasConnectedRef = useRef(connected);
+  const scopeKey = active ? contextKey(active) : '';
   useEffect(() => {
     const requestId = ++requestRef.current;
     let cancelled = false;
@@ -45,7 +46,7 @@ export function ProductDossierConnected({ active, selected, api, connected }: { 
     setStatus('loading');
     void api.productDetail(active, selected.id).then((value) => { if (!cancelled && requestId === requestRef.current) { setDossier(value); setStatus('idle'); } }).catch((error) => { if (!cancelled && requestId === requestRef.current) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o dossiê do produto.'); } });
     return () => { cancelled = true; };
-  }, [active?.id, connected, selected?.id, api]);
+  }, [scopeKey, connected, selected?.id, api]);
   useEffect(() => { if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [connected]);
   async function retryDossier() {
     if (!active || !selected || !connected) return;

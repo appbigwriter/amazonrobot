@@ -12,6 +12,7 @@ Incremento SPEC-14 usando o endpoint existente `GET /api/products/{product_id}`.
 - Dossiê sem atributos/observações mostra ausência explícita, sem inventar valores.
 - Carga inicial e retry usam guarda de requisição para não aplicar resposta de produto/contexto anterior.
 - Ao perder conexão, o dossiê e seus estados transitórios deixam de ser renderizados e o aviso offline recebe foco.
+- A carga usa a chave contextual completa antes de aceitar o dossiê, evitando reaproveitar a ficha de uma conta ou marketplace anterior.
 - Blocos de erro reutilizados pelo dossiê agora recebem foco automaticamente, mantendo retry acessível sem depender de seletor específico.
 
 ## Evidências
