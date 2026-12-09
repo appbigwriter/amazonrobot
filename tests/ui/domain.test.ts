@@ -18,6 +18,7 @@ import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
 import { contextNoticeLive, contextNoticeRole, contextPermissionLabel } from '../../app/ui/context';
+import { dashboardIntegrationIsStale, dashboardShellStatus } from '../../app/ui/dashboard';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -27,6 +28,13 @@ describe('contratos de UI', () => {
   it('anuncia somente a rota ativa para tecnologia assistiva', () => {
     expect(routeAriaCurrent('/relatorios', '/relatorios')).toBe('page');
     expect(routeAriaCurrent('/relatorios', '/notificacoes')).toBeUndefined();
+  });
+
+  it('não chama snapshot vazio ou antigo de dados atualizados', () => {
+    expect(dashboardShellStatus(true, false, 'empty')).toBe('Conectado · nenhum dado retornado');
+    expect(dashboardShellStatus(true, false, 'stale')).toBe('Conectado · snapshot antigo');
+    expect(dashboardIntegrationIsStale('stale')).toBe(true);
+    expect(dashboardIntegrationIsStale('ready')).toBe(false);
   });
 
   it('invalida página e seleção quando filtro muda', () => {

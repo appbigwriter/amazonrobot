@@ -35,13 +35,14 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Badge de proposta usa a classe semântica do domínio (`aprovada`, `rejeitada`, `ajustes` etc.), em vez de apresentar toda revisão como pendente.
 - Badges de caso e tarefa também refletem estados concluído, bloqueado, falha e aguardando informação, mantendo a distinção visual entre trabalho pendente e encerrado.
 - O rodapé do shell diferencia sessão conectada em consulta, parcial, stale, erro e acesso negado; não chama a sessão de “dados atualizados” sem consulta bem-sucedida.
+- Helpers de dashboard classificam sessão conectada sem retorno como “nenhum dado retornado” e marcam conexões como última observação tanto em `partial` quanto em `stale`, evitando frescor implícito no snapshot antigo.
 
 ## Evidências
 
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       70 passed (70)
+Tests       71 passed (71)
 
 npm run build
 tsc -b && vite build
