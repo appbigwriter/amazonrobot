@@ -61,3 +61,13 @@ def test_confirmed_learning_requires_all_case_tasks_verified():
     verified = {**CASE, "tasks": [{"task_id": "task-1", "status": "completed", "verified": True}]}
     result = consolidate_case_result(**base(case=verified))
     assert result["result_known"] is True
+
+
+def test_learning_confidence_is_bounded_and_id_is_deterministic():
+    first = consolidate_case_result(**base())
+    second = consolidate_case_result(**base())
+    assert len(first["learning"][0]["learning_id"]) == 64
+    assert first["learning"][0]["learning_id"] == second["learning"][0]["learning_id"]
+    with pytest.raises(CaseLearningError, match="learning_confidence_invalid"):
+        consolidate_case_result(**base(learning=[{"statement": "Claim", "scope": "mkt-1",
+                                                   "evidence_refs": ["ev-final"], "confidence": "certain"}]))

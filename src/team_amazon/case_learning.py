@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
+import hashlib
+import json
 from typing import Any
 
 
@@ -15,6 +17,7 @@ class CaseLearningError(ValueError):
 
 _CONTEXT_KEYS = ("operation_id", "account_id", "marketplace_id")
 _OUTCOME_STATES = {"confirmed", "unknown", "partial"}
+_CONFIDENCE = {"observed", "supported", "limited"}
 
 
 def _text(value: Any, code: str) -> str:
@@ -95,8 +98,18 @@ def consolidate_case_result(*, case: Mapping[str, Any], outcome_status: str,
             if not item_refs or any(ref not in known_refs for ref in item_refs):
                 raise CaseLearningError("learning_evidence_required")
             scope_label = _text(item.get("scope"), "learning_scope_required")
+            confidence = item.get("confidence", "observed")
+            if confidence not in _CONFIDENCE:
+                raise CaseLearningError("learning_confidence_invalid")
+            try:
+                learning_id = hashlib.sha256(json.dumps({"statement": statement, "scope": scope_label,
+                                                         "evidence_refs": item_refs}, sort_keys=True,
+                                                        separators=(",", ":")).encode("utf-8")).hexdigest()
+            except (TypeError, ValueError):
+                raise CaseLearningError("learning_item_invalid") from None
             normalized_learning.append({"statement": statement, "scope": scope_label,
-                                       "evidence_refs": item_refs, "confidence": item.get("confidence", "observed")})
+                                       "evidence_refs": item_refs, "confidence": confidence,
+                                       "learning_id": learning_id})
     elif learning:
         limits = list(dict.fromkeys([*limits, "aprendizado aguardando verificação do resultado"]))
     follow_up_view = deepcopy(dict(follow_up)) if follow_up is not None else None
