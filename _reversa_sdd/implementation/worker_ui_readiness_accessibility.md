@@ -6,6 +6,7 @@
 - Cada nova consulta limpa o resultado anterior para não manter recomendação de outro recorte enquanto a resposta está pendente.
 - O resultado recebe foco após resposta e o container de erro ou empty recebe foco para navegação por teclado/leitor de tela; o resultado é anunciado com `aria-live`.
 - Nenhuma ação externa foi adicionada: readiness continua somente leitura e depende das evidências retornadas pelo servidor.
+- Recomendações antigas são descartadas após troca de produto/contexto; estados e mensagens não são renderizados offline e o aviso recebe foco.
 
 ## Evidências
 
