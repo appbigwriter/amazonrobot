@@ -128,6 +128,8 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
         _finite_decimal(current.value)
     if previous.value is not None:
         _finite_decimal(previous.value)
+    if not isinstance(current.status, str) or not isinstance(previous.status, str):
+        raise ValueError("metric_status_invalid")
     current_scope = current.inputs.get("scope") if isinstance(current.inputs, dict) else None
     previous_scope = previous.inputs.get("scope") if isinstance(previous.inputs, dict) else None
     for scope in (current_scope, previous_scope):

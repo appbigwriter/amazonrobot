@@ -140,6 +140,12 @@ def test_compare_preserves_unavailable_and_estimated_quality():
     assert estimated.status == "estimated" and estimated.caveats == ("estimated_input",)
 
 
+def test_compare_rejects_non_text_quality_status():
+    with pytest.raises(ValueError, match="metric_status_invalid"):
+        compare(MetricResult("sales", 12, [], "x", {}),
+                MetricResult("sales", 10, "calculated", "x", {}), "BRL", "BRL")
+
+
 def test_compare_blocks_explicit_scope_mismatch_and_preserves_context():
     result = compare(
         MetricResult("sales", 12, "calculated", "x", {"scope": "account/a"}),
