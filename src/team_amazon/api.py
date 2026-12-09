@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import uuid
 import secrets
+import hashlib
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -44,6 +45,10 @@ def _safe_amazon_error_code(value: Any, fallback: str = 'amazon_request_failed')
             and all(char.isalnum() or char in '_:-' for char in value)):
         return value
     return fallback
+
+
+def _idempotency_key_hash(value: str) -> str:
+    return hashlib.sha256(value.encode('utf-8')).hexdigest()
 
 
 from app.contracts import ContextScope
@@ -2044,7 +2049,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             store._db().append_audit(
                 context, actor_id=actor, actor_type='human', action='amazon:listing-draft',
                 object_type='listing_draft', object_id=product_id, result='failed',
-                metadata={'error_code': error_code, 'idempotency_key': key},
+                metadata={'error_code': error_code, 'idempotency_key_hash': _idempotency_key_hash(key)},
             )
             raise
         except DomainError as exc:
@@ -2052,13 +2057,14 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             store._db().append_audit(
                 context, actor_id=actor, actor_type='human', action='amazon:listing-draft',
                 object_type='listing_draft', object_id=product_id, result='failed',
-                metadata={'error_code': error_code, 'idempotency_key': key},
+                metadata={'error_code': error_code, 'idempotency_key_hash': _idempotency_key_hash(key)},
             )
             raise
         store._db().append_audit(
             context, actor_id=actor, actor_type='human', action='amazon:listing-draft',
             object_type='listing_draft', object_id=product_id, result='prepared',
-            metadata={'idempotency_key': key, 'status': result.get('status') if isinstance(result, dict) else None},
+            metadata={'idempotency_key_hash': _idempotency_key_hash(key),
+                      'status': result.get('status') if isinstance(result, dict) else None},
         )
         return result
 

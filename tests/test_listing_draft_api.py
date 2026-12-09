@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+
 from fastapi.testclient import TestClient
 
 from team_amazon.api import create_app
@@ -52,7 +54,10 @@ def test_listing_draft_audits_safe_preparation_metadata(monkeypatch):
     assert response.json()["status"] == "draft"
     event = next(item for item in backend.audit if item["action"] == "amazon:listing-draft")
     assert event["result"] == "prepared"
-    assert event["metadata"] == {"idempotency_key": "draft-key", "status": "draft"}
+    assert event["metadata"] == {
+        "idempotency_key_hash": hashlib.sha256(b"draft-key").hexdigest(), "status": "draft",
+    }
+    assert "draft-key" not in str(event)
     assert "title" not in str(event)
 
 
@@ -68,5 +73,6 @@ def test_listing_draft_audits_identity_failure_without_draft_content(monkeypatch
     event = next(item for item in backend.audit if item["action"] == "amazon:listing-draft")
     assert event["result"] == "failed"
     assert event["metadata"] == {
-        "error_code": "amazon_listing_identity_mismatch", "idempotency_key": "draft-key",
+        "error_code": "amazon_listing_identity_mismatch",
+        "idempotency_key_hash": hashlib.sha256(b"draft-key").hexdigest(),
     }
