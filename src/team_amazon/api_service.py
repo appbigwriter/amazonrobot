@@ -12,6 +12,7 @@ import os
 import hashlib
 import json
 import threading
+from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -199,12 +200,34 @@ class WorkerPlatform:
                              reserved: Any, tolerance_seconds: int, policy_revision: str,
                              current_policy_revision: str, increase: Any,
                              authorization_ref: str | None, metrics: Mapping[str, Any],
-                             actor: str, idempotency_key: str | None = None) -> dict[str, Any]:
+                             actor: str, budget_envelope_ref: str | None = None,
+                             budget_period_start: str | None = None, budget_period_end: str | None = None,
+                             idempotency_key: str | None = None) -> dict[str, Any]:
         records = [e for e in self._db().list_evidences(context)
                    if e['source_type'] == 'operator:limited-test' and e['metadata'].get('test_id') == test_id]
         if not records:
             raise DomainError('limited_test_not_found', 'Teste limitado não encontrado no contexto autorizado.')
         prepared = max(records, key=lambda e: e['collected_at'])['metadata']
+        budget_source = 'operator_input'
+        budget_context: dict[str, Any] | None = None
+        if budget_envelope_ref is not None:
+            if not budget_period_start or not budget_period_end:
+                raise DomainError('budget_period_required', 'Envelope persistido exige período completo.')
+            envelope = self.get_budget_envelope(context, envelope_ref=budget_envelope_ref,
+                                                period_start=budget_period_start, period_end=budget_period_end,
+                                                currency=currency)
+            if str(envelope.get('currency', '')).upper() != str(currency).upper():
+                raise DomainError('currency_mismatch', 'Envelope e monitoramento precisam usar a mesma moeda.')
+            budget_source = 'persisted_envelope'
+            limit = envelope['limit_amount']
+            reserved = envelope['reserved']
+            observed_spend = envelope.get('observed_spend')
+            observed_at = envelope.get('observed_spend_at')
+            tolerance_seconds = int(envelope['spend_tolerance_seconds'])
+            policy_revision = envelope['policy_revision']
+            budget_context = {'envelope_ref': budget_envelope_ref, 'version': envelope['version'],
+                              'monitoring_status': envelope.get('monitoring_status'),
+                              'native_limit_verified': bool(envelope.get('native_limit_verified', False))}
         try:
             monitor = monitor_ads_budget(scope={'operation_id': context.operation_id, 'account_id': context.account_id,
                 'marketplace_id': context.marketplace_id}, currency=currency, observed_spend=observed_spend,
@@ -217,9 +240,18 @@ class WorkerPlatform:
         if stop['status'] == 'triggered' and adjustment.get('status') != 'blocked':
             adjustment = {"status": "blocked", "reason": "stop_rule_triggered",
                           "triggered": stop['triggered'], "external_mutation": "not_executed"}
+        if budget_context and not budget_context['native_limit_verified'] and adjustment.get('status') != 'blocked':
+            try:
+                increase_value = Decimal(str(increase))
+            except (InvalidOperation, TypeError, ValueError):
+                increase_value = Decimal('0')
+            if increase_value > 0:
+                adjustment = {'status': 'blocked', 'reason': 'native_limit_unverified',
+                              'external_mutation': 'not_executed'}
         payload = {'test_id': test_id, 'monitor': _serialize_exposure(monitor),
                    'stop_evaluation': _serialize_exposure(stop), 'adjustment': _serialize_exposure(adjustment),
                    'prepared_status': prepared.get('status'), 'observed_by': actor,
+                   'budget_source': budget_source, 'budget_envelope': budget_context,
                    'external_mutation': False}
         evidence = self._record(context, 'operator:ads-monitoring', payload,
                                 idempotency_key=idempotency_key)

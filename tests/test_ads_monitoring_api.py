@@ -110,6 +110,11 @@ def test_ads_monitoring_api_blocks_spend_when_stop_rule_or_budget_is_triggered()
                 checksum="ads-monitor-test-checksum", classification="proposal",
                 observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc),
                 metadata={"test_id": "ads-test-monitor", "status": "eligible_for_review", "stop_rules": ["acos_gt_40", "stock_below_3"]})
+            db.save_budget_envelope(scope, envelope_ref="ads-daily", period_start="2026-12-09",
+                period_end="2026-12-09", currency="USD", limit_amount="80", observed_spend="20",
+                pending_estimate="0", safety_margin="0", policy_revision="p1", actor_id="finance-1",
+                observed_spend_status="known", observed_spend_at=datetime.now(timezone.utc),
+                native_limit_verified=False)
         with TestClient(create_app(WorkerPlatform(db))) as client:
             headers = {"Authorization": "Bearer ads-monitor-token"}
             body = {"context": scope, "test_id": "ads-test-monitor", "currency": "USD",
@@ -133,6 +138,18 @@ def test_ads_monitoring_api_blocks_spend_when_stop_rule_or_budget_is_triggered()
             assert result["stop_evaluation"]["status"] == "triggered"
             assert result["adjustment"]["status"] == "blocked"
             assert result["external_mutation"] is False
+            persisted = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json={**body,
+                "idempotency_key": None, "limit": "999", "reserved": "0",
+                "observed_spend": "1", "observed_at": "2026-12-09T12:00:00Z", "increase": "10",
+                "budget_envelope_ref": "ads-daily", "budget_period_start": "2026-12-09",
+                "budget_period_end": "2026-12-09", "metrics": {"acos": "20", "stock": "10"}}, headers=headers)
+            assert persisted.status_code == 200, persisted.text
+            persisted_body = persisted.json()
+            assert persisted_body["budget_source"] == "persisted_envelope"
+            assert persisted_body["budget_envelope"]["native_limit_verified"] is False
+            assert persisted_body["monitor"]["limit"] == "80.000000"
+            assert persisted_body["monitor"]["observed_spend"] == "20.000000"
+            assert persisted_body["adjustment"]["reason"] == "native_limit_unverified"
             denied = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json={**body,
                 "context": {**scope, "account_id": "foreign-account"}}, headers=headers)
             assert denied.status_code == 403

@@ -385,6 +385,9 @@ class AdsMonitoringPayload(BaseModel):
     increase: Decimal = Field(ge=0)
     authorization_ref: str | None = Field(default=None, max_length=300)
     metrics: dict[str, Any] = Field(default_factory=dict)
+    budget_envelope_ref: str | None = Field(default=None, min_length=1, max_length=200)
+    budget_period_start: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
+    budget_period_end: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
@@ -984,7 +987,9 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             reserved=body.reserved, tolerance_seconds=body.tolerance_seconds,
             policy_revision=body.policy_revision, current_policy_revision=body.current_policy_revision,
             increase=body.increase, authorization_ref=body.authorization_ref,
-            metrics=body.metrics, actor=actor, idempotency_key=body.idempotency_key)
+            metrics=body.metrics, actor=actor, budget_envelope_ref=body.budget_envelope_ref,
+            budget_period_start=body.budget_period_start, budget_period_end=body.budget_period_end,
+            idempotency_key=body.idempotency_key)
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='ads:limited-test-monitor',
                                  object_type='ads_test', object_id=body.test_id,
                                  result=result.get('adjustment', {}).get('status', 'recorded'),
