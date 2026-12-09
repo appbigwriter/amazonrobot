@@ -22,7 +22,7 @@ transitório `ENOTEMPTY` no `node_modules`; uma nova execução concluiu.
 | SPEC-14 | Tabela contextual, ASIN/SKU, dossiê persistido por produto, versão, atributos/observações e evidências | Histórico, plano e vínculos de módulos do domínio |
 | SPEC-15 | Rota de listings e comparador antes/depois | Esquema de categoria e publicação |
 | SPEC-16/17/18 | Rotas com estados de aptidão, elegibilidade, custos e cobertura | Dados, limites e decisões reais |
-| SPEC-19/20/21/22/24 | Rotas governança/configuração/relatório/notificação com estados de acesso | Mutação, auditoria, preferências e exportação |
+| SPEC-19/20/21/22/24 | Rotas governança/configuração/relatório/notificação com estados de acesso; fila, diff, aprovação server-authoritative, histórico e revogação condicionada | Mutação adicional, rejeição/ajustes, preferências e exportação |
 | SPEC-23 | Conversa contextual e chave de idempotência local | Persistência de caso/tarefa no domínio |
 | SPEC-39 | Seletor de conta/marketplace, troca pendente, recusa e requestId | Revogação/runtime real |
 | SPEC-40 | Zero ≠ ausente, origem, período, definição e stale | Adaptador SPEC-05 |

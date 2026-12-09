@@ -95,6 +95,9 @@ tr:focus-visible { outline: 3px solid #6ab8bd; outline-offset: -3px; }
 .dossier-grid > div { border: 1px solid #dce5ee; border-radius: 10px; padding: 12px; background: #fbfcfd; }
 .dossier-json { white-space: pre-wrap; overflow: auto; max-height: 180px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 8px 0 0; }
 .case-detail { margin-top: 16px; padding: 14px; border: 1px solid #dce5ee; border-radius: 10px; background: #fbfcfd; }
+.approval-history { display: grid; gap: 10px; margin: 16px 0; padding-left: 22px; }
+.approval-history li { padding: 10px 12px; border-left: 3px solid #b7c8d8; background: #fbfcfd; }
+.approval-history li span { display: block; color: #64798f; font-size: .82rem; margin-top: 4px; }
 .evidence-card { padding: 18px; }
 .evidence-heading { display: flex; justify-content: space-between; gap: 8px; }
 .evidence-card h3 { margin: 12px 0 6px; }

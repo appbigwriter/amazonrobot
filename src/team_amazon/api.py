@@ -145,6 +145,13 @@ class ProposalRevocationPayload(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=200)
 
 
+class ProposalDispatchCheckPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    revision_id: str
+    payload: dict[str, Any]
+
+
 class DiagnosticPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -491,6 +498,16 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         context_auth(context, None, "read", credentials)
         return {"items": store.list_approvals(context, proposal_id=proposal_id)}
 
+    @application.get("/api/audit")
+    def audit(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+              limit: int = Query(default=50, ge=1, le=100), cursor: str | None = None,
+              result: str | None = None, object_type: str | None = None, correlation_id: str | None = None,
+              credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        return store.list_audit_page(context, limit=limit, cursor=cursor, result=result,
+                                     object_type=object_type, correlation_id=correlation_id)
+
     @application.post("/api/proposals/{proposal_id}/revoke")
     def revoke_proposal(proposal_id: str, body: ProposalRevocationPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, "approve", credentials)
@@ -502,6 +519,11 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                 object_type='proposal', object_id=proposal_id, result='recorded',
                 metadata={'revision': body.revision_id, 'external_execution': False})
         return result
+
+    @application.post("/api/proposals/{proposal_id}/dispatch-check")
+    def check_proposal_dispatch(proposal_id: str, body: ProposalDispatchCheckPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "prepare", credentials)
+        return store.check_dispatch(body.context, proposal_id, body.revision_id, payload=body.payload)
 
     @application.post("/api/diagnostics/run")
     def diagnostics(body: DiagnosticPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

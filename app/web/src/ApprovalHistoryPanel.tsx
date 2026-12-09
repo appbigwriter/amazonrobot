@@ -1,0 +1,38 @@
+import { useEffect, useRef, useState } from 'react';
+import { ApiClient, ApiError } from '../../ui/api';
+import type { ApprovalDecision } from '../../ui/api';
+import type { OperationContext, ProposalRevision } from '../../ui/domain';
+import { StateView } from '../../ui/components';
+
+const decisionLabels: Record<string, string> = { approved: 'Aprovada', revoked: 'Revogada', rejected: 'Rejeitada', changes_requested: 'Ajustes solicitados' };
+
+export function ApprovalHistoryPanel({ active, proposal, api, connected, onReload }: { active: OperationContext | null; proposal: ProposalRevision | null; api: ApiClient; connected: boolean; onReload: () => void }) {
+  const [items, setItems] = useState<ApprovalDecision[]>([]);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'saving' | 'error'>('idle');
+  const [message, setMessage] = useState('');
+  const [reason, setReason] = useState('');
+  const requestRef = useRef<{ key: string; id: string } | null>(null);
+  const latest = items[items.length - 1];
+  const canRevoke = Boolean(connected && active && (active.permission === 'approve' || active.permission === 'admin') && latest?.decision === 'approved' && proposal?.revision === latest.revision);
+
+  useEffect(() => {
+    let cancelled = false;
+    setItems([]); setMessage(''); setReason(''); setStatus('idle'); requestRef.current = null;
+    if (!active || !proposal || !connected) return () => { cancelled = true; };
+    setStatus('loading');
+    void api.proposalApprovals(active, proposal.proposalId).then((value) => { if (!cancelled) { setItems(value); setStatus('idle'); } }).catch((error) => { if (!cancelled) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o histórico da decisão.'); } });
+    return () => { cancelled = true; };
+  }, [active?.id, connected, proposal?.proposalId, proposal?.revision, api]);
+
+  async function revoke() {
+    if (!active || !proposal || !canRevoke || reason.trim().length < 10) return;
+    const key = `${active.id}\0${proposal.proposalId}\0${proposal.revision}\0${reason.trim()}`;
+    if (!requestRef.current || requestRef.current.key !== key) requestRef.current = { key, id: crypto.randomUUID() };
+    setStatus('saving'); setMessage('Registrando revogação…');
+    try { const decision = await api.revokeProposal(active, proposal.proposalId, proposal.revision, reason.trim(), requestRef.current.id); setItems((current) => [...current, decision]); requestRef.current = null; setReason(''); setStatus('idle'); setMessage('Revogação registrada pelo servidor; nenhuma publicação externa foi feita.'); onReload(); }
+    catch (error) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível registrar a revogação.'); }
+  }
+
+  if (!proposal) return <section className="panel"><h2>Histórico de decisão</h2><StateView state="empty">Selecione uma proposta para consultar decisões persistidas.</StateView></section>;
+  return <section className="panel" aria-busy={status === 'loading' || status === 'saving'}><div className="panel-heading"><div><h2>Histórico de decisão</h2><p className="muted">{proposal.proposalId} · revisão {proposal.revision}. O histórico é somente leitura até uma revogação autorizada.</p></div><span className={`status-chip ${latest?.decision === 'revoked' ? 'status-stale' : latest ? 'status-pending' : 'status-empty'}`}>{latest ? decisionLabels[latest.decision] ?? latest.decision : 'Sem decisões'}</span></div>{status === 'loading' && <StateView state="loading">Consultando decisões persistidas…</StateView>}{status === 'error' && <StateView state="error" onRetry={() => { if (active) { setStatus('loading'); void api.proposalApprovals(active, proposal.proposalId).then((value) => { setItems(value); setStatus('idle'); setMessage(''); }).catch((error) => { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o histórico da decisão.'); }); } }}>{message}</StateView>}{status !== 'loading' && status !== 'error' && (items.length ? <ol className="approval-history">{items.map((item) => <li key={item.id}><strong>{decisionLabels[item.decision] ?? item.decision}</strong><span>revisão {item.revision} · {item.actorId ?? 'ator não informado'} · {item.createdAt ?? 'data não informada'}</span>{item.reason && <p>{item.reason}</p>}</li>)}</ol> : <StateView state="empty">Nenhuma decisão persistida para esta revisão.</StateView>)}{canRevoke && <div className="form-grid"><label>Motivo da revogação (mínimo 10 caracteres)<textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={3} minLength={10} disabled={status === 'saving'} placeholder="Explique por que a aprovação deve ser revogada." /></label><button className="button button-subtle" onClick={() => void revoke()} disabled={status === 'saving' || reason.trim().length < 10}>{status === 'saving' ? 'Revogando…' : 'Revogar aprovação'}</button></div>}{message && status !== 'error' && <p className="connection-notice" role="status">{message}</p>}{!canRevoke && latest?.decision === 'approved' && <p className="muted">Revogação exige papel reviewer/admin, a revisão atual e revalidação server-side.</p>}</section>;
+}

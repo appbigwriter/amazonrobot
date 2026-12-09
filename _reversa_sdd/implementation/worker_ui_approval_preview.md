@@ -16,6 +16,8 @@
 - O resultado informa que a decisão não publica nada na Amazon.
 - Timeout/falha retryable mantém a decisão como desconhecida e bloqueia nova
   submissão até recarregar o estado.
+- A página de aprovações consulta histórico persistido e permite revogação
+  somente para reviewer/admin, revisão atual aprovada e motivo informado.
 
 ## Prévia de relatório
 
@@ -28,7 +30,7 @@
 ## Evidência
 
 - `npm run build`: sucesso.
-- `npm test -- --run`: 2 arquivos / 22 testes passando.
+- `npm test -- --run`: 2 arquivos / 24 testes passando.
 - Testes verificam proposta selecionada via cliente de aprovação, hash/contexto,
   preview, checksum, período objeto e duplicata.
 

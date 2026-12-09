@@ -225,6 +225,21 @@ describe('cliente API da UI', () => {
     expect(calls[1].body).toMatchObject({ status: 'completed', expected_version: 2, evidence: true, context: { operation_id: 'op-1' } });
   });
 
+  it('consulta histórico de aprovação e envia revogação com motivo/idempotência', async () => {
+    const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
+    const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input: String(input), body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {} });
+      if (String(input).includes('/approvals')) return new Response(JSON.stringify({ items: [{ id: 'decision-1', proposal_id: 'proposal-1', revision: 2, payload_hash: 'a'.repeat(64), decision: 'approved', actor_id: 'reviewer-1', reason: 'Validado', created_at: '2026-12-09T10:00:00Z' }] }), { status: 200 });
+      return new Response(JSON.stringify({ id: 'decision-2', proposal_id: 'proposal-1', revision: 2, payload_hash: 'a'.repeat(64), decision: 'revoked', actor_id: 'reviewer-1', reason: 'Evidência revogada', created_at: '2026-12-09T11:00:00Z' }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'approve' as const };
+    const history = await client.proposalApprovals(context, 'proposal-1');
+    const revoked = await client.revokeProposal(context, 'proposal-1', 2, 'Evidência revogada', 'revoke-uuid');
+    expect(history[0]).toMatchObject({ proposalId: 'proposal-1', decision: 'approved', actorId: 'reviewer-1' });
+    expect(revoked).toMatchObject({ proposalId: 'proposal-1', decision: 'revoked' });
+    expect(calls[1].body).toMatchObject({ revision_id: '2', reason: 'Evidência revogada', idempotency_key: 'revoke-uuid' });
+  });
+
   it('converte validação FastAPI 422 em mensagem legível com localização', async () => {
     const client = new ApiClient('/api', async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'inputs', 'price'], msg: 'valor inválido', type: 'value_error' }] }), { status: 422 }));
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject({ status: 422, message: 'valor inválido (body.inputs.price)' });

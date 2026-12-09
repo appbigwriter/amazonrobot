@@ -116,6 +116,14 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             assert event["correlation_id"] == "roundtrip"
             assert len(persistence.list_audit(context, correlation_id="roundtrip")) == 1
             assert persistence.list_audit(other_context, correlation_id="roundtrip") == []
+            persistence.append_audit(context, actor_id="test-user", actor_type="human", action="update", object_type="product", object_id=first["id"], result="allowed", correlation_id="roundtrip-2")
+            page = persistence.list_audit_page(context, limit=1, result="allowed", object_type="product")
+            assert len(page["items"]) == 1 and page["next_cursor"] and page["coverage"] == "complete"
+            second_page = persistence.list_audit_page(context, limit=1, result="allowed", object_type="product", cursor=page["next_cursor"])
+            assert len(second_page["items"]) == 1 and second_page["next_cursor"] is None
+            with pytest.raises(DomainError, match="Cursor"):
+                persistence.list_audit_page(context, limit=1, result="denied", object_type="product", cursor=page["next_cursor"])
+            assert persistence.list_audit_page(other_context, limit=1)["items"] == []
             assert evidence["checksum"] == "fixture-checksum"
             assert proposal["revision"] == 1
     finally:

@@ -773,12 +773,19 @@
       "spec": "SPEC-20",
       "title": "Acompanhar decisão e revogação",
       "sprint": "S14",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/ui/api.ts",
+        "app/web/src/ApprovalHistoryPanel.tsx",
+        "app/web/src/main.tsx",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Persisted approval history and authorized revocation with reason/idempotency are connected."
+      ],
       "remaining": [
-        "Review dialog is local/read-only; decision submission and revocation remain."
+        "Rejection/change requests and browser verification remain."
       ]
     },
     {
@@ -1403,7 +1410,7 @@
       "npm test -- --run"
     ],
     "result": "pass",
-    "tests": "2 arquivos / 23 testes",
+    "tests": "2 arquivos / 24 testes",
     "browser_smoke": "pending_environment_no_controlled_browser"
   }
 }

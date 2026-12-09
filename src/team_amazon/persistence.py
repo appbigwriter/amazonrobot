@@ -10,6 +10,7 @@ module or constructing the adapter does not mutate the database.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -498,6 +499,49 @@ class PostgresPersistence:
         with self._scoped(context) as cur:
             rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,actor_id,actor_type,action,object_type,object_id,result,correlation_id,metadata,occurred_at FROM {SCHEMA}.audit_events WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND (%s::text IS NULL OR correlation_id=%s) ORDER BY occurred_at,id", (operation_id, account_id, marketplace_id, correlation_id, correlation_id)).fetchall()
             return [self._response(row) for row in rows]
+
+    def list_audit_page(self, context: Any, *, limit: int = 50, cursor: str | None = None, result: str | None = None, object_type: str | None = None, correlation_id: str | None = None) -> dict[str, Any]:
+        """Return a stable, context-bound audit page with an opaque cursor."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise DomainError("invalid_limit", "O limite deve estar entre 1 e 100.")
+        filter_key = json.dumps({"result": result, "object_type": object_type, "correlation_id": correlation_id}, sort_keys=True, separators=(",", ":"))
+        filter_hash = hashlib.sha256(filter_key.encode("utf-8")).hexdigest()
+        cursor_values: tuple[datetime, str] | None = None
+        if cursor:
+            try:
+                decoded = json.loads(base64.urlsafe_b64decode(cursor.encode("ascii") + b"=" * (-len(cursor) % 4)).decode("utf-8"))
+                if decoded.get("scope") != [operation_id, account_id, marketplace_id] or decoded.get("filter") != filter_hash:
+                    raise ValueError
+                occurred_at = datetime.fromisoformat(str(decoded["occurred_at"]))
+                event_id = str(UUID(str(decoded["id"])))
+                cursor_values = (occurred_at, event_id)
+            except (ValueError, KeyError, TypeError, UnicodeError, json.JSONDecodeError, base64.binascii.Error):
+                raise DomainError("cursor_invalid", "Cursor expirado ou incompatível; recarregue o histórico.") from None
+        with self._scoped(context) as cur:
+            predicates = ["operation_id=%s", "account_id=%s", "marketplace_id=%s"]
+            params: list[Any] = [operation_id, account_id, marketplace_id]
+            if result is not None:
+                predicates.append("result=%s")
+                params.append(result)
+            if object_type is not None:
+                predicates.append("object_type=%s")
+                params.append(object_type)
+            if correlation_id is not None:
+                predicates.append("correlation_id=%s")
+                params.append(correlation_id)
+            if cursor_values is not None:
+                predicates.append("(occurred_at,id) < (%s,%s)")
+                params.extend(cursor_values)
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,actor_id,actor_type,action,object_type,object_id,result,correlation_id,metadata,occurred_at FROM {SCHEMA}.audit_events WHERE {' AND '.join(predicates)} ORDER BY occurred_at DESC,id DESC LIMIT %s", (*params, limit + 1)).fetchall()
+            has_next = len(rows) > limit
+            rows = rows[:limit]
+            next_cursor = None
+            if has_next and rows:
+                last = rows[-1]
+                payload = {"scope": [operation_id, account_id, marketplace_id], "filter": filter_hash, "occurred_at": last["occurred_at"].isoformat(), "id": str(last["id"])}
+                next_cursor = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii").rstrip("=")
+            return {"items": [self._response(row) for row in rows], "next_cursor": next_cursor, "coverage": "complete"}
 
     def get_checkpoint(self, context: Any, provider: str) -> dict[str, Any] | None:
         operation_id, account_id, marketplace_id = _context_values(context)

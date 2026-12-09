@@ -54,6 +54,7 @@ export interface ProductRecommendation { area: 'ads' | 'custom' | string; status
 export interface ReportPreviewResult { status: string; rowsCount: number; period: string | null; checksum: string | null; duplicate: boolean; previewRows: Array<Record<string, unknown>>; warnings: string[]; }
 export interface ReportImportResult { status: string; evidenceId: string | null; rowsCount: number; acceptedCount: number; duplicate: boolean; checksum: string | null; period: string | null; warnings: string[]; errorLine?: number; errorCode?: string; }
 export interface ProposalApprovalResult { status: string; proposalId: string; revision: number; }
+export interface ApprovalDecision { id: string; proposalId: string; revision: number; payloadHash: string; decision: string; actorId: string | null; reason: string | null; createdAt: string | null; }
 
 type Json = Record<string, unknown>;
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -131,6 +132,11 @@ function normalizeProposal(value: unknown): ProposalRevision | null {
   if (!proposalId) return null;
   const status = stringValue(item.status, 'pending');
   return { proposalId, revision: Number(item.revision ?? item.version ?? 1), payloadHash: stringValue(item.payload_hash ?? item.payloadHash, 'not-provided'), status: (['draft', 'pending', 'approved', 'expired', 'superseded'].includes(status) ? status : 'pending') as ProposalRevision['status'], before: record(item.before ?? item.observed) as Record<string, string>, after: record(item.after ?? item.desired) as Record<string, string>, evidence: array(item.evidence ?? item.evidence_refs).map(normalizeEvidence).filter((item): item is EvidenceRef => Boolean(item)), canDecide: Boolean(item.can_decide ?? item.canDecide) };
+}
+
+function normalizeApproval(value: unknown): ApprovalDecision | null {
+  const item = record(value); const id = stringValue(item.id ?? item.decision_id); const proposalId = stringValue(item.proposal_id ?? item.proposalId); if (!id || !proposalId) return null;
+  return { id, proposalId, revision: Number(item.revision ?? 1), payloadHash: stringValue(item.payload_hash ?? item.payloadHash, 'not-provided'), decision: stringValue(item.decision, 'unknown'), actorId: typeof item.actor_id === 'string' ? item.actor_id : null, reason: typeof item.reason === 'string' ? item.reason : null, createdAt: typeof item.created_at === 'string' ? item.created_at : null };
 }
 
 function normalizeTask(value: unknown): ApiTask | null {
@@ -221,6 +227,10 @@ export class ApiClient {
   async estimateEconomics(context: OperationContext, productId: string, inputs: EconomicInputs): Promise<EconomicSnapshot> { const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/economics`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, inputs: { price: inputs.price, unit_cost: inputs.unitCost, fees: inputs.fees, shipping: inputs.shipping, taxes: inputs.taxes, packaging: inputs.packaging, currency: inputs.currency, observed_on: inputs.observedOn, unit: inputs.unit } }) })); return normalizeEconomics(payload, context); }
 
   async approveProposal(context: OperationContext, proposalId: string, revision: number, payloadHash: string): Promise<ProposalApprovalResult> { const payload = record(await this.request<unknown>(`/proposals/${encodeURIComponent(proposalId)}/approve`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, revision_id: String(revision), payload_hash: payloadHash }) })); return { status: stringValue(payload.status, 'unknown'), proposalId: stringValue(payload.id ?? payload.proposal_id, proposalId), revision: Number(payload.revision ?? revision) }; }
+
+  async proposalApprovals(context: OperationContext, proposalId: string): Promise<ApprovalDecision[]> { const payload = record(await this.request<unknown>(`/proposals/${encodeURIComponent(proposalId)}/approvals${this.scope(context)}`)); return array(payload.items ?? payload.approvals ?? payload).map(normalizeApproval).filter((item): item is ApprovalDecision => Boolean(item)); }
+
+  async revokeProposal(context: OperationContext, proposalId: string, revision: number, reason: string, idempotencyKey?: string): Promise<ApprovalDecision> { const payload = record(await this.request<unknown>(`/proposals/${encodeURIComponent(proposalId)}/revoke`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, revision_id: String(revision), reason, idempotency_key: idempotencyKey ?? crypto.randomUUID() }) })); const decision = normalizeApproval(payload); if (!decision) throw new ApiError('O serviço não retornou a revogação registrada.', 502, 'invalid_response'); return decision; }
 
   async transitionTask(context: OperationContext, taskId: string, status: string, expectedVersion: number, evidenceIds: string[] = []): Promise<ApiTask> { const payload = record(await this.request<unknown>(`/tasks/${encodeURIComponent(taskId)}/transition`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, status, expected_version: expectedVersion, evidence_ids: evidenceIds }) })); const task = normalizeTask(payload.task ?? payload); if (!task) throw new ApiError('O serviço não retornou a tarefa atualizada.', 502, 'invalid_response'); return task; }
 

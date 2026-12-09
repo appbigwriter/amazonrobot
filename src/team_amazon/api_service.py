@@ -106,6 +106,13 @@ class WorkerPlatform:
 
     def list_approvals(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
         return self._db().list_approvals(context, proposal_id=proposal_id)
+    def list_audit_page(self, context: Any, **filters: Any) -> dict[str, Any]:
+        return self._db().list_audit_page(context, **filters)
+    def check_dispatch(self, context: Any, proposal_id: str, revision_id: str, *, payload: Mapping[str, Any]) -> dict[str, Any]:
+        if not str(revision_id).isdigit() or int(revision_id) < 1:
+            raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
+        approval = ApprovalService(self._db()).applicable_for_dispatch(context, proposal_id, revision=int(revision_id), payload=payload)
+        return {'status': 'allowed', 'approval': approval, 'external_execution': False}
     def run_diagnostic(self, scope: ContextScope, specialty: str, payload: Mapping[str, Any]) -> dict[str, Any]: return _diagnostic(scope, specialty, payload)
     def converse(self, scope: ContextScope, **kwargs: Any) -> dict[str, Any]:
         with self._generation_lock:

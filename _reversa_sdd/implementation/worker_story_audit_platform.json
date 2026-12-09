@@ -503,10 +503,12 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent"
+        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Dispatch-check endpoint admits exact approved revision/payload without external execution.",
+        "Revoked approval is retained and dispatch-check returns a conflict."
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
@@ -692,10 +694,13 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination"
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "HTTP audit history returns actor, result, timestamp and stable ordering in the authorized context.",
+        "History remains explicitly context-scoped."
       ],
       "remaining": [
         "Browser focus/announcement behavior and authorized correlation API are pending."
@@ -708,10 +713,13 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination"
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Result/object filters survive cursor pagination without repeating events.",
+        "Cursor tied to a different filter is rejected with reload guidance."
       ],
       "remaining": [
         "Browser focus/announcement behavior and authorized correlation API are pending."

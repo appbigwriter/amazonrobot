@@ -9,6 +9,8 @@ Incremento backend para as histórias US-07-02 (vincular aprovação à revisão
 ## Entregas
 
 - Adicionado `src/team_amazon/approval_service.py` como seam server-side para a API: exige autorização `approve` do ator, valida revisão/hash antes do comando, delega a decisão contextual ao repositório e expõe pré-condição de despacho que rejeita aprovação revogada.
+- Expostos no adaptador HTTP os endpoints de aprovação já existentes (aprovar/listar/revogar) através do serviço/repositório, além de `POST /api/proposals/{proposal_id}/dispatch-check`, que não chama Amazon e somente admite o payload/revisão atualmente aprovados.
+- Exposto `GET /api/audit` com filtros de resultado/objeto/correlação e paginação por cursor opaco amarrado ao contexto e ao conjunto de filtros; cursor incompatível retorna erro seguro para recarga.
 - Adicionada a tabela `custom_amazonrobot.approval_decisions`, com RLS FORCE, política de contexto explícita e nenhum grant para `anon`/`PUBLIC`.
 - Decisões persistem revisão, payload JSON exato, hash canônico SHA-256, ator, motivo, chave de comando e timestamp.
 - `PostgresPersistence.record_approval(...)` valida contexto, revisão e payload antes de gravar; comandos repetidos com a mesma chave são idempotentes e uma chave reutilizada para outro conteúdo é rejeitada.
@@ -23,6 +25,8 @@ Incremento backend para as histórias US-07-02 (vincular aprovação à revisão
 - `_reversa_sdd/sql/001_custom_amazonrobot.sql`
 - `tests/test_persistence.py`
 - `tests/test_approval_service.py`
+- `tests/test_vertical_acceptance.py`
+- `tests/test_persistence.py` (histórico paginado e isolamento)
 - `_reversa_sdd/implementation/worker_story_audit_platform.json`
 
 ## Verificação
@@ -45,6 +49,8 @@ Resultados:
 - Roundtrip focalizado: `1 passed, 2 deselected in 7.03s`.
 - Persistência completa: `3 passed in 6.23s`.
 - Serviço server-side + persistência: `6 passed in 6.39s`.
+- Contrato API + aprovação vertical: `9 passed in 8.77s`.
+- Persistência + API + histórico: `9 passed in 24.81s`.
 - Suíte completa após reaplicação da migração: `146 passed in 15.67s` (342 warnings de depreciação do FastAPI).
 - A relação decisão→proposta usa `ON DELETE CASCADE` apenas para teardown/remoção explícita; updates e revogações preservam a trilha imutável.
 - Nenhum segredo foi impresso ou registrado.
@@ -56,6 +62,8 @@ Resultados:
 - Reconciliação de timeout/aplicação parcial e execução em voo continuam assistidas; a tabela de decisões não afirma cancelamento externo.
 - A integração HTTP deve consumir `record_approval`, `revoke_approval` e `list_approvals`; não editei `api_service.py` neste incremento.
 - A integração HTTP deve consumir `ApprovalService.decide`, `revoke` e `applicable_for_dispatch`, evitando repetir somente a comparação de hash no adaptador.
+- O teste vertical confirma aprovação, consulta da trilha, dispatch-check permitido, revogação e dispatch-check bloqueado; ainda não há chamada externa real nem reconciliação de timeout.
+- O histórico HTTP confirma página seguinte sem repetição e rejeição de cursor com filtro divergente; detalhes de referências protegidas e exportação permanecem pendentes.
 
 ## Auto-revisão
 

@@ -107,6 +107,28 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         approvals = restarted.get('/api/proposals/' + proposal['id'] + '/approvals', params=scope, headers=operator)
         assert approvals.status_code == 200
         assert approvals.json()['items'][0]['decision'] == 'approved'
+        dispatch_check = restarted.post('/api/proposals/' + proposal['id'] + '/dispatch-check',
+                                        json={'context': scope, 'revision_id': str(proposal['revision']),
+                                              'payload': proposal['payload']}, headers=operator)
+        assert dispatch_check.status_code == 200
+        assert dispatch_check.json()['status'] == 'allowed'
+        revoked = restarted.post('/api/proposals/' + proposal['id'] + '/revoke',
+                                 json={'context': scope, 'revision_id': str(proposal['revision']),
+                                       'reason': 'Revisão de política antes do envio'}, headers=reviewer)
+        assert revoked.status_code == 200
+        blocked_dispatch = restarted.post('/api/proposals/' + proposal['id'] + '/dispatch-check',
+                                          json={'context': scope, 'revision_id': str(proposal['revision']),
+                                                'payload': proposal['payload']}, headers=operator)
+        assert blocked_dispatch.status_code == 409
+        approvals_after_revoke = restarted.get('/api/proposals/' + proposal['id'] + '/approvals', params=scope, headers=operator)
+        assert [item['decision'] for item in approvals_after_revoke.json()['items']] == ['approved', 'revoked']
+        audit_page = restarted.get('/api/audit', params={**scope, 'limit': 1, 'result': 'recorded', 'object_type': 'proposal'}, headers=operator)
+        assert audit_page.status_code == 200
+        assert len(audit_page.json()['items']) == 1 and audit_page.json()['next_cursor']
+        audit_next = restarted.get('/api/audit', params={**scope, 'limit': 1, 'result': 'recorded', 'object_type': 'proposal', 'cursor': audit_page.json()['next_cursor']}, headers=operator)
+        assert audit_next.status_code == 200 and len(audit_next.json()['items']) == 1
+        audit_wrong_filter = restarted.get('/api/audit', params={**scope, 'limit': 1, 'result': 'allowed', 'object_type': 'proposal', 'cursor': audit_page.json()['next_cursor']}, headers=operator)
+        assert audit_wrong_filter.status_code == 400
         report_body = {'context': scope, 'name': 'Acceptance report',
                        'csv_text': 'sku,date,sessions,page_views,orders\nTEST-SKU,2026-12-01,0,0,0\nIMPORTED-SKU,2026-12-01,,5,0\n'}
         report = restarted.post('/api/reports/import', json=report_body, headers=operator)
