@@ -69,6 +69,11 @@ def test_freshness_blocks_increase_after_stale_spend_or_policy_change():
     assert stale["available_exposure"] is None
 
 
+def test_envelope_rejects_future_calculation_timestamp():
+    with pytest.raises(ExposureError, match="calculated_at_future"):
+        snapshot(calculated_at="2099-01-01T00:00:00Z")
+
+
 def test_containment_is_proposal_only_and_unknown_exposure_stays_review():
     assert request_containment(snapshot(), actor_id="operator-1", authorized=False)["reason"] == "authorization_required"
     proposed = request_containment(snapshot(), actor_id="operator-1", authorized=True)

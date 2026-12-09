@@ -7,6 +7,7 @@ observation/proposal, never an authorization to spend, pause, or mutate Ads.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -21,6 +22,18 @@ def _text(value: Any, code: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ExposureError(code)
     return value.strip()
+
+
+def _calculation_timestamp(value: Any) -> str:
+    text = _text(value, "calculated_at_required")
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        raise ExposureError("calculated_at_invalid") from None
+    normalized = parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+    if normalized > datetime.now(timezone.utc):
+        raise ExposureError("calculated_at_future")
+    return text
 
 
 def _number(value: Any, code: str, *, allow_none: bool = False) -> Decimal | None:
@@ -94,7 +107,7 @@ def build_envelope_snapshot(*, scope: Mapping[str, Any], currency: str, period: 
             "pending_estimates": list(pending_items), "pending_estimate": pending,
             "reservations": list(reservation_items), "reserved": reserved, "safety_margin": margin,
             "available_exposure": calculated, "status": status, "guaranteed": guaranteed,
-            "native_limit_verified": bool(native_limit_verified), "calculated_at": _text(calculated_at, "calculated_at_required"),
+            "native_limit_verified": bool(native_limit_verified), "calculated_at": _calculation_timestamp(calculated_at),
             "policy_revision": _text(policy_revision, "policy_revision_required"),
             "formula": "limit - observed_spend - reservations - pending_estimate - safety_margin",
             "reason_codes": ["exposure_unknown"] if spend is None else (["native_limit_unverified"] if not native_limit_verified else [])}
