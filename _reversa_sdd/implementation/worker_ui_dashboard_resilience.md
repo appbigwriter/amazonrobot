@@ -34,6 +34,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Tarefas explicitam quando `nextAction` não é retornada pelo contrato e mostram o critério disponível; nenhuma próxima ação é inferida no cliente.
 - Badge de proposta usa a classe semântica do domínio (`aprovada`, `rejeitada`, `ajustes` etc.), em vez de apresentar toda revisão como pendente.
 - Badges de caso e tarefa também refletem estados concluído, bloqueado, falha e aguardando informação, mantendo a distinção visual entre trabalho pendente e encerrado.
+- O rodapé do shell diferencia sessão conectada em consulta, parcial, stale, erro e acesso negado; não chama a sessão de “dados atualizados” sem consulta bem-sucedida.
 
 ## Evidências
 
