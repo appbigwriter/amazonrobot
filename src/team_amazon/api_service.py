@@ -380,9 +380,36 @@ class WorkerPlatform:
             raise DomainError('custom_proposal_not_found', 'Proposta Custom não encontrada no contexto autorizado.')
         return dict(max(records, key=lambda e: (e['collected_at'], e['id']))['metadata']['proposal'])
 
+    def _custom_approval_replay(self, context: Any, proposal_id: str, *, expected_revision: int,
+                                actor: str, authorization_ref: str,
+                                idempotency_key: str | None) -> dict[str, Any] | None:
+        """Return a prior approval only for an exact, context-bound command replay."""
+        if not idempotency_key:
+            return None
+        for evidence in self._db().list_evidences(context):
+            if (evidence.get('source_type') != 'operator:custom-proposal-approval'
+                    or evidence.get('idempotency_key') != idempotency_key
+                    or not isinstance(evidence.get('metadata'), Mapping)):
+                continue
+            metadata = evidence['metadata']
+            prior = metadata.get('proposal')
+            if not isinstance(prior, Mapping) or prior.get('proposal_id') != proposal_id:
+                raise DomainError('idempotency_conflict', 'A chave de aprovação já pertence a outra proposta.')
+            if (metadata.get('approved_by') != actor
+                    or metadata.get('authorization_ref') != authorization_ref
+                    or prior.get('revision') != expected_revision + 1):
+                raise DomainError('idempotency_conflict', 'A chave de aprovação foi reutilizada com parâmetros diferentes.')
+            return {**dict(prior), 'evidence_id': evidence['id'], 'external_mutation': 'not_executed'}
+        return None
+
     def approve_custom_proposal(self, context: Any, proposal_id: str, *, expected_revision: int,
                                 actor: str, authorization_ref: str,
                                 idempotency_key: str | None = None) -> dict[str, Any]:
+        replay = self._custom_approval_replay(context, proposal_id, expected_revision=expected_revision,
+                                              actor=actor, authorization_ref=authorization_ref,
+                                              idempotency_key=idempotency_key)
+        if replay is not None:
+            return replay
         proposal = self._latest_custom_proposal(context, proposal_id)
         try:
             approved = approve_custom_proposal(proposal, expected_revision=expected_revision,

@@ -92,10 +92,17 @@ def test_custom_proposal_prepare_revision_approval_history_roundtrip():
             assert stale_approval.status_code == 400, stale_approval.text
             approved = client.post(f"/api/products/{product_id}/custom/proposals/{proposal_id}/approve",
                                    json={"context": scope, "expected_revision": 2,
-                                         "authorization_ref": "human-review-db-1"}, headers=reviewer)
+                                         "authorization_ref": "human-review-db-1",
+                                         "idempotency_key": "custom-approval-db-once"}, headers=reviewer)
             assert approved.status_code == 200, approved.text
             assert approved.json()["status"] == "approved"
             assert approved.json()["external_mutation"] == "not_executed"
+            approval_replay = client.post(f"/api/products/{product_id}/custom/proposals/{proposal_id}/approve",
+                                          json={"context": scope, "expected_revision": 2,
+                                                "authorization_ref": "human-review-db-1",
+                                                "idempotency_key": "custom-approval-db-once"}, headers=reviewer)
+            assert approval_replay.status_code == 200, approval_replay.text
+            assert approval_replay.json()["evidence_id"] == approved.json()["evidence_id"]
             history = client.get(f"/api/products/{product_id}/custom/proposals/{proposal_id}/history",
                                  params=scope, headers=operator)
             assert history.status_code == 200, history.text

@@ -189,12 +189,24 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
 
     approved = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/approve",
                            headers=reviewer, json={"context": SCOPE, "expected_revision": 2,
-                           "authorization_ref": "human-review-1"})
+                           "authorization_ref": "human-review-1",
+                           "idempotency_key": "custom-approval-once"})
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "approved"
     assert approved.json()["external_mutation"] == "not_executed"
     assert any(item["action"] == "custom:proposal-approve" and item["result"] == "approved"
                for item in backend.audit)
+    approval_replay = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/approve",
+                                  headers=reviewer, json={"context": SCOPE, "expected_revision": 2,
+                                  "authorization_ref": "human-review-1",
+                                  "idempotency_key": "custom-approval-once"})
+    assert approval_replay.status_code == 200, approval_replay.text
+    assert approval_replay.json()["evidence_id"] == approved.json()["evidence_id"]
+    approval_conflict = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/approve",
+                                    headers=reviewer, json={"context": SCOPE, "expected_revision": 2,
+                                    "authorization_ref": "different-review",
+                                    "idempotency_key": "custom-approval-once"})
+    assert approval_conflict.status_code == 409, approval_conflict.text
 
     activation = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/activation-check",
                              headers=operator, json={"context": SCOPE,

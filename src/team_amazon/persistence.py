@@ -387,7 +387,7 @@ class PostgresPersistence:
     def list_evidences(self, context: Any) -> list[dict[str, Any]]:
         operation_id, account_id, marketplace_id = _context_values(context)
         with self._scoped(context) as cur:
-            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version FROM {SCHEMA}.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY collected_at,id", (operation_id, account_id, marketplace_id)).fetchall()
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,idempotency_key,version FROM {SCHEMA}.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY collected_at,id", (operation_id, account_id, marketplace_id)).fetchall()
             return [self._response(row) for row in rows]
 
     def create_proposal(self, context: Any, *, case_id: UUID | str, offer_ref: str, revision: int, payload: Mapping[str, Any], idempotency_key: str | None = None, proposal_id: UUID | None = None) -> dict[str, Any]:
