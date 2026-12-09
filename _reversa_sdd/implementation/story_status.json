@@ -4015,12 +4015,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/web/src/NotificationsPanel.tsx",
-        "app/ui/notifications.ts",
         "app/ui/api.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/api.test.ts"
       ],
       "remaining": [
-        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+        "Advanced grouping, delivery/access tracking, external channel delivery and browser verification remain."
       ]
     },
     {
