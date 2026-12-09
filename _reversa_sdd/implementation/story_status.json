@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 157,
-    "pending_review": 35
+    "partial": 158,
+    "pending_review": 34
   },
   "stories": [
     {
@@ -3142,10 +3142,14 @@
         "US-48-03",
         "US-48-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/PauseControlPanel.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
       "remaining": [
-        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+        "Browser acceptance and full pause/recovery evidence remain."
       ]
     },
     {
