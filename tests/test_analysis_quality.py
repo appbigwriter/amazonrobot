@@ -20,6 +20,7 @@ def test_quality_accepts_zero_and_preserves_metadata():
     assert result["evidence_refs"] == ["ev-1"]
     assert result["source_refs"] == ["report-1"]
     assert result["observed_at"] == ["2026-12-09T10:00:00Z"]
+    assert result["statuses"] == ["available"]
 
 
 def test_quality_normalizes_metric_scope_and_currency_identity():
