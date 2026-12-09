@@ -843,8 +843,13 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def notification_delivery_preview(notification_id: str, body: NotificationDeliveryPayload,
                                       credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, "prepare", credentials)
-        return store.prepare_notification_delivery(body.context, notification_id,
-                                                   actor_id=actor, channel=body.channel)
+        result = store.prepare_notification_delivery(body.context, notification_id,
+                                                      actor_id=actor, channel=body.channel)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='notification:delivery-preview',
+                                 object_type='notification', object_id=notification_id,
+                                 result=result['status'], metadata={'channel': body.channel,
+                                                                     'configured': result['configured']})
+        return result
 
     @application.post("/api/notifications/{notification_id}/delivery-reconcile")
     def reconcile_notification_delivery(notification_id: str, body: NotificationDeliveryReconcilePayload,

@@ -70,6 +70,8 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert internal.json()["status"] == "pending"
     assert internal.json()["configured"] is True
     assert internal.json()["external_mutation"] == "not_executed"
+    assert any(item["action"] == "notification:delivery-preview" and item["result"] == "pending"
+               for item in backend.audit)
 
     email = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
                         json={"context": SCOPE, "channel": "email"})
@@ -77,6 +79,8 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert email.json()["status"] == "suppressed"
     assert email.json()["reason"] == "channel_not_configured"
     assert email.json()["content"] is None
+    assert any(item["action"] == "notification:delivery-preview" and item["result"] == "suppressed"
+               for item in backend.audit)
 
     reconciled = client.post("/api/notifications/notification-1/delivery-reconcile", headers=headers,
                              json={"context": SCOPE, "provider_status": "timeout", "expected_version": 1})
