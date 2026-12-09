@@ -71,6 +71,8 @@ def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, An
         missing.append("incompatible_currency")
     if any(status in {"missing", "not_calculable"} for status in statuses):
         missing.append("incomplete_observation")
+    if any(status == "estimated" for status in statuses):
+        missing.append("estimated_observation")
     if any(status in {"stale", "partial"} for status in statuses):
         missing.append("source_not_current")
     return {"status": "ready" if not missing else "inconclusive", "missing_data": list(dict.fromkeys(missing)),
