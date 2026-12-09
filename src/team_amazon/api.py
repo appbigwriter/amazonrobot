@@ -38,6 +38,14 @@ from .ads_exposure_report import AdsExposureReportError
 def _token_matches(candidate: str, provided: str) -> bool:
     return bool(candidate) and len(provided) <= 4096 and secrets.compare_digest(candidate.encode('utf-8'), provided.encode('utf-8'))
 
+
+def _safe_amazon_error_code(value: Any, fallback: str = 'amazon_request_failed') -> str:
+    if (isinstance(value, str) and 0 < len(value) <= 100
+            and all(char.isalnum() or char in '_:-' for char in value)):
+        return value
+    return fallback
+
+
 from app.contracts import ContextScope
 
 from .context import AccessContext, AuthorizationService, Principal
@@ -734,7 +742,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
 
     @application.exception_handler(AmazonReadError)
     async def amazon_error(_request: Request, exc: AmazonReadError) -> JSONResponse:
-        return JSONResponse(status_code=502, content={'error': {'code': exc.code, 'message': 'A consulta Amazon falhou: ' + exc.code}})
+        code = _safe_amazon_error_code(exc.code)
+        return JSONResponse(status_code=502, content={'error': {'code': code, 'message': 'A consulta Amazon falhou: ' + code}})
 
     @application.exception_handler(ListingAIError)
     async def ai_error(_request: Request, exc: ListingAIError) -> JSONResponse:
@@ -1810,6 +1819,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         try:
             result = store.import_amazon(context, restart=body.restart)
         except AmazonReadError as exc:
+            error_code = _safe_amazon_error_code(exc.code, 'amazon_import_failed')
+            exc.code = error_code
             store._db().append_audit(
                 context,
                 actor_id=actor,
@@ -1818,7 +1829,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                 object_type='amazon_import',
                 object_id=context.operation_id,
                 result='failed',
-                metadata={'restart': body.restart, 'error_code': exc.code},
+                metadata={'restart': body.restart, 'error_code': error_code},
             )
             raise
         store._db().append_audit(
@@ -2081,6 +2092,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         try:
             result = store.category_requirements(context, product_id)
         except AmazonReadError as exc:
+            error_code = _safe_amazon_error_code(exc.code, 'amazon_category_requirements_failed')
+            exc.code = error_code
             store._db().append_audit(
                 context,
                 actor_id=actor,
@@ -2089,7 +2102,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                 object_type='product_category_requirements',
                 object_id=product_id,
                 result='failed',
-                metadata={'error_code': exc.code},
+                metadata={'error_code': error_code},
             )
             raise
         store._db().append_audit(

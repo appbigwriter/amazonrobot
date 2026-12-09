@@ -88,3 +88,16 @@ def test_amazon_import_audits_provider_failure_without_raw_message(monkeypatch):
     assert event["result"] == "failed"
     assert event["metadata"] == {"restart": False, "error_code": "amazon_rate_limited"}
     assert "429" not in str(event)
+
+
+def test_amazon_import_redacts_arbitrary_provider_error_code(monkeypatch):
+    headers = _auth(monkeypatch)
+    backend = ImportBackend()
+    platform = ImportPlatform(backend, error=AmazonReadError("token=super-secret", 502))
+    with TestClient(create_app(platform)) as client:
+        response = client.post("/api/amazon/import", json={"context": SCOPE}, headers=headers)
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "amazon_import_failed"
+    assert "super-secret" not in response.text
+    event = next(event for event in backend.audit if event["action"] == "amazon:listings-import")
+    assert event["metadata"] == {"restart": False, "error_code": "amazon_import_failed"}
