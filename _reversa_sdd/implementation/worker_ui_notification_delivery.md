@@ -10,6 +10,7 @@
 - O histórico usa o `next_cursor` retornado pelo servidor e oferece “Carregar notificações anteriores” sem loop automático ou duplicação local.
 - O histórico permite filtrar severidade e tipo de evento no servidor; aplicar filtros reinicia o cursor e não mistura páginas de recortes diferentes.
 - Ao aplicar filtros sem resultados, o foco é movido para o estado vazio; a leitura não fica perdida entre o formulário e a lista ausente.
+- Preferências de canais e frequência são controladas pelo snapshot server-authoritative; após salvar ou trocar contexto, a UI não mantém valores antigos no formulário.
 
 ## Evidências
 
