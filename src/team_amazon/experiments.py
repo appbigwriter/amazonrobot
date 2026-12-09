@@ -166,8 +166,12 @@ def evaluate_experiment(experiment: Mapping[str, Any], *, sample_count: int, evi
         missing.append("sample_size")
     if deviation:
         missing.append("design_deviation")
-    if observed_effect not in {"positive", "negative", "neutral", None}:
-        raise ExperimentError("observed_effect_invalid")
+    if observed_effect is not None:
+        if not isinstance(observed_effect, str):
+            raise ExperimentError("observed_effect_invalid")
+        observed_effect = observed_effect.strip()
+        if observed_effect not in {"positive", "negative", "neutral"}:
+            raise ExperimentError("observed_effect_invalid")
     if missing or observed_effect is None:
         result = "inconclusive"
         decision = "collect_more_data_or_review"

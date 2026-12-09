@@ -16,3 +16,6 @@ códigos estáveis e nenhuma intervenção é executada.
 
 O módulo continua local/review-only: não inicia experimento, não escreve
 Amazon/Ads e não valida políticas externas ou suficiência estatística.
+
+`evaluate_experiment` também normaliza `observed_effect` e rejeita tipos não
+textuais antes de classificar resultado.
