@@ -128,6 +128,9 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             exported = persistence.create_export(context, kind="executions", payload={"items": persistence.list_executions(context), "coverage": "complete"}, actor_id="operator", idempotency_key="export-once")
             assert exported["kind"] == "executions" and exported["checksum"]
             assert persistence.create_export(context, kind="executions", payload={"items": persistence.list_executions(context), "coverage": "complete"}, actor_id="operator", idempotency_key="export-once")["id"] == exported["id"]
+            listed_exports = persistence.list_exports(context, kind="executions")
+            assert listed_exports["items"][0]["id"] == exported["id"]
+            assert persistence.list_exports(other_context, kind="executions")["items"] == []
             assert persistence.get_export(context, exported["id"])["id"] == exported["id"]
             assert persistence.get_export(other_context, exported["id"]) is None
             with persistence._scoped(context) as cur:
