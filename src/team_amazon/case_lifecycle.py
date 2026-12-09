@@ -570,8 +570,14 @@ def prepare_recurrence_follow_up(case: Mapping[str, Any], *, recurrence_key: str
     return result
 
 
-def paginate_case_timeline(case: Mapping[str, Any], *, cursor: int = 0, limit: int = 25) -> dict[str, Any]:
-    """Return deterministic local events with a bounded cursor page."""
+def paginate_case_timeline(case: Mapping[str, Any], *, cursor: int = 0, limit: int = 25,
+                           strict_evidence: bool = False) -> dict[str, Any]:
+    """Return deterministic local events with a bounded cursor page.
+
+    Strict readback validates every event's evidence references before slicing
+    the page, so a caller cannot hide an unusable source by choosing another
+    cursor. Legacy reads preserve the original event projection.
+    """
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
     case_id = _text(case.get("case_id", case.get("id")), "case_id_required")
@@ -580,9 +586,13 @@ def paginate_case_timeline(case: Mapping[str, Any], *, cursor: int = 0, limit: i
         raise CaseLifecycleError("timeline_cursor_invalid")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
         raise CaseLifecycleError("timeline_limit_invalid")
+    strict = _strict_evidence_flag(strict_evidence)
     events = case.get("events", [])
     if not isinstance(events, list) or any(not isinstance(item, Mapping) for item in events):
         raise CaseLifecycleError("timeline_events_invalid")
+    if strict:
+        for event in events:
+            validate_case_evidence_refs(case, event.get("evidence_refs", []))
     total = len(events)
     page = []
     for index, event in enumerate(events[cursor:cursor + limit], start=cursor + 1):
@@ -592,7 +602,9 @@ def paginate_case_timeline(case: Mapping[str, Any], *, cursor: int = 0, limit: i
     next_cursor = cursor + limit if cursor + limit < total else None
     return {"case_id": case_id, "context": scope, "items": page, "cursor": cursor,
             "next_cursor": next_cursor, "total": total, "coverage": "local_events",
-            "missing_data": [] if total else ["timeline_events"], "external_mutation": "not_executed"}
+            "missing_data": [] if total else ["timeline_events"],
+            "evidence_validation": "strict" if strict else "legacy",
+            "external_mutation": "not_executed"}
 
 
 def prepare_case_dispatch(case: Mapping[str, Any], *, correlation_id: str) -> dict[str, Any]:

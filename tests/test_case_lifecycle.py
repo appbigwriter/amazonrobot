@@ -538,6 +538,32 @@ def test_case_timeline_validates_cursor_limit_events_and_context():
     assert empty["missing_data"] == ["timeline_events"]
 
 
+def test_strict_case_timeline_readback_validates_all_event_evidence_before_paging():
+    current = case()
+    current["events"] = [
+        {"kind": "CaseCreated", "correlation_id": "c1", "evidence_refs": ["unknown"]},
+        {"kind": "TaskVerificationRecorded", "correlation_id": "c2", "evidence_refs": []},
+    ]
+    with pytest.raises(CaseLifecycleError, match="evidence_not_linked"):
+        paginate_case_timeline(current, cursor=1, limit=1, strict_evidence=True)
+
+    linked = link_case_evidence(current, hypothesis_id="hyp-1",
+                                evidence={"evidence_id": "timeline-proof", "source_type": "text/csv",
+                                          "source_ref": "upload/timeline", "observed_at": "2026-12-09T10:00:00Z",
+                                          "status": "validated"}, correlation_id="corr-link", actor_id="operator-1")
+    linked["events"] = [
+        {"kind": "CaseCreated", "correlation_id": "c1", "evidence_refs": ["timeline-proof"]},
+        {"kind": "TaskVerificationRecorded", "correlation_id": "c2", "evidence_refs": []},
+    ]
+    page = paginate_case_timeline(linked, cursor=1, limit=1, strict_evidence=True)
+    assert page["items"][0]["kind"] == "TaskVerificationRecorded"
+    assert page["evidence_validation"] == "strict"
+
+    archived = {**linked, "evidence_links": [{**linked["evidence_links"][0], "status": "archived"}]}
+    with pytest.raises(CaseLifecycleError, match="evidence_not_usable"):
+        paginate_case_timeline(archived, strict_evidence=True)
+
+
 def test_dispatch_plan_exposes_ready_and_blocked_tasks_without_execution():
     planned = add_case_task(case(), task_id="task-a", title="A", assignee="ops", criterion="A", correlation_id="corr-a")
     planned = add_case_task(planned, task_id="task-b", title="B", assignee="ops", criterion="B",
