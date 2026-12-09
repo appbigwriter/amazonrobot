@@ -59,14 +59,18 @@ export function MetricCard({ metric, stale = false, refreshing = false }: { metr
   const stateLabel: Record<string, string> = { ready: 'Disponível', stale: 'Atrasado', empty: 'Indisponível', error: 'Falha ao consultar', loading: 'Carregando…', forbidden: 'Sem permissão', partial: 'Parcial' };
   const displayState = refreshing ? 'loading' : dashboardMetricState(metric.state, stale);
   const stateClass = displayState === 'loading' ? 'status-pending' : `status-${displayState}`;
-  return <article className="metric-card" aria-label={metric.label}>
+  const qualifierId = useId();
+  const hasQualifiers = refreshing || stale || Boolean(metric.coverage || metric.note);
+  return <article className="metric-card" aria-label={metric.label} aria-describedby={hasQualifiers ? qualifierId : undefined}>
     <div className="metric-heading"><span>{metric.label}</span><span className={`status-chip ${stateClass}`}>{refreshing ? 'Atualizando…' : stale ? 'Última observação' : stateLabel[metric.state] ?? 'Estado não reconhecido'}</span></div>
     <strong className="metric-value">{metricDisplay(metric)}</strong>
     <div className="metric-meta">{metric.unit} · {metric.period}</div>
+    {hasQualifiers && <div id={qualifierId}>
       {refreshing && <p className="metric-note">Consulta em andamento; valor anterior mantido.</p>}
       {!refreshing && stale && <p className="metric-note">Snapshot antigo; confirme antes de decidir.</p>}
       {metric.coverage && <p className="metric-note">Cobertura: {metric.coverage}</p>}
-    {metric.note && <p className="metric-note">{metric.note}</p>}
+      {metric.note && <p className="metric-note">{metric.note}</p>}
+    </div>}
     <details><summary>Definição e origem</summary><p>{metric.definition}</p><p>{metric.source ?? 'Origem não disponível.'}{metric.updatedAt ? ` · atualizado em ${formatDashboardTimestamp(metric.updatedAt)}` : ''}</p></details>
   </article>;
 }
