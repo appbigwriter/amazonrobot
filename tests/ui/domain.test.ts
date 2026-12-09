@@ -18,7 +18,7 @@ import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { parseAppLocation, routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
 import { contextNoticeLive, contextNoticeRole, contextPermissionLabel } from '../../app/ui/context';
-import { dashboardCanRefresh, dashboardIntegrationAction, dashboardIntegrationEmptyState, dashboardIntegrationIsForbidden, dashboardIntegrationIsStale, dashboardIntegrationStatusKind, dashboardIntegrationStatusLabel, dashboardIntegrationStatusMessage, dashboardIntegrationSyncMessage, dashboardMetricAreaState, dashboardMetricEmptyMessage, dashboardMetricIsStale, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardQueueState, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
+import { dashboardCanRefresh, dashboardCaseVerificationLabel, dashboardIntegrationAction, dashboardIntegrationEmptyState, dashboardIntegrationIsForbidden, dashboardIntegrationIsStale, dashboardIntegrationStatusKind, dashboardIntegrationStatusLabel, dashboardIntegrationStatusMessage, dashboardIntegrationSyncMessage, dashboardMetricAreaState, dashboardMetricEmptyMessage, dashboardMetricIsStale, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardQueueState, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -82,6 +82,9 @@ describe('contratos de UI', () => {
     expect(dashboardMetricIsStale('ready', true)).toBe(true);
     expect(dashboardMetricIsStale('error', true)).toBe(false);
     expect(dashboardMetricIsStale('partial', true)).toBe(false);
+    expect(dashboardCaseVerificationLabel('verification', false)).toBe('Verificação pendente');
+    expect(dashboardCaseVerificationLabel('completed', true)).toBe('Verificação confirmada');
+    expect(dashboardCaseVerificationLabel('completed', false)).toBe('Resultado não confirmado');
     expect(dashboardMetricAreaState('loading')).toBe('loading');
     expect(dashboardMetricAreaState('ready')).toBe('empty');
     expect(dashboardMetricAreaState('stale')).toBe('stale');

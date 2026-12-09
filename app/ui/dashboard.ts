@@ -89,6 +89,12 @@ export function dashboardQueueBadge(demoEnabled: boolean, stale: boolean): strin
   return stale ? 'Última observação' : 'Persistido';
 }
 
+export function dashboardCaseVerificationLabel(status: string, verified: boolean): string {
+  if (verified) return 'Verificação confirmada';
+  if (status === 'verification') return 'Verificação pendente';
+  return 'Resultado não confirmado';
+}
+
 export function dashboardMetricState(metricState: DataState, snapshotStale: boolean): DataState {
   return snapshotStale && metricState === 'ready' ? 'stale' : metricState;
 }
