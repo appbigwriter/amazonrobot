@@ -29,6 +29,9 @@ e igualdade de versão continuam obrigatórias.
 Bindings ausentes não podem coincidir por `None`: proposal ref e versão
 textuais não vazios são pré-requisitos de qualquer autorização.
 
+`evaluate_experiment` exige identidade, versão e design válidos antes de
+classificar resultado, impedindo avaliação favorável de mapas incompletos.
+
 Drafts usam cópia profunda de `guardrails` e `decision_rules`, evitando que a
 mutação do payload original altere um plano já preparado.
 

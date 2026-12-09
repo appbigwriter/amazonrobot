@@ -75,6 +75,9 @@ def test_inconclusive_small_or_deviant_data_does_not_claim_success():
     assert normalized["result"] == "favorable"
     with pytest.raises(ExperimentError, match="observed_effect_invalid"):
         evaluate_experiment(plan, sample_count=10, evidence_refs=["ev-result"], observed_effect=[])
+    with pytest.raises(ExperimentError, match="experiment_id_required"):
+        evaluate_experiment({"decision_rules": [{}], "design": "controlled", "version": "v1"},
+                            sample_count=1, evidence_refs=["ev"], observed_effect="positive")
 
 
 def test_mature_controlled_result_preserves_original_rules():
