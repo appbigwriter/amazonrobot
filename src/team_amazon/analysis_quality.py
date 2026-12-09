@@ -109,6 +109,8 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
         if item.get("value") is not None:
             _finite_value(item["value"])
         status = item.get("status", "missing")
+        if isinstance(status, str):
+            status = status.strip()
         if not isinstance(status, str) or status not in {"available", "missing", "stale", "partial", "estimated", "not_calculable"}:
             raise AnalysisQualityError("observation_status_invalid")
         statuses.append(status)
@@ -238,7 +240,10 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
     for item in (baseline, current):
         status = item.get("status")
         if status is not None:
-            if not isinstance(status, str) or status not in allowed_statuses:
+            if not isinstance(status, str):
+                raise AnalysisQualityError("observation_status_invalid")
+            status = status.strip()
+            if status not in allowed_statuses:
                 raise AnalysisQualityError("observation_status_invalid")
             statuses.append(status)
     if any(status in {"missing", "not_calculable"} for status in statuses):

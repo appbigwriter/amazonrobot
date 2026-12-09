@@ -32,6 +32,8 @@ def test_quality_normalizes_metric_scope_and_currency_identity():
     assert result["metric_ids"] == ["sessions"]
     assert result["scopes"] == ["acct/mkt/p1"]
     assert result["currencies"] == ["BRL"]
+    status = assess_series_quality([observation(status=" available ")])
+    assert status["statuses"] == ["available"] and status["status"] == "ready"
 
 
 def test_quality_blocks_exact_duplicate_observations():
@@ -238,6 +240,15 @@ def test_change_respects_observation_quality_status(status, reason):
     )
     assert result["classification"] == "inconclusive"
     assert result["reason"] == reason
+
+
+def test_change_normalizes_quality_status_whitespace():
+    result = evaluate_change(
+        baseline={"value": 1, "currency": "BRL", "scope": "a", "status": " stale "},
+        current={"value": 2, "currency": "BRL", "scope": "a", "status": "available"},
+        metric_ref="sessions", confounders=[], evidence_refs=[],
+    )
+    assert result["reason"] == "source_not_current"
 
 
 def test_change_rejects_invalid_observation_status():
