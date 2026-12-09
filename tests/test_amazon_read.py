@@ -26,6 +26,7 @@ def test_listing_requests_strip_client_auth_and_cookie_defaults():
         assert request.headers.get('cookie') is None
         assert request.headers.get('proxy-authorization') is None
         if request.url.host == 'api.amazon.com':
+            assert request.headers.get('x-amz-access-token') is None
             return httpx.Response(200, json={'access_token': 'token', 'expires_in': 3600})
         assert request.headers['x-amz-access-token'] == 'token'
         return httpx.Response(200, json={'sku': 'sku'})
@@ -33,7 +34,7 @@ def test_listing_requests_strip_client_auth_and_cookie_defaults():
         AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),
         httpx.Client(transport=httpx.MockTransport(handle), headers={
             'Authorization': 'Bearer user-secret', 'Cookie': 'session=private',
-            'Proxy-Authorization': 'Basic private',
+            'Proxy-Authorization': 'Basic private', 'x-amz-access-token': 'stale-token',
         }, auth=('default-user', 'default-password')),
     )
     assert client.get_listing('sku')['sku'] == 'sku'

@@ -25,9 +25,10 @@ _SENSITIVE_CLIENT_HEADERS = frozenset({
 })
 
 
-def _strip_sensitive_headers(request: httpx.Request) -> None:
+def _strip_sensitive_headers(request: httpx.Request, *, keep_access_token: bool = False) -> None:
     for header in tuple(request.headers):
-        if header.lower() in _SENSITIVE_CLIENT_HEADERS:
+        if (header.lower() in _SENSITIVE_CLIENT_HEADERS
+                or (header.lower() == 'x-amz-access-token' and not keep_access_token)):
             del request.headers[header]
 
 
@@ -181,7 +182,7 @@ class AmazonReadClient:
                 headers={'x-amz-access-token': self._access_token(), 'user-agent': 'TeamAmazon/0.1'},
                 params={'marketplaceIds': self.settings.marketplace_id,
                         'includedData': 'summaries,attributes,issues,offers,fulfillmentAvailability'})
-            _strip_sensitive_headers(request)
+            _strip_sensitive_headers(request, keep_access_token=True)
             response = self.client.send(request, auth=None, follow_redirects=False)
         except httpx.HTTPError:
             raise AmazonReadError('amazon_listing_connection_failed') from None
@@ -209,7 +210,7 @@ class AmazonReadClient:
         try:
             request = self.client.build_request('GET', self.settings.endpoint + path,
                 headers={'x-amz-access-token': self._access_token(), 'user-agent': 'TeamAmazon/0.1'}, params=params)
-            _strip_sensitive_headers(request)
+            _strip_sensitive_headers(request, keep_access_token=True)
             response = self.client.send(request, auth=None, follow_redirects=False)
         except httpx.HTTPError:
             raise AmazonReadError('amazon_search_connection_failed') from None
