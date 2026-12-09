@@ -64,6 +64,38 @@ def _ensure_listing_identity(product: Mapping[str, Any], listing: Mapping[str, A
         raise DomainError('asin_sku_mismatch', 'O ASIN cadastrado não corresponde ao SKU retornado pela Amazon. Revise o vínculo antes de continuar.')
 
 
+def _validate_import_page(page: Any, marketplace_id: str) -> Mapping[str, Any]:
+    """Validate provider output before any listing can reach persistence."""
+    if not isinstance(page, Mapping):
+        raise DomainError('amazon_invalid_page', 'A resposta de listings Amazon possui formato inválido.')
+    items = page.get('items')
+    if not isinstance(items, list) or len(items) > 20:
+        raise DomainError('amazon_invalid_page', 'A página de listings Amazon possui itens inválidos.')
+    pagination = page.get('pagination')
+    if pagination is not None and not isinstance(pagination, Mapping):
+        raise DomainError('amazon_invalid_page', 'A paginação de listings Amazon possui formato inválido.')
+    if isinstance(pagination, Mapping):
+        next_token = pagination.get('nextToken')
+        if next_token is not None and (not isinstance(next_token, str) or not next_token.strip()
+                                       or len(next_token) > 2000):
+            raise DomainError('amazon_invalid_page_token', 'O cursor Amazon possui formato inválido.')
+    seen_skus: set[str] = set()
+    for item in items:
+        if not isinstance(item, Mapping):
+            raise DomainError('amazon_invalid_page', 'Um listing Amazon possui formato inválido.')
+        sku = item.get('sku')
+        if not isinstance(sku, str) or not sku.strip() or len(sku) > 200 or sku in seen_skus:
+            raise DomainError('amazon_invalid_page', 'A página de listings Amazon possui SKU inválido.')
+        seen_skus.add(sku)
+        summaries = item.get('summaries')
+        if not isinstance(summaries, list) or not summaries:
+            raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
+        for summary in summaries:
+            if not isinstance(summary, Mapping) or summary.get('marketplaceId') != marketplace_id:
+                raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
+    return page
+
+
 def _serialize_exposure(value: Any) -> Any:
     """Keep Decimal money exact at the HTTP boundary."""
     from decimal import Decimal
@@ -1352,6 +1384,7 @@ class WorkerPlatform:
         finally:
             client.close()
         try:
+            _validate_import_page(page, settings.marketplace_id)
             products = []
             for item in page['items']:
                 summaries = item.get('summaries')

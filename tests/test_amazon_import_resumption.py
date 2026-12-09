@@ -65,6 +65,11 @@ class ConflictingAsinProvider(AmazonProvider):
                 "pagination": {}}
 
 
+class MalformedPageProvider(AmazonProvider):
+    def search_listings(self, page_token=None):
+        return {"items": {"sku": "SKU-1"}, "pagination": {}}
+
+
 def configure(monkeypatch):
     monkeypatch.setenv("AMAZON_SP_API_CLIENT_ID", "id")
     monkeypatch.setenv("AMAZON_SP_API_CLIENT_SECRET", "secret")
@@ -117,4 +122,17 @@ def test_import_rejects_conflicting_asin_for_existing_sku(monkeypatch):
         WorkerPlatform(repository).import_amazon(CONTEXT)
     assert repository.checkpoint["status"] == "failed"
     assert repository.checkpoint["last_error_code"] == "asin_sku_mismatch"
+
+
+def test_import_rejects_malformed_provider_page_before_persistence(monkeypatch):
+    configure(monkeypatch)
+    monkeypatch.setattr(service, "AmazonReadClient", MalformedPageProvider)
+    repository = ImportRepository()
+    with pytest.raises(DomainError) as error:
+        WorkerPlatform(repository).import_amazon(CONTEXT)
+    assert error.value.code == "amazon_invalid_page"
+    assert repository.checkpoint == {
+        "next_token": None, "status": "failed", "items_seen": 0,
+        "last_error_code": "amazon_invalid_page",
+    }
 
