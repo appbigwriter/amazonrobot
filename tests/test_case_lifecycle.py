@@ -374,6 +374,14 @@ def test_terminal_case_cannot_receive_new_tasks_without_reopen():
                           assignee="ops", criterion="Readback", correlation_id="corr")
 
 
+def test_terminal_case_cannot_reclassify_hypothesis_without_reopen():
+    for status in ("completed", "cancelled"):
+        with pytest.raises(CaseLifecycleError, match="case_terminal"):
+            record_finding(case(status=status, version=2), hypothesis_id="hyp-1",
+                           classification="discarded", explanation="Nova leitura",
+                           evidence_refs=["ev-new"], correlation_id="corr", actor_id="analyst")
+
+
 def test_task_verification_keeps_unknown_or_partial_pending_and_requires_readback():
     planned = add_case_task(case(), task_id="task-a", title="A", assignee="ops", criterion="A", correlation_id="corr-a")
     completed = update_case_task(planned, task_id="task-a", target_status="completed", expected_version=2,

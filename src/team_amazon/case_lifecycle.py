@@ -681,6 +681,8 @@ def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classificatio
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
     _context(case.get("context"))
+    if case.get("status") in _TERMINAL:
+        raise CaseLifecycleError("case_terminal")
     _check_optional_version(case, expected_version)
     hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
     explanation = _text(explanation, "finding_explanation_required")
