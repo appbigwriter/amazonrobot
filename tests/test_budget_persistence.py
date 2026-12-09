@@ -117,3 +117,29 @@ def test_budget_observation_rejects_future_reading_fail_closed():
             with db._scoped(scope) as cur:
                 cur.execute("DELETE FROM custom_amazonrobot.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
         db.close()
+
+
+@pytest.mark.integration
+def test_budget_unknown_reading_exposes_spend_unknown_risk():
+    dsn = _dsn()
+    if not dsn:
+        pytest.skip("DATABASE_URL not configured")
+    scope = {"operation_id": "budget-unknown-" + str(uuid4()), "account_id": "budget-unknown-account", "marketplace_id": "budget-unknown-market"}
+    db = PostgresPersistence(dsn)
+    try:
+        with db:
+            db.migrate()
+            db.save_budget_envelope(scope, envelope_ref="ads-unknown", period_start="2026-12-09",
+                period_end="2026-12-09", currency="USD", limit_amount="100", pending_estimate="5",
+                policy_revision="policy-unknown", actor_id="finance-unknown",
+                observed_spend_status="unknown", native_limit_verified=True)
+            envelope = db.get_budget_envelope(scope, envelope_ref="ads-unknown",
+                period_start="2026-12-09", period_end="2026-12-09", currency="USD")
+            assert envelope["monitoring_status"] == "unknown"
+            assert envelope["increase_blocked"] is True
+            assert envelope["risk_reasons"] == ["spend_unknown"]
+    finally:
+        with db:
+            with db._scoped(scope) as cur:
+                cur.execute("DELETE FROM custom_amazonrobot.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+        db.close()

@@ -1394,7 +1394,8 @@ class PostgresPersistence:
             native_limit_unverified = not bool(row["native_limit_verified"])
             result["increase_blocked"] = monitoring_status != "current" or native_limit_unverified
             result["containment"] = row["containment_action"] if (monitoring_status != "current" or native_limit_unverified) else "none"
-            result["risk_reasons"] = (["stale_spend"] if monitoring_status == "stale" else []) + (["native_limit_unverified"] if native_limit_unverified else [])
+            freshness_risk = "spend_unknown" if monitoring_status == "unknown" else "stale_spend" if monitoring_status == "stale" else None
+            result["risk_reasons"] = ([freshness_risk] if freshness_risk else []) + (["native_limit_unverified"] if native_limit_unverified else [])
             valid_until = row["economic_valid_until"]
             result["economic_current"] = bool(row["economic_status"] == "published" and valid_until is not None and valid_until >= datetime.now(timezone.utc).date())
             result["investment_ready"] = bool(result["economic_current"] and not (row["economic_model"] or {}).get("gaps"))
@@ -1450,7 +1451,8 @@ class PostgresPersistence:
             native_limit_unverified = not bool(row["native_limit_verified"])
             result["increase_blocked"] = monitoring_status != "current" or native_limit_unverified
             result["containment"] = row["containment_action"] if (monitoring_status != "current" or native_limit_unverified) else "none"
-            result["risk_reasons"] = (["stale_spend"] if monitoring_status == "stale" else []) + (["native_limit_unverified"] if native_limit_unverified else [])
+            freshness_risk = "spend_unknown" if monitoring_status == "unknown" else "stale_spend" if monitoring_status == "stale" else None
+            result["risk_reasons"] = ([freshness_risk] if freshness_risk else []) + (["native_limit_unverified"] if native_limit_unverified else [])
             result["external_mutation"] = False
             return result
 
