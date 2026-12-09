@@ -2020,7 +2020,20 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                               credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         context = query_context(operation_id, account_id, marketplace_id)
         actor, _access = context_auth(context, None, 'read', credentials)
-        result = store.category_requirements(context, product_id)
+        try:
+            result = store.category_requirements(context, product_id)
+        except AmazonReadError as exc:
+            store._db().append_audit(
+                context,
+                actor_id=actor,
+                actor_type='human',
+                action='amazon:category-requirements',
+                object_type='product_category_requirements',
+                object_id=product_id,
+                result='failed',
+                metadata={'error_code': exc.code},
+            )
+            raise
         store._db().append_audit(
             context,
             actor_id=actor,

@@ -91,3 +91,6 @@ def test_category_requirements_route_sanitizes_schema_connector_errors(monkeypat
     body = response.json()
     assert body["error"]["code"] == "amazon_schema_missing_access"
     assert "403" not in body["error"]["message"]
+    event = next(item for item in backend.audit if item["action"] == "amazon:category-requirements")
+    assert event["result"] == "failed"
+    assert event["metadata"] == {"error_code": "amazon_schema_missing_access"}
