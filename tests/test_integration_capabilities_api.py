@@ -51,6 +51,14 @@ def test_capabilities_returns_read_only_limits_and_audits_without_external_call(
     assert capability["read_mode"] == "read_only"
     assert capability["write_mode"] == "not_supported"
     assert capability["verification_mode"] == "configuration_only"
+    assert capability["source"] == "amazon_sp_api"
+    assert capability["requirements"] == ["seller_id", "marketplace_id", "credentials"]
+    assert capability["validated_at"] is None
+    assert capability["evidence_id"] is None
+    assert capability["limitations"] == [
+        "external_connection_not_tested",
+        "external_write_not_supported",
+    ]
     assert capability["constraints"] == {
         "page_size": 20, "max_pages_per_call": 20, "external_mutation": False,
     }
