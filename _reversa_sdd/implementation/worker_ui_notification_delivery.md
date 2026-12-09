@@ -12,6 +12,7 @@
 - Ao aplicar filtros sem resultados, o foco é movido para o estado vazio; a leitura não fica perdida entre o formulário e a lista ausente.
 - Preferências de canais e frequência são controladas pelo snapshot server-authoritative; após salvar ou trocar contexto, a UI não mantém valores antigos no formulário.
 - Severidade e tipo de evento também são limpos ao trocar o contexto autorizado, evitando recortes silenciosos herdados da conta anterior.
+- A primeira consulta após a troca recebe filtros vazios explicitamente; o reset não depende de um render posterior do React.
 
 ## Evidências
 
