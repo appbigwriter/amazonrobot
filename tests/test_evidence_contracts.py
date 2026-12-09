@@ -42,6 +42,17 @@ def test_archived_evidence_is_not_current_provenance_or_retrievable_fact():
     assert rejected.value.code == "fact_rejected"
 
 
+def test_archive_is_idempotent_and_cannot_reactivate_discarded_evidence():
+    store = EvidenceStore()
+    store.attach("e1", "op", "application/json", "facts.json", b"{}")
+    archived = store.archive("e1")
+    assert store.archive("e1") == archived
+    store.request_discard("e1", retention_expired=True, policy_approved=True)
+    with pytest.raises(DomainError) as rearchive:
+        store.archive("e1")
+    assert rearchive.value.code == "evidence_discarded"
+
+
 def test_evidence_lifecycle_unknown_ids_return_stable_domain_errors():
     store = EvidenceStore()
     with pytest.raises(DomainError) as archive_error:

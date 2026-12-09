@@ -135,6 +135,10 @@ class EvidenceStore:
         if evidence_id not in self.evidence:
             raise DomainError("evidence_not_found", "A evidência não foi encontrada.")
         item = self.evidence[evidence_id]
+        if item.status == "discarded":
+            raise DomainError("evidence_discarded", "A evidência já foi descartada.")
+        if item.status == "archived":
+            return item
         archived = replace(item, status="archived")
         self.evidence[evidence_id] = archived
         return archived
