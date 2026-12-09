@@ -62,6 +62,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Retry concluído com dashboard e integrações bem-sucedidos substitui o aviso anterior de erro/parcial por confirmação factual da consulta; falhas parciais continuam preservadas.
 - Sem resposta de integrações durante a primeira consulta, o painel usa estado `loading` e “Consultando…”; uma observação antiga continua identificada separadamente.
 - Durante uma atualização com snapshot de integrações anterior, o card agora sinaliza “Atualizando…” e anuncia que os detalhes são a última observação; só volta a “Estado retornado” após nova resposta confirmada.
+- O card de conexões reutiliza os rótulos de sincronização compartilhados e mantém o código de erro sanitizado visível mesmo quando existe uma importação anterior; falha não é ocultada por timestamp antigo.
 
 ## Evidências
 
