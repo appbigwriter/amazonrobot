@@ -83,3 +83,18 @@ def test_integration_status_marks_credentials_for_another_context_unconfigured(m
         response = client.get("/api/integrations/status", params=SCOPE, headers=headers)
     assert response.status_code == 200, response.text
     assert response.json()["amazon"]["configured"] is False
+
+
+def test_integration_status_marks_disallowed_endpoint_unconfigured(monkeypatch):
+    headers = _auth(monkeypatch)
+    monkeypatch.setenv("AMAZON_SP_API_CLIENT_ID", "id")
+    monkeypatch.setenv("AMAZON_SP_API_CLIENT_SECRET", "secret")
+    monkeypatch.setenv("AMAZON_SP_API_REFRESH_TOKEN", "refresh")
+    monkeypatch.setenv("AMAZON_SP_API_SELLER_ID", SCOPE["account_id"])
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", SCOPE["marketplace_id"])
+    monkeypatch.setenv("AMAZON_SP_API_ENDPOINT", "https://example.invalid")
+    backend = IntegrationBackend()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/status", params=SCOPE, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["amazon"]["configured"] is False

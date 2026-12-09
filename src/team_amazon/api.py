@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
 from dotenv import load_dotenv
 import psycopg
-from .amazon_read import AmazonReadError
+from .amazon_read import AmazonReadError, AmazonSettings
 from .listing_ai import ListingAIError
 from .recommendations import recommend_ads, recommend_custom
 from .marketplace import marketplace_defaults, UnknownMarketplace
@@ -1896,12 +1896,12 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         imports = [e for e in evidence if e['source_type'] == 'amazon:listings-items']
         last_import = max((e['collected_at'] for e in imports), default=None)
         checkpoint = store._db().get_checkpoint(context, 'amazon:listings')
-        configured_keys = ('AMAZON_SP_API_CLIENT_ID', 'AMAZON_SP_API_CLIENT_SECRET',
-                           'AMAZON_SP_API_REFRESH_TOKEN', 'AMAZON_SP_API_SELLER_ID',
-                           'AMAZON_MARKETPLACE_ID')
-        configured = (all(os.getenv(key) for key in configured_keys)
-                      and os.getenv('AMAZON_SP_API_SELLER_ID') == account_id
-                      and os.getenv('AMAZON_MARKETPLACE_ID') == marketplace_id)
+        try:
+            amazon_settings = AmazonSettings.from_env(os.environ)
+            configured = (amazon_settings.seller_id == account_id
+                          and amazon_settings.marketplace_id == marketplace_id)
+        except AmazonReadError:
+            configured = False
         result = {'amazon': {'configured': configured,
                     'mode': 'read_only', 'last_import_at': last_import,
                     'sync_status': checkpoint['status'] if checkpoint else 'not_started',
