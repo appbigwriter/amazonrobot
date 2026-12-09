@@ -50,6 +50,10 @@ export function dashboardQueueBadge(demoEnabled: boolean, stale: boolean): strin
   return stale ? 'Última observação' : 'Persistido';
 }
 
+export function dashboardMetricState(metricState: DataState, snapshotStale: boolean): DataState {
+  return snapshotStale ? 'stale' : metricState;
+}
+
 export function formatDashboardTimestamp(value: string | null): string | null {
   if (!value) return null;
   const parsed = new Date(value);

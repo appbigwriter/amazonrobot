@@ -18,7 +18,7 @@ import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { parseAppLocation, routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
 import { contextNoticeLive, contextNoticeRole, contextPermissionLabel } from '../../app/ui/context';
-import { dashboardCanRefresh, dashboardIntegrationEmptyState, dashboardIntegrationIsStale, dashboardQueueBadge, dashboardQueueEmpty, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
+import { dashboardCanRefresh, dashboardIntegrationEmptyState, dashboardIntegrationIsStale, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -55,6 +55,8 @@ describe('contratos de UI', () => {
     expect(dashboardQueueBadge(false, true)).toBe('Última observação');
     expect(dashboardQueueBadge(false, false)).toBe('Persistido');
     expect(dashboardQueueBadge(true, true)).toBe('Exemplo local');
+    expect(dashboardMetricState('ready', true)).toBe('stale');
+    expect(dashboardMetricState('error', false)).toBe('error');
   });
 
   it('não apresenta data inválida como horário factual', () => {
