@@ -93,7 +93,7 @@ class DerivedMetric:
     value: Decimal | None
     status: str
     formula: str
-    inputs: dict[str, Decimal | None]
+    inputs: dict[str, object]
     evidence_ids: tuple[str, ...] = ()
     warnings: tuple[str, ...] = ()
 
@@ -108,7 +108,10 @@ def derive_metric(metric_id: str, numerator: MetricObservation,
     key = metric_id.strip().lower()
     formula, scale = _FORMULAS.get(key, (f"{key}=numerator / denominator", Decimal("1")))
     evidence = tuple(dict.fromkeys((*numerator.evidence_ids, *denominator.evidence_ids)))
-    inputs = {"numerator": numerator.value, "denominator": denominator.value}
+    inputs = {
+        "numerator": numerator.value, "denominator": denominator.value,
+        "numerator_period": numerator.period, "denominator_period": denominator.period,
+    }
     if numerator.scope != denominator.scope:
         return DerivedMetric(key, None, "blocked", formula, inputs, evidence, ("incompatible_scope",))
     if numerator.period != denominator.period:
@@ -139,7 +142,10 @@ def compare_metric(current: MetricObservation, previous: MetricObservation) -> D
         raise MetricQualityError("metric_observations_invalid")
     formula = "current - previous"
     evidence = tuple(dict.fromkeys((*current.evidence_ids, *previous.evidence_ids)))
-    inputs = {"current": current.value, "previous": previous.value}
+    inputs = {
+        "current": current.value, "previous": previous.value,
+        "current_period": current.period, "previous_period": previous.period,
+    }
     if current.metric_id != previous.metric_id:
         return DerivedMetric(current.metric_id, None, "blocked", formula, inputs, evidence, ("incompatible_metric",))
     if current.scope != previous.scope:

@@ -20,6 +20,8 @@ def test_acos_has_explicit_formula_and_preserves_evidence():
     assert result.status == "available"
     assert result.formula == "spend / attributed_sales * 100"
     assert result.evidence_ids == ("spend-1", "sales-1")
+    assert result.inputs["numerator_period"] == "2026-12"
+    assert result.inputs["denominator_period"] == "2026-12"
 
 
 def test_zero_sales_is_not_calculable_and_spend_is_preserved():
@@ -66,6 +68,8 @@ def test_compare_requires_same_metric_scope_currency_and_current_sources():
     result = compare_metric(obs("sales", "120", refs=("new",)), obs("sales", "100", refs=("old",)))
     assert result.value == Decimal("20")
     assert result.evidence_ids == ("new", "old")
+    assert result.inputs["current_period"] == "2026-12"
+    assert result.inputs["previous_period"] == "2026-12"
     blocked = compare_metric(obs("sales", "120", currency="USD"), obs("sales", "100", currency="BRL"))
     assert blocked.status == "blocked"
     partial = compare_metric(obs("sales", "120", status="partial"), obs("sales", "100"))
