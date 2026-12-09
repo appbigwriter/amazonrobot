@@ -272,6 +272,8 @@ def add_case_task(case: Mapping[str, Any], *, task_id: str, title: str, assignee
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
     _context(case.get("context"))
+    if case.get("status") in _TERMINAL:
+        raise CaseLifecycleError("case_terminal")
     _check_optional_version(case, expected_version)
     case_id = _text(case.get("case_id"), "case_id_required")
     task_id, title, assignee, criterion = (_text(task_id, "task_id_required"), _text(title, "task_title_required"),

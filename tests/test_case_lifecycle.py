@@ -367,6 +367,13 @@ def test_task_blocking_requires_reason_and_terminal_case_rejects_updates():
                          actor_id="ops", correlation_id="corr")
 
 
+def test_terminal_case_cannot_receive_new_tasks_without_reopen():
+    for status in ("completed", "cancelled"):
+        with pytest.raises(CaseLifecycleError, match="case_terminal"):
+            add_case_task(case(status=status, version=2), task_id="task-new", title="New",
+                          assignee="ops", criterion="Readback", correlation_id="corr")
+
+
 def test_task_verification_keeps_unknown_or_partial_pending_and_requires_readback():
     planned = add_case_task(case(), task_id="task-a", title="A", assignee="ops", criterion="A", correlation_id="corr-a")
     completed = update_case_task(planned, task_id="task-a", target_status="completed", expected_version=2,
