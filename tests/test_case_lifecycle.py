@@ -203,9 +203,13 @@ def test_strict_evidence_flag_integrates_with_finding_and_case_transition():
                            explanation="Vínculo local confirmado", evidence_refs=["linked-1"],
                            correlation_id="corr-find", actor_id="analyst-1", strict_evidence=True)
     assert found["hypotheses"][0]["classification"] == "confirmed"
+    assert found["evidence_validation"] == "strict"
     with pytest.raises(CaseLifecycleError, match="strict_evidence_invalid"):
         transition_case(linked, target_status="investigating", expected_version=2,
                         actor_id="analyst-1", correlation_id="corr-transition", strict_evidence="yes")
+    legacy = transition_case(case(), target_status="investigating", expected_version=1,
+                             actor_id="analyst-1", correlation_id="corr-legacy")
+    assert legacy["evidence_validation"] == "legacy"
 
 
 def test_strict_evidence_flag_integrates_with_task_completion_and_verification():

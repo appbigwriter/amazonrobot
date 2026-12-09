@@ -647,7 +647,8 @@ def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classificatio
     if classification not in {"confirmed", "discarded", "hypothesis", "unavailable"}:
         raise CaseLifecycleError("finding_classification_invalid")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
-    if _strict_evidence_flag(strict_evidence):
+    strict = _strict_evidence_flag(strict_evidence)
+    if strict:
         validate_case_evidence_refs(case, refs, hypothesis_id=hypothesis_id)
     _ensure_usable_evidence(case, refs)
     if classification == "confirmed" and not refs:
@@ -666,6 +667,7 @@ def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classificatio
                                                                     actor_id=actor_id, case_id=case.get("case_id"),
                                                                     hypothesis_id=hypothesis_id,
                                                                     classification=classification, evidence_refs=refs)]
+    result["evidence_validation"] = "strict" if strict else "legacy"
     return result
 
 
@@ -743,7 +745,8 @@ def transition_case(case: Mapping[str, Any], *, target_status: str, expected_ver
     actor_id = _text(actor_id, "actor_id_required")
     correlation_id = _text(correlation_id, "correlation_id_required")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
-    if _strict_evidence_flag(strict_evidence):
+    strict = _strict_evidence_flag(strict_evidence)
+    if strict:
         validate_case_evidence_refs(case, refs)
     _ensure_usable_evidence(case, refs)
     reason_text = reason.strip() if isinstance(reason, str) and reason.strip() else None
@@ -764,6 +767,7 @@ def transition_case(case: Mapping[str, Any], *, target_status: str, expected_ver
                                                                     actor_id=actor_id, case_id=case.get("case_id"),
                                                                     from_status=current, to_status=target_status,
                                                                     reason=reason_text, evidence_refs=refs)]
+    result["evidence_validation"] = "strict" if strict else "legacy"
     return result
 
 
