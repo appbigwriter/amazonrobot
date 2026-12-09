@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Iterator, Mapping
-from uuid import UUID, uuid4
+from uuid import UUID, NAMESPACE_URL, uuid4, uuid5
 
 import psycopg
 from psycopg.rows import dict_row
@@ -1238,6 +1238,7 @@ class PostgresPersistence:
         result["execution_effect"] = False
         result["authorization_unchanged"] = True
         result["reassessment_required"] = bool(result.get("affected_decisions"))
+        result.setdefault("reassessment_task_ids", [])
         return result
 
     def create_knowledge_rule(self, context: Any, *, rule_ref: str, source_ref: str | None,
@@ -1341,7 +1342,30 @@ class PostgresPersistence:
                  normalized["status"], normalized["summary"], Jsonb(normalized["support_refs"]),
                  Jsonb(normalized["affected_decisions"]), previous["id"], idempotency_key, actor_id.strip())).fetchone()
             assert row is not None
-            return self._knowledge_response(row)
+            response = self._knowledge_response(row)
+            task_ids: list[str] = []
+            for decision_ref in normalized["affected_decisions"]:
+                try:
+                    case_id = UUID(str(decision_ref))
+                except (ValueError, TypeError):
+                    # Affected listings or external decision references remain
+                    # explicit in affected_decisions until a case is opened.
+                    continue
+                parent = cur.execute(
+                    f"SELECT id FROM {SCHEMA}.cases WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s",
+                    (str(case_id), operation_id, account_id, marketplace_id)).fetchone()
+                if not parent:
+                    continue
+                task_id = uuid5(NAMESPACE_URL, f"team-amazon:rule-reassessment:{row['id']}:{case_id}")
+                cur.execute(
+                    f"INSERT INTO {SCHEMA}.tasks(id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,priority,depends_on) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING",
+                    (task_id, str(case_id), operation_id, account_id, marketplace_id,
+                     f"Reavaliar decisão após atualização da regra {previous['rule_ref']}", "operator",
+                     "Registrar evidência da reavaliação antes de concluir.", 1, []),
+                )
+                task_ids.append(str(task_id))
+            response["reassessment_task_ids"] = task_ids
+            return response
 
     def retire_knowledge_rule(self, context: Any, rule_id: UUID | str, *, expected_revision: int,
                               actor_id: str) -> dict[str, Any]:

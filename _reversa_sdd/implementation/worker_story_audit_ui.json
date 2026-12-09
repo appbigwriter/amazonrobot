@@ -928,12 +928,18 @@
       "spec": "SPEC-22",
       "title": "Gerenciar usuários e escopos",
       "sprint": "S12",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "_reversa_sdd/implementation/worker_ui_authorized_contexts.md"
+      ],
+      "criteria_checked": [
+        "Session-returned authorized contexts and permission scopes are visible in Configurações without exposing credentials or inventing user-management mutations."
+      ],
       "remaining": [
-        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+        "Real user/role administration endpoint and browser verification remain."
       ]
     },
     {

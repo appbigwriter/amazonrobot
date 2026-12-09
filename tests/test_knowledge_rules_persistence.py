@@ -51,13 +51,17 @@ def test_knowledge_rules_are_contextual_versioned_and_idempotent():
             assert repeated["id"] == first["id"]
             assert db.get_knowledge_rule(foreign, first["id"]) is None
             assert db.list_knowledge_rules(foreign) == []
+            case = db.create_case(scope, report="Rule review", hypothesis="Re-evaluate affected decision", idempotency_key="rule-case")
             second = db.create_knowledge_rule_revision(scope, first["id"], expected_revision=1,
                 source_ref="doc-2", source_kind="official", consulted_at=now,
                 scope={"marketplace_ids": [scope["marketplace_id"]]}, status="reviewed",
                 summary="Updated exception.", support_refs=["evidence-2"],
-                affected_decisions=["case-1", "case-2"], idempotency_key="rule-revision-2", actor_id="operator")
+                affected_decisions=[case["id"], "case-2"], idempotency_key="rule-revision-2", actor_id="operator")
             assert second["revision"] == 2 and second["supersedes_id"] == first["id"]
             assert second["reassessment_required"] is True
+            assert len(second["reassessment_task_ids"]) == 1
+            tasks = db.list_tasks(scope, case_id=case["id"])
+            assert len(tasks) == 1 and tasks[0]["status"] == "todo"
             history = db.list_knowledge_rules(scope, rule_ref="regional-returns", latest_only=False)
             assert [item["revision"] for item in history] == [1, 2]
             assert history[0]["status"] == "stale"
@@ -72,4 +76,6 @@ def test_knowledge_rules_are_contextual_versioned_and_idempotent():
         with db:
             with db._scoped(scope) as cur:
                 cur.execute("DELETE FROM custom_amazonrobot.knowledge_rules WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+                cur.execute("DELETE FROM custom_amazonrobot.tasks WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+                cur.execute("DELETE FROM custom_amazonrobot.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
         db.close()
