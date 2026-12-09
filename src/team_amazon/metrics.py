@@ -1,8 +1,25 @@
 """Métricas rastreáveis, sem transformar ausência em zero (SPEC-05)."""
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from dataclasses import field
+import math
+
+
+def _finite_decimal(value: object, code: str = "metric_value_invalid") -> Decimal:
+    if isinstance(value, bool):
+        raise ValueError(code)
+    try:
+        number = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValueError(code) from None
+    if not number.is_finite():
+        raise ValueError(code)
+    try:
+        math.isfinite(number)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(code) from None
+    return number
 
 
 @dataclass(frozen=True)
@@ -48,7 +65,7 @@ class MetricSeries:
     values: dict[str, Decimal | None] = field(default_factory=dict)
 
     def put(self, period: str, value: Decimal | int | float | None) -> None:
-        self.values[period] = None if value is None else Decimal(str(value))
+        self.values[period] = None if value is None else _finite_decimal(value)
 
     def average(self) -> Decimal | None:
         available = [value for value in self.values.values() if value is not None]
@@ -58,13 +75,15 @@ class MetricSeries:
 def calculate(name: str, numerator: Decimal | int | float | None, denominator: Decimal | int | float | None, *, scope: str = "", source: str = "") -> MetricResult:
     if numerator is None or denominator is None:
         return MetricResult(name, None, "unavailable", f"{name}=numerator/denominator", {"numerator": numerator, "denominator": denominator}, ("missing_input",))
-    n, d = Decimal(str(numerator)), Decimal(str(denominator))
+    n, d = _finite_decimal(numerator), _finite_decimal(denominator)
     if d == 0:
         return MetricResult(name, None, "not_calculable", f"{name}=numerator/denominator", {"numerator": n, "denominator": d}, ("division_by_zero",))
     return MetricResult(name, n / d, "calculated", f"{name}={n}/{d}", {"numerator": n, "denominator": d, "scope": scope, "source": source})
 
 
 def compare(current: MetricResult, previous: MetricResult, currency: str, previous_currency: str) -> MetricResult:
+    if current.name != previous.name:
+        return MetricResult(current.name, None, "blocked", "comparison", {}, ("incompatible_metric",))
     if currency != previous_currency:
         return MetricResult(current.name, None, "blocked", "comparison", {}, ("incompatible_currency",))
     if current.value is None or previous.value is None:
@@ -75,9 +94,12 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
 def calculate_margin(revenue: Decimal | int | float | None, costs: dict[str, Decimal | int | float | None], *, required_costs: tuple[str, ...] = ()) -> MetricResult:
     if revenue is None:
         return MetricResult("margin", None, "unavailable", "revenue-costs", {"revenue": None}, ("missing_revenue",))
+    if not isinstance(costs, dict):
+        raise ValueError("costs_invalid")
+    numeric_revenue = _finite_decimal(revenue)
     missing = tuple(name for name in required_costs if costs.get(name) is None)
-    numeric_costs = {name: Decimal(str(value)) for name, value in costs.items() if value is not None}
-    result = Decimal(str(revenue)) - sum(numeric_costs.values(), Decimal(0))
+    numeric_costs = {name: _finite_decimal(value) for name, value in costs.items() if value is not None}
+    result = numeric_revenue - sum(numeric_costs.values(), Decimal(0))
     caveats = ("incomplete_costs",) if missing else ()
-    return MetricResult("margin", result, "estimated" if missing else "calculated", "revenue-sum(costs)", {"revenue": Decimal(str(revenue)), "costs": numeric_costs, "missing": missing}, caveats)
+    return MetricResult("margin", result, "estimated" if missing else "calculated", "revenue-sum(costs)", {"revenue": numeric_revenue, "costs": numeric_costs, "missing": missing}, caveats)
 

@@ -1,0 +1,35 @@
+from decimal import Decimal
+
+import pytest
+
+from team_amazon.metrics import MetricResult, MetricSeries, calculate, calculate_margin, compare
+
+
+def test_calculate_rejects_non_finite_and_boolean_values():
+    for value in (True, float("nan"), float("inf"), "not-a-number"):
+        with pytest.raises(ValueError, match="metric_value_invalid"):
+            calculate("sessions", value, 10)
+
+
+def test_series_rejects_non_finite_values_without_mutating_state():
+    series = MetricSeries()
+    series.put("2026-01", 2)
+    with pytest.raises(ValueError, match="metric_value_invalid"):
+        series.put("2026-02", float("nan"))
+    assert series.values == {"2026-01": Decimal("2")}
+
+
+def test_compare_blocks_different_metric_names():
+    current = MetricResult("orders", Decimal("3"), "calculated", "x", {})
+    previous = MetricResult("sessions", Decimal("10"), "calculated", "x", {})
+    result = compare(current, previous, "BRL", "BRL")
+    assert result.status == "blocked" and result.caveats == ("incompatible_metric",)
+
+
+def test_margin_rejects_invalid_costs_but_keeps_missing_cost_estimate():
+    with pytest.raises(ValueError, match="metric_value_invalid"):
+        calculate_margin(100, {"cost": float("inf")})
+    with pytest.raises(ValueError, match="costs_invalid"):
+        calculate_margin(100, [("cost", 20)])
+    estimated = calculate_margin(100, {"cost": 20}, required_costs=("cost", "shipping"))
+    assert estimated.status == "estimated" and estimated.value == Decimal("80")
