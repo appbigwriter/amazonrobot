@@ -5,6 +5,7 @@
 - O painel de requisitos exibe status server-authoritative com rótulos distintos para disponível, forbidden, desconhecido e indisponível; nenhum campo é inventado.
 - Nova consulta e retry usam o mesmo fluxo de carregamento, limpam resultado anterior e retornam foco ao erro ou ao resultado.
 - Resultado é anunciado como região viva e informa explicitamente que cobre apenas campos obrigatórios de nível superior, não validação completa nem publicação.
+- Consulta e retry descartam respostas antigas após trocar produto ou contexto autorizado.
 
 ## Evidências
 
