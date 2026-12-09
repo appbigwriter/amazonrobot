@@ -53,6 +53,9 @@ def _validate_listing_item(item: Any, marketplace_id: str, *, expected_sku: str 
                     raise AmazonReadError('amazon_marketplace_mismatch')
             if 'status' in summary:
                 _validate_status(summary['status'])
+    attributes = item.get('attributes')
+    if attributes is not None and not isinstance(attributes, dict):
+        raise AmazonReadError('amazon_invalid_attribute_shape')
     issues = item.get('issues')
     if issues is not None:
         if not isinstance(issues, list):
@@ -111,7 +114,10 @@ class AmazonSettings:
                  'AMAZON_SP_API_REFRESH_TOKEN', 'AMAZON_SP_API_SELLER_ID', 'AMAZON_MARKETPLACE_ID']
         if any(not env.get(key) for key in names):
             raise AmazonReadError('amazon_configuration_incomplete')
-        endpoint = env.get('AMAZON_SP_API_ENDPOINT', cls.endpoint).rstrip('/')
+        endpoint_value = env.get('AMAZON_SP_API_ENDPOINT', cls.endpoint)
+        if not isinstance(endpoint_value, str):
+            raise AmazonReadError('amazon_endpoint_not_allowed')
+        endpoint = endpoint_value.rstrip('/')
         return cls(*(env[key] for key in names), endpoint=endpoint)
 
 

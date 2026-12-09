@@ -37,6 +37,13 @@ def test_endpoint_credentials_cannot_be_sent_to_other_host():
         AmazonSettings.from_env(env)
 
 
+def test_environment_endpoint_rejects_non_string_without_attribute_error():
+    env = dict(AMAZON_SP_API_CLIENT_ID='id', AMAZON_SP_API_CLIENT_SECRET='secret', AMAZON_SP_API_REFRESH_TOKEN='refresh',
+               AMAZON_SP_API_SELLER_ID='seller', AMAZON_MARKETPLACE_ID='market', AMAZON_SP_API_ENDPOINT=123)
+    with pytest.raises(AmazonReadError, match='endpoint_not_allowed'):
+        AmazonSettings.from_env(env)
+
+
 def test_search_returns_live_page_and_preserves_cursor():
     def handle(request):
         if request.url.host == 'api.amazon.com':
@@ -82,6 +89,7 @@ def test_empty_access_token_is_invalid_and_not_cached():
     ({'sku': 'sku', 'summaries': [{'marketplaceId': 'market', 'status': [True]}]}, 'invalid_status'),
     ({'sku': 'sku', 'issues': {'severity': 'ERROR'}}, 'invalid_issue_shape'),
     ({'sku': 'sku', 'issues': [{'severity': 1}]}, 'invalid_issue_shape'),
+    ({'sku': 'sku', 'attributes': []}, 'invalid_attribute_shape'),
     ({'sku': 'sku', 'fulfillmentAvailability': {'quantity': 1}}, 'invalid_fulfillment_shape'),
     ({'sku': 'sku', 'fulfillmentAvailability': [{'quantity': True}]}, 'invalid_quantity'),
     ({'sku': 'sku', 'fulfillmentAvailability': [{'quantity': -1}]}, 'invalid_quantity'),
