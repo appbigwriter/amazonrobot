@@ -88,7 +88,7 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
     currencies: set[str] = set()
     source_refs: set[str] = set()
     observed_at: set[str] = set()
-    observation_keys: set[tuple[str, str, str, str]] = set()
+    observation_keys: set[tuple[str, str, str, str, str]] = set()
     statuses: list[str] = []
     refs: list[str] = []
     for index, item in enumerate(observations):
@@ -121,8 +121,9 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
             currencies.add(currency.strip())
         refs.extend(_refs(item.get("evidence_refs"), "evidence_refs_invalid"))
         if all(isinstance(item.get(field), str) and item[field].strip()
-               for field in ("metric_id", "scope", "period", "source_ref")):
-            observation_key = tuple(item[field].strip() for field in ("metric_id", "scope", "period", "source_ref"))
+               for field in ("metric_id", "scope", "period", "source_ref", "observed_at")):
+            observation_key = tuple(item[field].strip() for field in
+                                   ("metric_id", "scope", "period", "source_ref", "observed_at"))
             if observation_key in observation_keys:
                 missing.append("duplicate_observation")
             observation_keys.add(observation_key)

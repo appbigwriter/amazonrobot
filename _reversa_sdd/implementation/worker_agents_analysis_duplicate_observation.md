@@ -3,8 +3,10 @@
 ## Entrega
 
 `assess_series_quality` identifica repetição da mesma métrica, escopo, período
-e fonte e adiciona `duplicate_observation` às lacunas. Observações de fontes
-distintas continuam distinguíveis por `source_ref`.
+fonte e timestamp de observação e adiciona `duplicate_observation` às lacunas.
+Uma atualização da mesma fonte com `observed_at` diferente é preservada como
+revisão; observações de fontes distintas continuam distinguíveis por
+`source_ref`.
 
 ## Verificação
 
