@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionCanSubmit, decisionFailureState, focusLoopIndex, idempotencyKey, metricDisplay, nextTableQuery, shouldCreateIntent, uniqueRowIds } from '../../app/ui/domain';
 import { contexts } from '../../app/ui/fixtures';
-import { compareReports, reportHistoryCsv } from '../../app/ui/report';
+import { compareReports, reportHistoryCsv, reportHistoryFilename } from '../../app/ui/report';
 import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../app/ui/execution';
 import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryLabel } from '../../app/ui/notifications';
 
@@ -68,6 +68,10 @@ describe('contratos de UI', () => {
     expect(notificationDeliveryClass('pending')).toBe('status-pending');
     expect(notificationDeliveryClass('failed')).toBe('status-error');
     expect(notificationDeliveryLabel('unexpected')).toBe('unexpected');
+  });
+
+  it('nomeia exportação de relatório pelo escopo autorizado', () => {
+    expect(reportHistoryFilename({ id: 'op', accountId: 'account/1', accountName: 'Conta', marketplaceId: 'br-1', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' })).toBe('historico-relatorios-account_1-br-1.csv');
   });
 
   it('exige evidência para concluir workflow', () => {

@@ -895,13 +895,19 @@
       "evidence_paths": [
         "app/ui/api.ts",
         "app/web/src/ExecutionPanel.tsx",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "app/web/src/ReportHistoryPanel.tsx",
+        "app/ui/report.ts",
+        "tests/ui/domain.test.ts",
+        "_reversa_sdd/implementation/worker_ui_report_export_scope.md"
       ],
       "criteria_checked": [
-        "Execution snapshot is created by the authorized server contract with stable idempotency and downloaded by returned export ID."
+        "Execution snapshot is created by the authorized server contract with stable idempotency and downloaded by returned export ID.",
+        "Report history export is available only with an active authorized context and contains scoped metadata, not raw report content.",
+        "Readback failure preserves previous history as stale and offers retry without presenting it as current."
       ],
       "remaining": [
-        "Report-level generated export and browser download verification remain."
+        "Native browser download verification remains."
       ]
     },
     {
@@ -1359,13 +1365,17 @@
       "accepted": false,
       "evidence_paths": [
         "app/ui/components.tsx",
-        "tests/ui/domain.test.ts"
+        "app/web/src/ReportHistoryPanel.tsx",
+        "app/ui/report.ts",
+        "tests/ui/domain.test.ts",
+        "_reversa_sdd/implementation/worker_ui_report_export_scope.md"
       ],
       "criteria_checked": [
-        "Evidence access states and safe excerpt rendering exist locally."
+        "Export is available only with an active authorized context and contains scoped report metadata, not raw report content.",
+        "Readback failure preserves the previous history as stale and offers retry without presenting it as current."
       ],
       "remaining": [
-        "Authorized download is not implemented; browser accessibility remains."
+        "Native browser download verification remains."
       ]
     },
     {

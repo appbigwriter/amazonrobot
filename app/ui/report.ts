@@ -1,4 +1,5 @@
 import type { ReportHistoryItem } from './api';
+import type { OperationContext } from './domain';
 
 function csvCell(value: string | number | null): string {
   const text = value == null ? '' : String(value);
@@ -9,6 +10,11 @@ function csvCell(value: string | number | null): string {
 export function reportHistoryCsv(items: ReportHistoryItem[]): string {
   const rows = items.map((item) => [item.evidenceId, item.name, item.checksum, item.period, item.rowsCount, item.coverage, item.warnings.join(' | '), item.collectedAt]);
   return [['evidence_id', 'name', 'checksum', 'period', 'rows_count', 'coverage', 'warnings', 'collected_at'], ...rows].map((row) => row.map((value) => csvCell(value as string | number | null)).join(',')).join('\n');
+}
+
+export function reportHistoryFilename(context: OperationContext): string {
+  const safe = (value: string) => value.replace(/[^a-zA-Z0-9._-]+/g, '_');
+  return `historico-relatorios-${safe(context.accountId)}-${safe(context.marketplaceId)}.csv`;
 }
 
 export interface ReportComparison { rowDelta: number; coverageChanged: boolean; periodChanged: boolean; checksumChanged: boolean; warningsAdded: string[]; }
