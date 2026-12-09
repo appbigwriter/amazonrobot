@@ -20,6 +20,10 @@ export function dashboardIntegrationIsStale(state: DataState): boolean {
   return state === 'partial' || state === 'stale';
 }
 
+export function dashboardCanRefresh(connected: boolean, state: DataState): boolean {
+  return connected && state !== 'loading';
+}
+
 export function formatDashboardTimestamp(value: string | null): string | null {
   if (!value) return null;
   const parsed = new Date(value);
