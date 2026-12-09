@@ -111,11 +111,13 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
     if (not isinstance(current.name, str) or not current.name.strip()
             or not isinstance(previous.name, str) or not previous.name.strip()):
         raise ValueError("metric_name_invalid")
+    current_name = current.name.strip()
+    previous_name = previous.name.strip()
     for value in (currency, previous_currency):
         if not isinstance(value, str) or len(value) != 3 or not value.isupper():
             raise ValueError("currency_invalid")
-    if current.name != previous.name:
-        return MetricResult(current.name, None, "blocked", "comparison", {}, ("incompatible_metric",))
+    if current_name != previous_name:
+        return MetricResult(current_name, None, "blocked", "comparison", {}, ("incompatible_metric",))
     if currency != previous_currency:
         return MetricResult(current.name, None, "blocked", "comparison", {}, ("incompatible_currency",))
     if current.value is not None:
@@ -123,8 +125,8 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
     if previous.value is not None:
         _finite_decimal(previous.value)
     if current.value is None or previous.value is None:
-        return MetricResult(current.name, None, "unavailable", "comparison", {}, ("incomplete_period",))
-    return MetricResult(current.name, current.value - previous.value, "compared", "current-previous", {"current": current.value, "previous": previous.value})
+        return MetricResult(current_name, None, "unavailable", "comparison", {}, ("incomplete_period",))
+    return MetricResult(current_name, current.value - previous.value, "compared", "current-previous", {"current": current.value, "previous": previous.value})
 
 
 def calculate_margin(revenue: Decimal | int | float | None, costs: dict[str, Decimal | int | float | None], *, required_costs: tuple[str, ...] = ()) -> MetricResult:

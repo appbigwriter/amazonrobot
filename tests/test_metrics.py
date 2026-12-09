@@ -89,3 +89,9 @@ def test_compare_rejects_invalid_result_shapes_and_values():
     with pytest.raises(ValueError, match="metric_value_invalid"):
         compare(MetricResult("sales", float("nan"), "calculated", "x", {}),
                 MetricResult("sales", 1, "calculated", "x", {}), "BRL", "BRL")
+
+
+def test_compare_normalizes_manual_result_names():
+    result = compare(MetricResult(" sales ", 12, "calculated", "x", {}),
+                      MetricResult("sales", 10, "calculated", "x", {}), "BRL", "BRL")
+    assert result.name == "sales" and result.value == Decimal("2")
