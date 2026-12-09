@@ -53,6 +53,26 @@ def test_resolve_requires_linked_evidence_and_expected_version():
                            correlation_id="corr-stale")
 
 
+def test_strict_hypothesis_resolution_is_idempotent_and_rejects_payload_conflicts():
+    current = review()
+    resolved = resolve_hypothesis(current, hypothesis_id="hyp-1", classification="discarded",
+                                  explanation="Sem suporte", evidence_refs=["ev-status"],
+                                  expected_version=1, correlation_id="corr-resolve", strict_payload=True)
+    repeated = resolve_hypothesis(resolved, hypothesis_id="hyp-1", classification="discarded",
+                                  explanation="Sem suporte", evidence_refs=["ev-status"],
+                                  expected_version=2, correlation_id="corr-retry", strict_payload=True)
+    assert repeated["hypothesis_resolution_deduplicated"] is True
+    assert repeated["version"] == 2 and repeated["hypothesis_resolution_validation"] == "strict"
+    with pytest.raises(DiagnosticReviewError, match="hypothesis_payload_conflict"):
+        resolve_hypothesis(resolved, hypothesis_id="hyp-1", classification="inconclusive",
+                           explanation="Dados insuficientes", evidence_refs=[], expected_version=2,
+                           correlation_id="corr-conflict", strict_payload=True)
+    with pytest.raises(DiagnosticReviewError, match="strict_payload_invalid"):
+        resolve_hypothesis(current, hypothesis_id="hyp-1", classification="discarded",
+                           explanation="Sem suporte", evidence_refs=["ev-status"], expected_version=1,
+                           correlation_id="corr-invalid", strict_payload="yes")
+
+
 def test_all_hypotheses_discarded_or_inconclusive_close_review_status_without_claiming_sales():
     current = review()
     discarded = resolve_hypothesis(current, hypothesis_id="hyp-1", classification="discarded",

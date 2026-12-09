@@ -198,7 +198,8 @@ def prepare_review(*, review_id: str, case: Mapping[str, Any], objective: str,
 
 def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classification: str,
                        explanation: str, evidence_refs: Sequence[str], expected_version: int,
-                       correlation_id: str, strict_evidence: bool = False) -> dict[str, Any]:
+                       correlation_id: str, strict_evidence: bool = False,
+                       strict_payload: bool = False) -> dict[str, Any]:
     """Resolve one hypothesis only with linked evidence and an expected version."""
     if not isinstance(review, Mapping):
         raise DiagnosticReviewError("review_required")
@@ -213,6 +214,8 @@ def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classif
     if review.get("version") != expected_version:
         raise DiagnosticReviewError("concurrent_update")
     strict = _strict_evidence_flag(strict_evidence)
+    if not isinstance(strict_payload, bool):
+        raise DiagnosticReviewError("strict_payload_invalid")
     refs = _refs(evidence_refs)
     _validate_review_evidence(review, refs, strict=strict)
     if classification == "confirmed" and not refs:
@@ -225,10 +228,21 @@ def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classif
     selected = next((item for item in hypotheses if isinstance(item, Mapping) and item.get("hypothesis_id") == hypothesis_id), None)
     if selected is None:
         raise DiagnosticReviewError("hypothesis_not_found")
+    if strict_payload and selected.get("classification") != "hypothesis":
+        existing_refs = _refs(selected.get("evidence_refs"))
+        if (selected.get("classification") == classification
+                and selected.get("explanation") == explanation and existing_refs == refs):
+            result = deepcopy(dict(review))
+            result["hypothesis_resolution_deduplicated"] = True
+            result["evidence_validation"] = "strict" if strict else "legacy"
+            result["hypothesis_resolution_validation"] = "strict"
+            return result
+        raise DiagnosticReviewError("hypothesis_payload_conflict")
     selected.update({"classification": classification, "explanation": explanation, "evidence_refs": refs})
     result = deepcopy(dict(review))
     result["hypotheses"] = hypotheses
     result["evidence_validation"] = "strict" if strict else "legacy"
+    result["hypothesis_resolution_validation"] = "strict" if strict_payload else "legacy"
     result["version"] = expected_version + 1
     unresolved = [item for item in hypotheses if item.get("classification") == "hypothesis"]
     result["status"] = "in_review" if unresolved else ("inconclusive" if any(item.get("classification") == "inconclusive" for item in hypotheses) else "resolved")
