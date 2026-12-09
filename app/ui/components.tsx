@@ -55,8 +55,9 @@ export function ContextSelector({ active, options = contexts, onChange }: { acti
 
 export function MetricCard({ metric }: { metric: MetricValue }) {
   const stateLabel: Record<string, string> = { ready: 'Disponível', stale: 'Atrasado', empty: 'Indisponível', error: 'Falha ao consultar', loading: 'Carregando…', forbidden: 'Sem permissão', partial: 'Parcial' };
+  const stateClass = metric.state === 'loading' ? 'status-pending' : `status-${metric.state}`;
   return <article className="metric-card" aria-label={metric.label}>
-    <div className="metric-heading"><span>{metric.label}</span><span className={`status-chip status-${metric.state}`}>{stateLabel[metric.state] ?? 'Estado não reconhecido'}</span></div>
+    <div className="metric-heading"><span>{metric.label}</span><span className={`status-chip ${stateClass}`}>{stateLabel[metric.state] ?? 'Estado não reconhecido'}</span></div>
     <strong className="metric-value">{metricDisplay(metric)}</strong>
     <div className="metric-meta">{metric.unit} · {metric.period}</div>
       {metric.coverage && <p className="metric-note">Cobertura: {metric.coverage}</p>}
