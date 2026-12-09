@@ -52,6 +52,7 @@ describe('contratos de UI', () => {
     expect(dashboardQueueEmpty('partial', true, false, 'cases')).toContain('Dados parciais');
     expect(dashboardIntegrationEmptyState(true)).toBe('stale');
     expect(dashboardIntegrationEmptyState(false)).toBe('empty');
+    expect(dashboardIntegrationEmptyState(true, false)).toBe('empty');
     expect(dashboardIntegrationStatusKind(true, true)).toBe('loading');
     expect(dashboardIntegrationStatusKind(false, true)).toBe('stale');
     expect(dashboardIntegrationStatusKind(false, false)).toBe('ready');

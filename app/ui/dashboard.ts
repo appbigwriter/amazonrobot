@@ -38,8 +38,8 @@ export function dashboardQueueEmpty(state: DataState, connected: boolean, demoEn
   return kind === 'cases' ? 'Nenhum caso persistido neste contexto.' : 'Nenhuma tarefa ou proposta persistida.';
 }
 
-export function dashboardIntegrationEmptyState(stale: boolean): 'empty' | 'stale' {
-  return stale ? 'stale' : 'empty';
+export function dashboardIntegrationEmptyState(stale: boolean, hasSnapshot = true): 'empty' | 'stale' {
+  return stale && hasSnapshot ? 'stale' : 'empty';
 }
 
 /** Keeps a refresh visibly distinct from an old snapshot or a confirmed response. */

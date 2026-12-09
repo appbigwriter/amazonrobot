@@ -68,6 +68,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - O cartão Amazon explicita cobertura parcial, checkpoint pendente e falha de sincronização; o operador não precisa inferir completude apenas do selo de status.
 - A mensagem dinâmica de cobertura parcial usa região `status` ao vivo, mantendo a atualização acessível sem depender de cor ou mudança visual isolada.
 - Filas vazias em estado `partial` agora informam que a ausência não foi confirmada, em vez de afirmar que não há itens persistidos.
+- Primeira falha de integrações sem snapshot usa estado vazio sem semântica stale; “Não confirmadas” não implica que uma observação antiga exista.
 
 ## Evidências
 
