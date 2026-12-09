@@ -1,0 +1,89 @@
+import pytest
+
+from team_amazon.product_dossier import ProductDossierError, append_history, build_product_dossier
+
+
+CONTEXT = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
+
+
+def product(**overrides):
+    value = {
+        "product_id": "prod-1",
+        "context": CONTEXT,
+        "name": "Produto demonstrativo",
+        "brand": "Marca",
+        "offers": [{"offer_id": "offer-1", "asin": "B0001", "sku": "SKU-1"}],
+    }
+    value.update(overrides)
+    return value
+
+
+def modules(**overrides):
+    value = {name: {"state": "available", "metrics": {"source": name}}
+             for name in ("listing", "discovery", "custom", "logistics", "economics", "cases", "history")}
+    value["ads"] = {"state": "disabled", "explanation": "Ads integration is not enabled"}
+    value.update(overrides)
+    return value
+
+
+def test_dossier_links_plan_history_and_contextual_modules_without_inventing_ads():
+    result = build_product_dossier(
+        product(), context=CONTEXT,
+        plan={"owner": "operator-1", "next_action": "Revisar evidência", "status": "open"},
+        history=[{"event_id": "evt-1", "kind": "diagnostic_opened", "actor": "operator-1",
+                   "occurred_at": "2026-12-09T10:00:00Z", "evidence_refs": ["ev-1"]}],
+        modules=modules(),
+    )
+    assert result["status"] == "waiting_data"  # Ads is intentionally unavailable.
+    assert result["plan"]["owner"] == "operator-1"
+    assert result["history"]["state"] == "available"
+    assert result["history"]["events"][0]["evidence_refs"] == ["ev-1"]
+    assert result["modules"]["ads"]["state"] == "disabled"
+    assert result["modules"]["ads"]["metrics"] is None
+    assert "module:ads" in result["missing_data"]
+    assert result["external_mutation"] == "not_executed"
+
+
+def test_missing_plan_and_history_are_explicit_not_empty_success():
+    result = build_product_dossier(product(), context=CONTEXT, modules={})
+    assert result["status"] == "waiting_data"
+    assert result["plan"]["state"] == "unavailable"
+    assert result["history"]["state"] == "unavailable"
+    assert "plan" in result["missing_data"] and "history" in result["missing_data"]
+    assert all(module["metrics"] is None for module in result["modules"].values())
+
+
+def test_offer_context_mismatch_is_visible_and_does_not_rebind_offer():
+    result = build_product_dossier(
+        product(offers=[{"offer_id": "offer-2", "asin": "B0002", "sku": "SKU-2", "account_id": "other"}]),
+        context=CONTEXT,
+    )
+    assert result["offers"][0]["state"] == "context_mismatch"
+    assert "offer:0:context" in result["missing_data"]
+    assert result["offers"][0]["account_id"] == "other"
+
+
+def test_cross_context_product_and_denied_access_fail_closed():
+    with pytest.raises(ProductDossierError, match="context_mismatch"):
+        build_product_dossier(product(context={**CONTEXT, "account_id": "other"}), context=CONTEXT)
+    with pytest.raises(ProductDossierError, match="access_denied"):
+        build_product_dossier(product(), context=CONTEXT, access_allowed=False)
+
+
+def test_append_history_requires_optimistic_version_and_preserves_prior_events():
+    current = build_product_dossier(product(), context=CONTEXT, history=[], modules={})
+    updated = append_history(current, {"event_id": "evt-2", "kind": "plan_updated", "actor": "operator-1"},
+                             expected_version=1)
+    assert updated["history"]["version"] == 2
+    assert [event["event_id"] for event in updated["history"]["events"]] == ["evt-2"]
+    with pytest.raises(ProductDossierError, match="history_version_conflict"):
+        append_history(updated, {"event_id": "evt-3", "kind": "x"}, expected_version=1)
+    with pytest.raises(ProductDossierError, match="history_event_duplicate"):
+        append_history(updated, {"event_id": "evt-2", "kind": "x"}, expected_version=2)
+
+
+def test_invalid_plan_and_module_are_rejected_instead_of_silently_downgraded():
+    with pytest.raises(ProductDossierError, match="plan_must_be_object"):
+        build_product_dossier(product(), context=CONTEXT, plan="unknown")
+    with pytest.raises(ProductDossierError, match="module_state_invalid"):
+        build_product_dossier(product(), context=CONTEXT, modules={"ads": {"state": "healthy"}})
