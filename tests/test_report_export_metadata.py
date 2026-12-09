@@ -69,3 +69,18 @@ def test_export_download_and_metadata_routes_audit_without_payload_details():
     assert history.json()["items"] == []
     assert ("report:history", "operator") in {
         (event["action"], event["object_id"]) for event in backend.audit}
+
+    comparison = client.post("/api/reports/compare", headers=headers, json={
+        "context": scope, "report_id": "compare-1",
+        "period": {"from": "2026-12-01", "to": "2026-12-07"},
+        "baseline": {"metric_id": "orders", "scope": "acct/market", "period": "2026-11-24/2026-11-30",
+                      "source_ref": "baseline", "observed_at": "2026-12-01T10:00:00Z", "status": "available",
+                      "currency": "USD", "value": 10, "evidence_refs": []},
+        "current": {"metric_id": "orders", "scope": "acct/market", "period": "2026-12-01/2026-12-07",
+                     "source_ref": "current", "observed_at": "2026-12-08T10:00:00Z", "status": "available",
+                     "currency": "USD", "value": 12, "evidence_refs": []},
+        "metric_ref": "orders", "confounders": [], "evidence_refs": [],
+    })
+    assert comparison.status_code == 200, comparison.text
+    assert ("report:compare", "compare-1") in {
+        (event["action"], event["object_id"]) for event in backend.audit}

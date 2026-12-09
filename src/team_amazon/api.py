@@ -1623,10 +1623,15 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     @application.post('/api/reports/compare')
     def compare_reports(body: ReportComparisonPayload,
                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
-        context_auth(body.context, None, 'read', credentials)
-        return store.compare_reports(body.context, report_id=body.report_id, period=body.period,
+        actor, _access = context_auth(body.context, None, 'read', credentials)
+        result = store.compare_reports(body.context, report_id=body.report_id, period=body.period,
             baseline=body.baseline, current=body.current, metric_ref=body.metric_ref,
             confounders=body.confounders, evidence_refs=body.evidence_refs)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='report:compare',
+                                 object_type='report', object_id=body.report_id, result=result['status'],
+                                 metadata={'evidence_count': len(result.get('evidence_refs', [])),
+                                           'causal_claim': result.get('causal_claim', False)})
+        return result
 
     @application.post('/api/pilot/qualify')
     def qualify_pilot_route(body: PilotQualificationPayload,
