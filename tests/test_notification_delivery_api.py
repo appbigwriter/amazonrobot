@@ -45,6 +45,10 @@ class NotificationBackend:
                 "reconciliation": {"status": status, "retry": "reconcile_first" if status == "unknown" else False,
                                     "notification_id": notification_id}}
 
+    def mark_notification_read(self, _context, notification_id, *, recipient_id, expected_version=None):
+        assert notification_id == self.item["id"] and recipient_id == "operator"
+        return {**self.item, "id": notification_id, "read": True, "version": 2}
+
 
 def _configure() -> None:
     os.environ.update({
@@ -79,6 +83,12 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert reconciled.status_code == 200, reconciled.text
     assert reconciled.json()["delivery_status"] == "unknown"
     assert reconciled.json()["reconciliation"]["retry"] == "reconcile_first"
+
+    read = client.post("/api/notifications/notification-1/read", headers=headers,
+                       json={"context": SCOPE, "expected_version": 1})
+    assert read.status_code == 200, read.text
+    assert read.json()["read"] is True
+    assert any(item["action"] == "notification:read" for item in backend.audit)
 
     denied = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
                          json={"context": {**SCOPE, "account_id": "foreign-account"}, "channel": "internal"})

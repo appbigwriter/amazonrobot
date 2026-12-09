@@ -832,8 +832,12 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def read_notification(notification_id: str, body: NotificationReadPayload,
                           credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, "read", credentials)
-        return store.mark_notification_read(body.context, notification_id, actor_id=actor,
-                                            expected_version=body.expected_version)
+        result = store.mark_notification_read(body.context, notification_id, actor_id=actor,
+                                              expected_version=body.expected_version)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='notification:read',
+                                 object_type='notification', object_id=notification_id, result='recorded',
+                                 metadata={'version': result['version']})
+        return result
 
     @application.post("/api/notifications/{notification_id}/delivery-preview")
     def notification_delivery_preview(notification_id: str, body: NotificationDeliveryPayload,
