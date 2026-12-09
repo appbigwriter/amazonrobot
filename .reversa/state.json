@@ -18,7 +18,16 @@
     "sprint_range": "S00-S22",
     "capacity_scenario_points": 40,
     "implementation_started": true,
-    "implementation_status": "in_progress",
+    "implementation_status": "in_progress_autonomous",
+    "autonomous_execution": {
+      "backlog_ledger": "_reversa_sdd/implementation/STORY_STATUS.md",
+      "checkpoint_policy": "Persistir status, evidências, testes e commit por incremento; retomar partial/pending_review após reinício de sessão ou agente.",
+      "workers": ["worker_platform", "worker_agents", "worker_ui"],
+      "last_baseline_commit": "2457b9a",
+      "remote": "https://github.com/appbigwriter/amazonrobot.git",
+      "test_endpoint": "http://127.0.0.1:8000",
+      "container_image": "amazonrobot:codex-test-20261209"
+    },
     "implementation_scope": {
       "platform": "S00-S04 e componentes SPEC-44..48 implementados; auditoria final em _reversa_sdd/implementation/worker_platform_final_audit.md",
       "agents": "runtime, orquestrador e especialistas assistidos implementados; auditoria final aprovada em _reversa_sdd/implementation/worker_agents_final_audit.md",
@@ -29,9 +38,10 @@
       "amazon_external_writes": "não habilitadas; somente adaptadores assistidos/fixtures"
     },
     "verification": {
-      "python_pytest": "36 passed",
+      "python_pytest": "123 passed, 4 deselected (non-integration); vertical acceptance 1 passed; sync checkpoint 1 passed",
       "frontend_build": "passed",
-      "frontend_tests": "6 passed"
+      "frontend_tests": "20 passed",
+      "container_smoke": "health 200"
     }
   }
 }
