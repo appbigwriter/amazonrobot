@@ -790,6 +790,17 @@ class WorkerPlatform:
             raise DomainError('report_export_invalid', 'Exportação exige report_id e período.')
         scope = {'operation_id': context.operation_id, 'account_id': context.account_id,
                  'marketplace_id': context.marketplace_id}
+        evidence_refs = report.get('evidence_refs', [])
+        if evidence_refs is None:
+            evidence_refs = []
+        if not isinstance(evidence_refs, (list, tuple)) or any(
+                not isinstance(ref, str) or not ref.strip() for ref in evidence_refs):
+            raise DomainError('report_export_invalid', 'As evidências do relatório são inválidas.')
+        if evidence_refs:
+            available = {str(item['id']) for item in self._db().list_evidences(context)}
+            missing = [ref for ref in evidence_refs if ref not in available]
+            if missing:
+                raise DomainError('evidence_scope_denied', 'A exportação referencia evidência fora do contexto autorizado.')
         supplied_context = report.get('context')
         if supplied_context is not None:
             if not isinstance(supplied_context, Mapping) or any(str(supplied_context.get(key)) != value for key, value in scope.items()):

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import os
+import pytest
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
 from team_amazon.api import create_app
 from team_amazon.api_service import WorkerPlatform
+from team_amazon.contracts import DomainError
 
 
 class ExportBackend:
@@ -99,3 +101,14 @@ def test_export_download_and_metadata_routes_audit_without_payload_details():
     assert ("report:preview", "report") in report_actions
     assert ("report:import", "report") in report_actions
     assert all("rows" not in event.get("metadata", {}) for event in backend.audit)
+
+
+def test_report_export_rejects_evidence_outside_context_before_create():
+    platform = WorkerPlatform(ExportBackend())
+    context = SimpleNamespace(operation_id="op-1", account_id="acct-1", marketplace_id="market-1")
+    with pytest.raises(DomainError) as exc:
+        platform.create_report_export(context, report={
+            "report_id": "report-foreign", "period": {"from": "2026-12-01", "to": "2026-12-07"},
+            "evidence_refs": ["foreign-evidence"],
+        }, actor_id="operator-1")
+    assert exc.value.code == "evidence_scope_denied"
