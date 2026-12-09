@@ -212,7 +212,7 @@ def test_search_rejects_oversized_sku_shape():
         client.search_listings()
 
 
-@pytest.mark.parametrize('page_token', [1, '   ', 't' * 2001])
+@pytest.mark.parametrize('page_token', [1, '   ', 't\ntoken', 't' * 2001])
 def test_search_rejects_invalid_page_token_without_network_call(page_token):
     client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),
                               httpx.Client(transport=httpx.MockTransport(lambda _request: pytest.fail('network called'))))
@@ -220,7 +220,7 @@ def test_search_rejects_invalid_page_token_without_network_call(page_token):
         client.search_listings(page_token)
 
 
-@pytest.mark.parametrize('pagination', [{'nextToken': '   '}, {'nextToken': 1}, []])
+@pytest.mark.parametrize('pagination', [{'nextToken': '   '}, {'nextToken': 'next\ntoken'}, {'nextToken': 1}, []])
 def test_search_rejects_malformed_pagination(pagination):
     def handle(request):
         if request.url.host == 'api.amazon.com':

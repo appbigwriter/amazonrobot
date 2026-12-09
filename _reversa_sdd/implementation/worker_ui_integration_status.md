@@ -27,3 +27,11 @@ tsc -b && vite build
 ## Limites
 
 Administração de usuários/roles, revogação e validação live de credenciais continuam dependentes de endpoints/operação; não há smoke test de navegador nesta sessão.
+
+## Revisão US-22-03 — estado factual de importação
+
+- O painel de Configurações agora usa o formatador compartilhado de timestamps, incluindo fallback explícito para horário não reconhecido.
+- `lastErrorCode` é renderizado em linha própria mesmo quando existe `lastImportAt`; uma importação anterior não mascara falha posterior.
+- Não houve chamada externa nova, exposição de credenciais ou alteração de contrato de API.
+
+Evidência desta revisão: suíte frontend e build executados no diretório `app/web` antes do commit.

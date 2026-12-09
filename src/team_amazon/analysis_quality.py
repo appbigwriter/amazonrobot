@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import math
 from typing import Any
 
@@ -64,6 +64,16 @@ def _validate_observed_at(value: str) -> None:
     normalized = parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
     if normalized > datetime.now(timezone.utc):
         raise AnalysisQualityError("observed_at_future")
+
+
+def _period_boundary(value: str) -> date:
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00")).date()
+        except ValueError:
+            raise AnalysisQualityError("baseline_period_invalid") from None
 
 
 def _finite_value(value: Any) -> None:
@@ -195,6 +205,10 @@ def establish_baseline(*, baseline_ref: str, period: Mapping[str, Any], metric_r
             normalized_period[field] = _text(period.get(field), "baseline_period_required")
         except AnalysisQualityError:
             raise AnalysisQualityError("baseline_period_required") from None
+    start = _period_boundary(normalized_period["from"])
+    end = _period_boundary(normalized_period["to"])
+    if end < start:
+        raise AnalysisQualityError("baseline_period_invalid")
     if not isinstance(history_available, bool):
         raise AnalysisQualityError("history_available_invalid")
     refs = _refs(metric_refs)

@@ -134,6 +134,15 @@ def test_baseline_rejects_blank_or_missing_period_fields(period):
         establish_baseline(baseline_ref="base", period=period, metric_refs=["sessions"], history_available=True)
 
 
+@pytest.mark.parametrize("period", [
+    {"from": "2026-99-01", "to": "2026-11-30", "timezone": "UTC"},
+    {"from": "2026-12-01", "to": "2026-11-30", "timezone": "UTC"},
+])
+def test_baseline_rejects_invalid_or_inverted_period_window(period):
+    with pytest.raises(AnalysisQualityError, match="baseline_period_invalid"):
+        establish_baseline(baseline_ref="base", period=period, metric_refs=["sessions"], history_available=True)
+
+
 def test_change_with_confounders_is_inconclusive_not_causal():
     result = evaluate_change(baseline={"value": Decimal("100"), "currency": "BRL", "scope": "a"}, current={"value": Decimal("80"), "currency": "BRL", "scope": "a"}, metric_ref="sessions", confounders=["stockout"], evidence_refs=["ev-before", "ev-after"])
     assert result["classification"] == "inconclusive"
