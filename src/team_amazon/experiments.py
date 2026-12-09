@@ -155,6 +155,8 @@ def monitor_guardrails(state: Mapping[str, Any], *, now: datetime | None = None)
         raise ExperimentError("max_age_invalid")
     if now - observed_at > timedelta(seconds=max_age):
         reasons.append("protection_data_stale")
+    if observed_at > now:
+        reasons.append("protection_data_future")
     return {"status": "paused" if reasons else "running", "reasons": list(dict.fromkeys(reasons)),
             "spent": str(spent), "max_cost": str(max_cost), "external_mutation": "not_executed"}
 

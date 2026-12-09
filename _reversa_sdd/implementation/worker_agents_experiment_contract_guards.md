@@ -31,3 +31,6 @@ mutação do payload original altere um plano já preparado.
 
 Avaliações também isolam profundamente `decision_rules` no snapshot do
 resultado.
+
+`monitor_guardrails` marca timestamps futuros como `protection_data_future` e
+pausa, evitando tratar relógio inconsistente como proteção fresca.
