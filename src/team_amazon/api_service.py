@@ -1384,6 +1384,8 @@ class WorkerPlatform:
             return self._import_amazon_locked(context, restart)
 
     def _import_amazon_locked(self, context: Any, restart: bool) -> dict:
+        if not isinstance(restart, bool):
+            raise DomainError('restart_invalid', 'O parâmetro restart deve ser booleano.')
         settings = AmazonSettings.from_env(os.environ)
         if context.account_id != settings.seller_id or context.marketplace_id != settings.marketplace_id:
             raise DomainError('amazon_context_mismatch', 'A conta Amazon não corresponde ao contexto autorizado.')

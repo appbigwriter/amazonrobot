@@ -207,3 +207,11 @@ def test_import_rejects_unsupported_marketplace_before_provider_call(monkeypatch
     assert error.value.code == "unsupported_marketplace"
     assert repository.checkpoint is None
 
+
+def test_import_rejects_non_boolean_restart_before_configuration(monkeypatch):
+    repository = ImportRepository()
+    with pytest.raises(DomainError) as error:
+        WorkerPlatform(repository).import_amazon(CONTEXT, restart="yes")
+    assert error.value.code == "restart_invalid"
+    assert repository.checkpoint is None
+
