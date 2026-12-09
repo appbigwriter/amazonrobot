@@ -44,14 +44,26 @@ def _instant(value: Any, code: str) -> datetime:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         raise AdsReadinessError(code) from None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _reference_now(value: Any) -> datetime:
+    if value is None:
+        return datetime.now(timezone.utc)
+    if not isinstance(value, datetime):
+        raise AdsReadinessError("now_invalid")
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def assess_readiness(readiness: Mapping[str, Any], *, now: datetime | None = None) -> dict[str, Any]:
     """Require every gate to be passing, evidenced and still valid."""
     if not isinstance(readiness, Mapping):
         raise AdsReadinessError("readiness_must_be_object")
-    now = now or datetime.now(timezone.utc)
+    now = _reference_now(now)
     gates: dict[str, dict[str, Any]] = {}
     blockers: list[str] = []
     missing: list[str] = []

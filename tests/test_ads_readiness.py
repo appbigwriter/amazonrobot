@@ -56,6 +56,16 @@ def test_missing_or_stale_gate_never_becomes_ready():
     assert "gate_stale:finance" in stale["missing_data"]
 
 
+def test_readiness_accepts_naive_reference_clock_as_utc():
+    result = assess_readiness(readiness(), now=datetime(2026, 12, 9, 12))
+    assert result["status"] == "eligible_for_review"
+
+
+def test_readiness_rejects_invalid_reference_clock():
+    with pytest.raises(AdsReadinessError, match="now_invalid"):
+        assess_readiness(readiness(), now="2026-12-09T12:00:00Z")
+
+
 def test_failed_gate_and_aggregate_limit_block_campaign_before_mutation():
     result = prepare_campaign_plan(**plan_args(readiness=readiness(offer={**readiness()["offer"], "status": "fail"}), aggregate_limit="100", existing_reserved="50"))
     assert result["status"] == "not_recommended"
