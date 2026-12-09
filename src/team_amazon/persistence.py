@@ -390,6 +390,31 @@ class PostgresPersistence:
             rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version FROM {SCHEMA}.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY collected_at,id", (operation_id, account_id, marketplace_id)).fetchall()
             return [self._response(row) for row in rows]
 
+    def list_evidences_page(self, context: Any, *, source_type: str, limit: int = 50,
+                            cursor: int = 0) -> dict[str, Any]:
+        """Read one bounded, contextual evidence page without loading the collection."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(source_type, str) or not source_type.strip():
+            raise DomainError("evidence_source_invalid", "Tipo de evidência inválido.")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise DomainError("invalid_limit", "O limite deve estar entre 1 e 100.")
+        if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
+            raise DomainError("cursor_invalid", "Cursor inválido.")
+        scope = (operation_id, account_id, marketplace_id, source_type.strip())
+        where = "operation_id=%s AND account_id=%s AND marketplace_id=%s AND source_type=%s"
+        columns = "id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version"
+        with self._scoped(context) as cur:
+            total = cur.execute(f"SELECT count(*) AS total FROM {SCHEMA}.evidences WHERE {where}", scope).fetchone()["total"]
+            partial = cur.execute(
+                f"SELECT EXISTS(SELECT 1 FROM {SCHEMA}.evidences WHERE {where} AND jsonb_typeof(COALESCE(metadata->'warnings','[]'::jsonb))='array' AND jsonb_array_length(COALESCE(metadata->'warnings','[]'::jsonb))>0) AS partial",
+                scope).fetchone()["partial"]
+            rows = cur.execute(
+                f"SELECT {columns} FROM {SCHEMA}.evidences WHERE {where} ORDER BY collected_at DESC,id DESC OFFSET %s LIMIT %s",
+                (*scope, cursor, limit)).fetchall()
+        next_cursor = cursor + len(rows) if cursor + len(rows) < total else None
+        return {"items": [self._response(row) for row in rows], "next_cursor": next_cursor,
+                "total": total, "has_partial": bool(partial)}
+
     def get_evidence_by_idempotency(self, context: Any, *, source_type: str,
                                     idempotency_key: str) -> dict[str, Any] | None:
         """Resolve one internal command replay without widening list_evidences output."""

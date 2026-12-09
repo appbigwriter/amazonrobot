@@ -88,6 +88,12 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             evidence = persistence.create_evidence(context, source_type="text/csv", source_ref="fixture.csv", checksum="fixture-checksum", classification="report", observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), idempotency_key="evidence-once")
             assert persistence.list_evidences(context)[0]["id"] == evidence["id"]
             assert persistence.list_evidences(other_context) == []
+            report_one = persistence.create_evidence(context, source_type="manual:business_report", source_ref="report-one.csv", checksum=f"report-one-{uuid4()}", classification="report", observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), metadata={"rows": [{"sku": "SKU-1"}], "warnings": []})
+            report_two = persistence.create_evidence(context, source_type="manual:business_report", source_ref="report-two.csv", checksum=f"report-two-{uuid4()}", classification="report", observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), metadata={"rows": [{"sku": "SKU-2"}], "warnings": ["delayed"]})
+            report_page = persistence.list_evidences_page(context, source_type="manual:business_report", limit=1)
+            assert report_page["total"] == 2 and len(report_page["items"]) == 1 and report_page["next_cursor"] == 1
+            assert report_page["has_partial"] is True
+            assert persistence.list_evidences_page(other_context, source_type="manual:business_report")["items"] == []
             proposal = persistence.create_proposal(context, case_id=case["id"], offer_ref="offer-fixture", revision=1, payload={"title": "new"}, idempotency_key="proposal-once")
             assert persistence.list_proposals(context)[0]["id"] == proposal["id"]
             assert persistence.list_proposals(other_context) == []

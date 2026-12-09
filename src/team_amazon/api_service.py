@@ -741,8 +741,24 @@ class WorkerPlatform:
             raise DomainError('invalid_limit', 'O limite deve estar entre 1 e 100.')
         if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
             raise DomainError('cursor_invalid', 'Cursor inválido.')
-        reports = [item for item in self._db().list_evidences(context) if item.get('source_type') == 'manual:business_report']
-        reports.sort(key=lambda item: (str(item.get('collected_at', '')), str(item.get('id', ''))), reverse=True)
+        repository = self._db()
+        page_lookup = getattr(repository, 'list_evidences_page', None)
+        page_result = (page_lookup(context, source_type='manual:business_report', limit=limit, cursor=cursor)
+                       if callable(page_lookup) else None)
+        if page_result is not None:
+            reports = page_result['items']
+            total = page_result['total']
+            next_cursor = page_result['next_cursor']
+            has_partial = page_result['has_partial']
+        else:
+            reports = [item for item in repository.list_evidences(context) if item.get('source_type') == 'manual:business_report']
+            reports.sort(key=lambda item: (str(item.get('collected_at', '')), str(item.get('id', ''))), reverse=True)
+            total = len(reports)
+            page = reports[cursor:cursor + limit]
+            next_cursor = cursor + len(page) if cursor + len(page) < total else None
+            reports = page
+            has_partial = any(bool((item.get('metadata') or {}).get('warnings')) for item in repository.list_evidences(context)
+                              if item.get('source_type') == 'manual:business_report')
         items = []
         for report in reports:
             metadata = report.get('metadata') or {}
@@ -751,10 +767,8 @@ class WorkerPlatform:
                           'period': metadata.get('period'), 'rows_count': len(rows),
                           'coverage': 'partial' if metadata.get('warnings') else 'complete',
                           'warnings': list(metadata.get('warnings') or []), 'collected_at': report['collected_at']})
-        page = items[cursor:cursor + limit]
-        next_cursor = cursor + len(page) if cursor + len(page) < len(items) else None
-        coverage = 'partial' if any(item['coverage'] == 'partial' for item in items) else 'complete'
-        return {'items': page, 'next_cursor': next_cursor, 'total': len(items), 'coverage': coverage}
+        coverage = 'partial' if has_partial else 'complete'
+        return {'items': items, 'next_cursor': next_cursor, 'total': total, 'coverage': coverage}
     def compare_reports(self, context: Any, *, report_id: str, period: Mapping[str, Any],
                         baseline: Mapping[str, Any], current: Mapping[str, Any], metric_ref: str,
                         confounders: list[str], evidence_refs: list[str]) -> dict[str, Any]:
