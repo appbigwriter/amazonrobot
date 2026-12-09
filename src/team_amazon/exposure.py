@@ -7,7 +7,7 @@ observation/proposal, never an authorization to spend, pause, or mutate Ads.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -117,18 +117,66 @@ def consolidate_envelopes(snapshots: Sequence[Mapping[str, Any]]) -> dict[str, A
     """Consolidate only compatible snapshots; currency/period mismatches block."""
     if not isinstance(snapshots, (list, tuple)) or not snapshots:
         raise ExposureError("snapshots_required")
-    currencies = {item.get("currency") for item in snapshots if isinstance(item, Mapping)}
-    periods = {str(item.get("period")) for item in snapshots if isinstance(item, Mapping)}
+    if any(not isinstance(item, Mapping) for item in snapshots):
+        raise ExposureError("snapshot_invalid")
+
+    def normalized_currency(item: Mapping[str, Any]) -> str:
+        value = item.get("currency")
+        if not isinstance(value, str) or len(value.strip()) != 3 or not value.strip().isalpha():
+            raise ExposureError("snapshot_currency_invalid")
+        return value.strip().upper()
+
+    def normalized_period(item: Mapping[str, Any]) -> tuple[str, str]:
+        value = item.get("period")
+        if not isinstance(value, Mapping):
+            raise ExposureError("snapshot_period_invalid")
+        start = value.get("from")
+        end = value.get("to")
+        if not isinstance(start, str) or not isinstance(end, str):
+            raise ExposureError("snapshot_period_invalid")
+        try:
+            start_date = date.fromisoformat(start)
+            end_date = date.fromisoformat(end)
+        except ValueError:
+            raise ExposureError("snapshot_period_invalid") from None
+        if end_date < start_date:
+            raise ExposureError("snapshot_period_invalid")
+        return start, end
+
+    def exposure_amount(item: Mapping[str, Any]) -> Decimal | None:
+        value = item.get("available_exposure")
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            raise ExposureError("snapshot_exposure_invalid")
+        try:
+            amount = value if isinstance(value, Decimal) else Decimal(str(value))
+        except (InvalidOperation, TypeError, ValueError):
+            raise ExposureError("snapshot_exposure_invalid") from None
+        if not amount.is_finite():
+            raise ExposureError("snapshot_exposure_invalid")
+        return amount
+
+    def guaranteed_flag(item: Mapping[str, Any]) -> bool:
+        value = item.get("guaranteed", False)
+        if not isinstance(value, bool):
+            raise ExposureError("snapshot_guarantee_invalid")
+        return value
+
+    currencies = {normalized_currency(item) for item in snapshots}
+    periods = {normalized_period(item) for item in snapshots}
     if len(currencies) != 1:
         return {"status": "blocked", "reason": "currency_mismatch", "available_exposure": None}
     if len(periods) != 1:
         return {"status": "blocked", "reason": "period_mismatch", "available_exposure": None}
-    if any(not isinstance(item, Mapping) or item.get("available_exposure") is None for item in snapshots):
+    amounts = [exposure_amount(item) for item in snapshots]
+    guarantees = [guaranteed_flag(item) for item in snapshots]
+    if any(amount is None for amount in amounts):
         return {"status": "blocked", "reason": "exposure_unknown", "available_exposure": None, "currency": next(iter(currencies))}
-    total = sum((item["available_exposure"] for item in snapshots), Decimal("0"))
-    return {"status": "estimated" if any(not item.get("guaranteed", False) for item in snapshots) else "known",
+    total = sum((amount for amount in amounts if amount is not None), Decimal("0"))
+    return {"status": "estimated" if any(not value for value in guarantees) else "known",
             "currency": next(iter(currencies)), "period": snapshots[0].get("period"),
-            "available_exposure": total, "guaranteed": all(item.get("guaranteed", False) for item in snapshots)}
+            "available_exposure": total, "guaranteed": all(guarantees)}
 
 
 def assess_freshness(snapshot: Mapping[str, Any], *, current_policy_revision: str,

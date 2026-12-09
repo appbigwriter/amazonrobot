@@ -60,6 +60,30 @@ def test_consolidation_does_not_claim_guarantee_when_native_limit_unverified():
     assert result["status"] == "estimated" and result["guaranteed"] is False
 
 
+def test_consolidation_normalizes_currency_and_accepts_decimal_like_amounts():
+    first = snapshot(currency="usd")
+    second = {**snapshot(currency="USD"), "available_exposure": "10.5"}
+    result = consolidate_envelopes([first, second])
+    assert result["currency"] == "USD"
+    assert result["available_exposure"] == Decimal("65.5")
+
+
+@pytest.mark.parametrize("value,code", [
+    ({"currency": "US"}, "snapshot_currency_invalid"),
+    ({"period": {"from": "2026-12-31", "to": "2026-12-01"}}, "snapshot_period_invalid"),
+    ({"available_exposure": "NaN"}, "snapshot_exposure_invalid"),
+    ({"guaranteed": "false"}, "snapshot_guarantee_invalid"),
+])
+def test_consolidation_rejects_malformed_snapshot_values(value, code):
+    with pytest.raises(ExposureError, match=code):
+        consolidate_envelopes([{**snapshot(), **value}])
+
+
+def test_consolidation_rejects_non_mapping_snapshot_instead_of_failing_during_sum():
+    with pytest.raises(ExposureError, match="snapshot_invalid"):
+        consolidate_envelopes([snapshot(), "not-a-snapshot"])
+
+
 def test_freshness_blocks_increase_after_stale_spend_or_policy_change():
     current = assess_freshness(snapshot(), current_policy_revision="policy-v1", spend_age_seconds=60, tolerance_seconds=300)
     assert current["status"] == "current" and current["increase_blocked"] is False
