@@ -22,13 +22,15 @@ execução em ambiente integrado.
    demonstração comunica “não enviado”, e o backend retorna identificadores honestos.
 7. Studio chama `POST /api/products/{id}/listing-draft` com `idempotency_key`, exibe
    `draft` aninhado, warnings/lacunas e cópia local; publicação não está disponível.
+8. Cadastro de produto invalida a intenção idempotente ao trocar o escopo autorizado,
+   evitando submeter ou confirmar campos de outra conta/marketplace.
 
 ## Evidência
 
 - `npm ci --no-audit --no-fund`: sucesso após encerrar o servidor Vite que mantinha
   o binário nativo aberto.
 - `npm run build`: sucesso com versões pinadas do lockfile.
-- `npm test -- --run`: 2 arquivos / 9 testes passando.
+- `npm test -- --run`: 2 arquivos / 69 testes passando.
 - Testes API verificam token apenas no login, Authorization por sessão, modo offline,
   envelopes exatos de diagnóstico/conversa e deduplicação local.
 
