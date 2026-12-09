@@ -97,6 +97,9 @@ def calculate(name: str, numerator: Decimal | int | float | None, denominator: D
 
 
 def compare(current: MetricResult, previous: MetricResult, currency: str, previous_currency: str) -> MetricResult:
+    if (not isinstance(current.name, str) or not current.name.strip()
+            or not isinstance(previous.name, str) or not previous.name.strip()):
+        raise ValueError("metric_name_invalid")
     for value in (currency, previous_currency):
         if not isinstance(value, str) or len(value) != 3 or not value.isupper():
             raise ValueError("currency_invalid")
