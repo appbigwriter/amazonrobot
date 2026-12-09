@@ -422,6 +422,15 @@ class CustomProposalApprovalPayload(BaseModel):
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
+class CustomProposalRevisionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_revision: int = Field(ge=1)
+    production_spec: dict[str, Any] | None = None
+    rule_version: str | None = Field(default=None, max_length=200)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class CustomActivationPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -1045,6 +1054,17 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             production=body.production, costs_validated=body.costs_validated,
             logistics_validated=body.logistics_validated, rule_version=body.rule_version,
             actor=actor, idempotency_key=body.idempotency_key)
+
+    @application.post("/api/products/{product_id}/custom/proposals/{proposal_id}/revision")
+    def revise_custom_proposal(proposal_id: str, product_id: str, body: CustomProposalRevisionPayload,
+                               credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        candidate = store._latest_custom_proposal(body.context, proposal_id)
+        if candidate.get('product_id') != product_id:
+            raise HTTPException(status_code=403, detail={'code': 'custom_context_mismatch'})
+        return store.revise_custom_proposal(body.context, proposal_id,
+            expected_revision=body.expected_revision, production_spec=body.production_spec,
+            rule_version=body.rule_version, actor=actor, idempotency_key=body.idempotency_key)
 
     @application.post("/api/products/{product_id}/custom/proposals/{proposal_id}/approve")
     def approve_custom_proposal(proposal_id: str, product_id: str, body: CustomProposalApprovalPayload,

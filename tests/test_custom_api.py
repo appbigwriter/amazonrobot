@@ -121,8 +121,21 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     assert repeated.status_code == 201, repeated.text
     assert repeated.json()["evidence_id"] == prepared.json()["evidence_id"]
 
+    revised = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/revision",
+                          headers=operator, json={"context": SCOPE, "expected_revision": 1,
+                          "production_spec": {"text": "updated", "color": "blue"},
+                          "rule_version": "custom-rule-v2", "idempotency_key": "custom-revision-1"})
+    assert revised.status_code == 200, revised.text
+    assert revised.json()["revision"] == 2
+    assert revised.json()["status"] == "ready_for_review"
+
+    stale_revision = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/revision",
+                                 headers=operator, json={"context": SCOPE, "expected_revision": 1,
+                                 "production_spec": {"text": "stale"}})
+    assert stale_revision.status_code == 400, stale_revision.text
+
     approved = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/approve",
-                           headers=reviewer, json={"context": SCOPE, "expected_revision": 1,
+                           headers=reviewer, json={"context": SCOPE, "expected_revision": 2,
                            "authorization_ref": "human-review-1"})
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "approved"
@@ -131,7 +144,7 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     activation = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/activation-check",
                              headers=operator, json={"context": SCOPE,
                              "authorization_ref": "human-review-1", "correlation_id": "corr-1",
-                             "current_model_version": "custom-model-v1", "current_rule_version": "custom-rule-v1"})
+                             "current_model_version": "custom-model-v1", "current_rule_version": "custom-rule-v2"})
     assert activation.status_code == 200, activation.text
     assert activation.json()["status"] == "pending_external"
     assert activation.json()["activation_requested"] is False
@@ -140,7 +153,7 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     stale = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/activation-check",
                         headers=operator, json={"context": SCOPE,
                         "authorization_ref": "human-review-1", "correlation_id": "corr-2",
-                        "current_model_version": "custom-model-v2", "current_rule_version": "custom-rule-v1"})
+                        "current_model_version": "custom-model-v2", "current_rule_version": "custom-rule-v2"})
     assert stale.status_code == 200, stale.text
     assert stale.json()["status"] == "stale"
     assert stale.json()["activation_requested"] is False

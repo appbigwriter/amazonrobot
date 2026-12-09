@@ -45,7 +45,8 @@ from .experiments import ExperimentError, evaluate_experiment
 from .custom_readiness import CustomReadinessError, assess_custom, build_custom_model
 from .custom_flow import CustomFlowError, assess_custom_flow
 from .custom_proposals import (CustomProposalError, approve_custom_proposal,
-                               create_custom_proposal, prepare_custom_activation)
+                               create_custom_proposal, prepare_custom_activation,
+                               revise_custom_proposal)
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -259,7 +260,8 @@ class WorkerPlatform:
 
     def _latest_custom_proposal(self, context: Any, proposal_id: str) -> dict[str, Any]:
         records = [e for e in self._db().list_evidences(context)
-                   if e['source_type'] in {'operator:custom-proposal', 'operator:custom-proposal-approval'}
+                   if e['source_type'] in {'operator:custom-proposal', 'operator:custom-proposal-revision',
+                                           'operator:custom-proposal-approval'}
                    and isinstance(e.get('metadata'), Mapping)
                    and isinstance(e['metadata'].get('proposal'), Mapping)
                    and e['metadata']['proposal'].get('proposal_id') == proposal_id]
@@ -281,6 +283,20 @@ class WorkerPlatform:
         evidence = self._record(context, 'operator:custom-proposal-approval', payload,
                                 idempotency_key=idempotency_key)
         return {**approved, 'evidence_id': evidence['id'], 'external_mutation': 'not_executed'}
+
+    def revise_custom_proposal(self, context: Any, proposal_id: str, *, expected_revision: int,
+                               production_spec: Mapping[str, Any] | None, rule_version: str | None,
+                               actor: str, idempotency_key: str | None = None) -> dict[str, Any]:
+        proposal = self._latest_custom_proposal(context, proposal_id)
+        try:
+            revised = revise_custom_proposal(proposal, expected_revision=expected_revision,
+                                             production_spec=production_spec, rule_version=rule_version)
+        except CustomProposalError as exc:
+            raise DomainError('custom_proposal_revision_invalid', 'A revisão Custom não pode ser registrada.') from exc
+        payload = {'proposal': revised, 'revised_by': actor, 'external_mutation': 'not_executed'}
+        evidence = self._record(context, 'operator:custom-proposal-revision', payload,
+                                idempotency_key=idempotency_key)
+        return {**revised, 'evidence_id': evidence['id'], 'external_mutation': 'not_executed'}
 
     def custom_activation_check(self, context: Any, proposal_id: str, *, actor: str,
                                 authorization_ref: str, correlation_id: str,
