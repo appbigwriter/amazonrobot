@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 168,
-    "pending_review": 24
+    "partial": 169,
+    "pending_review": 23
   },
   "stories": [
     {
@@ -3101,10 +3101,16 @@
         "US-48-03",
         "US-48-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/api.ts",
+        "app/web/src/UsagePanel.tsx",
+        "app/web/src/main.tsx",
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_usage_permissions.md"
+      ],
       "remaining": [
-        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+        "Role administration, elevation denial evidence and browser verification remain."
       ]
     },
     {

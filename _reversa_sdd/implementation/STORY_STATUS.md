@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 168, 'pending_review': 24}
+Total: 192 stories. Contagem: {'partial': 169, 'pending_review': 23}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -137,7 +137,7 @@ Total: 192 stories. Contagem: {'partial': 168, 'pending_review': 24}
 | S14 | US-48-04 | Qualificar teclado e atualização concorrente | partial |
 | S14 | US-13-03 | Acompanhar plano e bloqueios | partial |
 | S15 | US-13-04 | Encerrar e reabrir com evidência | partial |
-| S15 | US-19-03 | Consultar permissões e consumo | pending_review |
+| S15 | US-19-03 | Consultar permissões e consumo | partial |
 | S15 | US-19-04 | Pausar sem perder ações em andamento | partial |
 | S15 | US-23-04 | Acompanhar trabalho e ações autorizadas | partial |
 | S15 | US-29-01 | Construir mapa de intenções | partial |
