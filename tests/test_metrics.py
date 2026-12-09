@@ -109,6 +109,9 @@ def test_compare_rejects_invalid_result_shapes_and_values():
     with pytest.raises(ValueError, match="metric_value_invalid"):
         compare(MetricResult("sales", float("nan"), "calculated", "x", {}),
                 MetricResult("sales", 1, "calculated", "x", {}), "BRL", "BRL")
+    with pytest.raises(ValueError, match="metric_value_invalid"):
+        compare(MetricResult("sales", float("inf"), "calculated", "x", {}),
+                MetricResult("orders", 1, "calculated", "x", {}), "USD", "BRL")
 
 
 def test_compare_normalizes_manual_result_names():

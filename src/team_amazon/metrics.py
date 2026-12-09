@@ -121,6 +121,10 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
         raise ValueError("metric_name_invalid")
     current_name = current.name.strip()
     previous_name = previous.name.strip()
+    if current.value is not None:
+        _finite_decimal(current.value)
+    if previous.value is not None:
+        _finite_decimal(previous.value)
     current_scope = current.inputs.get("scope") if isinstance(current.inputs, dict) else None
     previous_scope = previous.inputs.get("scope") if isinstance(previous.inputs, dict) else None
     for scope in (current_scope, previous_scope):
@@ -142,10 +146,6 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
         return MetricResult(current_name, None, "blocked", "comparison", comparison_inputs, ("incompatible_scope",))
     if currency != previous_currency:
         return MetricResult(current_name, None, "blocked", "comparison", comparison_inputs, ("incompatible_currency",))
-    if current.value is not None:
-        _finite_decimal(current.value)
-    if previous.value is not None:
-        _finite_decimal(previous.value)
     if current.value is None or previous.value is None:
         return MetricResult(current_name, None, "unavailable", "comparison", comparison_inputs, ("incomplete_period",))
     return MetricResult(current_name, current.value - previous.value, "compared", "current-previous", comparison_inputs)
