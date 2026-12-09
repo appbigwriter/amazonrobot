@@ -99,7 +99,7 @@ function App() {
     }
   }
   useEffect(() => { if (session && active) void loadData(active); }, [session, active]);
-  async function changeContext(next: OperationContext) { loadRequestRef.current += 1; if (demoEnabled) { setActive(next); return; } if (!session) throw new Error('Sessão ausente.'); const previous = active; try { await api.dashboard(next); setActive(next); setDataState('loading'); } catch (error) { setActive(previous); throw error; } }
+  async function changeContext(next: OperationContext) { loadRequestRef.current += 1; if (demoEnabled) { setActive(next); return; } if (!session) throw new Error('Sessão ausente.'); const previous = active; try { await api.dashboard(next); setData(emptyOperationalData()); setIntegrationStatus(null); setDataState('loading'); setActive(next); } catch (error) { setActive(previous); throw error; } }
 
   const isConnected = connectionState === 'connected' && Boolean(session) && !demoEnabled;
   return <div className="app-shell">
