@@ -52,6 +52,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Durante `loading`, cartões existentes exibem “Atualizando…” e declaram que o valor anterior está sendo mantido até a resposta, em vez de parecerem frescos.
 - Sem métricas anteriores, o bloco principal usa estado `loading` durante a primeira consulta; não mostra vazio antes de o servidor responder.
 - Filas que preservam itens durante `loading` também usam “Última observação” até a nova resposta confirmar o snapshot.
+- Filas vazias propagam `loading`, `error`, `partial`, `stale` e `forbidden` ao `StateView`, exibindo retry quando aplicável em vez de mascarar falha como vazio.
 - Durante um refresh, o status de integrações anterior é identificado como “Última observação” até a nova resposta chegar; o snapshot não é apagado nem tratado como fresco.
 - Em uma primeira falha sem snapshot de integrações, o selo é “Não confirmadas”, não “Última observação”; o cliente não sugere histórico que não recebeu.
 - O aviso textual do cabeçalho da visão operacional é uma região `status` polida e atômica, anunciando mudanças de consulta/frescor sem duplicar o aviso de erro ou parcial.

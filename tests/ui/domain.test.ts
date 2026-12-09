@@ -18,7 +18,7 @@ import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { parseAppLocation, routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
 import { contextNoticeLive, contextNoticeRole, contextPermissionLabel } from '../../app/ui/context';
-import { dashboardCanRefresh, dashboardIntegrationEmptyState, dashboardIntegrationIsStale, dashboardMetricAreaState, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
+import { dashboardCanRefresh, dashboardIntegrationEmptyState, dashboardIntegrationIsStale, dashboardMetricAreaState, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardQueueState, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -61,6 +61,9 @@ describe('contratos de UI', () => {
     expect(dashboardMetricState('forbidden', true)).toBe('forbidden');
     expect(dashboardMetricAreaState('loading')).toBe('loading');
     expect(dashboardMetricAreaState('ready')).toBe('empty');
+    expect(dashboardQueueState('error')).toBe('error');
+    expect(dashboardQueueState('ready')).toBe('empty');
+    expect(dashboardQueueEmpty('error', true, false, 'cases')).toContain('Não foi possível');
   });
 
   it('não apresenta data inválida como horário factual', () => {

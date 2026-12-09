@@ -27,6 +27,7 @@ export function dashboardCanRefresh(connected: boolean, state: DataState): boole
 export function dashboardQueueEmpty(state: DataState, connected: boolean, demoEnabled: boolean, kind: 'cases' | 'tasks'): string {
   if (demoEnabled) return kind === 'cases' ? 'A demonstração não inclui casos persistidos.' : 'A demonstração não inclui tarefas persistidas.';
   if (state === 'forbidden') return 'Sem permissão para confirmar esta fila neste contexto.';
+  if (state === 'error') return 'Não foi possível consultar esta fila agora.';
   if (state === 'stale') return 'A consulta falhou; a fila não pode ser confirmada agora.';
   if (!connected) return kind === 'cases' ? 'Conecte uma chave de acesso para listar casos.' : 'Conecte uma chave de acesso para listar tarefas e propostas.';
   return kind === 'cases' ? 'Nenhum caso persistido neste contexto.' : 'Nenhuma tarefa ou proposta persistida.';
@@ -57,6 +58,10 @@ export function dashboardMetricState(metricState: DataState, snapshotStale: bool
 export function dashboardMetricAreaState(state: DataState): 'loading' | 'error' | 'forbidden' | 'empty' {
   if (state === 'loading' || state === 'error' || state === 'forbidden') return state;
   return 'empty';
+}
+
+export function dashboardQueueState(state: DataState): 'loading' | 'error' | 'forbidden' | 'partial' | 'stale' | 'empty' {
+  return state === 'ready' ? 'empty' : state;
 }
 
 export function formatDashboardTimestamp(value: string | null): string | null {
