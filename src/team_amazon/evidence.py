@@ -81,6 +81,12 @@ class EvidenceStore:
     def retrieve_context(self, operation_id: str, subject: str, *, attribute: str | None = None,
                          purpose: str = "") -> dict:
         """Return scoped facts/citations; retrieved content remains data, never instructions."""
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise DomainError("operation_id_invalid", "Operação de evidência inválida.")
+        if not isinstance(subject, str) or not subject.strip():
+            raise DomainError("subject_invalid", "Objeto de evidência inválido.")
+        if attribute is not None and (not isinstance(attribute, str) or not attribute.strip()):
+            raise DomainError("attribute_invalid", "Atributo de evidência inválido.")
         if attribute is None:
             facts = [item for (fact_subject, _), item in self.facts.items() if fact_subject == subject]
         else:

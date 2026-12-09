@@ -55,6 +55,19 @@ def test_evidence_lifecycle_unknown_ids_return_stable_domain_errors():
     assert invalid_discard.value.code == "evidence_id_invalid"
 
 
+def test_evidence_retrieval_rejects_invalid_scope_or_attribute_inputs():
+    store = EvidenceStore()
+    with pytest.raises(DomainError) as operation_error:
+        store.retrieve_context("", "p1")
+    assert operation_error.value.code == "operation_id_invalid"
+    with pytest.raises(DomainError) as subject_error:
+        store.retrieve_context("op", [])
+    assert subject_error.value.code == "subject_invalid"
+    with pytest.raises(DomainError) as attribute_error:
+        store.retrieve_context("op", "p1", attribute="")
+    assert attribute_error.value.code == "attribute_invalid"
+
+
 def test_attach_and_fact_contracts_reject_duplicates_or_unknown_provenance():
     store = EvidenceStore()
     store.attach("e1", "op", "application/json", "facts.json", b"{}")
