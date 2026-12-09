@@ -44,9 +44,20 @@ def test_notifications_and_preferences_are_scoped_and_versioned():
             assert repeated["id"] == item["id"] and repeated["title"] == item["title"]
             assert db.list_notifications(foreign, recipient_id="operator-1")["items"] == []
             assert db.list_notifications(context, recipient_id="operator-1", unread_only=True)["total"] == 1
+            delivery = db.create_notification(context, event={**event, "event_id": "approval-delivery"},
+                                               recipient_id="operator-1", idempotency_key="notification-delivery-once")
+            reconciled = db.reconcile_notification_delivery(
+                context, delivery["id"], recipient_id="operator-1", provider_status="timeout", expected_version=1)
+            assert reconciled["delivery_status"] == "unknown"
+            assert reconciled["delivery_attempts"] == 1 and reconciled["version"] == 2
+            with pytest.raises(ConflictError):
+                db.reconcile_notification_delivery(
+                    context, delivery["id"], recipient_id="operator-1", provider_status="failed", expected_version=1)
             read = db.mark_notification_read(context, item["id"], recipient_id="operator-1", expected_version=1)
             assert read["read"] is True and read["version"] == 2
-            assert db.list_notifications(context, recipient_id="operator-1", unread_only=True)["items"] == []
+            assert item["id"] not in {
+                row["id"] for row in db.list_notifications(context, recipient_id="operator-1", unread_only=True)["items"]
+            }
             assert db.mark_notification_read(context, item["id"], recipient_id="operator-1", expected_version=2)["version"] == 2
             with pytest.raises(DomainError, match="não encontrada"):
                 db.mark_notification_read(foreign, item["id"], recipient_id="operator-1", expected_version=1)
