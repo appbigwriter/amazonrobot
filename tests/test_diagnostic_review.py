@@ -1,6 +1,7 @@
 import pytest
 
-from team_amazon.diagnostic_review import DiagnosticReviewError, prepare_review, resolve_hypothesis
+from team_amazon.diagnostic_review import (DiagnosticReviewError, prepare_review, resolve_contradiction,
+                                           resolve_hypothesis)
 
 
 CASE = {"case_id": "case-1", "context": {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}}
@@ -63,6 +64,38 @@ def test_all_hypotheses_discarded_or_inconclusive_close_review_status_without_cl
     assert final["status"] == "inconclusive"
     assert not any("sales" in str(item).lower() for item in final["facts"])
     assert final["events"][-1]["kind"] == "HypothesisResolved"
+
+
+def test_contradictory_facts_wait_and_confirmation_is_blocked_until_explicit_resolution():
+    current = review(facts=[
+        {"fact_id": "fact-1", "name": "status", "value": "DISCOVERABLE", "evidence_refs": ["ev-status"]},
+        {"fact_id": "fact-2", "name": "status", "value": "NOT_BUYABLE", "evidence_refs": ["ev-status"]},
+    ])
+    assert current["status"] == "waiting_data"
+    assert current["conflicts"][0]["fact_ids"] == ["fact-1", "fact-2"]
+    with pytest.raises(DiagnosticReviewError, match="fact_conflict_unresolved"):
+        resolve_hypothesis(current, hypothesis_id="hyp-1", classification="confirmed", explanation="Confirm",
+                           evidence_refs=["ev-status"], expected_version=1, correlation_id="corr-confirm")
+    resolved = resolve_contradiction(current, field="status", selected_fact_id="fact-1",
+                                     rationale="Fonte mais recente no mesmo período", evidence_refs=["ev-status"],
+                                     expected_version=1, correlation_id="corr-conflict")
+    assert resolved["conflicts"][0]["status"] == "resolved"
+    assert resolved["facts"][0]["value"] == "DISCOVERABLE" and resolved["facts"][1]["value"] == "NOT_BUYABLE"
+    assert "fact_conflict:status" not in resolved["missing_data"]
+    assert resolved["events"][-1]["kind"] == "ContradictionResolved"
+
+
+def test_contradiction_resolution_requires_known_fact_and_evidence():
+    current = review(facts=[
+        {"fact_id": "fact-1", "name": "status", "value": "A", "evidence_refs": ["ev-status"]},
+        {"fact_id": "fact-2", "name": "status", "value": "B", "evidence_refs": ["ev-status"]},
+    ])
+    with pytest.raises(DiagnosticReviewError, match="contradiction_evidence_required"):
+        resolve_contradiction(current, field="status", selected_fact_id="fact-1", rationale="x", evidence_refs=[],
+                              expected_version=1, correlation_id="corr")
+    with pytest.raises(DiagnosticReviewError, match="selected_fact_not_in_conflict"):
+        resolve_contradiction(current, field="status", selected_fact_id="fact-3", rationale="x",
+                              evidence_refs=["ev-status"], expected_version=1, correlation_id="corr")
 
 
 def test_invalid_context_or_duplicate_hypothesis_is_rejected():

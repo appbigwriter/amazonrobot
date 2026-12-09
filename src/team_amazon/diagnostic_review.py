@@ -53,6 +53,25 @@ def _event(kind: str, *, correlation_id: str, **payload: Any) -> dict[str, Any]:
     return result
 
 
+def _contradictions(facts: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    grouped: dict[str, list[Mapping[str, Any]]] = {}
+    for fact in facts:
+        grouped.setdefault(str(fact["name"]), []).append(fact)
+    conflicts: list[dict[str, Any]] = []
+    for name, candidates in grouped.items():
+        values: list[Any] = []
+        for candidate in candidates:
+            value = candidate.get("value")
+            if not any(value == existing for existing in values):
+                values.append(deepcopy(value))
+        if len(values) > 1 or any(candidate.get("status") == "disputed" for candidate in candidates):
+            conflicts.append({"field": name, "fact_ids": [candidate["fact_id"] for candidate in candidates],
+                              "values": values, "evidence_refs": list(dict.fromkeys(
+                                  ref for candidate in candidates for ref in candidate.get("evidence_refs", []))),
+                              "status": "unresolved", "resolution": None})
+    return conflicts
+
+
 def prepare_review(*, review_id: str, case: Mapping[str, Any], objective: str,
                    facts: Sequence[Mapping[str, Any]], hypotheses: Sequence[Any],
                    correlation_id: str, period: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -73,10 +92,14 @@ def prepare_review(*, review_id: str, case: Mapping[str, Any], objective: str,
     normalized_facts: list[dict[str, Any]] = []
     missing: list[str] = []
     all_refs: list[str] = []
+    seen_fact_ids: set[str] = set()
     for index, raw in enumerate(facts):
         if not isinstance(raw, Mapping):
             raise DiagnosticReviewError("fact_must_be_object")
         fact_id = _text(raw.get("fact_id", raw.get("id", f"fact-{index + 1}")), "fact_id_required")
+        if fact_id in seen_fact_ids:
+            raise DiagnosticReviewError("fact_id_duplicate")
+        seen_fact_ids.add(fact_id)
         name = _text(raw.get("name", raw.get("attribute")), "fact_name_required")
         refs = _refs(raw.get("evidence_refs"))
         if not refs:
@@ -100,10 +123,13 @@ def prepare_review(*, review_id: str, case: Mapping[str, Any], objective: str,
     if not facts:
         missing.append("facts")
     missing = list(dict.fromkeys(missing))
+    conflicts = _contradictions(normalized_facts)
+    missing.extend(f"fact_conflict:{conflict['field']}" for conflict in conflicts)
+    missing = list(dict.fromkeys(missing))
     return {"review_id": review_id, "case_id": case_id, "context": scope, "objective": objective,
             "period": deepcopy(period), "facts": normalized_facts, "hypotheses": normalized_hypotheses,
             "evidence_refs": list(dict.fromkeys(all_refs)), "status": "waiting_data" if missing else "ready_for_review",
-            "missing_data": missing, "version": 1,
+            "missing_data": missing, "conflicts": conflicts, "version": 1,
             "events": [_event("DiagnosticReviewPrepared", correlation_id=correlation_id, review_id=review_id,
                                case_id=case_id, fact_count=len(normalized_facts), hypothesis_count=len(normalized_hypotheses))],
             "authorization_required": True, "external_mutation": "not_executed"}
@@ -131,6 +157,8 @@ def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classif
         raise DiagnosticReviewError("evidence_not_linked")
     if classification == "confirmed" and not refs:
         raise DiagnosticReviewError("confirmation_evidence_required")
+    if classification == "confirmed" and any(item.get("status") == "unresolved" for item in review.get("conflicts", [])):
+        raise DiagnosticReviewError("fact_conflict_unresolved")
     hypotheses = deepcopy(review.get("hypotheses", []))
     if not isinstance(hypotheses, list):
         raise DiagnosticReviewError("hypotheses_invalid")
@@ -149,4 +177,47 @@ def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classif
     return result
 
 
-__all__ = ["DiagnosticReviewError", "prepare_review", "resolve_hypothesis"]
+def resolve_contradiction(review: Mapping[str, Any], *, field: str, selected_fact_id: str,
+                          rationale: str, evidence_refs: Sequence[str], expected_version: int,
+                          correlation_id: str) -> dict[str, Any]:
+    """Record a supported choice without deleting either contradictory fact."""
+    if not isinstance(review, Mapping):
+        raise DiagnosticReviewError("review_required")
+    field = _text(field, "field_required")
+    selected_fact_id = _text(selected_fact_id, "selected_fact_id_required")
+    rationale = _text(rationale, "rationale_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise DiagnosticReviewError("review_version_invalid")
+    if review.get("version") != expected_version:
+        raise DiagnosticReviewError("concurrent_update")
+    refs = _refs(evidence_refs)
+    known_refs = set(_refs(review.get("evidence_refs")))
+    if not refs:
+        raise DiagnosticReviewError("contradiction_evidence_required")
+    if any(ref not in known_refs for ref in refs):
+        raise DiagnosticReviewError("evidence_not_linked")
+    conflicts = deepcopy(review.get("conflicts", []))
+    if not isinstance(conflicts, list):
+        raise DiagnosticReviewError("conflicts_invalid")
+    conflict = next((item for item in conflicts if isinstance(item, Mapping) and item.get("field") == field), None)
+    if conflict is None:
+        raise DiagnosticReviewError("contradiction_not_found")
+    if conflict.get("status") == "resolved":
+        raise DiagnosticReviewError("contradiction_already_resolved")
+    if selected_fact_id not in conflict.get("fact_ids", []):
+        raise DiagnosticReviewError("selected_fact_not_in_conflict")
+    conflict["status"] = "resolved"
+    conflict["resolution"] = {"selected_fact_id": selected_fact_id, "rationale": rationale, "evidence_refs": refs}
+    result = deepcopy(dict(review))
+    result["conflicts"] = conflicts
+    result["missing_data"] = [item for item in result.get("missing_data", []) if item != f"fact_conflict:{field}"]
+    result["version"] = expected_version + 1
+    result["status"] = "waiting_data" if result["missing_data"] else "ready_for_review"
+    result["events"] = [*deepcopy(review.get("events", [])), _event("ContradictionResolved", correlation_id=correlation_id,
+                                                                       review_id=review.get("review_id"), field=field,
+                                                                       selected_fact_id=selected_fact_id, evidence_refs=refs)]
+    return result
+
+
+__all__ = ["DiagnosticReviewError", "prepare_review", "resolve_hypothesis", "resolve_contradiction"]
