@@ -82,8 +82,9 @@ def test_flow_requires_exact_transmission_to_production():
 ])
 def test_custom_contract_rejects_ambiguous_inputs(override, code):
     if override.get("eligibility", {}).get("status") == "confirmed":
-        with pytest.raises(CustomReadinessError, match=code):
-            assess_custom(assessment(**override))
+        result = assess_custom(assessment(**override))
+        assert result["status"] == "pending"
+        assert code in result["missing_data"]
     else:
         with pytest.raises(CustomReadinessError, match=code):
             assess_custom(assessment(**override))
