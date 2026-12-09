@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
@@ -17,6 +18,7 @@ class NotificationBackend:
         self.audit = []
         self.extra = None
         self.preference_frequency = "immediate"
+        self.preference_quiet_hours = {}
         self.item = {"id": "notification-1", "operation_id": SCOPE["operation_id"],
                      "account_id": SCOPE["account_id"], "marketplace_id": SCOPE["marketplace_id"],
                      "recipient_id": "operator", "event_id": "event-1", "event_type": "approval_pending",
@@ -50,7 +52,8 @@ class NotificationBackend:
 
     def get_notification_preferences(self, _context, *, recipient_id):
         return {"recipient_id": recipient_id, "channels": {"internal": True, "email": False},
-                "frequency": self.preference_frequency, "version": 1}
+                "frequency": self.preference_frequency, "quiet_hours": self.preference_quiet_hours,
+                "version": 1}
 
     def reconcile_notification_delivery(self, _context, notification_id, *, recipient_id,
                                         provider_status, expected_version=None):
@@ -128,6 +131,18 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert disabled.json()["status"] == "suppressed"
     assert disabled.json()["reason"] == "preference_off"
     assert disabled.json()["content"] is None
+
+    backend.preference_frequency = "immediate"
+    quiet_start = datetime.now(timezone.utc)
+    quiet_end = quiet_start + timedelta(minutes=2)
+    backend.preference_quiet_hours = {"from": quiet_start.strftime("%H:%M"),
+                                      "to": quiet_end.strftime("%H:%M")}
+    quiet = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
+                        json={"context": SCOPE, "channel": "internal"})
+    assert quiet.status_code == 200, quiet.text
+    assert quiet.json()["status"] == "suppressed"
+    assert quiet.json()["reason"] == "quiet_window"
+    assert quiet.json()["content"] is None
 
     listed = client.get("/api/notifications", headers=headers, params={**SCOPE, "unread": "true"})
     assert listed.status_code == 200, listed.text
