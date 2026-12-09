@@ -248,6 +248,30 @@ class AdsExposurePayload(BaseModel):
     tolerance_seconds: int = Field(default=3600, ge=0, le=31_536_000)
 
 
+class BudgetReservationPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    period_start: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    period_end: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    currency: str = Field(min_length=3, max_length=3)
+    amount: Decimal
+    reservation_ref: str = Field(min_length=1, max_length=300)
+    idempotency_key: str = Field(min_length=1, max_length=200)
+    limit_amount: Decimal
+    policy_revision: str = Field(min_length=1, max_length=200)
+    observed_spend: Decimal | None = None
+    pending_estimate: Decimal = Decimal("0")
+    safety_margin: Decimal = Decimal("0")
+
+
+class BudgetReconcilePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int = Field(ge=1)
+    outcome: Literal['confirmed', 'unknown', 'failed', 'released']
+    external_reference: str | None = Field(default=None, max_length=500)
+
+
 class DiagnosticPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -547,6 +571,56 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             native_limit_verified=body.native_limit_verified,
             current_policy_revision=body.current_policy_revision or body.policy_revision,
             spend_age_seconds=body.spend_age_seconds, tolerance_seconds=body.tolerance_seconds)
+
+    @application.get("/api/budgets/{envelope_ref}/reservations")
+    def budget_reservations(envelope_ref: str, operation_id: str, account_id: str, marketplace_id: str,
+                            period_start: str, period_end: str, currency: str = "USD",
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_budget_reservations(context, envelope_ref=envelope_ref,
+                                                         period_start=period_start, period_end=period_end,
+                                                         currency=currency), "external_mutation": False}
+
+    @application.get("/api/budgets/{envelope_ref}")
+    def budget_envelope(envelope_ref: str, operation_id: str, account_id: str, marketplace_id: str,
+                        period_start: str, period_end: str, currency: str = "USD",
+                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return store.get_budget_envelope(context, envelope_ref=envelope_ref, period_start=period_start,
+                                         period_end=period_end, currency=currency)
+
+    @application.post("/api/budgets/{envelope_ref}/reservations", status_code=201)
+    def reserve_budget(envelope_ref: str, body: BudgetReservationPayload,
+                       credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.reserve_budget(body.context, envelope_ref=envelope_ref,
+                                      period_start=body.period_start, period_end=body.period_end,
+                                      currency=body.currency, amount=body.amount,
+                                      reservation_ref=body.reservation_ref,
+                                      idempotency_key=body.idempotency_key,
+                                      limit_amount=body.limit_amount, policy_revision=body.policy_revision,
+                                      actor_id=actor, observed_spend=body.observed_spend,
+                                      pending_estimate=body.pending_estimate,
+                                      safety_margin=body.safety_margin)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='budget:reserve',
+                                 object_type='budget_reservation', object_id=result['id'], result=result['status'],
+                                 metadata={'amount': result['amount'], 'external_mutation': False})
+        return result
+
+    @application.post("/api/budgets/reservations/{reservation_id}/reconcile")
+    def reconcile_budget(reservation_id: str, body: BudgetReconcilePayload,
+                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.reconcile_budget_reservation(body.context, reservation_id,
+                                                     outcome=body.outcome,
+                                                     expected_version=body.expected_version,
+                                                     external_reference=body.external_reference)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='budget:reconcile',
+                                 object_type='budget_reservation', object_id=reservation_id, result=body.outcome,
+                                 metadata={'external_mutation': False})
+        return result
 
     @application.get("/api/products")
     def products(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",

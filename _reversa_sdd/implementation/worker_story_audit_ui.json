@@ -284,10 +284,11 @@
       ],
       "criteria_checked": [
         "Diagnostic mapping plus server-backed case selection/detail with explicit loading/error/empty states exist locally.",
-        "Waiting-for-data is distinguished from success and persisted case/evidence/task identifiers are rendered when returned."
+        "Waiting-for-data is distinguished from success and persisted case/evidence/task identifiers are rendered when returned.",
+        "Selected case shows an audit timeline with explicit loading, empty and unavailable states."
       ],
       "remaining": [
-        "Timeline and browser verification remain."
+        "Server-side object-id filtering, full pagination and browser verification remain."
       ]
     },
     {

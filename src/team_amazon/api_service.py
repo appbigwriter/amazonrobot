@@ -97,6 +97,31 @@ class WorkerPlatform:
         return {'snapshot': _serialize_exposure(snapshot), 'freshness': _serialize_exposure(freshness),
                 'source': 'operator_input', 'external_mutation': False,
                 'formula': snapshot['formula']}
+
+    def get_budget_envelope(self, context: Any, *, envelope_ref: str, period_start: str,
+                            period_end: str, currency: str) -> dict[str, Any]:
+        result = self._db().get_budget_envelope(context, envelope_ref=envelope_ref,
+                                                 period_start=period_start, period_end=period_end,
+                                                 currency=currency)
+        if not result:
+            raise DomainError('budget_envelope_not_found', 'Envelope de orçamento não encontrado.')
+        return result
+
+    def list_budget_reservations(self, context: Any, *, envelope_ref: str, period_start: str,
+                                 period_end: str, currency: str) -> list[dict[str, Any]]:
+        return self._db().list_budget_reservations(context, envelope_ref=envelope_ref,
+                                                   period_start=period_start, period_end=period_end,
+                                                   currency=currency)
+
+    def reserve_budget(self, context: Any, **kwargs: Any) -> dict[str, Any]:
+        result = self._db().reserve_budget(context, **kwargs)
+        result['external_mutation'] = False
+        return result
+
+    def reconcile_budget_reservation(self, context: Any, reservation_id: str, **kwargs: Any) -> dict[str, Any]:
+        result = self._db().reconcile_budget_reservation(context, reservation_id, **kwargs)
+        result['external_mutation'] = False
+        return result
     def get_product(self, context: Any, product_id: str) -> dict[str, Any]:
         row = self._db().get_product(context, product_id)
         if not row: raise DomainError("product_not_found", "Produto não encontrado no contexto atual.")
