@@ -1613,8 +1613,12 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                        currency: str = "USD", timezone: str = "UTC",
                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
-        context_auth(context, None, 'read', credentials)
-        return store.report_history(context)
+        actor, _access = context_auth(context, None, 'read', credentials)
+        result = store.report_history(context)
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='report:history',
+                                 object_type='report_collection', object_id=actor, result='recorded',
+                                 metadata={'count': len(result.get('items', [])), 'coverage': result.get('coverage')})
+        return result
 
     @application.post('/api/reports/compare')
     def compare_reports(body: ReportComparisonPayload,

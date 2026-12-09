@@ -27,6 +27,9 @@ class ExportBackend:
     def append_audit(self, _context, **kwargs):
         self.audit.append(kwargs)
 
+    def list_evidences(self, _context):
+        return []
+
 
 def test_report_metadata_preserves_nested_period_coverage_and_safe_flags():
     platform = WorkerPlatform(ExportBackend())
@@ -60,3 +63,9 @@ def test_export_download_and_metadata_routes_audit_without_payload_details():
     assert ("export:download", "export-1") in actions
     assert ("export:metadata-read", "export-1") in actions
     assert all("report" not in event.get("metadata", {}) for event in backend.audit)
+
+    history = client.get("/api/reports/history", params=scope, headers=headers)
+    assert history.status_code == 200, history.text
+    assert history.json()["items"] == []
+    assert ("report:history", "operator") in {
+        (event["action"], event["object_id"]) for event in backend.audit}
