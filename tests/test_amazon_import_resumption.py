@@ -65,6 +65,16 @@ class ConflictingAsinProvider(AmazonProvider):
                 "pagination": {}}
 
 
+class ResumingAmazonProvider(AmazonProvider):
+    tokens = []
+
+    def search_listings(self, page_token=None):
+        self.tokens.append(page_token)
+        assert page_token == "opaque-page-2"
+        return {"items": [{"sku": "SKU-2", "summaries": [{"marketplaceId": "market", "itemName": "Resumed"}]}],
+                "pagination": {}}
+
+
 class MalformedPageProvider(AmazonProvider):
     def search_listings(self, page_token=None):
         return {"items": {"sku": "SKU-1"}, "pagination": {}}
@@ -135,4 +145,23 @@ def test_import_rejects_malformed_provider_page_before_persistence(monkeypatch):
         "next_token": None, "status": "failed", "items_seen": 0,
         "last_error_code": "amazon_invalid_page",
     }
+
+
+def test_import_resumes_saved_cursor_and_completes_page(monkeypatch):
+    configure(monkeypatch)
+    ResumingAmazonProvider.tokens = []
+    monkeypatch.setattr(service, "AmazonReadClient", ResumingAmazonProvider)
+    repository = ImportRepository()
+    repository.checkpoint = {
+        "next_token": "opaque-page-2", "status": "partial", "items_seen": 20,
+        "last_error_code": None,
+    }
+
+    result = WorkerPlatform(repository).import_amazon(CONTEXT)
+
+    assert ResumingAmazonProvider.tokens == ["opaque-page-2"]
+    assert result["status"] == "completed"
+    assert result["imported_count"] == 1
+    assert repository.checkpoint["next_token"] is None
+    assert repository.checkpoint["items_seen"] == 21
 
