@@ -126,7 +126,10 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
     for scope in (current_scope, previous_scope):
         if scope is not None and not isinstance(scope, str):
             raise ValueError("metric_context_invalid")
-    comparison_inputs: dict[str, object] = {"current": current.value, "previous": previous.value}
+    comparison_inputs: dict[str, object] = {
+        "current": current.value, "previous": previous.value,
+        "current_currency": currency, "previous_currency": previous_currency,
+    }
     if current_scope or previous_scope:
         comparison_inputs["current_scope"] = current_scope
         comparison_inputs["previous_scope"] = previous_scope

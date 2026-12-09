@@ -121,3 +121,5 @@ def test_compare_blocks_explicit_scope_mismatch_and_preserves_context():
     assert result.status == "blocked"
     assert result.caveats == ("incompatible_scope",)
     assert result.inputs["current_scope"] == "account/a"
+    assert result.inputs["current_currency"] == "BRL"
+    assert result.inputs["previous_currency"] == "BRL"
