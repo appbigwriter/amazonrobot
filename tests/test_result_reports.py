@@ -72,6 +72,10 @@ def test_report_normalizes_period_and_rejects_non_textual_dates():
     assert result["period"] == {"from": "2026-12-01", "to": "2026-12-14", "timezone": "UTC"}
     with pytest.raises(ResultReportError, match="report_period_required"):
         report(period={"from": 20261201, "to": "2026-12-14"})
+    normalized = report(context={"account_id": " acct-1 ", "marketplace_id": "mkt-1"})
+    assert normalized["context"] == {"account_id": "acct-1", "marketplace_id": "mkt-1"}
+    with pytest.raises(ResultReportError, match="report_context_invalid"):
+        report(context={"account_id": {"id": "acct-1"}})
 
 
 def test_report_validates_metric_and_confounders_before_quality_gate():

@@ -27,6 +27,12 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
     report_id = _text(report_id, "report_id_required")
     if not isinstance(context, Mapping) or not context:
         raise ResultReportError("report_context_required")
+    normalized_context = dict(context)
+    for key in ("account_id", "marketplace_id"):
+        if key in normalized_context:
+            if not isinstance(normalized_context[key], str) or not normalized_context[key].strip():
+                raise ResultReportError("report_context_invalid")
+            normalized_context[key] = normalized_context[key].strip()
     if not isinstance(period, Mapping):
         raise ResultReportError("report_period_required")
     if (not isinstance(period.get("from"), str) or not period["from"].strip()
@@ -64,14 +70,14 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
             raise ResultReportError(exc.code) from None
     refs = list(dict.fromkeys([*quality["evidence_refs"], *evidence_refs]))
     return {"status": "ready" if comparison.get("classification") == "supported" else "inconclusive",
-            "report_id": report_id, "context": dict(context), "period": normalized_period,
+            "report_id": report_id, "context": normalized_context, "period": normalized_period,
             "metric_ref": metric_ref, "quality": quality, "comparison": comparison,
             "evidence_refs": refs, "coverage": quality["coverage"],
             "observation_periods": list(quality["periods"]),
             "source_refs": list(quality["source_refs"]), "observed_at": list(quality["observed_at"]),
             "statuses": list(quality["statuses"]),
             "limitations": ["observed_difference_is_not_causal", *quality["missing_data"]],
-            "causal_claim": False, "export_scope": dict(context), "external_mutation": "not_executed"}
+            "causal_claim": False, "export_scope": normalized_context, "external_mutation": "not_executed"}
 
 
 __all__ = ["ResultReportError", "build_comparison_report"]
