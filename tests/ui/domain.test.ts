@@ -8,6 +8,7 @@ import { auditCoverageClass, auditCoverageLabel } from '../../app/ui/audit';
 import { exposureStatusClass, exposureStatusLabel } from '../../app/ui/exposure';
 import { readinessStatusClass, readinessStatusLabel } from '../../app/ui/readiness';
 import { integrationConfigLabel, integrationSyncClass, integrationSyncLabel } from '../../app/ui/integration';
+import { requirementsStatusClass, requirementsStatusLabel } from '../../app/ui/requirements';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -107,6 +108,13 @@ describe('contratos de UI', () => {
     expect(integrationSyncClass('unknown')).toBe('status-empty');
     expect(integrationConfigLabel(true, 'read_only')).toBe('Somente leitura');
     expect(integrationConfigLabel(false, 'read_only')).toBe('Não configurada');
+  });
+
+  it('mantém requisitos desconhecidos fora de um estado elegível', () => {
+    expect(requirementsStatusLabel('unknown')).toBe('Requisitos desconhecidos');
+    expect(requirementsStatusClass('unknown')).toBe('status-stale');
+    expect(requirementsStatusLabel('forbidden')).toBe('Acesso não autorizado');
+    expect(requirementsStatusClass('forbidden')).toBe('status-error');
   });
 
   it('nomeia exportação de relatório pelo escopo autorizado', () => {
