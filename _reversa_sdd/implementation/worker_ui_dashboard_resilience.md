@@ -16,6 +16,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - A troca de contexto limpa o snapshot e o status de integrações somente após a pré-validação do próximo escopo; assim, falha posterior não rotula dados da conta anterior como `stale`.
 - Avisos `partial` e `stale` do dashboard agora oferecem recuperação explícita (`Atualizar`); estados `forbidden` continuam sem prometer retry que não muda autorização.
 - O cabeçalho também diferencia consulta em andamento, dados parciais, último snapshot, acesso negado e erro; não chama um snapshot desatualizado de “dados atualizados”.
+- Filas exibidas durante a demonstração recebem `Exemplo local`; o rótulo `Persistido` fica reservado às respostas server-authoritative.
 
 ## Evidências
 
