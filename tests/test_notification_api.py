@@ -41,7 +41,18 @@ def test_notification_routes_use_authenticated_recipient_and_context():
             assert preferences.status_code == 200 and preferences.json()["version"] == 0
             saved = client.put("/api/notifications/preferences", json={"context": scope, "channels": {"internal": True, "email": True}, "frequency": "digest"}, headers=headers)
             assert saved.status_code == 200 and saved.json()["channels"]["email"] is False
-            read = client.post(f"/api/notifications/{notification['id']}/read", json={"context": scope, "expected_version": 1}, headers=headers)
+            preview = client.post(f"/api/notifications/{notification['id']}/delivery-preview",
+                                  json={"context": scope, "channel": "internal"}, headers=headers)
+            assert preview.status_code == 200 and preview.json()["status"] == "pending"
+            delivery_history = client.get(f"/api/notifications/{notification['id']}/delivery-history",
+                                          params=scope, headers=headers)
+            assert delivery_history.status_code == 200
+            assert delivery_history.json()["items"][0]["action"] == "notification:delivery-preview"
+            reconciled = client.post(f"/api/notifications/{notification['id']}/delivery-reconcile",
+                                     json={"context": scope, "provider_status": "timeout", "expected_version": 1},
+                                     headers=headers)
+            assert reconciled.status_code == 200 and reconciled.json()["delivery_status"] == "unknown"
+            read = client.post(f"/api/notifications/{notification['id']}/read", json={"context": scope, "expected_version": 2}, headers=headers)
             assert read.status_code == 200 and read.json()["read"] is True
             assert client.get("/api/notifications", params={**scope, "unread": "true"}, headers=headers).json()["total"] == 0
     finally:
