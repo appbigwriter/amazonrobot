@@ -29,6 +29,15 @@ def test_internal_event_is_created_and_listing_filters_recipient_and_scope():
     assert item["delivery_status"] == "pending"
     result = list_notifications([item, other], context=SCOPE, filters={"unread": True})
     assert [row["event_id"] for row in result["items"]] == ["ev-1"]
+    pending = list_notifications([item], context=SCOPE, filters={"delivery_status": "pending"})
+    assert [row["event_id"] for row in pending["items"]] == ["ev-1"]
+    assert list_notifications([item], context=SCOPE, filters={"delivery_status": "unknown"})["items"] == []
+    try:
+        list_notifications([item], context=SCOPE, filters={"delivery_status": "bogus"})
+    except NotificationError as exc:
+        assert exc.code == "delivery_status_invalid"
+    else:
+        raise AssertionError("invalid delivery status was accepted")
 
 
 def test_grouping_keeps_history_and_surfaces_severity_escalation():

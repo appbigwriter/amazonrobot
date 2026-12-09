@@ -138,6 +138,12 @@ def list_notifications(notifications: Sequence[Mapping[str, Any]], *, context: M
             continue
         if filters.get("event_type") is not None and item.get("event_type") != filters["event_type"]:
             continue
+        if filters.get("delivery_status") is not None:
+            status = filters["delivery_status"]
+            if status not in _DELIVERY:
+                raise NotificationError("delivery_status_invalid")
+            if item.get("delivery_status") != status:
+                continue
         selected.append(deepcopy(dict(item)))
     selected.sort(key=lambda item: (item.get("occurred_at", ""), item.get("notification_id", "")), reverse=True)
     page = selected[cursor: cursor + limit]
