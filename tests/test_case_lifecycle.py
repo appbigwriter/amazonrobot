@@ -1,7 +1,7 @@
 import pytest
 
 from team_amazon.case_lifecycle import (CaseLifecycleError, add_case_task, close_case, link_case_evidence,
-                                        open_case, record_finding, reopen_case, transition_case)
+                                        open_case, record_finding, reopen_case, transition_case, update_case_task)
 
 
 CONTEXT = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
@@ -159,3 +159,44 @@ def test_close_rejects_pending_tasks_and_missing_resolution_summary():
     with pytest.raises(CaseLifecycleError, match="tasks_pending"):
         close_case(pending, expected_version=1, actor_id="reviewer-1", correlation_id="corr-close",
                    resolution_summary="Critério conferido", evidence_refs=["ev-final"])
+
+
+def test_task_completion_with_evidence_releases_blocked_dependent():
+    planned = add_case_task(case(), task_id="task-a", title="Conferir catálogo", assignee="catalog",
+                            criterion="Atributo conferido", correlation_id="corr-a")
+    planned = add_case_task(planned, task_id="task-b", title="Preparar proposta", assignee="content",
+                            criterion="Proposta revisável", depends_on=["task-a"], correlation_id="corr-b")
+    assert planned["version"] == 3 and planned["tasks"][1]["status"] == "blocked"
+    started = update_case_task(planned, task_id="task-a", target_status="in_progress", expected_version=3,
+                               actor_id="operator-1", correlation_id="corr-start")
+    completed = update_case_task(started, task_id="task-a", target_status="completed", expected_version=4,
+                                 actor_id="operator-1", correlation_id="corr-done", evidence_refs=["ev-a"])
+    assert completed["tasks"][0]["completion_evidence_refs"] == ["ev-a"]
+    assert completed["tasks"][1]["status"] == "ready"
+    assert completed["events"][-1]["kind"] == "TaskTransitioned"
+
+
+def test_task_transition_rejects_pending_dependency_missing_evidence_and_stale_version():
+    planned = add_case_task(case(), task_id="task-a", title="A", assignee="ops", criterion="A", correlation_id="corr-a")
+    planned = add_case_task(planned, task_id="task-b", title="B", assignee="ops", criterion="B",
+                            depends_on=["task-a"], correlation_id="corr-b")
+    with pytest.raises(CaseLifecycleError, match="dependency_pending"):
+        update_case_task(planned, task_id="task-b", target_status="in_progress", expected_version=3,
+                         actor_id="ops", correlation_id="corr")
+    with pytest.raises(CaseLifecycleError, match="task_completion_evidence_required"):
+        update_case_task(planned, task_id="task-a", target_status="completed", expected_version=3,
+                         actor_id="ops", correlation_id="corr")
+    with pytest.raises(CaseLifecycleError, match="concurrent_update"):
+        update_case_task(planned, task_id="task-a", target_status="in_progress", expected_version=2,
+                         actor_id="ops", correlation_id="corr")
+
+
+def test_task_blocking_requires_reason_and_terminal_case_rejects_updates():
+    planned = add_case_task(case(), task_id="task-a", title="A", assignee="ops", criterion="A", correlation_id="corr-a")
+    with pytest.raises(CaseLifecycleError, match="task_reason_required"):
+        update_case_task(planned, task_id="task-a", target_status="blocked", expected_version=2,
+                         actor_id="ops", correlation_id="corr")
+    closed = case(status="completed", version=2)
+    with pytest.raises(CaseLifecycleError, match="case_terminal"):
+        update_case_task(closed, task_id="task-a", target_status="in_progress", expected_version=2,
+                         actor_id="ops", correlation_id="corr")

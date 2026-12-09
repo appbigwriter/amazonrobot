@@ -24,6 +24,15 @@ class CaseLifecycleError(ValueError):
 _CONTEXT_KEYS = ("operation_id", "account_id", "marketplace_id")
 _TERMINAL = {"completed", "cancelled"}
 _EVIDENCE_STATES = {"active", "validated", "quarantined", "archived", "discarded"}
+_TASK_ALLOWED = {
+    "ready": {"in_progress", "blocked", "cancelled", "completed"},
+    "in_progress": {"waiting_information", "blocked", "completed", "failed", "cancelled"},
+    "waiting_information": {"ready", "blocked", "cancelled"},
+    "blocked": {"ready", "in_progress", "cancelled"},
+    "failed": {"ready", "cancelled"},
+    "completed": set(),
+    "cancelled": set(),
+}
 _ALLOWED = {
     "detected": {"investigating", "waiting_information", "cancelled"},
     "investigating": {"prepared", "blocked", "waiting_information", "cancelled"},
@@ -209,6 +218,63 @@ def add_case_task(case: Mapping[str, Any], *, task_id: str, title: str, assignee
     return result
 
 
+def update_case_task(case: Mapping[str, Any], *, task_id: str, target_status: str,
+                     expected_version: int, actor_id: str, correlation_id: str,
+                     reason: str | None = None, evidence_refs: Sequence[str] = ()) -> dict[str, Any]:
+    """Transition a task and release dependents only after verified completion."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    if case.get("status") in _TERMINAL:
+        raise CaseLifecycleError("case_terminal")
+    task_id = _text(task_id, "task_id_required")
+    actor_id = _text(actor_id, "actor_id_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if target_status not in _TASK_ALLOWED:
+        raise CaseLifecycleError("task_status_invalid")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise CaseLifecycleError("case_version_invalid")
+    if case.get("version") != expected_version:
+        raise CaseLifecycleError("concurrent_update")
+    refs = _strings(evidence_refs, "evidence_refs_invalid")
+    _ensure_usable_evidence(case, refs)
+    tasks = deepcopy(case.get("tasks", []))
+    if not isinstance(tasks, list) or any(not isinstance(item, Mapping) for item in tasks):
+        raise CaseLifecycleError("tasks_invalid")
+    selected = next((item for item in tasks if item.get("task_id") == task_id), None)
+    if selected is None:
+        raise CaseLifecycleError("task_not_found")
+    current_status = selected.get("status")
+    if target_status not in _TASK_ALLOWED.get(current_status, set()):
+        raise CaseLifecycleError("invalid_task_transition")
+    dependencies = selected.get("depends_on", [])
+    by_id = {item.get("task_id"): item for item in tasks}
+    if target_status in {"in_progress", "completed"} and any(by_id.get(dep, {}).get("status") != "completed" for dep in dependencies):
+        raise CaseLifecycleError("dependency_pending")
+    reason_text = reason.strip() if isinstance(reason, str) and reason.strip() else None
+    if target_status in {"blocked", "cancelled", "failed", "waiting_information"} and not reason_text:
+        raise CaseLifecycleError("task_reason_required")
+    if target_status == "completed" and not refs:
+        raise CaseLifecycleError("task_completion_evidence_required")
+    selected["status"] = target_status
+    if reason_text:
+        selected["reason"] = reason_text
+    if target_status == "completed":
+        selected["completion_evidence_refs"] = refs
+    for dependent in tasks:
+        if dependent.get("status") == "blocked" and all(by_id.get(dep, {}).get("status") == "completed" for dep in dependent.get("depends_on", [])):
+            dependent["status"] = "ready"
+            dependent["unblocked_by"] = task_id
+    result = deepcopy(dict(case))
+    result["tasks"] = tasks
+    result["version"] = expected_version + 1
+    result["events"] = [*deepcopy(case.get("events", [])), _event("TaskTransitioned", correlation_id=correlation_id,
+                                                                    actor_id=actor_id, case_id=case.get("case_id"),
+                                                                    task_id=task_id, from_status=current_status,
+                                                                    to_status=target_status, reason=reason_text,
+                                                                    evidence_refs=refs)]
+    return result
+
+
 def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classification: str,
                    explanation: str, evidence_refs: Sequence[str], correlation_id: str,
                    actor_id: str) -> dict[str, Any]:
@@ -378,5 +444,5 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
     return result
 
 
-__all__ = ["CaseLifecycleError", "open_case", "add_case_task", "record_finding", "link_case_evidence",
+__all__ = ["CaseLifecycleError", "open_case", "add_case_task", "update_case_task", "record_finding", "link_case_evidence",
            "transition_case", "close_case", "reopen_case"]
