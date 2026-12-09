@@ -78,11 +78,21 @@ def test_baseline_requires_history_and_fixes_filters():
         baseline_ref=" base-3 ",
         period={"from": " 2026-11-01 ", "to": "2026-11-30", "timezone": " UTC "},
         metric_refs=[" sessions ", "sessions"], history_available=True, event_refs=[" event-1 ", "event-1"],
+        evidence_refs=[" evidence-2 ", "evidence-1", "evidence-2"],
     )
     assert normalized["baseline_ref"] == "base-3"
     assert normalized["period"] == {"from": "2026-11-01", "to": "2026-11-30", "timezone": "UTC"}
     assert normalized["metric_refs"] == ["sessions"]
     assert normalized["event_refs"] == ["event-1"]
+    assert normalized["evidence_refs"] == ["evidence-2", "evidence-1"]
+
+
+def test_baseline_rejects_invalid_evidence_refs():
+    with pytest.raises(AnalysisQualityError, match="evidence_refs_invalid"):
+        establish_baseline(
+            baseline_ref="base", period={"from": "2026-11-01", "to": "2026-11-30", "timezone": "UTC"},
+            metric_refs=["sessions"], history_available=True, evidence_refs=[None],
+        )
 
 
 @pytest.mark.parametrize("period", [

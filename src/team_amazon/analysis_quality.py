@@ -144,7 +144,8 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
 
 
 def establish_baseline(*, baseline_ref: str, period: Mapping[str, Any], metric_refs: list[str],
-                       history_available: bool, event_refs: list[str] | None = None) -> dict[str, Any]:
+                       history_available: bool, event_refs: list[str] | None = None,
+                       evidence_refs: list[str] | None = None) -> dict[str, Any]:
     """Fix the historical slice and method before interpreting changes."""
     baseline_ref = _text(baseline_ref, "baseline_ref_required")
     if not isinstance(period, Mapping):
@@ -160,10 +161,13 @@ def establish_baseline(*, baseline_ref: str, period: Mapping[str, Any], metric_r
     refs = _refs(metric_refs)
     if not refs:
         raise AnalysisQualityError("baseline_metrics_required")
+    normalized_event_refs = _refs(event_refs, "event_refs_invalid")
+    normalized_evidence_refs = _refs(evidence_refs, "evidence_refs_invalid")
     missing = [] if history_available else ["historical_period"]
     return {"status": "ready" if not missing else "inconclusive", "baseline_ref": baseline_ref,
             "period": normalized_period,
-            "metric_refs": refs, "event_refs": _refs(event_refs, "event_refs_invalid"), "missing_data": missing,
+            "metric_refs": refs, "event_refs": normalized_event_refs, "evidence_refs": normalized_evidence_refs,
+            "missing_data": missing,
             "method": "fixed_historical_slice", "causal_claim": False}
 
 
