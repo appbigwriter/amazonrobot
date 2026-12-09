@@ -82,7 +82,7 @@ def test_oversized_schema_document_is_rejected_without_unbounded_parse():
         get_product_type_definition(settings(), "SHIRT", client=client)
 
 
-@pytest.mark.parametrize("required", [[""], ["field", "field"], ["f" * 201], "field"])
+@pytest.mark.parametrize("required", [[""], [" field"], ["field", "field"], ["f" * 201], "field"])
 def test_invalid_required_fields_are_rejected(required):
     def handle(request):
         if request.url.host == "api.amazon.com":

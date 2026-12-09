@@ -211,7 +211,8 @@ class AmazonSchemaClient:
             raise AmazonSchemaError("amazon_schema_invalid_document")
         required = schema.get("required", [])
         if (not isinstance(required, list)
-                or any(not isinstance(field, str) or not field.strip() or len(field) > 200 for field in required)
+                or any(not isinstance(field, str) or field != field.strip() or not field.strip()
+                       or len(field) > 200 for field in required)
                 or len(set(required)) != len(required)):
             raise AmazonSchemaError("amazon_schema_invalid_document")
         return {
