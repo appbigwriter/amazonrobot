@@ -19,6 +19,9 @@ class AdsHistoryBackend:
              "metadata": {"test_id": "test-1", "adjustment": {"status": "blocked"}, "metrics": {"acos": 99},
                           "stop_evaluation": {"status": "triggered", "triggered": ["acos_gt_40"],
                                                "missing_data": ["metric:stock"]},
+                          "monitor": {"status": "stale", "policy_revision": "policy-v1",
+                                       "reasons": ["spend_stale"], "increase_blocked": True,
+                                       "containment": "propose_authorized_review"},
                           "budget_source": "persisted_envelope", "budget_envelope": {"envelope_ref": "ads-daily", "native_limit_verified": False}}},
             {"id": "ev-evaluate", "source_type": "operator:ads-evaluation", "collected_at": "2026-12-09T10:02:00Z",
              "metadata": {"test_id": "test-1", "status": "inconclusive", "version": "v1",
@@ -53,6 +56,11 @@ def test_ads_history_is_contextual_and_excludes_raw_operational_payloads(monkeyp
     assert body["items"][1]["stop_status"] == "triggered"
     assert body["items"][1]["stop_triggered"] == ["acos_gt_40"]
     assert body["items"][1]["stop_missing_data"] == ["metric:stock"]
+    assert body["items"][1]["monitor_status"] == "stale"
+    assert body["items"][1]["monitor_policy_revision"] == "policy-v1"
+    assert body["items"][1]["monitor_risk_reasons"] == ["spend_stale"]
+    assert body["items"][1]["increase_blocked"] is True
+    assert body["items"][1]["containment"] == "propose_authorized_review"
     assert body["items"][2]["baseline_linked"] is True
     assert body["items"][2]["costs_linked"] is True
     assert body["items"][2]["cost_evidence_count"] == 1

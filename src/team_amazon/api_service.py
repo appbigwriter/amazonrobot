@@ -414,6 +414,7 @@ class WorkerPlatform:
             metadata = evidence['metadata']
             adjustment = metadata.get('adjustment') if isinstance(metadata.get('adjustment'), Mapping) else {}
             stop = metadata.get('stop_evaluation') if isinstance(metadata.get('stop_evaluation'), Mapping) else {}
+            monitor = metadata.get('monitor') if isinstance(metadata.get('monitor'), Mapping) else {}
             budget = metadata.get('budget_envelope') if isinstance(metadata.get('budget_envelope'), Mapping) else {}
             cost_refs = metadata.get('cost_evidence_refs') if isinstance(metadata.get('cost_evidence_refs'), list) else []
             items.append({'evidence_id': evidence['id'], 'source_type': evidence['source_type'],
@@ -425,6 +426,12 @@ class WorkerPlatform:
                                              if isinstance(rule, str)],
                           'stop_missing_data': [str(item) for item in stop.get('missing_data', [])
                                                 if isinstance(item, str)],
+                          'monitor_status': monitor.get('status'),
+                          'monitor_policy_revision': monitor.get('policy_revision'),
+                          'monitor_risk_reasons': [str(reason) for reason in monitor.get('reasons', [])
+                                                   if isinstance(reason, str)],
+                          'increase_blocked': monitor.get('increase_blocked'),
+                          'containment': monitor.get('containment'),
                           'budget_source': metadata.get('budget_source'),
                           'budget_envelope_ref': budget.get('envelope_ref'),
                           'native_limit_verified': budget.get('native_limit_verified'),
