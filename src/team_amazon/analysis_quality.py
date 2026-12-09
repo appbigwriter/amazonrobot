@@ -155,6 +155,8 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
             "metric_ids": sorted(metric_ids), "scopes": sorted(scopes), "periods": sorted(periods),
             "source_refs": sorted(source_refs), "observed_at": sorted(observed_at),
             "currencies": sorted(currencies), "statuses": list(statuses),
+            "status_counts": {status: statuses.count(status) for status in sorted(set(statuses))},
+            "observation_count": len(observations),
             "evidence_refs": list(dict.fromkeys(refs)),
             "coverage": "complete" if not missing else "partial", "causal_claim": False}
 

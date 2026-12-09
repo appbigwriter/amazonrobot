@@ -21,6 +21,8 @@ def test_quality_accepts_zero_and_preserves_metadata():
     assert result["source_refs"] == ["report-1"]
     assert result["observed_at"] == ["2026-12-09T10:00:00Z"]
     assert result["statuses"] == ["available"]
+    assert result["status_counts"] == {"available": 1}
+    assert result["observation_count"] == 1
 
 
 def test_quality_normalizes_metric_scope_and_currency_identity():
