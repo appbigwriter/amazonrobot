@@ -324,10 +324,14 @@ class WorkerPlatform:
             metadata = evidence['metadata']
             adjustment = metadata.get('adjustment') if isinstance(metadata.get('adjustment'), Mapping) else {}
             stop = metadata.get('stop_evaluation') if isinstance(metadata.get('stop_evaluation'), Mapping) else {}
+            budget = metadata.get('budget_envelope') if isinstance(metadata.get('budget_envelope'), Mapping) else {}
             items.append({'evidence_id': evidence['id'], 'source_type': evidence['source_type'],
                           'collected_at': evidence['collected_at'],
                           'status': metadata.get('status') or adjustment.get('status') or stop.get('status'),
-                          'version': metadata.get('version') or metadata.get('test_version')})
+                          'version': metadata.get('version') or metadata.get('test_version'),
+                          'budget_source': metadata.get('budget_source'),
+                          'budget_envelope_ref': budget.get('envelope_ref'),
+                          'native_limit_verified': budget.get('native_limit_verified')})
         if page_result is None:
             items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
         return {'test_id': test_id, 'items': items, 'total': total, 'next_cursor': next_cursor,

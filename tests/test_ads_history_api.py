@@ -16,7 +16,8 @@ class AdsHistoryBackend:
             {"id": "ev-prepare", "source_type": "operator:limited-test", "collected_at": "2026-12-09T10:00:00Z",
              "metadata": {"test_id": "test-1", "status": "eligible_for_review", "budget": {"amount": "50"}}},
             {"id": "ev-monitor", "source_type": "operator:ads-monitoring", "collected_at": "2026-12-09T10:01:00Z",
-             "metadata": {"test_id": "test-1", "adjustment": {"status": "blocked"}, "metrics": {"acos": 99}}},
+             "metadata": {"test_id": "test-1", "adjustment": {"status": "blocked"}, "metrics": {"acos": 99},
+                          "budget_source": "persisted_envelope", "budget_envelope": {"envelope_ref": "ads-daily", "native_limit_verified": False}}},
             {"id": "ev-evaluate", "source_type": "operator:ads-evaluation", "collected_at": "2026-12-09T10:02:00Z",
              "metadata": {"test_id": "test-1", "status": "inconclusive", "version": "v1"}},
         ]
@@ -43,6 +44,9 @@ def test_ads_history_is_contextual_and_excludes_raw_operational_payloads(monkeyp
     assert [item["source_type"] for item in body["items"]] == [
         "operator:limited-test", "operator:ads-monitoring", "operator:ads-evaluation"]
     assert body["items"][1]["status"] == "blocked"
+    assert body["items"][1]["budget_source"] == "persisted_envelope"
+    assert body["items"][1]["budget_envelope_ref"] == "ads-daily"
+    assert body["items"][1]["native_limit_verified"] is False
     assert "budget" not in body["items"][0]
     assert "metrics" not in body["items"][1]
     assert body["next_cursor"] is None
