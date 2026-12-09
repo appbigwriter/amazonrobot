@@ -119,9 +119,13 @@ def authorize_start(experiment: Mapping[str, Any], proposal: Mapping[str, Any]) 
                             else experiment.get("intervention_proposal_ref"))
     proposal_version = proposal.get("version").strip() if isinstance(proposal.get("version"), str) else proposal.get("version")
     experiment_version = experiment.get("version").strip() if isinstance(experiment.get("version"), str) else experiment.get("version")
-    if proposal_id != expected_proposal_id:
+    if not isinstance(expected_proposal_id, str) or not expected_proposal_id:
+        blockers.append("intervention_proposal_ref_missing")
+    elif proposal_id != expected_proposal_id:
         blockers.append("intervention_proposal_mismatch")
-    if proposal_version != experiment_version:
+    if not isinstance(experiment_version, str) or not experiment_version:
+        blockers.append("experiment_version_missing")
+    elif proposal_version != experiment_version:
         blockers.append("experiment_version_stale")
     if proposal.get("approved") is not True:
         blockers.append("approval_required")

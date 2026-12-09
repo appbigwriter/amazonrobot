@@ -26,6 +26,9 @@ evitando comparações de timestamps com fusos incompatíveis.
 `authorize_start` normaliza IDs/version da proposta antes do binding; aprovação
 e igualdade de versão continuam obrigatórias.
 
+Bindings ausentes não podem coincidir por `None`: proposal ref e versão
+textuais não vazios são pré-requisitos de qualquer autorização.
+
 Drafts usam cópia profunda de `guardrails` e `decision_rules`, evitando que a
 mutação do payload original altere um plano já preparado.
 

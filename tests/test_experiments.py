@@ -39,6 +39,10 @@ def test_start_requires_matching_approved_proposal_and_version():
     assert blocked["external_mutation"] == "not_executed"
     normalized = authorize_start(plan, {"id": " prop-1 ", "version": " v1 ", "approved": True})
     assert normalized["status"] == "ready_to_execute"
+    malformed = authorize_start({"status": "ready"}, {"approved": True})
+    assert malformed["status"] == "blocked"
+    assert "intervention_proposal_ref_missing" in malformed["blockers"]
+    assert "experiment_version_missing" in malformed["blockers"]
 
 
 def test_guardrail_pauses_on_cost_capacity_or_stale_protection():
