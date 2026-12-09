@@ -21,12 +21,18 @@ def _text(value: Any, code: str) -> str:
     return value.strip()
 
 
-def _refs(value: Any) -> list[str]:
+def _refs(value: Any, code: str = "metric_refs_invalid") -> list[str]:
     if value is None:
         return []
     if not isinstance(value, (list, tuple, set)):
-        raise AnalysisQualityError("metric_refs_invalid")
-    return list(dict.fromkeys(ref for ref in value if isinstance(ref, str) and ref.strip()))
+        raise AnalysisQualityError(code)
+    refs: list[str] = []
+    for ref in value:
+        if not isinstance(ref, str) or not ref.strip():
+            raise AnalysisQualityError(code)
+        if ref not in refs:
+            refs.append(ref)
+    return refs
 
 
 def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, Any]:
@@ -56,7 +62,7 @@ def assess_series_quality(observations: list[Mapping[str, Any]]) -> dict[str, An
             scopes.add(item["scope"])
         if item.get("currency") is not None:
             currencies.add(str(item["currency"]))
-        refs.extend(_refs(item.get("evidence_refs")))
+        refs.extend(_refs(item.get("evidence_refs"), "evidence_refs_invalid"))
     if len(scopes) > 1:
         missing.append("incompatible_scope")
     if len(metric_ids) > 1:
@@ -78,13 +84,15 @@ def establish_baseline(*, baseline_ref: str, period: Mapping[str, Any], metric_r
     baseline_ref = _text(baseline_ref, "baseline_ref_required")
     if not isinstance(period, Mapping) or not isinstance(period.get("from"), str) or not isinstance(period.get("to"), str) or not isinstance(period.get("timezone"), str):
         raise AnalysisQualityError("baseline_period_required")
+    if not isinstance(history_available, bool):
+        raise AnalysisQualityError("history_available_invalid")
     refs = _refs(metric_refs)
     if not refs:
         raise AnalysisQualityError("baseline_metrics_required")
     missing = [] if history_available else ["historical_period"]
     return {"status": "ready" if not missing else "inconclusive", "baseline_ref": baseline_ref,
             "period": {"from": period["from"], "to": period["to"], "timezone": period["timezone"]},
-            "metric_refs": refs, "event_refs": _refs(event_refs), "missing_data": missing,
+            "metric_refs": refs, "event_refs": _refs(event_refs, "event_refs_invalid"), "missing_data": missing,
             "method": "fixed_historical_slice", "causal_claim": False}
 
 
@@ -98,7 +106,7 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
         raise AnalysisQualityError("confounders_invalid")
     if direction is not None and direction not in {"up", "down", "flat"}:
         raise AnalysisQualityError("direction_invalid")
-    refs = _refs(evidence_refs)
+    refs = _refs(evidence_refs, "evidence_refs_invalid")
     raw_metric_ids = [item.get("metric_id") for item in (baseline, current)
                       if item.get("metric_id") is not None]
     if any(not isinstance(metric_id, str) or not metric_id.strip() for metric_id in raw_metric_ids):

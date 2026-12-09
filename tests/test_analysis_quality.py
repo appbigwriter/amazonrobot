@@ -100,3 +100,14 @@ def test_change_rejects_non_finite_or_non_numeric_values(value):
 def test_analysis_contract_rejects_invalid_inputs(kwargs, code):
     with pytest.raises(AnalysisQualityError, match=code):
         assess_series_quality(**kwargs)
+
+
+def test_analysis_contract_rejects_invalid_refs_and_history_flag():
+    with pytest.raises(AnalysisQualityError, match="evidence_refs_invalid"):
+        assess_series_quality([observation(evidence_refs=["ev-1", 2])])
+    with pytest.raises(AnalysisQualityError, match="event_refs_invalid"):
+        establish_baseline(baseline_ref="base", period={"from": "2026-11-01", "to": "2026-11-30", "timezone": "UTC"},
+                           metric_refs=["sessions"], history_available=True, event_refs=[None])
+    with pytest.raises(AnalysisQualityError, match="history_available_invalid"):
+        establish_baseline(baseline_ref="base", period={"from": "2026-11-01", "to": "2026-11-30", "timezone": "UTC"},
+                           metric_refs=["sessions"], history_available=1)
