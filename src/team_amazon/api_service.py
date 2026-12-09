@@ -202,6 +202,7 @@ class WorkerPlatform:
                              authorization_ref: str | None, metrics: Mapping[str, Any],
                              actor: str, budget_envelope_ref: str | None = None,
                              budget_period_start: str | None = None, budget_period_end: str | None = None,
+                             budget_reservation_ref: str | None = None,
                              idempotency_key: str | None = None) -> dict[str, Any]:
         records = [e for e in self._db().list_evidences(context)
                    if e['source_type'] == 'operator:limited-test' and e['metadata'].get('test_id') == test_id]
@@ -210,6 +211,8 @@ class WorkerPlatform:
         prepared = max(records, key=lambda e: e['collected_at'])['metadata']
         budget_source = 'operator_input'
         budget_context: dict[str, Any] | None = None
+        if budget_reservation_ref is not None and budget_envelope_ref is None:
+            raise DomainError('budget_envelope_required', 'Reserva persistida exige envelope de orçamento.')
         if budget_envelope_ref is not None:
             if not budget_period_start or not budget_period_end:
                 raise DomainError('budget_period_required', 'Envelope persistido exige período completo.')
@@ -228,6 +231,16 @@ class WorkerPlatform:
             budget_context = {'envelope_ref': budget_envelope_ref, 'version': envelope['version'],
                               'monitoring_status': envelope.get('monitoring_status'),
                               'native_limit_verified': bool(envelope.get('native_limit_verified', False))}
+            if budget_reservation_ref is not None:
+                reservations = self.list_budget_reservations(
+                    context, envelope_ref=budget_envelope_ref, period_start=budget_period_start,
+                    period_end=budget_period_end, currency=currency)
+                reservation = next((item for item in reservations
+                                    if item.get('reservation_ref') == budget_reservation_ref), None)
+                if reservation is None:
+                    raise DomainError('budget_reservation_not_found', 'Reserva não encontrada no envelope autorizado.')
+                budget_context.update({'reservation_ref': budget_reservation_ref,
+                                       'reservation_status': reservation.get('status')})
         try:
             monitor = monitor_ads_budget(scope={'operation_id': context.operation_id, 'account_id': context.account_id,
                 'marketplace_id': context.marketplace_id}, currency=currency, observed_spend=observed_spend,
@@ -247,6 +260,15 @@ class WorkerPlatform:
                 increase_value = Decimal('0')
             if increase_value > 0:
                 adjustment = {'status': 'blocked', 'reason': 'native_limit_unverified',
+                              'external_mutation': 'not_executed'}
+        if budget_context and budget_context.get('reservation_ref') and budget_context.get('reservation_status') not in {'reserved', 'unknown'}:
+            try:
+                increase_value = Decimal(str(increase))
+            except (InvalidOperation, TypeError, ValueError):
+                increase_value = Decimal('0')
+            if increase_value > 0:
+                adjustment = {'status': 'blocked', 'reason': 'reservation_unavailable',
+                              'reservation_status': budget_context.get('reservation_status'),
                               'external_mutation': 'not_executed'}
         payload = {'test_id': test_id, 'monitor': _serialize_exposure(monitor),
                    'stop_evaluation': _serialize_exposure(stop), 'adjustment': _serialize_exposure(adjustment),

@@ -388,6 +388,7 @@ class AdsMonitoringPayload(BaseModel):
     budget_envelope_ref: str | None = Field(default=None, min_length=1, max_length=200)
     budget_period_start: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
     budget_period_end: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
+    budget_reservation_ref: str | None = Field(default=None, min_length=1, max_length=200)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
@@ -989,6 +990,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             increase=body.increase, authorization_ref=body.authorization_ref,
             metrics=body.metrics, actor=actor, budget_envelope_ref=body.budget_envelope_ref,
             budget_period_start=body.budget_period_start, budget_period_end=body.budget_period_end,
+            budget_reservation_ref=body.budget_reservation_ref,
             idempotency_key=body.idempotency_key)
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='ads:limited-test-monitor',
                                  object_type='ads_test', object_id=body.test_id,

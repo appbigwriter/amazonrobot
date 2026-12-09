@@ -117,6 +117,15 @@ def test_ads_monitoring_api_blocks_spend_when_stop_rule_or_budget_is_triggered()
                 pending_estimate="0", safety_margin="0", policy_revision="p1", actor_id="finance-1",
                 observed_spend_status="known", observed_spend_at=datetime.now(timezone.utc),
                 native_limit_verified=False)
+            db.save_budget_envelope(scope, envelope_ref="ads-verified", period_start="2026-12-09",
+                period_end="2026-12-09", currency="USD", limit_amount="80", observed_spend="20",
+                pending_estimate="0", safety_margin="0", policy_revision="p1", actor_id="finance-1",
+                observed_spend_status="known", observed_spend_at=datetime.now(timezone.utc),
+                native_limit_verified=True)
+            reservation = db.reserve_budget(scope, envelope_ref="ads-verified", period_start="2026-12-09",
+                period_end="2026-12-09", currency="USD", amount="5", reservation_ref="campaign-a",
+                idempotency_key="ads-reservation-once", limit_amount="80", policy_revision="p1",
+                actor_id="finance-1")
         with TestClient(create_app(WorkerPlatform(db))) as client:
             headers = {"Authorization": "Bearer ads-monitor-token"}
             body = {"context": scope, "test_id": "ads-test-monitor", "currency": "USD",
@@ -152,6 +161,21 @@ def test_ads_monitoring_api_blocks_spend_when_stop_rule_or_budget_is_triggered()
             assert persisted_body["monitor"]["limit"] == "80.000000"
             assert persisted_body["monitor"]["observed_spend"] == "20.000000"
             assert persisted_body["adjustment"]["reason"] == "native_limit_unverified"
+            verified = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json={**body,
+                "idempotency_key": None, "authorization_ref": "auth-1", "budget_envelope_ref": "ads-verified",
+                "budget_reservation_ref": "campaign-a", "budget_period_start": "2026-12-09",
+                "budget_period_end": "2026-12-09", "increase": "10", "metrics": {"acos": "20", "stock": "10"}}, headers=headers)
+            assert verified.status_code == 200, verified.text
+            assert verified.json()["budget_envelope"]["reservation_status"] == "reserved"
+            assert verified.json()["adjustment"]["status"] == "eligible_for_review"
+            with db:
+                db.reconcile_budget_reservation(scope, reservation["id"], outcome="released", expected_version=1)
+            released = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json={**body,
+                "idempotency_key": None, "authorization_ref": "auth-1", "budget_envelope_ref": "ads-verified",
+                "budget_reservation_ref": "campaign-a", "budget_period_start": "2026-12-09",
+                "budget_period_end": "2026-12-09", "increase": "10", "metrics": {"acos": "20", "stock": "10"}}, headers=headers)
+            assert released.status_code == 200, released.text
+            assert released.json()["adjustment"]["reason"] == "reservation_unavailable"
             denied = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json={**body,
                 "context": {**scope, "account_id": "foreign-account"}}, headers=headers)
             assert denied.status_code == 403
