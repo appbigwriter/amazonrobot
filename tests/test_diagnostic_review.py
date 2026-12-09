@@ -120,6 +120,18 @@ def test_strict_hypothesis_resolution_requires_readback_status_and_marks_mode():
     assert resolved["evidence_validation"] == "strict"
 
 
+def test_strict_resolution_rejects_readback_not_attached_to_review_fact():
+    current = review(evidence_records={
+        "ev-status": {"status": "validated", "context": CASE["context"]},
+        "ev-extra": {"status": "validated", "context": CASE["context"]},
+    })
+    current["evidence_refs"].append("ev-extra")
+    with pytest.raises(DiagnosticReviewError, match="evidence_not_linked"):
+        resolve_hypothesis(current, hypothesis_id="hyp-1", classification="confirmed",
+                           explanation="Agregado adulterado", evidence_refs=["ev-extra"],
+                           expected_version=1, correlation_id="corr-strict", strict_evidence=True)
+
+
 def test_strict_contradiction_resolution_rejects_foreign_readback_scope():
     current = review(evidence_records={
         "ev-status": {"status": "active", "context": {**CASE["context"], "account_id": "other"}},

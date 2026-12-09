@@ -70,6 +70,16 @@ def _validate_review_evidence(review: Mapping[str, Any], refs: Sequence[str], *,
         raise DiagnosticReviewError("evidence_not_linked")
     if not strict or not refs:
         return
+    facts = review.get("facts", [])
+    if not isinstance(facts, list):
+        raise DiagnosticReviewError("facts_invalid")
+    fact_refs: set[str] = set()
+    for fact in facts:
+        if not isinstance(fact, Mapping):
+            raise DiagnosticReviewError("fact_must_be_object")
+        fact_refs.update(_refs(fact.get("evidence_refs")))
+    if any(ref not in fact_refs for ref in refs):
+        raise DiagnosticReviewError("evidence_not_linked")
     records = review.get("evidence_records")
     if not isinstance(records, Mapping):
         raise DiagnosticReviewError("evidence_status_unknown")
