@@ -744,8 +744,13 @@ class WorkerPlatform:
                                       cursor: str | None = None) -> dict[str, Any]:
         """Return redacted delivery preparation/reconciliation events for one notification."""
         if actor_id is not None:
-            page = self._db().list_notifications(context, recipient_id=actor_id, limit=100)
-            if not any(str(item.get('id')) == str(notification_id) for item in page.get('items', [])):
+            repository = self._db()
+            lookup = getattr(repository, 'get_notification', None)
+            found = (lookup(context, notification_id, recipient_id=actor_id)
+                     if callable(lookup) else next((item for item in repository.list_notifications(
+                         context, recipient_id=actor_id, limit=100).get('items', [])
+                         if str(item.get('id')) == str(notification_id)), None))
+            if not found:
                 raise DomainError('notification_not_found', 'Notificação não encontrada no contexto autorizado.')
         try:
             page = self._db().list_audit_page(

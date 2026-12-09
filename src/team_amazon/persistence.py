@@ -1129,6 +1129,20 @@ class PostgresPersistence:
             next_cursor = cursor + len(rows) if cursor + len(rows) < total else None
             return {"items": [self._response(row) for row in rows], "next_cursor": next_cursor, "total": total}
 
+    def get_notification(self, context: Any, notification_id: UUID | str, *,
+                         recipient_id: str) -> dict[str, Any] | None:
+        """Read one notification with an explicit recipient/context boundary."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(recipient_id, str) or not recipient_id.strip():
+            raise DomainError("recipient_required", "Destinatário é obrigatório.")
+        columns = "id,operation_id,account_id,marketplace_id,recipient_id,event_id,event_type,severity,title,object_ref,occurred_at,read,read_at,delivery_status,delivery_attempts,group_key,evidence_refs,version,idempotency_key,created_at"
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"SELECT {columns} FROM {SCHEMA}.notifications WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND recipient_id=%s",
+                (str(notification_id), operation_id, account_id, marketplace_id, recipient_id),
+            ).fetchone()
+            return self._response(row) if row else None
+
     def mark_notification_read(self, context: Any, notification_id: UUID | str, *, recipient_id: str,
                                expected_version: int | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
