@@ -211,6 +211,26 @@ class WorkerPlatform:
         evidence = self._record(context, 'operator:ads-evaluation', payload)
         return {**payload, 'evidence_id': evidence['id']}
 
+    def limited_test_history(self, context: Any, test_id: str) -> dict[str, Any]:
+        """Return a safe phase timeline for one context-bound Ads test."""
+        records = [e for e in self._db().list_evidences(context)
+                   if e['source_type'] in {'operator:limited-test', 'operator:ads-monitoring', 'operator:ads-evaluation'}
+                   and isinstance(e.get('metadata'), Mapping)
+                   and e['metadata'].get('test_id') == test_id]
+        if not records:
+            raise DomainError('limited_test_not_found', 'Teste limitado não encontrado no contexto autorizado.')
+        items: list[dict[str, Any]] = []
+        for evidence in records:
+            metadata = evidence['metadata']
+            adjustment = metadata.get('adjustment') if isinstance(metadata.get('adjustment'), Mapping) else {}
+            stop = metadata.get('stop_evaluation') if isinstance(metadata.get('stop_evaluation'), Mapping) else {}
+            items.append({'evidence_id': evidence['id'], 'source_type': evidence['source_type'],
+                          'collected_at': evidence['collected_at'],
+                          'status': metadata.get('status') or adjustment.get('status') or stop.get('status'),
+                          'version': metadata.get('version') or metadata.get('test_version')})
+        items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
+        return {'test_id': test_id, 'items': items, 'external_mutation': 'not_executed'}
+
     def custom_readiness(self, context: Any, product_id: str, *, personalization_need: bool,
                          regional_availability: str, product_suitability: str,
                          eligibility: Mapping[str, Any], alternatives: list[str]) -> dict[str, Any]:

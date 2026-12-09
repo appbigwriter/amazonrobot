@@ -961,6 +961,18 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  metadata={'evidence_id': result.get('evidence_id'), 'version': body.version})
         return result
 
+    @application.get("/api/ads/limited-tests/{test_id}/history")
+    def limited_test_history(test_id: str, operation_id: str, account_id: str, marketplace_id: str,
+                             currency: str = "USD", timezone: str = "UTC",
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, _access = context_auth(context, None, "read", credentials)
+        result = store.limited_test_history(context, test_id)
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='ads:limited-test-history',
+                                 object_type='ads_test', object_id=test_id, result='recorded',
+                                 metadata={'count': len(result['items'])})
+        return result
+
     @application.get("/api/budgets/{envelope_ref}/reservations")
     def budget_reservations(envelope_ref: str, operation_id: str, account_id: str, marketplace_id: str,
                             period_start: str, period_end: str, currency: str = "USD",
