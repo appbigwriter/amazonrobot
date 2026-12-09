@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { OperationContext } from '../../ui/domain';
 import { StateView } from '../../ui/components';
@@ -13,6 +13,8 @@ export function ReportImportPanel({ active, api, connected, onReload }: { active
   const [preview, setPreview] = useState<Awaited<ReturnType<ApiClient['previewReport']>> | null>(null);
   const [previewText, setPreviewText] = useState<string | null>(null);
   const [result, setResult] = useState<Awaited<ReturnType<ApiClient['importReport']>> | null>(null);
+  const messageRef = useRef<HTMLDivElement | null>(null);
+  const previewRef = useRef<HTMLElement | null>(null);
 
   function showFailure(failure: unknown, fallback: string) { setMessage(failure instanceof ApiError ? `${failure.message}${failure.errorLine ? ` Linha ${failure.errorLine}.` : ''}${failure.code ? ` Código: ${failure.code}.` : ''}` : fallback); }
   function setContent(next: string) { if (new Blob([next]).size > MAX_REPORT_BYTES) { setMessage('O conteúdo excede o limite de 5 MB.'); return; } setCsvText(next); setPreview(null); setPreviewText(null); setResult(null); setMessage(''); }
@@ -51,6 +53,7 @@ export function ReportImportPanel({ active, api, connected, onReload }: { active
   }
 
   const previewCurrent = Boolean(preview && previewText === csvText && preview.checksum);
+  useEffect(() => { if (previewCurrent) previewRef.current?.focus(); else if (message) messageRef.current?.focus(); }, [previewCurrent, message]);
   return <section className="panel" aria-busy={busy !== 'idle'}>
     <div className="panel-heading"><div><h2>Importar relatório</h2><p className="muted">Use o formato normalizado para trazer sessões, visualizações e pedidos. Arquivos brutos exportados da Amazon precisam ser convertidos antes.</p></div></div>
     {!connected && <StateView state="empty">Conecte uma chave de acesso para importar.</StateView>}
@@ -61,8 +64,8 @@ export function ReportImportPanel({ active, api, connected, onReload }: { active
       <label>Conteúdo CSV<textarea value={csvText} onChange={(event) => setContent(event.target.value)} rows={8} disabled={!connected || busy !== 'idle'} placeholder="Cole aqui o conteúdo normalizado" /></label>
       <div className="button-row"><button type="button" className="button button-subtle" onClick={() => void validate()} disabled={!connected || !csvText.trim() || busy !== 'idle'}>{busy === 'preview' ? 'Validando…' : 'Validar prévia'}</button><button className="button button-primary" disabled={!connected || !previewCurrent || busy !== 'idle'}>{busy === 'import' ? 'Importando…' : preview?.duplicate ? 'Importar novamente' : 'Importar relatório'}</button></div>
     </form>
-    {message && <p className="connection-notice" role="status">{message}</p>}
-    {preview && previewCurrent && <section className="report-preview" aria-label="Prévia do relatório"><div className="panel-heading"><h3>Prévia validada</h3><span className={`status-chip ${preview.duplicate ? 'status-stale' : 'status-ready'}`}>{preview.duplicate ? 'Duplicata' : 'Válida'}</span></div><p className="muted">{preview.rowsCount} linha(s) · {preview.period ?? 'período não informado'} · checksum {preview.checksum}</p>{preview.warnings.length > 0 && <StateView state="stale">Avisos: {preview.warnings.join(' · ')}</StateView>}<div className="table-scroll"><table><caption className="sr-only">Primeiras linhas do relatório</caption><thead><tr>{Object.keys(preview.previewRows[0] ?? {}).map((key) => <th key={key}>{key}</th>)}</tr></thead><tbody>{preview.previewRows.map((row, index) => <tr key={index}>{Object.keys(preview.previewRows[0] ?? {}).map((key) => <td key={key}>{typeof row[key] === 'object' ? JSON.stringify(row[key]) : String(row[key] ?? '')}</td>)}</tr>)}</tbody></table></div></section>}
+    {message && <div ref={messageRef} tabIndex={-1}><p className="connection-notice" role="status">{message}</p></div>}
+    {preview && previewCurrent && <section ref={previewRef} tabIndex={-1} className="report-preview" aria-label="Prévia do relatório" aria-live="polite"><div className="panel-heading"><h3>Prévia validada</h3><span className={`status-chip ${preview.duplicate ? 'status-stale' : 'status-ready'}`}>{preview.duplicate ? 'Duplicata' : 'Válida'}</span></div><p className="muted">{preview.rowsCount} linha(s) · {preview.period ?? 'período não informado'} · checksum {preview.checksum}</p>{preview.warnings.length > 0 && <StateView state="stale">Avisos: {preview.warnings.join(' · ')}</StateView>}<div className="table-scroll"><table><caption className="sr-only">Primeiras linhas do relatório</caption><thead><tr>{Object.keys(preview.previewRows[0] ?? {}).map((key) => <th key={key}>{key}</th>)}</tr></thead><tbody>{preview.previewRows.map((row, index) => <tr key={index}>{Object.keys(preview.previewRows[0] ?? {}).map((key) => <td key={key}>{typeof row[key] === 'object' ? JSON.stringify(row[key]) : String(row[key] ?? '')}</td>)}</tr>)}</tbody></table></div></section>}
     {result && <div className={`state ${result.duplicate ? 'state-stale' : 'state-pending'}`} role="status">{result.evidenceId && <>Origem registrada: {result.evidenceId}. </>}{result.duplicate ? <>Duplicata: 0 linha(s) nova(s).</> : <>Linhas aceitas: {result.acceptedCount}. </>}{result.period && <>Período: {result.period}. </>}{result.warnings.length > 0 && <>Avisos: {result.warnings.join(' · ')}. </>}</div>}
   </section>;
 }
