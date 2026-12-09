@@ -78,6 +78,18 @@ def test_amazon_import_denies_foreign_context_before_service(monkeypatch):
     assert backend.audit == []
 
 
+def test_amazon_import_rejects_non_boolean_restart_before_service(monkeypatch):
+    headers = _auth(monkeypatch)
+    backend = ImportBackend()
+    platform = ImportPlatform(backend)
+    with TestClient(create_app(platform)) as client:
+        response = client.post("/api/amazon/import",
+                               json={"context": SCOPE, "restart": "yes"}, headers=headers)
+    assert response.status_code == 422
+    assert platform.calls == []
+    assert backend.audit == []
+
+
 def test_amazon_import_audits_provider_failure_without_raw_message(monkeypatch):
     headers = _auth(monkeypatch)
     backend = ImportBackend()

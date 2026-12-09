@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator, field_validator
 from dotenv import load_dotenv
 import psycopg
 from .amazon_read import AmazonReadError, AmazonSettings
@@ -620,7 +620,7 @@ class VerificationPayload(BaseModel):
 
 class AmazonImportPayload(BaseModel):
     context: ContextPayload
-    restart: bool = False
+    restart: StrictBool = False
 
 
 class ListingDraftPayload(BaseModel):
