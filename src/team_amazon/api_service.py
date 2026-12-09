@@ -153,6 +153,12 @@ class WorkerPlatform:
                                  payload: Mapping[str, Any], idempotency_key: str | None = None) -> dict[str, Any]:
         return self._db().create_proposal_revision(context, proposal_id, expected_revision=expected_revision,
                                                    payload=payload, idempotency_key=idempotency_key)
+    def attach_proposal_evidence(self, context: Any, proposal_id: str, *, revision: int,
+                                 evidence_ids: list[str], actor_id: str) -> dict[str, Any]:
+        return self._db().attach_proposal_evidence(context, proposal_id, revision=revision,
+                                                   evidence_ids=evidence_ids, actor_id=actor_id)
+    def list_proposal_evidence(self, context: Any, proposal_id: str, *, revision: int) -> list[dict[str, Any]]:
+        return self._db().list_proposal_evidence(context, proposal_id, revision=revision)
     def decide_proposal(self, context: Any, proposal_id: str, revision_id: str, *, payload_hash: str,
                         actor_id: str, decision: str, reason: str | None = None,
                         idempotency_key: str | None = None) -> dict[str, Any]:

@@ -130,6 +130,25 @@ describe('cliente API da UI', () => {
     expect(result).toMatchObject({ status: 'approved', proposalId: 'proposal-real', revision: 3 });
   });
 
+  it('rejeita ou solicita ajustes somente com motivo, hash e idempotência', async () => {
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+      const isReject = String(input).endsWith('/reject');
+      return new Response(JSON.stringify({ id: isReject ? 'decision-reject' : 'decision-changes', proposal_id: 'proposal-real', revision: 3, payload_hash: 'a'.repeat(64), decision: isReject ? 'rejected' : 'changes_requested', reason: calls[calls.length - 1]?.body.reason }), { status: 200 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'approve' as const };
+    const rejected = await client.rejectProposal(context, 'proposal-real', 3, 'a'.repeat(64), 'Preço não possui fonte verificável.', 'reject-uuid');
+    const changes = await client.requestProposalChanges(context, 'proposal-real', 3, 'a'.repeat(64), 'Inclua o atributo obrigatório antes da revisão.', 'changes-uuid');
+    expect(rejected).toMatchObject({ decision: 'rejected', proposalId: 'proposal-real', revision: 3 });
+    expect(changes).toMatchObject({ decision: 'changes_requested', proposalId: 'proposal-real', revision: 3 });
+    expect(calls[0].url).toContain('/proposals/proposal-real/reject');
+    expect(calls[1].url).toContain('/proposals/proposal-real/request-changes');
+    expect(calls[0].body).toMatchObject({ revision_id: '3', payload_hash: 'a'.repeat(64), reason: 'Preço não possui fonte verificável.', idempotency_key: 'reject-uuid' });
+    expect(calls[1].body).toMatchObject({ revision_id: '3', payload_hash: 'a'.repeat(64), reason: 'Inclua o atributo obrigatório antes da revisão.', idempotency_key: 'changes-uuid' });
+  });
+
   it('transiciona tarefa por versão e registra verificação humana', async () => {
     const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -462,6 +462,40 @@ class PostgresPersistence:
                 raise ConflictError("Proposta desatualizada ou fora do contexto.")
             return self._response(row)
 
+    def attach_proposal_evidence(self, context: Any, proposal_id: UUID | str, *, revision: int,
+                                 evidence_ids: list[str], actor_id: str) -> dict[str, Any]:
+        """Attach only active, same-context evidence to an immutable revision."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(revision, int) or isinstance(revision, bool) or revision < 1:
+            raise DomainError("invalid_revision", "revision deve ser inteiro positivo.")
+        if not isinstance(evidence_ids, list) or not evidence_ids or len(evidence_ids) > 100 or not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("evidence_refs_invalid", "Anexo exige evidências e ator válidos.")
+        try:
+            ids = [UUID(str(value)) for value in evidence_ids]
+        except (ValueError, TypeError):
+            raise DomainError("evidence_refs_invalid", "Referência de evidência inválida.") from None
+        if len(set(ids)) != len(ids):
+            raise DomainError("evidence_refs_invalid", "Referências de evidência repetidas.")
+        with self._scoped(context) as cur:
+            proposal = cur.execute(f"SELECT id,revision FROM {SCHEMA}.proposals WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(proposal_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not proposal:
+                raise DomainError("proposal_not_found", "Proposta não encontrada no contexto autorizado.")
+            if proposal["revision"] != revision:
+                raise ConflictError("Revisão da proposta desatualizada.")
+            found = cur.execute(f"SELECT id FROM {SCHEMA}.evidences WHERE id=ANY(%s) AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND status='active'", (ids, operation_id, account_id, marketplace_id)).fetchall()
+            found_ids = {UUID(str(row["id"])) for row in found}
+            if found_ids != set(ids):
+                raise DomainError("evidence_scope_denied", "Uma ou mais evidências não pertencem ao contexto ou estão inativas.")
+            cur.executemany(f"INSERT INTO {SCHEMA}.proposal_evidence_refs(proposal_id,evidence_id,operation_id,account_id,marketplace_id,revision,attached_by) VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING", [(str(proposal_id), evidence_id, operation_id, account_id, marketplace_id, revision, actor_id.strip()) for evidence_id in ids])
+            rows = cur.execute(f"SELECT evidence_id,revision,attached_by,attached_at FROM {SCHEMA}.proposal_evidence_refs WHERE proposal_id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND revision=%s ORDER BY attached_at,evidence_id", (str(proposal_id), operation_id, account_id, marketplace_id, revision)).fetchall()
+            return {"proposal_id": str(proposal_id), "revision": revision, "evidence_ids": [str(row["evidence_id"]) for row in rows], "attached_count": len(rows), "external_mutation": False}
+
+    def list_proposal_evidence(self, context: Any, proposal_id: UUID | str, *, revision: int) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT evidence_id,proposal_id,revision,attached_by,attached_at FROM {SCHEMA}.proposal_evidence_refs WHERE proposal_id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND revision=%s ORDER BY attached_at,evidence_id", (str(proposal_id), operation_id, account_id, marketplace_id, revision)).fetchall()
+            return [self._response(row) for row in rows]
+
     def _record_approval_in_cur(self, cur: Any, *, operation_id: str, account_id: str, marketplace_id: str, proposal_id: UUID | str, revision: int, payload: Mapping[str, Any], actor_id: str, decision: str, reason: str | None, command_key: str, decision_id: UUID) -> dict[str, Any]:
         normalized, payload_hash = _payload_hash(payload)
         existing = cur.execute(

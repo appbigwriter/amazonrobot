@@ -53,7 +53,7 @@ export interface ProposalRevision {
   proposalId: string;
   revision: number;
   payloadHash: string;
-  status: 'draft' | 'pending' | 'approved' | 'expired' | 'superseded';
+  status: 'draft' | 'pending' | 'approved' | 'rejected' | 'changes_requested' | 'expired' | 'superseded';
   before: Record<string, string>;
   after: Record<string, string>;
   evidence: EvidenceRef[];
