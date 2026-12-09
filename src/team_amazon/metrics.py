@@ -134,14 +134,20 @@ def calculate_margin(revenue: Decimal | int | float | None, costs: dict[str, Dec
         raise ValueError("costs_invalid")
     if any(not isinstance(name, str) or not name.strip() for name in costs):
         raise ValueError("cost_name_invalid")
+    normalized_costs: dict[str, Decimal | int | float | None] = {}
+    for name, value in costs.items():
+        clean_name = name.strip()
+        if clean_name in normalized_costs:
+            raise ValueError("cost_name_conflict")
+        normalized_costs[clean_name] = value
     if not isinstance(required_costs, tuple) or any(not isinstance(name, str) or not name.strip() for name in required_costs):
         raise ValueError("required_costs_invalid")
     required_costs = tuple(dict.fromkeys(name.strip() for name in required_costs))
     numeric_revenue = _finite_decimal(revenue)
     if numeric_revenue < 0:
         raise ValueError("metric_value_invalid")
-    missing = tuple(name for name in required_costs if costs.get(name) is None)
-    numeric_costs = {name: _finite_decimal(value) for name, value in costs.items() if value is not None}
+    missing = tuple(name for name in required_costs if normalized_costs.get(name) is None)
+    numeric_costs = {name: _finite_decimal(value) for name, value in normalized_costs.items() if value is not None}
     if any(value < 0 for value in numeric_costs.values()):
         raise ValueError("metric_value_invalid")
     result = numeric_revenue - sum(numeric_costs.values(), Decimal(0))

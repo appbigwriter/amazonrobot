@@ -53,6 +53,10 @@ def test_margin_rejects_invalid_costs_but_keeps_missing_cost_estimate():
         calculate_margin(-1, {"cost": 20})
     with pytest.raises(ValueError, match="metric_value_invalid"):
         calculate_margin(100, {"cost": -1})
+    normalized = calculate_margin(100, {" cost ": 20}, required_costs=("cost",))
+    assert normalized.status == "calculated" and normalized.inputs["costs"] == {"cost": Decimal("20")}
+    with pytest.raises(ValueError, match="cost_name_conflict"):
+        calculate_margin(100, {"cost": 20, " cost ": 30})
 
 
 def test_metric_dictionary_rejects_invalid_or_conflicting_definitions():
