@@ -68,6 +68,7 @@ def test_ads_limited_phase_audits_are_contextual_and_payload_minimal(monkeypatch
     evaluated = client.post("/api/ads/limited-tests/test-1/evaluate", headers=headers, json={
         "context": SCOPE, "test_id": "test-1", "version": "v1", "design": "observational",
         "minimum_samples": 10, "sample_count": 10, "evidence_refs": ["evidence-1"],
+        "baseline_evidence_ref": "baseline-evidence-1",
         "cost_evidence_refs": ["cost-evidence-1"],
         "decision_rules": [{"metric": "orders", "operator": ">", "threshold": 0}],
         "idempotency_key": "ads-evaluation-once",

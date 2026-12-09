@@ -397,6 +397,7 @@ class LimitedTestEvaluationPayload(BaseModel):
     minimum_samples: int = Field(ge=1, le=1_000_000)
     sample_count: int = Field(ge=0, le=1_000_000)
     evidence_refs: list[str] = Field(min_length=1, max_length=100)
+    baseline_evidence_ref: str | None = Field(default=None, min_length=1, max_length=200)
     cost_evidence_refs: list[str] = Field(default_factory=list, max_length=100)
     observed_effect: Literal['positive', 'negative', 'neutral'] | None = None
     decision_rules: list[dict[str, Any]] = Field(min_length=1, max_length=20)
@@ -999,7 +1000,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             raise HTTPException(status_code=400, detail={"code": "test_identity_mismatch"})
         result = store.evaluate_limited_test(body.context, test_id=body.test_id, version=body.version,
             design=body.design, minimum_samples=body.minimum_samples, sample_count=body.sample_count,
-            evidence_refs=body.evidence_refs, cost_evidence_refs=body.cost_evidence_refs,
+            evidence_refs=body.evidence_refs, baseline_evidence_ref=body.baseline_evidence_ref,
+            cost_evidence_refs=body.cost_evidence_refs,
             observed_effect=body.observed_effect,
             decision_rules=body.decision_rules, deviation=body.deviation, actor=actor,
             idempotency_key=body.idempotency_key)

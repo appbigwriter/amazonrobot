@@ -54,10 +54,14 @@ def test_limited_test_evaluation_keeps_underpowered_sample_inconclusive():
             cost_evidence = db.create_evidence(scope, source_type="manual:ads-cost", source_ref="ads-cost",
                 checksum="ads-eval-cost-checksum", classification="observation",
                 observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), metadata={"currency": "USD"})
+            baseline_evidence = db.create_evidence(scope, source_type="manual:ads-baseline", source_ref="ads-baseline",
+                checksum="ads-eval-baseline-checksum", classification="observation",
+                observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), metadata={"window": "prior"})
         with TestClient(create_app(WorkerPlatform(db))) as client:
             response = client.post("/api/ads/limited-tests/ads-test-eval/evaluate", headers={"Authorization": "Bearer ads-eval-token"}, json={
                 "context": scope, "test_id": "ads-test-eval", "version": "v1", "design": "controlled",
                 "minimum_samples": 100, "sample_count": 5, "evidence_refs": [result_evidence["id"]],
+                "baseline_evidence_ref": baseline_evidence["id"],
                 "cost_evidence_refs": [cost_evidence["id"]],
                 "observed_effect": "positive", "decision_rules": [{"if": "positive", "then": "maintain"}],
                 "idempotency_key": "ads-evaluation-once"})
@@ -68,9 +72,12 @@ def test_limited_test_evaluation_keeps_underpowered_sample_inconclusive():
             assert body["causal_claim"] is False and body["external_mutation"] is False
             assert body["cost_evidence_refs"] == [cost_evidence["id"]]
             assert body["costs_linked"] is True
+            assert body["baseline_evidence_ref"] == baseline_evidence["id"]
+            assert body["baseline_linked"] is True
             repeated = client.post("/api/ads/limited-tests/ads-test-eval/evaluate", headers={"Authorization": "Bearer ads-eval-token"}, json={
                 "context": scope, "test_id": "ads-test-eval", "version": "v1", "design": "controlled",
                 "minimum_samples": 100, "sample_count": 5, "evidence_refs": [result_evidence["id"]],
+                "baseline_evidence_ref": baseline_evidence["id"],
                 "cost_evidence_refs": [cost_evidence["id"]],
                 "observed_effect": "positive", "decision_rules": [{"if": "positive", "then": "maintain"}],
                 "idempotency_key": "ads-evaluation-once"})
