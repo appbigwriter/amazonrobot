@@ -27,6 +27,18 @@ def test_evidence_scope_and_discard_return_pending_not_data():
     assert result["pending"] == ["evidence_scope_or_retention"]
 
 
+def test_archived_evidence_is_not_current_provenance_or_retrievable_fact():
+    store = EvidenceStore()
+    store.attach("e1", "op", "application/json", "facts.json", b"{}")
+    store.assert_fact(Fact("p1", "brand", "A", ("e1",), status="observed"))
+    store.archive("e1")
+    result = store.retrieve_context("op", "p1", attribute="brand")
+    assert result["facts"] == [] and result["pending"] == ["evidence_scope_or_retention"]
+    with pytest.raises(DomainError) as rejected:
+        store.assert_fact(Fact("p1", "color", "red", ("e1",), status="observed"))
+    assert rejected.value.code == "fact_rejected"
+
+
 def test_attach_and_fact_contracts_reject_duplicates_or_unknown_provenance():
     store = EvidenceStore()
     store.attach("e1", "op", "application/json", "facts.json", b"{}")

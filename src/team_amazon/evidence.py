@@ -61,7 +61,8 @@ class EvidenceStore:
         if (fact.status not in self.FACT_STATUSES or fact.validity not in self.FACT_VALIDITY or
                 not isinstance(fact.subject, str) or not fact.subject.strip() or
                 not isinstance(fact.attribute, str) or not fact.attribute.strip() or
-                not fact.provenance_ids or any(ref not in self.evidence for ref in fact.provenance_ids) or
+                not fact.provenance_ids or any(ref not in self.evidence or self.evidence[ref].status != "active"
+                                               for ref in fact.provenance_ids) or
                 isinstance(fact.revision, bool) or not isinstance(fact.revision, int) or fact.revision < 1):
             raise DomainError("fact_rejected", "Fato sem contrato de origem ou validade.")
         key = (fact.subject, fact.attribute)
@@ -94,7 +95,7 @@ class EvidenceStore:
                 evidence = self.evidence.get(evidence_id)
                 if evidence and evidence not in citations:
                     citations.append(evidence)
-        scoped = all(item and item.operation_id == operation_id and item.status != "discarded" for item in citations)
+        scoped = all(item and item.operation_id == operation_id and item.status == "active" for item in citations)
         if not scoped:
             return {"facts": [], "citations": citations, "conflicts": conflicts,
                     "pending": ["evidence_scope_or_retention"], "purpose": purpose}
