@@ -80,3 +80,15 @@ def test_dispatch_precondition_rejects_revoked_approval(context):
     service.revoke(context, "p1", revision=2, actor_id="reviewer-1", reason="new evidence")
     with pytest.raises(ConflictError):
         service.applicable_for_dispatch(context, "p1", revision=2, payload=payload)
+
+
+@pytest.mark.parametrize("decision", ["rejected", "changes_requested"])
+def test_review_decisions_are_supported_and_bound_to_exact_payload(context, decision):
+    auth = AuthorizationService()
+    auth.register(Principal("reviewer-1", {"approver"}, operation_ids={"op"}, account_ids={"account"}, marketplace_ids={"marketplace"}))
+    repo = FakeApprovalRepository()
+    result = ApprovalService(repo, auth).decide(
+        context, "p1", revision=2,
+        payload_hash=canonical_payload_hash(repo.proposals[0]["payload"]), actor_id="reviewer-1",
+        decision=decision, reason="Needs a documented review outcome", idempotency_key="decision-" + decision)
+    assert result["decision"] == decision

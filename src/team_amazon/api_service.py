@@ -153,15 +153,21 @@ class WorkerPlatform:
                                  payload: Mapping[str, Any], idempotency_key: str | None = None) -> dict[str, Any]:
         return self._db().create_proposal_revision(context, proposal_id, expected_revision=expected_revision,
                                                    payload=payload, idempotency_key=idempotency_key)
-    def approve_proposal(self, context: Any, proposal_id: str, revision_id: str, *, payload_hash: str,
-                         actor_id: str = "system", reason: str | None = None,
-                         idempotency_key: str | None = None) -> dict[str, Any]:
+    def decide_proposal(self, context: Any, proposal_id: str, revision_id: str, *, payload_hash: str,
+                        actor_id: str, decision: str, reason: str | None = None,
+                        idempotency_key: str | None = None) -> dict[str, Any]:
         if not str(revision_id).isdigit() or int(revision_id) < 1:
             raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
         return ApprovalService(self._db()).decide(context, proposal_id, revision=int(revision_id),
                                                   payload_hash=payload_hash, actor_id=actor_id,
-                                                  decision='approved', reason=reason,
+                                                  decision=decision, reason=reason,
                                                   idempotency_key=idempotency_key)
+    def approve_proposal(self, context: Any, proposal_id: str, revision_id: str, *, payload_hash: str,
+                         actor_id: str = "system", reason: str | None = None,
+                         idempotency_key: str | None = None) -> dict[str, Any]:
+        return self.decide_proposal(context, proposal_id, revision_id, payload_hash=payload_hash,
+                                    actor_id=actor_id, decision='approved', reason=reason,
+                                    idempotency_key=idempotency_key)
 
     def revoke_proposal(self, context: Any, proposal_id: str, revision_id: str, *, actor_id: str,
                         reason: str, idempotency_key: str | None = None) -> dict[str, Any]:

@@ -58,6 +58,7 @@ def prepare_listing_proposal(package: Mapping[str, Any], *, proposal_id: str,
             "marketplace_id": review["marketplace_id"], "base_version": review["base_version"],
             "expected_base_version": expected_base_version, "changes": changes,
             "missing_data": missing, "approval_ref": approval_ref, "approval_required": True,
+            "revision": 1, "history": [{"revision": 1, "status": status}],
             "publication_status": "not_executed", "external_publication": "not_executed"}
 
 

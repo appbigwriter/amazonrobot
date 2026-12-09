@@ -148,6 +148,15 @@ class ProposalApprovalPayload(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=200)
 
 
+class ProposalDecisionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    revision_id: str
+    payload_hash: str = Field(min_length=64, max_length=64, pattern='^[0-9a-f]{64}$')
+    reason: str = Field(min_length=10, max_length=2000)
+    idempotency_key: str | None = Field(default=None, max_length=200)
+
+
 class ProposalRevocationPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -754,6 +763,36 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                 object_type='proposal', object_id=proposal_id, result='recorded',
                 metadata={'revision': body.revision_id, 'payload_hash': body.payload_hash, 'external_execution': False})
         return proposal
+
+    @application.post("/api/proposals/{proposal_id}/reject")
+    def reject_proposal(proposal_id: str, body: ProposalDecisionPayload,
+                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "approve", credentials)
+        repository = store._db()
+        with repository._scoped(body.context):
+            decision = store.decide_proposal(body.context, proposal_id, body.revision_id,
+                                             payload_hash=body.payload_hash, actor_id=actor,
+                                             decision='rejected', reason=body.reason,
+                                             idempotency_key=body.idempotency_key)
+            repository.append_audit(body.context, actor_id=actor, actor_type='human', action='proposal:reject',
+                                    object_type='proposal', object_id=proposal_id, result='recorded',
+                                    metadata={'revision': body.revision_id, 'payload_hash': body.payload_hash})
+        return decision
+
+    @application.post("/api/proposals/{proposal_id}/request-changes")
+    def request_proposal_changes(proposal_id: str, body: ProposalDecisionPayload,
+                                 credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "approve", credentials)
+        repository = store._db()
+        with repository._scoped(body.context):
+            decision = store.decide_proposal(body.context, proposal_id, body.revision_id,
+                                             payload_hash=body.payload_hash, actor_id=actor,
+                                             decision='changes_requested', reason=body.reason,
+                                             idempotency_key=body.idempotency_key)
+            repository.append_audit(body.context, actor_id=actor, actor_type='human', action='proposal:request_changes',
+                                    object_type='proposal', object_id=proposal_id, result='recorded',
+                                    metadata={'revision': body.revision_id, 'payload_hash': body.payload_hash})
+        return decision
 
     @application.get("/api/proposals/{proposal_id}/approvals")
     def proposal_approvals(proposal_id: str, operation_id: str, account_id: str, marketplace_id: str,
