@@ -609,3 +609,28 @@ def test_dispatch_plan_requires_verified_readback_before_releasing_dependents():
         {"task_id": "task-a", "status": "completed", "verified": False, "depends_on": []},
     ], version=1)
     assert prepare_case_dispatch(only_pending_readback, correlation_id="corr-readback")["status"] == "waiting_verification"
+
+
+def test_strict_dispatch_revalidates_task_readback_evidence_before_projection():
+    malformed = case(tasks=[
+        {"task_id": "task-a", "status": "completed", "verified": True, "depends_on": [],
+         "completion_evidence_refs": ["unknown"], "verification_evidence_refs": ["unknown"]},
+    ], version=1)
+    with pytest.raises(CaseLifecycleError, match="evidence_not_linked"):
+        prepare_case_dispatch(malformed, correlation_id="corr-strict", strict_evidence=True)
+
+    no_readback = case(tasks=[
+        {"task_id": "task-a", "status": "completed", "verified": True, "depends_on": []},
+    ], version=1)
+    with pytest.raises(CaseLifecycleError, match="verification_evidence_required"):
+        prepare_case_dispatch(no_readback, correlation_id="corr-strict", strict_evidence=True)
+
+    linked = link_case_evidence(case(), hypothesis_id="hyp-1",
+                                evidence={"evidence_id": "dispatch-proof", "source_type": "text/csv",
+                                          "source_ref": "upload/dispatch", "observed_at": "2026-12-09T10:00:00Z",
+                                          "status": "active"}, correlation_id="corr-link", actor_id="operator-1")
+    linked["tasks"] = [{"task_id": "task-a", "status": "completed", "verified": True, "depends_on": [],
+                        "completion_evidence_refs": ["dispatch-proof"],
+                        "verification_evidence_refs": ["dispatch-proof"]}]
+    strict = prepare_case_dispatch(linked, correlation_id="corr-strict", strict_evidence=True)
+    assert strict["status"] == "completed" and strict["evidence_validation"] == "strict"

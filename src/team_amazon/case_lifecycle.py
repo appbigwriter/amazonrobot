@@ -607,20 +607,31 @@ def paginate_case_timeline(case: Mapping[str, Any], *, cursor: int = 0, limit: i
             "external_mutation": "not_executed"}
 
 
-def prepare_case_dispatch(case: Mapping[str, Any], *, correlation_id: str) -> dict[str, Any]:
+def prepare_case_dispatch(case: Mapping[str, Any], *, correlation_id: str,
+                          strict_evidence: bool = False) -> dict[str, Any]:
     """Project a deterministic local dispatch plan without invoking any task."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
     case_id = _text(case.get("case_id", case.get("id")), "case_id_required")
     scope = _context(case.get("context"))
     correlation_id = _text(correlation_id, "correlation_id_required")
+    strict = _strict_evidence_flag(strict_evidence)
     tasks = case.get("tasks", [])
     if not isinstance(tasks, list) or any(not isinstance(item, Mapping) for item in tasks):
         raise CaseLifecycleError("tasks_invalid")
     if not tasks:
         return {"status": "waiting_data", "case_id": case_id, "context": scope,
                 "dispatchable_task_ids": [], "blocked_task_ids": [], "missing_data": ["tasks"],
+                "evidence_validation": "strict" if strict else "legacy",
                 "correlation_id": correlation_id, "external_mutation": "not_executed"}
+    if strict:
+        for task in tasks:
+            completion_refs = _strings(task.get("completion_evidence_refs", []), "evidence_refs_invalid")
+            verification_refs = _strings(task.get("verification_evidence_refs", []), "evidence_refs_invalid")
+            validate_case_evidence_refs(case, completion_refs)
+            validate_case_evidence_refs(case, verification_refs)
+            if task.get("status") == "completed" and task.get("verified") is True and not verification_refs:
+                raise CaseLifecycleError("verification_evidence_required")
     graph = _task_graph(tasks)
     by_id = {str(item["task_id"]): item for item in tasks}
     ready: list[str] = []
@@ -656,6 +667,7 @@ def prepare_case_dispatch(case: Mapping[str, Any], *, correlation_id: str) -> di
     return {"status": plan_status, "case_id": case_id, "context": scope,
             "dispatchable_task_ids": ready, "blocked_task_ids": [item["task_id"] for item in blocked],
             "blocked": blocked, "missing_data": [], "correlation_id": correlation_id,
+            "evidence_validation": "strict" if strict else "legacy",
             "authorization_required": True, "external_mutation": "not_executed"}
 
 
