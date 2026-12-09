@@ -28,10 +28,12 @@ class NotificationBackend:
         self.audit.append(kwargs)
 
     def list_notifications(self, _context, *, recipient_id, unread_only=False,
-                           severity=None, event_type=None, cursor=0, limit=50):
+                           severity=None, event_type=None, delivery_status=None, cursor=0, limit=50):
         if recipient_id != self.item["recipient_id"]:
             return {"items": [], "next_cursor": None, "total": 0}
         items = [self.item] + ([self.extra] if self.extra else [])
+        if delivery_status is not None:
+            items = [item for item in items if item.get("delivery_status") == delivery_status]
         return {"items": items, "next_cursor": None, "total": len(items)}
 
     def get_notification_preferences(self, _context, *, recipient_id):
@@ -89,6 +91,15 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert listed.json()["total"] == 1
     assert any(item["action"] == "notification:list" and item["metadata"]["total"] == 1
                for item in backend.audit)
+
+    pending = client.get("/api/notifications", headers=headers,
+                         params={**SCOPE, "delivery_status": "pending"})
+    assert pending.status_code == 200, pending.text
+    assert pending.json()["total"] == 1
+    unknown = client.get("/api/notifications", headers=headers,
+                         params={**SCOPE, "delivery_status": "unknown"})
+    assert unknown.status_code == 200, unknown.text
+    assert unknown.json()["total"] == 0
 
     backend.extra = {**backend.item, "id": "notification-2", "event_id": "event-2", "title": "Follow-up"}
     grouped = client.get("/api/notifications", headers=headers,

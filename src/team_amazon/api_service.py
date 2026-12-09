@@ -593,10 +593,14 @@ class WorkerPlatform:
                                                idempotency_key=idempotency_key)
     def list_notifications(self, context: Any, *, actor_id: str, unread_only: bool = False,
                            severity: str | None = None, event_type: str | None = None,
-                           cursor: int = 0, limit: int = 50, grouped: bool = False) -> dict[str, Any]:
-        result = self._db().list_notifications(context, recipient_id=actor_id, unread_only=unread_only,
-                                                severity=severity, event_type=event_type,
-                                                cursor=cursor, limit=limit)
+                           delivery_status: str | None = None, cursor: int = 0,
+                           limit: int = 50, grouped: bool = False) -> dict[str, Any]:
+        filters = {'recipient_id': actor_id, 'unread_only': unread_only,
+                   'severity': severity, 'event_type': event_type,
+                   'cursor': cursor, 'limit': limit}
+        if delivery_status is not None:
+            filters['delivery_status'] = delivery_status
+        result = self._db().list_notifications(context, **filters)
         if not grouped:
             return result
         items = group_notifications(result.get('items', []))

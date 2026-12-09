@@ -37,6 +37,7 @@ LOCK_TIMEOUT_MS = 5_000
 _NOTIFICATION_CHANNELS = ("internal", "email", "sms", "webhook")
 _NOTIFICATION_FREQUENCIES = ("immediate", "digest", "off")
 _NOTIFICATION_SEVERITIES = ("info", "notice", "warning", "critical")
+_NOTIFICATION_DELIVERY_STATUSES = ("pending", "delivered", "failed", "suppressed", "expired", "unknown")
 
 
 def _money(value: Any, code: str, *, allow_none: bool = False) -> Decimal | None:
@@ -965,6 +966,7 @@ class PostgresPersistence:
 
     def list_notifications(self, context: Any, *, recipient_id: str, unread_only: bool = False,
                            severity: str | None = None, event_type: str | None = None,
+                           delivery_status: str | None = None,
                            cursor: int = 0, limit: int = 50) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         if not isinstance(recipient_id, str) or not recipient_id.strip():
@@ -987,6 +989,11 @@ class PostgresPersistence:
                 raise DomainError("event_type_invalid", "Tipo de evento inválido.")
             predicates.append("event_type=%s")
             values.append(event_type)
+        if delivery_status is not None:
+            if delivery_status not in _NOTIFICATION_DELIVERY_STATUSES:
+                raise DomainError("delivery_status_invalid", "Estado de entrega inválido.")
+            predicates.append("delivery_status=%s")
+            values.append(delivery_status)
         where = " AND ".join(predicates)
         columns = "id,operation_id,account_id,marketplace_id,recipient_id,event_id,event_type,severity,title,object_ref,occurred_at,read,read_at,delivery_status,delivery_attempts,group_key,evidence_refs,version,idempotency_key,created_at"
         with self._scoped(context) as cur:
