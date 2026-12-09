@@ -3339,6 +3339,8 @@
       "evidence": [
         "app/ui/api.ts",
         "app/web/src/ApprovalHistoryPanel.tsx",
+        "app/web/src/ExecutionPanel.tsx",
+        "app/ui/execution.ts",
         "app/web/src/main.tsx",
         "tests/ui/api.test.ts"
       ],
