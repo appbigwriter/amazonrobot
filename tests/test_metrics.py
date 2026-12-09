@@ -19,7 +19,9 @@ def test_calculate_rejects_non_finite_and_boolean_values():
 
 def test_calculate_preserves_normalized_context_when_input_is_missing():
     result = calculate("sessions", None, 2, scope=" account ", source=" report ")
-    assert result.inputs == {"numerator": None, "denominator": 2, "scope": "account", "source": "report"}
+    assert result.inputs == {"numerator": None, "denominator": Decimal("2"), "scope": "account", "source": "report"}
+    with pytest.raises(ValueError, match="metric_value_invalid"):
+        calculate("sessions", None, float("nan"))
 
 
 def test_calculate_preserves_context_when_denominator_is_zero():

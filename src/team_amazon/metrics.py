@@ -102,8 +102,11 @@ def calculate(name: str, numerator: Decimal | int | float | None, denominator: D
     scope = scope.strip()
     source = source.strip()
     if numerator is None or denominator is None:
+        normalized_numerator = None if numerator is None else _finite_decimal(numerator)
+        normalized_denominator = None if denominator is None else _finite_decimal(denominator)
         return MetricResult(name, None, "unavailable", f"{name}=numerator/denominator",
-                            {"numerator": numerator, "denominator": denominator, "scope": scope, "source": source},
+                            {"numerator": normalized_numerator, "denominator": normalized_denominator,
+                             "scope": scope, "source": source},
                             ("missing_input",))
     n, d = _finite_decimal(numerator), _finite_decimal(denominator)
     if d == 0:
