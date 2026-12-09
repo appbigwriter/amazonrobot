@@ -187,7 +187,8 @@ class WorkerPlatform:
             raise DomainError('limited_test_invalid', 'Teste limitado inválido.') from exc
         payload = {**result, 'product_evidence_refs': list(product_evidence_refs),
                    'economic_evidence_refs': economic_model['evidence_refs'], 'prepared_by': actor}
-        evidence = self._record(context, 'operator:limited-test', payload)
+        evidence = self._record(context, 'operator:limited-test', payload,
+                                idempotency_key=idempotency_key)
         return {**payload, 'evidence_id': evidence['id']}
 
     def monitor_limited_test(self, context: Any, *, test_id: str, currency: str,
@@ -195,7 +196,7 @@ class WorkerPlatform:
                              reserved: Any, tolerance_seconds: int, policy_revision: str,
                              current_policy_revision: str, increase: Any,
                              authorization_ref: str | None, metrics: Mapping[str, Any],
-                             actor: str) -> dict[str, Any]:
+                             actor: str, idempotency_key: str | None = None) -> dict[str, Any]:
         records = [e for e in self._db().list_evidences(context)
                    if e['source_type'] == 'operator:limited-test' and e['metadata'].get('test_id') == test_id]
         if not records:
@@ -217,7 +218,8 @@ class WorkerPlatform:
                    'stop_evaluation': _serialize_exposure(stop), 'adjustment': _serialize_exposure(adjustment),
                    'prepared_status': prepared.get('status'), 'observed_by': actor,
                    'external_mutation': False}
-        evidence = self._record(context, 'operator:ads-monitoring', payload)
+        evidence = self._record(context, 'operator:ads-monitoring', payload,
+                                idempotency_key=idempotency_key)
         return {**payload, 'evidence_id': evidence['id']}
 
     def evaluate_limited_test(self, context: Any, *, test_id: str, version: str,

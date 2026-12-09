@@ -385,6 +385,7 @@ class AdsMonitoringPayload(BaseModel):
     increase: Decimal = Field(ge=0)
     authorization_ref: str | None = Field(default=None, max_length=300)
     metrics: dict[str, Any] = Field(default_factory=dict)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class LimitedTestEvaluationPayload(BaseModel):
@@ -977,7 +978,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             reserved=body.reserved, tolerance_seconds=body.tolerance_seconds,
             policy_revision=body.policy_revision, current_policy_revision=body.current_policy_revision,
             increase=body.increase, authorization_ref=body.authorization_ref,
-            metrics=body.metrics, actor=actor)
+            metrics=body.metrics, actor=actor, idempotency_key=body.idempotency_key)
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='ads:limited-test-monitor',
                                  object_type='ads_test', object_id=body.test_id,
                                  result=result.get('adjustment', {}).get('status', 'recorded'),

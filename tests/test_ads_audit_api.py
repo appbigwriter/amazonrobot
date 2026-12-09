@@ -18,11 +18,16 @@ class AuditBackend:
 
 
 class AdsAuditPlatform(WorkerPlatform):
+    def __init__(self, backend):
+        super().__init__(backend)
+        self.monitor_kwargs = []
+
     def prepare_limited_test(self, _context, product_id, **kwargs):
         return {"status": "eligible_for_review", "test_id": kwargs["test_id"],
                 "evidence_id": "evidence-prepare", "external_mutation": "not_executed"}
 
     def monitor_limited_test(self, _context, **kwargs):
+        self.monitor_kwargs.append(kwargs)
         return {"test_id": kwargs["test_id"], "adjustment": {"status": "blocked"},
                 "stop_evaluation": {"status": "triggered"}, "evidence_id": "evidence-monitor",
                 "external_mutation": False}
@@ -38,7 +43,8 @@ def test_ads_limited_phase_audits_are_contextual_and_payload_minimal(monkeypatch
     monkeypatch.setenv("AUTHORITY_OPERATOR_ACCOUNTS", SCOPE["account_id"])
     monkeypatch.setenv("AUTHORITY_OPERATOR_MARKETPLACES", SCOPE["marketplace_id"])
     backend = AuditBackend()
-    client = TestClient(create_app(AdsAuditPlatform(backend)))
+    platform = AdsAuditPlatform(backend)
+    client = TestClient(create_app(platform))
     headers = {"Authorization": "Bearer ads-audit-token"}
 
     prepared = client.post("/api/ads/limited-tests", headers=headers, json={
@@ -53,8 +59,10 @@ def test_ads_limited_phase_audits_are_contextual_and_payload_minimal(monkeypatch
         "context": SCOPE, "test_id": "test-1", "currency": "USD", "limit": "50", "reserved": "10",
         "tolerance_seconds": 300, "policy_revision": "policy-v1", "current_policy_revision": "policy-v1",
         "increase": "0", "metrics": {},
+        "idempotency_key": "ads-monitor-once",
     })
     assert monitored.status_code == 200, monitored.text
+    assert platform.monitor_kwargs[0]["idempotency_key"] == "ads-monitor-once"
 
     evaluated = client.post("/api/ads/limited-tests/test-1/evaluate", headers=headers, json={
         "context": SCOPE, "test_id": "test-1", "version": "v1", "design": "observational",

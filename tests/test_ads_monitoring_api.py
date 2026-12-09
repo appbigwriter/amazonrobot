@@ -93,14 +93,18 @@ def test_ads_monitoring_api_blocks_spend_when_stop_rule_or_budget_is_triggered()
             body = {"context": scope, "test_id": "ads-test-monitor", "currency": "USD",
                     "observed_spend": "10", "observed_at": "2026-12-09T12:00:00Z", "limit": "100", "reserved": "5",
                     "tolerance_seconds": 86400, "policy_revision": "p1", "current_policy_revision": "p1",
+                    "idempotency_key": "ads-monitor-current-once",
                     "increase": "10", "metrics": {"acos": "20", "stock": "10"}}
             current = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json=body, headers=headers)
             assert current.status_code == 200, current.text
             assert current.json()["monitor"]["status"] == "current"
             assert current.json()["stop_evaluation"]["status"] == "clear"
             assert current.json()["adjustment"]["reason"] == "authorization_required"
+            repeated = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json=body, headers=headers)
+            assert repeated.status_code == 200, repeated.text
+            assert repeated.json()["evidence_id"] == current.json()["evidence_id"]
             triggered = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json={**body,
-                "observed_spend": "95", "metrics": {"acos": "50", "stock": "10"}}, headers=headers)
+                "idempotency_key": None, "observed_spend": "95", "metrics": {"acos": "50", "stock": "10"}}, headers=headers)
             assert triggered.status_code == 200, triggered.text
             result = triggered.json()
             assert result["monitor"]["status"] == "paused"

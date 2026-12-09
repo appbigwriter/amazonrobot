@@ -61,12 +61,16 @@ def test_limited_test_api_uses_server_facts_and_blocks_unknown_inventory():
                     "region": "BR-SP", "objective": "validate demand", "targeting": [{"type": "keyword", "value": "demo"}],
                     "budget": {"amount": "50", "currency": "USD", "period": "daily", "policy_ref": "policy-1"},
                     "duration": "7d", "stop_rules": ["acos_gt_40"], "product_evidence_refs": [evidence["id"]]}
+            body["idempotency_key"] = "ads-prepare-once"
             prepared = client.post("/api/ads/limited-tests", json=body, headers=headers)
             assert prepared.status_code == 201, prepared.text
             result = prepared.json()
             assert result["status"] == "eligible_for_review"
             assert result["execution_status"] == "not_started"
             assert result["external_mutation"] == "not_executed"
+            repeated = client.post("/api/ads/limited-tests", json=body, headers=headers)
+            assert repeated.status_code == 201, repeated.text
+            assert repeated.json()["evidence_id"] == result["evidence_id"]
             blocked = client.post("/api/ads/limited-tests", json={**body, "product_id": unknown["id"], "test_id": "ads-test-unknown"}, headers=headers)
             assert blocked.status_code == 201, blocked.text
             assert blocked.json()["status"] == "pending"
