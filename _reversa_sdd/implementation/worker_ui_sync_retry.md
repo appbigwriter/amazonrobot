@@ -17,6 +17,7 @@ Fechamento frontend dos contratos de sincronização Amazon e das tentativas rep
 - Importação de página descarta resposta tardia após troca de contexto/status, evitando progresso de uma conta em outra.
 - Cadastro de produto invalida a intenção visual ao trocar contexto e não limpa formulário nem atualiza a lista de outra conta quando a resposta chega tarde.
 - Diagnóstico e conversa limpam resultado pendente ao trocar contexto e descartam respostas tardias, mantendo perguntas/análises no escopo original.
+- Produtos e seleção de dossiê não são renderizados com dados antigos quando a sessão fica offline.
 
 ## Evidências
 
