@@ -80,6 +80,8 @@ def test_export_download_and_metadata_routes_audit_without_payload_details():
     assert listed.json()["total"] == 1
     foreign_list = client.get("/api/exports", params={**scope, "account_id": "foreign-account"}, headers=headers)
     assert foreign_list.status_code == 403
+    invalid_cursor = client.get("/api/exports", params={**scope, "cursor": -1}, headers=headers)
+    assert invalid_cursor.status_code == 422
     actions = {(event["action"], event["object_id"]) for event in backend.audit}
     assert ("export:download", "export-1") in actions
     assert ("export:metadata-read", "export-1") in actions
