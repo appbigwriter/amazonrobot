@@ -321,6 +321,18 @@ describe('cliente API da UI', () => {
     expect(body).toMatchObject({ report_id: 'ev-r1', metric_ref: 'orders', evidence_refs: ['ev-r1'], context: { operation_id: 'op-1' } });
   });
 
+  it('consulta prévia de exposição Ads sem declarar mutação externa', async () => {
+    let body: Record<string, unknown> = {};
+    const client = new ApiClient('/api', async (_input: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(JSON.stringify({ snapshot: { status: 'estimated', available_exposure: '10.00' }, freshness: { status: 'stale', reasons: ['policy_changed'], increase_blocked: true }, source: 'operator_input', external_mutation: false, formula: 'limit - observed_spend - reservations - pending_estimate - safety_margin' }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    const result = await client.adsExposurePreview(context, { period: { from: '2026-12-01', to: '2026-12-02' }, limit: '100.00', observedSpend: '50.00', pendingEstimates: [], reservations: [], safetyMargin: '5.00', calculatedAt: '2026-12-09T10:00:00Z', policyRevision: 'policy-1', observedSpendStatus: 'known', nativeLimitVerified: false, currentPolicyRevision: 'policy-2', spendAgeSeconds: 400, toleranceSeconds: 300 });
+    expect(result).toMatchObject({ source: 'operator_input', externalMutation: false, snapshot: { status: 'estimated' }, freshness: { status: 'stale' } });
+    expect(body).toMatchObject({ observed_spend: '50.00', observed_spend_status: 'known', native_limit_verified: false, context: { operation_id: 'op-1' } });
+  });
+
   it('prepara, envia e reconcilia execução assistida por versão', async () => {
     const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
     const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {

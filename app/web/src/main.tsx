@@ -19,6 +19,7 @@ import { ExecutionPanel } from './ExecutionPanel';
 import { ReadinessPanel } from './ReadinessPanel';
 import { PauseControlPanel } from './PauseControlPanel';
 import { NotificationsPanel } from './NotificationsPanel';
+import { AdsExposurePanel } from './AdsExposurePanel';
 
 type Route = { path: string; label: string; group: string };
 const routes: Route[] = [
@@ -124,7 +125,7 @@ function Page({ route, active, authorizedContexts, data, integrationStatus, stat
     '/equipe': <div className="stack"><CaseLifecyclePanel active={active} cases={data.cases} api={api} connected={connected} onReload={onReload} /><TaskBoard active={active} tasks={data.tasks} cases={data.cases} evidence={data.evidence} api={api} connected={connected} onReload={onReload} /></div>,
     '/relatorios': <div className="stack"><ReportImportPanel active={active} api={api} connected={connected} onReload={onReload} /><ReportHistoryPanel active={active} api={api} connected={connected} /></div>,
     '/listings': <div className="stack"><ListingStudio active={active} products={data.products} api={api} connected={connected} /><ProductRequirementsPanel active={active} products={data.products} api={api} connected={connected} /></div>,
-    '/crescimento': <ReadinessPanel title="Recomendações de crescimento" area="ads" active={active} products={data.products} api={api} connected={connected} />,
+    '/crescimento': <div className="stack"><ReadinessPanel title="Recomendações de crescimento" area="ads" active={active} products={data.products} api={api} connected={connected} /><AdsExposurePanel active={active} api={api} connected={connected} /></div>,
     '/personalizacao': <ReadinessPanel title="Recomendações de personalização" area="custom" active={active} products={data.products} api={api} connected={connected} />,
     '/oferta': <EconomicPanel active={active} products={data.products} api={api} connected={connected} onReload={onReload} />,
     '/configuracoes': <div className="stack"><Workspace title="Configurações e integrações" description="Credenciais não são exibidas; revogação impede novas ações." items={connected ? ['Sessão autenticada; acessos resolvidos com segurança'] : ['Nenhuma sessão autenticada']} /><AuthorizedContextsPanel active={active} contexts={authorizedContexts} connected={connected} /><IntegrationCardsStatus status={integrationStatus} connected={connected} /><PauseControlPanel active={active} api={api} connected={connected} /><AuditTimelinePanel active={active} api={api} connected={connected} /></div>,
