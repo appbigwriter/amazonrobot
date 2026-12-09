@@ -4,7 +4,8 @@
 
 `build_comparison_report` agora expõe `source_refs`, `observed_at` e `statuses`
 no nível superior, além do bloco detalhado `quality`. Consumidores podem
-renderizar origem, atualização e estado sem reimplementar a leitura interna.
+renderizar origem, atualização, estado e `observation_periods` sem
+reimplementar a leitura interna.
 
 ## Verificação
 

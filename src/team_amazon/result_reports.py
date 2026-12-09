@@ -59,6 +59,7 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
             "report_id": report_id, "context": dict(context), "period": dict(period),
             "metric_ref": metric_ref, "quality": quality, "comparison": comparison,
             "evidence_refs": refs, "coverage": quality["coverage"],
+            "observation_periods": list(quality["periods"]),
             "source_refs": list(quality["source_refs"]), "observed_at": list(quality["observed_at"]),
             "statuses": list(quality["statuses"]),
             "limitations": ["observed_difference_is_not_causal", *quality["missing_data"]],
