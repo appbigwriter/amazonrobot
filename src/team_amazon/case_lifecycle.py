@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from copy import deepcopy
 import hashlib
 import json
+import math
 from typing import Any
 
 
@@ -275,6 +276,87 @@ def update_case_task(case: Mapping[str, Any], *, task_id: str, target_status: st
     return result
 
 
+def prioritize_case_task(case: Mapping[str, Any], *, task_id: str, expected_version: int,
+                        impact: float, urgency: float, confidence: float, cost: float,
+                        effort: float, criticality: float = 0.0,
+                        actor_id: str, correlation_id: str) -> dict[str, Any]:
+    """Score a task with bounded finite inputs; priority never dispatches work."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    if case.get("status") in _TERMINAL:
+        raise CaseLifecycleError("case_terminal")
+    task_id = _text(task_id, "task_id_required")
+    actor_id = _text(actor_id, "actor_id_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise CaseLifecycleError("case_version_invalid")
+    if case.get("version") != expected_version:
+        raise CaseLifecycleError("concurrent_update")
+    values = {"impact": impact, "urgency": urgency, "confidence": confidence, "cost": cost,
+              "effort": effort, "criticality": criticality}
+    for name, value in values.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1:
+            raise CaseLifecycleError("priority_input_invalid")
+    tasks = deepcopy(case.get("tasks", []))
+    if not isinstance(tasks, list) or any(not isinstance(item, Mapping) for item in tasks):
+        raise CaseLifecycleError("tasks_invalid")
+    selected = next((item for item in tasks if item.get("task_id") == task_id), None)
+    if selected is None:
+        raise CaseLifecycleError("task_not_found")
+    score = round(impact * 3 + urgency * 2 + confidence + criticality * 4 - cost - effort, 4)
+    selected["priority"] = int(round(score * 100))
+    selected["priority_score"] = score
+    selected["priority_inputs"] = values
+    result = deepcopy(dict(case))
+    result["tasks"] = tasks
+    result["version"] = expected_version + 1
+    result["events"] = [*deepcopy(case.get("events", [])), _event("TaskPrioritized", correlation_id=correlation_id,
+                                                                    actor_id=actor_id, case_id=case.get("case_id"),
+                                                                    task_id=task_id, score=score, inputs=values)]
+    return result
+
+
+def record_case_recurrence(case: Mapping[str, Any], *, recurrence_key: str, reason: str,
+                           evidence_refs: Sequence[str], expected_version: int,
+                           actor_id: str, correlation_id: str) -> dict[str, Any]:
+    """Record a recurrence once; never auto-reopens or dispatches a correction."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    recurrence_key = _text(recurrence_key, "recurrence_key_required")
+    reason = _text(reason, "recurrence_reason_required")
+    actor_id = _text(actor_id, "actor_id_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise CaseLifecycleError("case_version_invalid")
+    if case.get("version") != expected_version:
+        raise CaseLifecycleError("concurrent_update")
+    refs = _strings(evidence_refs, "evidence_refs_invalid")
+    if not refs:
+        raise CaseLifecycleError("recurrence_evidence_required")
+    _ensure_usable_evidence(case, refs)
+    recurrences = deepcopy(case.get("recurrences", []))
+    if not isinstance(recurrences, list) or any(not isinstance(item, Mapping) for item in recurrences):
+        raise CaseLifecycleError("recurrences_invalid")
+    existing = next((item for item in recurrences if item.get("recurrence_key") == recurrence_key), None)
+    if existing is not None:
+        result = deepcopy(dict(case))
+        result["deduplicated_recurrence"] = True
+        result["duplicate_recurrence_of"] = existing.get("recurrence_id")
+        return result
+    recurrence_id = f"recurrence:{case.get('case_id')}:{recurrence_key}"
+    recurrences.append({"recurrence_id": recurrence_id, "recurrence_key": recurrence_key,
+                        "reason": reason, "evidence_refs": refs, "status": "open",
+                        "case_status_unchanged": True})
+    result = deepcopy(dict(case))
+    result["recurrences"] = recurrences
+    result["version"] = expected_version + 1
+    result["deduplicated_recurrence"] = False
+    result["events"] = [*deepcopy(case.get("events", [])), _event("CaseRecurrenceRecorded", correlation_id=correlation_id,
+                                                                    actor_id=actor_id, case_id=case.get("case_id"),
+                                                                    recurrence_id=recurrence_id, evidence_refs=refs)]
+    return result
+
+
 def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classification: str,
                    explanation: str, evidence_refs: Sequence[str], correlation_id: str,
                    actor_id: str) -> dict[str, Any]:
@@ -444,5 +526,6 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
     return result
 
 
-__all__ = ["CaseLifecycleError", "open_case", "add_case_task", "update_case_task", "record_finding", "link_case_evidence",
+__all__ = ["CaseLifecycleError", "open_case", "add_case_task", "update_case_task", "prioritize_case_task",
+           "record_case_recurrence", "record_finding", "link_case_evidence",
            "transition_case", "close_case", "reopen_case"]

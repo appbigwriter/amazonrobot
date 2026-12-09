@@ -1,7 +1,8 @@
 import pytest
 
 from team_amazon.case_lifecycle import (CaseLifecycleError, add_case_task, close_case, link_case_evidence,
-                                        open_case, record_finding, reopen_case, transition_case, update_case_task)
+                                        open_case, prioritize_case_task, record_case_recurrence,
+                                        record_finding, reopen_case, transition_case, update_case_task)
 
 
 CONTEXT = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
@@ -200,3 +201,32 @@ def test_task_blocking_requires_reason_and_terminal_case_rejects_updates():
     with pytest.raises(CaseLifecycleError, match="case_terminal"):
         update_case_task(closed, task_id="task-a", target_status="in_progress", expected_version=2,
                          actor_id="ops", correlation_id="corr")
+
+
+def test_task_prioritization_is_bounded_auditable_and_does_not_dispatch():
+    planned = add_case_task(case(), task_id="task-a", title="A", assignee="ops", criterion="A", correlation_id="corr-a")
+    prioritized = prioritize_case_task(planned, task_id="task-a", expected_version=2, impact=1.0, urgency=0.8,
+                                       confidence=0.7, cost=0.1, effort=0.2, criticality=1.0,
+                                       actor_id="manager", correlation_id="corr-priority")
+    task = prioritized["tasks"][0]
+    assert task["priority"] == 900 and task["priority_inputs"]["criticality"] == 1.0
+    assert prioritized["events"][-1]["kind"] == "TaskPrioritized"
+    with pytest.raises(CaseLifecycleError, match="priority_input_invalid"):
+        prioritize_case_task(prioritized, task_id="task-a", expected_version=3, impact=float("nan"), urgency=0,
+                             confidence=0, cost=0, effort=0, actor_id="manager", correlation_id="corr")
+
+
+def test_recurrence_is_evidence_bound_idempotent_and_does_not_auto_reopen():
+    current = case(status="completed", version=1)
+    recorded = record_case_recurrence(current, recurrence_key="low-traffic-2026-12", reason="Problema voltou",
+                                       evidence_refs=["ev-recurrence"], expected_version=1, actor_id="operator-1",
+                                       correlation_id="corr-recurrence")
+    assert recorded["version"] == 2 and recorded["status"] == "completed"
+    assert recorded["recurrences"][0]["case_status_unchanged"] is True
+    repeated = record_case_recurrence(recorded, recurrence_key="low-traffic-2026-12", reason="Duplicado",
+                                      evidence_refs=["ev-recurrence"], expected_version=2, actor_id="operator-1",
+                                      correlation_id="corr-recurrence-2")
+    assert repeated["deduplicated_recurrence"] is True and repeated["version"] == 2
+    with pytest.raises(CaseLifecycleError, match="recurrence_evidence_required"):
+        record_case_recurrence(recorded, recurrence_key="new", reason="Sem fonte", evidence_refs=[], expected_version=2,
+                               actor_id="operator-1", correlation_id="corr")
