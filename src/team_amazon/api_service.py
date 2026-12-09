@@ -718,9 +718,12 @@ class WorkerPlatform:
     def prepare_notification_delivery(self, context: Any, notification_id: str, *, actor_id: str,
                                       channel: str) -> dict[str, Any]:
         """Prepare a delivery after recipient/context recheck; never dispatches."""
-        page = self._db().list_notifications(context, recipient_id=actor_id, limit=100)
-        item = next((candidate for candidate in page.get('items', [])
-                     if str(candidate.get('id')) == str(notification_id)), None)
+        repository = self._db()
+        lookup = getattr(repository, 'get_notification', None)
+        item = (lookup(context, notification_id, recipient_id=actor_id)
+                if callable(lookup) else next((candidate for candidate in repository.list_notifications(
+                    context, recipient_id=actor_id, limit=100).get('items', [])
+                    if str(candidate.get('id')) == str(notification_id)), None))
         if not item:
             raise DomainError('notification_not_found', 'Notificação não encontrada no contexto autorizado.')
         if 'recipient_ids' not in item:
