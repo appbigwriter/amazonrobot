@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionCanSubmit, decisionFailureState, focusLoopIndex, idempotencyKey, metricDisplay, nextTableQuery, shouldCreateIntent, uniqueRowIds } from '../../app/ui/domain';
 import { contexts } from '../../app/ui/fixtures';
-import { comparisonReportFilename, comparisonReportJson, compareReports, reportHistoryCsv, reportHistoryFilename } from '../../app/ui/report';
+import { comparisonReportFilename, comparisonReportJson, compareReports, filterReportHistory, reportHistoryCsv, reportHistoryFilename } from '../../app/ui/report';
 import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../app/ui/execution';
 import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryLabel, notificationSeverityClass, notificationSeverityLabel } from '../../app/ui/notifications';
 import { auditCoverageClass, auditCoverageLabel, auditResultClass, auditResultLabel } from '../../app/ui/audit';
@@ -197,6 +197,17 @@ describe('contratos de UI', () => {
     const csv = reportHistoryCsv([left, right]);
     expect(csv).toContain('evidence_id,name,checksum');
     expect(csv).toContain('ev-1,a.csv,a,P1,2,complete,origem,2026-12-01');
+  });
+
+  it('filtra histórico de relatórios por cobertura e metadados', () => {
+    const items = [
+      { evidenceId: 'ev-1', name: 'completo.csv', checksum: 'abc', period: '2026-12', rowsCount: 2, coverage: 'complete', warnings: [], collectedAt: null },
+      { evidenceId: 'ev-2', name: 'parcial.csv', checksum: 'def', period: '2026-11', rowsCount: 1, coverage: 'partial', warnings: ['currency_missing'], collectedAt: null },
+      { evidenceId: 'ev-3', name: 'desconhecido.csv', checksum: null, period: null, rowsCount: 0, coverage: 'server_unknown', warnings: [], collectedAt: null },
+    ];
+    expect(filterReportHistory(items, { coverage: 'partial' }).map((item) => item.evidenceId)).toEqual(['ev-2']);
+    expect(filterReportHistory(items, { coverage: 'unknown', query: 'EV-3' }).map((item) => item.evidenceId)).toEqual(['ev-3']);
+    expect(filterReportHistory(items, { query: 'currency_missing' }).map((item) => item.evidenceId)).toEqual(['ev-2']);
   });
 
   it('exporta comparação server-authoritative com escopo e limitações', () => {

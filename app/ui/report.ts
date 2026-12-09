@@ -28,6 +28,26 @@ export function comparisonReportFilename(context: OperationContext, reportId: st
 
 export interface ReportComparison { rowDelta: number; coverageChanged: boolean; periodChanged: boolean; checksumChanged: boolean; warningsAdded: string[]; }
 
+export type ReportHistoryCoverageFilter = 'all' | 'complete' | 'partial' | 'unknown';
+
+export interface ReportHistoryFilters {
+  coverage?: ReportHistoryCoverageFilter;
+  query?: string;
+}
+
+/** Filtra apenas os metadados já retornados pelo histórico autorizado. */
+export function filterReportHistory(items: ReportHistoryItem[], filters: ReportHistoryFilters = {}): ReportHistoryItem[] {
+  const coverage = filters.coverage ?? 'all';
+  const query = (filters.query ?? '').trim().toLocaleLowerCase();
+  return items.filter((item) => {
+    const normalizedCoverage = item.coverage === 'complete' || item.coverage === 'partial' ? item.coverage : 'unknown';
+    if (coverage !== 'all' && normalizedCoverage !== coverage) return false;
+    if (!query) return true;
+    const haystack = [item.name, item.evidenceId, item.checksum ?? '', item.period ?? '', ...item.warnings].join(' ').toLocaleLowerCase();
+    return haystack.includes(query);
+  });
+}
+
 export function compareReports(left: ReportHistoryItem, right: ReportHistoryItem): ReportComparison {
   const beforeWarnings = new Set(left.warnings);
   return { rowDelta: right.rowsCount - left.rowsCount, coverageChanged: left.coverage !== right.coverage, periodChanged: left.period !== right.period, checksumChanged: left.checksum !== right.checksum, warningsAdded: right.warnings.filter((warning) => !beforeWarnings.has(warning)) };
