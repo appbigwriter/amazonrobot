@@ -82,6 +82,20 @@ def test_oversized_schema_document_is_rejected_without_unbounded_parse():
         get_product_type_definition(settings(), "SHIRT", client=client)
 
 
+@pytest.mark.parametrize("required", [[""], ["field", "field"], ["f" * 201], "field"])
+def test_invalid_required_fields_are_rejected(required):
+    def handle(request):
+        if request.url.host == "api.amazon.com":
+            return httpx.Response(200, json={"access_token": "token", "expires_in": 3600})
+        if request.url.path.startswith("/definitions/"):
+            return httpx.Response(200, json=definition())
+        return httpx.Response(200, json={"$schema": "meta", "required": required})
+
+    client = httpx.Client(transport=httpx.MockTransport(handle))
+    with pytest.raises(AmazonSchemaError, match="invalid_document"):
+        get_product_type_definition(settings(), "SHIRT", client=client)
+
+
 def test_definition_forbidden_is_explicit_missing_access():
     def handle(request):
         if request.url.host == "api.amazon.com":
