@@ -30,6 +30,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Evidências também contam como conteúdo retornado/existente ao classificar snapshots; respostas sem métricas, mas com fontes persistidas, não são marcadas como vazias por engano.
 - Filas do dashboard agora têm destinos internos acessíveis: casos e tarefas abrem Equipe, propostas abrem Aprovações; seleção profunda por ID ainda depende de suporte de rota e não foi simulada.
 - Estados conhecidos de casos e tarefas são traduzidos (inclusive `Em verificação`); resultados/efeitos adicionais continuam ausentes quando não retornados pelo contrato.
+- Estados de propostas também usam rótulos editoriais (`Ajustes solicitados`, `Aprovada`, etc.), com fallback do helper de domínio para valores não reconhecidos.
 
 ## Evidências
 
