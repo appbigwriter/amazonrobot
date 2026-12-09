@@ -9,7 +9,7 @@ import { contextNoticeLive, contextNoticeRole } from './context';
 import { formatDashboardTimestamp } from './dashboard';
 import { dashboardMetricState } from './dashboard';
 
-export function StateView({ state, children, onRetry, focusOnChange = false }: { state: 'loading' | 'empty' | 'error' | 'stale' | 'forbidden' | 'partial'; children?: ReactNode; onRetry?: () => void; focusOnChange?: boolean }) {
+export function StateView({ state, children, onRetry, retryLabel, focusOnChange = false }: { state: 'loading' | 'empty' | 'error' | 'stale' | 'forbidden' | 'partial'; children?: ReactNode; onRetry?: () => void; retryLabel?: string; focusOnChange?: boolean }) {
   const stateRef = useRef<HTMLDivElement | null>(null);
   const shouldFocus = state === 'error' || (focusOnChange && state !== 'loading' && state !== 'empty');
   useEffect(() => { if (shouldFocus) stateRef.current?.focus(); }, [shouldFocus, state]);
@@ -17,7 +17,7 @@ export function StateView({ state, children, onRetry, focusOnChange = false }: {
   return <div ref={stateRef} tabIndex={shouldFocus ? -1 : undefined} className={`state state-${state}`} role={state === 'error' ? 'alert' : 'status'}>
     <span className="state-dot" aria-hidden="true" /> <span>{messages[state]}</span>
     {children}
-    {onRetry && (state === 'error' || state === 'stale' || state === 'partial') && <button className="button button-subtle" onClick={onRetry}>{state === 'error' ? 'Tentar novamente' : 'Atualizar'}</button>}
+    {onRetry && (state === 'error' || state === 'stale' || state === 'partial') && <button className="button button-subtle" onClick={onRetry} aria-label={retryLabel ?? (state === 'error' ? 'Tentar novamente' : 'Atualizar')}>{retryLabel ?? (state === 'error' ? 'Tentar novamente' : 'Atualizar')}</button>}
   </div>;
 }
 

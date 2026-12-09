@@ -71,6 +71,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Primeira falha de integrações sem snapshot usa estado vazio sem semântica stale; “Não confirmadas” não implica que uma observação antiga exista.
 - Falha stale da integração oferece retry localizado no próprio card; 403 permanece sem retry automático e explica a autorização negada.
 - Cartões de métricas associam notas de atualização, frescor e cobertura via `aria-describedby`, mantendo ressalvas disponíveis para leitor de tela junto do valor.
+- Retries do dashboard recebem rótulos contextuais (“Atualizar visão geral”, “Atualizar indicadores” e o nome da fila), evitando controles indistinguíveis para teclado e leitor de tela.
 
 ## Evidências
 
