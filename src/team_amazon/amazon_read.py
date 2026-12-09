@@ -57,11 +57,11 @@ def _validate_listing_item(item: Any, marketplace_id: str, *, expected_sku: str 
         for summary in summaries:
             if not isinstance(summary, dict):
                 raise AmazonReadError('amazon_invalid_summary_shape')
-            if 'marketplaceId' in summary:
-                if not isinstance(summary['marketplaceId'], str):
-                    raise AmazonReadError('amazon_invalid_summary_shape')
-                if summary['marketplaceId'] != marketplace_id:
-                    raise AmazonReadError('amazon_marketplace_mismatch')
+            if ('marketplaceId' not in summary
+                    or not isinstance(summary['marketplaceId'], str)):
+                raise AmazonReadError('amazon_invalid_summary_shape')
+            if summary['marketplaceId'] != marketplace_id:
+                raise AmazonReadError('amazon_marketplace_mismatch')
             if 'status' in summary:
                 _validate_status(summary['status'])
     attributes = item.get('attributes')

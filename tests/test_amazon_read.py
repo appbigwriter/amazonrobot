@@ -115,6 +115,7 @@ def test_invalid_token_expiry_is_not_cached(expires_in):
 
 @pytest.mark.parametrize('item,code', [
     ({'sku': 'sku', 'summaries': {'marketplaceId': 'market'}}, 'invalid_summary_shape'),
+    ({'sku': 'sku', 'summaries': [{}]}, 'invalid_summary_shape'),
     ({'sku': 'sku', 'summaries': [{'marketplaceId': 'other'}]}, 'marketplace_mismatch'),
     ({'sku': 'sku', 'summaries': [{'marketplaceId': 'market', 'status': [True]}]}, 'invalid_status'),
     ({'sku': 'sku', 'summaries': [{'marketplaceId': 'market', 'status': []}]}, 'invalid_status'),
