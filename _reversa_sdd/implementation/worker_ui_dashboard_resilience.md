@@ -32,6 +32,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Estados conhecidos de casos e tarefas são traduzidos (inclusive `Em verificação`); resultados/efeitos adicionais continuam ausentes quando não retornados pelo contrato.
 - Estados de propostas também usam rótulos editoriais (`Ajustes solicitados`, `Aprovada`, etc.), com fallback do helper de domínio para valores não reconhecidos.
 - Tarefas explicitam quando `nextAction` não é retornada pelo contrato e mostram o critério disponível; nenhuma próxima ação é inferida no cliente.
+- Badge de proposta usa a classe semântica do domínio (`aprovada`, `rejeitada`, `ajustes` etc.), em vez de apresentar toda revisão como pendente.
 
 ## Evidências
 
