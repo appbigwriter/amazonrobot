@@ -82,3 +82,31 @@ def test_budget_reservation_is_atomic_idempotent_and_unknown_is_retained():
                 cur.execute("DELETE FROM custom_amazonrobot.budget_reservations WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
                 cur.execute("DELETE FROM custom_amazonrobot.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
         db.close()
+
+
+@pytest.mark.integration
+def test_budget_observation_rejects_future_reading_fail_closed():
+    dsn = _dsn()
+    if not dsn:
+        pytest.skip("DATABASE_URL not configured")
+    scope = {"operation_id": "budget-future-" + str(uuid4()), "account_id": "budget-future-account", "marketplace_id": "budget-future-market"}
+    db = PostgresPersistence(dsn)
+    envelope = {"envelope_ref": "ads-future", "period_start": "2026-12-09", "period_end": "2026-12-09", "currency": "USD", "limit_amount": "100", "policy_revision": "policy-future", "actor_id": "finance-future"}
+    try:
+        with db:
+            db.migrate()
+            with pytest.raises(DomainError, match="futuro"):
+                db.save_budget_envelope(scope, **{**envelope, "observed_spend": "10",
+                    "observed_spend_at": datetime.now(timezone.utc) + timedelta(minutes=5)})
+            db.save_budget_envelope(scope, **envelope)
+            with pytest.raises(DomainError, match="futuro"):
+                db.update_budget_observation(scope, envelope_ref="ads-future", period_start="2026-12-09",
+                    period_end="2026-12-09", currency="USD", observed_spend="10", pending_estimate="5",
+                    observed_spend_status="known", observed_spend_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+                    spend_tolerance_seconds=3600, native_limit_verified=True, expected_version=1,
+                    actor_id="finance-future")
+    finally:
+        with db:
+            with db._scoped(scope) as cur:
+                cur.execute("DELETE FROM custom_amazonrobot.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+        db.close()

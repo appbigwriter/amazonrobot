@@ -1355,6 +1355,10 @@ class PostgresPersistence:
         spend_at = observed_spend_at or (datetime.now(timezone.utc) if spend_value is not None else None)
         if spend_status != "unknown" and spend_at is None:
             raise DomainError("observed_spend_at_required", "Gasto conhecido exige data de leitura.")
+        if spend_at is not None:
+            spend_at = spend_at if spend_at.tzinfo is not None else spend_at.replace(tzinfo=timezone.utc)
+            if spend_at > datetime.now(timezone.utc):
+                raise DomainError("observed_spend_at_future", "Leitura de gasto no futuro não é aceita.")
         with self._scoped(context) as cur:
             key = (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)
             current = cur.execute(f"SELECT version FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s FOR UPDATE", key).fetchone()
@@ -1406,6 +1410,10 @@ class PostgresPersistence:
             raise DomainError("observed_spend_status_invalid", "Status de gasto observado inválido.")
         if not isinstance(observed_spend_at, datetime):
             raise DomainError("observed_spend_at_required", "Leitura exige data de observação.")
+        normalized_observed_at = (observed_spend_at if observed_spend_at.tzinfo is not None
+                                  else observed_spend_at.replace(tzinfo=timezone.utc))
+        if normalized_observed_at > datetime.now(timezone.utc):
+            raise DomainError("observed_spend_at_future", "Leitura de gasto no futuro não é aceita.")
         if observed_spend_status == "unknown" and observed_spend is not None:
             raise DomainError("observed_spend_status_invalid", "Gasto desconhecido não pode carregar valor.")
         if observed_spend_status != "unknown" and observed_spend is None:
@@ -1422,7 +1430,7 @@ class PostgresPersistence:
         columns = "operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,economic_model,economic_status,economic_valid_until,observed_spend_at,observed_spend_status,spend_tolerance_seconds,native_limit_verified,containment_action,version,updated_by,updated_at"
         with self._scoped(context) as cur:
             key = (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)
-            row = cur.execute(f"UPDATE {SCHEMA}.budget_envelopes SET observed_spend=%s,pending_estimate=%s,observed_spend_at=%s,observed_spend_status=%s,spend_tolerance_seconds=%s,native_limit_verified=%s,version=version+1,updated_by=%s,updated_at=now() WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s AND version=%s RETURNING {columns}", (spend_value, pending_value, observed_spend_at, observed_spend_status, spend_tolerance_seconds, native_limit_verified, actor_id.strip(), *key, expected_version)).fetchone()
+            row = cur.execute(f"UPDATE {SCHEMA}.budget_envelopes SET observed_spend=%s,pending_estimate=%s,observed_spend_at=%s,observed_spend_status=%s,spend_tolerance_seconds=%s,native_limit_verified=%s,version=version+1,updated_by=%s,updated_at=now() WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s AND version=%s RETURNING {columns}", (spend_value, pending_value, normalized_observed_at, observed_spend_status, spend_tolerance_seconds, native_limit_verified, actor_id.strip(), *key, expected_version)).fetchone()
             if not row:
                 current = cur.execute(f"SELECT version FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s", key).fetchone()
                 if not current:
