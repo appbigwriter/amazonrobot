@@ -144,6 +144,17 @@ def test_evidence_link_preserves_and_checks_optional_context_scope():
     assert validate_case_evidence_refs(linked, ["same-scope"])["status"] == "usable"
 
 
+def test_strict_finding_rejects_evidence_linked_to_another_hypothesis():
+    linked = link_case_evidence(case(), hypothesis_id="hyp-2",
+                                evidence={"evidence_id": "other-hypothesis", "source_type": "text/csv",
+                                          "source_ref": "upload/other-hypothesis", "observed_at": "2026-12-09T10:00:00Z",
+                                          "status": "active"}, correlation_id="corr", actor_id="operator-1")
+    with pytest.raises(CaseLifecycleError, match="evidence_hypothesis_mismatch"):
+        record_finding(linked, hypothesis_id="hyp-1", classification="confirmed",
+                       explanation="Vínculo pertence a outra hipótese", evidence_refs=["other-hypothesis"],
+                       correlation_id="corr-find", actor_id="analyst-1", strict_evidence=True)
+
+
 def test_strict_evidence_flag_integrates_with_finding_and_case_transition():
     with pytest.raises(CaseLifecycleError, match="evidence_not_linked"):
         record_finding(case(), hypothesis_id="hyp-1", classification="confirmed",

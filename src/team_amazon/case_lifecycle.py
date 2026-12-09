@@ -107,7 +107,8 @@ def _strict_evidence_flag(value: Any) -> bool:
     return value
 
 
-def validate_case_evidence_refs(case: Mapping[str, Any], evidence_refs: Sequence[str]) -> dict[str, Any]:
+def validate_case_evidence_refs(case: Mapping[str, Any], evidence_refs: Sequence[str], *,
+                                hypothesis_id: str | None = None) -> dict[str, Any]:
     """Strictly validate linked, usable evidence before a case decision.
 
     Legacy lifecycle operations may accept unresolved IDs for a future adapter;
@@ -117,6 +118,8 @@ def validate_case_evidence_refs(case: Mapping[str, Any], evidence_refs: Sequence
         raise CaseLifecycleError("case_required")
     scope = _context(case.get("context"))
     refs = _strings(evidence_refs, "evidence_refs_invalid")
+    if hypothesis_id is not None:
+        hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
     if not refs:
         return {"status": "missing", "evidence_refs": [],
                 "pending": ["evidence_required"], "external_mutation": False}
@@ -130,6 +133,8 @@ def validate_case_evidence_refs(case: Mapping[str, Any], evidence_refs: Sequence
         raise CaseLifecycleError("evidence_not_linked")
     for ref in refs:
         link = by_id[ref]
+        if hypothesis_id is not None and link.get("hypothesis_id") != hypothesis_id:
+            raise CaseLifecycleError("evidence_hypothesis_mismatch")
         status = link.get("status")
         if status not in _EVIDENCE_STATES:
             raise CaseLifecycleError("evidence_status_invalid")
@@ -611,7 +616,7 @@ def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classificatio
         raise CaseLifecycleError("finding_classification_invalid")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
     if _strict_evidence_flag(strict_evidence):
-        validate_case_evidence_refs(case, refs)
+        validate_case_evidence_refs(case, refs, hypothesis_id=hypothesis_id)
     _ensure_usable_evidence(case, refs)
     if classification == "confirmed" and not refs:
         raise CaseLifecycleError("confirmation_evidence_required")
