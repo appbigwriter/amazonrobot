@@ -374,6 +374,28 @@ def test_strict_recurrence_requires_locally_linked_evidence():
     assert recorded["recurrences"][0]["evidence_refs"] == ["recurrence-proof"]
 
 
+def test_strict_recurrence_follow_up_revalidates_retention_state():
+    current = case(status="completed", version=1)
+    linked = link_case_evidence(current, hypothesis_id="hyp-1",
+                                evidence={"evidence_id": "follow-up-proof", "source_type": "text/csv",
+                                          "source_ref": "upload/follow-up", "observed_at": "2026-12-09T10:00:00Z",
+                                          "status": "active"},
+                                correlation_id="corr-link", actor_id="operator-1")
+    recorded = record_case_recurrence(linked, recurrence_key="follow-up-strict", reason="Retorno observado",
+                                      evidence_refs=["follow-up-proof"], expected_version=2,
+                                      actor_id="operator-1", correlation_id="corr-recurrence",
+                                      strict_evidence=True)
+    archived = {**recorded, "evidence_links": [{**recorded["evidence_links"][0], "status": "archived"}]}
+    with pytest.raises(CaseLifecycleError, match="evidence_not_usable"):
+        prepare_recurrence_follow_up(archived, recurrence_key="follow-up-strict", owner_id="operator-2",
+                                     next_action="Revalidar", expected_version=3, actor_id="manager",
+                                     correlation_id="corr-follow-up", strict_evidence=True)
+    planned = prepare_recurrence_follow_up(recorded, recurrence_key="follow-up-strict", owner_id="operator-2",
+                                           next_action="Revalidar", expected_version=3, actor_id="manager",
+                                           correlation_id="corr-follow-up", strict_evidence=True)
+    assert planned["recurrences"][0]["follow_up"]["status"] == "planned"
+
+
 def test_recurrence_follow_up_is_planned_idempotently_without_reopening_or_creating_task():
     current = case(status="completed", version=1)
     recorded = record_case_recurrence(current, recurrence_key="low-traffic", reason="Voltou",

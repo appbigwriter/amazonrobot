@@ -482,7 +482,8 @@ def record_case_recurrence(case: Mapping[str, Any], *, recurrence_key: str, reas
 
 def prepare_recurrence_follow_up(case: Mapping[str, Any], *, recurrence_key: str,
                                  owner_id: str, next_action: str, expected_version: int,
-                                 actor_id: str, correlation_id: str) -> dict[str, Any]:
+                                 actor_id: str, correlation_id: str,
+                                 strict_evidence: bool = False) -> dict[str, Any]:
     """Prepare a follow-up envelope; does not reopen the case or create work."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
@@ -502,10 +503,15 @@ def prepare_recurrence_follow_up(case: Mapping[str, Any], *, recurrence_key: str
     recurrence = next((item for item in recurrences if isinstance(item, Mapping) and item.get("recurrence_key") == recurrence_key), None)
     if recurrence is None:
         raise CaseLifecycleError("recurrence_not_found")
+    strict = _strict_evidence_flag(strict_evidence)
     if recurrence.get("follow_up") is not None:
         result = deepcopy(dict(case))
         result["deduplicated_follow_up"] = True
         return result
+    if strict:
+        evidence_check = validate_case_evidence_refs(case, recurrence.get("evidence_refs", []))
+        if evidence_check["status"] != "usable":
+            raise CaseLifecycleError("recurrence_evidence_required")
     recurrence["follow_up"] = {"owner_id": owner_id, "next_action": next_action, "status": "planned",
                                 "case_reopened": False}
     result = deepcopy(dict(case))
