@@ -152,6 +152,29 @@ class EvidenceStore:
                 "next_cursor": cursor + limit if cursor + limit < len(items) else None,
                 "total": len(items), "coverage": "operation_metadata", "external_content": False}
 
+    def get_evidence_metadata(self, operation_id: str, evidence_id: str) -> dict:
+        """Inspect one evidence record without exposing stored bytes.
+
+        A foreign record is intentionally represented as a retention/scope
+        pending result rather than revealing whether that ID exists.
+        """
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise DomainError("operation_id_invalid", "Operação de evidência inválida.")
+        if not isinstance(evidence_id, str) or not evidence_id.strip():
+            raise DomainError("evidence_id_invalid", "ID de evidência inválido.")
+        item = self.evidence.get(evidence_id)
+        if item is None:
+            raise DomainError("evidence_not_found", "A evidência não foi encontrada.")
+        if item.operation_id != operation_id:
+            return {"evidence": None, "pending": ["evidence_scope_or_retention"],
+                    "content_available": False}
+        return {"evidence": {"id": item.id, "operation_id": item.operation_id,
+                              "source_type": item.source_type, "source_ref": item.source_ref,
+                              "observed_at": item.observed_at, "collected_at": item.collected_at,
+                              "classification": item.classification, "checksum": item.checksum,
+                              "access_scope": item.access_scope, "status": item.status},
+                "pending": [], "content_available": False}
+
     def archive(self, evidence_id: str) -> Evidence:
         if not isinstance(evidence_id, str) or not evidence_id.strip():
             raise DomainError("evidence_id_invalid", "ID de evidência inválido.")

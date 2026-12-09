@@ -167,3 +167,36 @@ def test_list_evidence_page_validates_status_and_bounds():
     with pytest.raises(DomainError) as bad_limit:
         store.list_evidence_page("op", limit=101)
     assert bad_limit.value.code == "evidence_limit_invalid"
+
+
+def test_get_evidence_metadata_verifies_origin_access_and_retention_status():
+    store = EvidenceStore()
+    store.attach("active", "op", "application/json", "facts.json", b"payload")
+    store.attach("archived", "op", "text/csv", "old.csv", b"old")
+    store.archive("archived")
+    store.attach("foreign", "other", "application/json", "other.json", b"secret")
+
+    active = store.get_evidence_metadata("op", "active")
+    assert active["evidence"]["operation_id"] == "op"
+    assert active["evidence"]["status"] == "active"
+    assert active["content_available"] is False and active["pending"] == []
+    assert "content" not in active["evidence"]
+
+    archived = store.get_evidence_metadata("op", "archived")
+    assert archived["evidence"]["status"] == "archived"
+    foreign = store.get_evidence_metadata("op", "foreign")
+    assert foreign == {"evidence": None, "pending": ["evidence_scope_or_retention"],
+                       "content_available": False}
+
+
+def test_get_evidence_metadata_validates_ids_and_hides_unknown_content():
+    store = EvidenceStore()
+    with pytest.raises(DomainError) as operation_error:
+        store.get_evidence_metadata("", "e1")
+    assert operation_error.value.code == "operation_id_invalid"
+    with pytest.raises(DomainError) as evidence_error:
+        store.get_evidence_metadata("op", "")
+    assert evidence_error.value.code == "evidence_id_invalid"
+    with pytest.raises(DomainError) as missing_error:
+        store.get_evidence_metadata("op", "missing")
+    assert missing_error.value.code == "evidence_not_found"
