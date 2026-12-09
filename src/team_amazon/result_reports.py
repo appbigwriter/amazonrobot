@@ -66,6 +66,13 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
         quality = assess_series_quality(observations, require_compatible_period=False)
     except AnalysisQualityError as exc:
         raise ResultReportError(exc.code) from None
+    if not evidence_refs and not quality["evidence_refs"]:
+        quality = {
+            **quality,
+            "status": "inconclusive",
+            "coverage": "partial",
+            "missing_data": list(dict.fromkeys([*quality["missing_data"], "evidence_refs"])),
+        }
     comparison: dict[str, Any]
     if quality["status"] != "ready":
         comparison = {"classification": "inconclusive", "reason": "incompatible_or_incomplete_series",

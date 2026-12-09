@@ -53,6 +53,16 @@ def test_stale_or_missing_observation_is_partial_not_zero():
     assert "source_not_current" in result["limitations"]
 
 
+def test_report_without_any_evidence_stays_inconclusive():
+    result = report(baseline=observation(evidence_refs=[]),
+                    current=observation(value=12, period="2026-12-08/2026-12-14", source_ref="report-2", evidence_refs=[]),
+                    evidence_refs=[])
+    assert result["status"] == "inconclusive"
+    assert result["coverage"] == "partial"
+    assert "evidence_refs" in result["missing_data"]
+    assert result["comparison"]["causal_claim"] is False
+
+
 def test_confounders_keep_observed_delta_inconclusive():
     result = report(confounders=["price_change"])
     assert result["status"] == "inconclusive"
