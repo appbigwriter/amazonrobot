@@ -81,6 +81,15 @@ def test_quality_blocks_period_mixes_and_available_without_value():
     assert compatible_pair["status"] == "ready"
 
 
+@pytest.mark.parametrize("observed_at,code", [
+    ("later", "observed_at_invalid"),
+    ("2099-01-01T00:00:00Z", "observed_at_future"),
+])
+def test_quality_rejects_invalid_or_future_observation_timestamps(observed_at, code):
+    with pytest.raises(AnalysisQualityError, match=code):
+        assess_series_quality([observation(observed_at=observed_at)])
+
+
 @pytest.mark.parametrize("value", [True, float("nan"), float("inf"), "100"])
 def test_quality_rejects_invalid_observed_values(value):
     with pytest.raises(AnalysisQualityError, match="observation_value_invalid"):

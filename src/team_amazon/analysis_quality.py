@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime, timezone
 import math
 from typing import Any
 
@@ -51,6 +52,18 @@ def _refs(value: Any, code: str = "metric_refs_invalid") -> list[str]:
         if clean not in refs:
             refs.append(clean)
     return refs
+
+
+def _validate_observed_at(value: str) -> None:
+    if not isinstance(value, str) or not value.strip():
+        raise AnalysisQualityError("observed_at_invalid")
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise AnalysisQualityError("observed_at_invalid") from None
+    normalized = parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    if normalized > datetime.now(timezone.utc):
+        raise AnalysisQualityError("observed_at_future")
 
 
 def _finite_value(value: Any) -> None:
@@ -107,6 +120,7 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
         if isinstance(item.get("source_ref"), str) and item["source_ref"].strip():
             source_refs.add(item["source_ref"].strip())
         if isinstance(item.get("observed_at"), str) and item["observed_at"].strip():
+            _validate_observed_at(item["observed_at"])
             observed_at.add(item["observed_at"].strip())
         if item.get("value") is not None:
             _finite_value(item["value"])
