@@ -1351,33 +1351,43 @@ class WorkerPlatform:
             raise
         finally:
             client.close()
-        products = []
-        for item in page['items']:
-            if not item.get('sku') or any(s.get('marketplaceId') != settings.marketplace_id for s in item.get('summaries', [])):
-                raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
-        existing = {p.get('sku'): p for p in self._db().list_products(context, include_archived=True)}
-        for item in page['items']:
-            sku = item.get('sku')
-            summaries = item.get('summaries', [])
-            if not sku or any(s.get('marketplaceId') != settings.marketplace_id for s in summaries):
-                raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
-            summary = summaries[0] if summaries else {}
-            name, asin = summary.get('itemName') or sku, summary.get('asin')
-            observed = {**item, 'observed_at': datetime.now(timezone.utc).isoformat(), 'source': 'amazon_sp_api'}
-            if sku in existing:
-                previous = existing[sku]
-                product = self._db().update_product(context, previous['id'], expected_version=previous['version'],
-                    name=name, asin=asin, observed=observed)
-            else:
-                product = self.create_product(context, name=name, asin=asin, sku=sku, observed=observed,
-                    idempotency_key='amazon-sku:' + sku)
-            products.append(product)
-        self._record(context, 'amazon:listings-items', {'items': page['items'], 'marketplace_id': settings.marketplace_id})
-        more = bool(page.get('pagination', {}).get('nextToken'))
-        self._db().save_checkpoint(context, provider, next_token=page.get('pagination', {}).get('nextToken'),
-            status='partial' if more else 'completed', items_seen=items_seen + len(products))
-        return {'status': 'partial' if more else 'completed', 'imported_count': len(products), 'products': products,
-                'message': 'Página importada da Amazon.' + (' Há mais páginas a importar.' if more else ''), 'has_more': more}
+        try:
+            products = []
+            for item in page['items']:
+                if not item.get('sku') or any(s.get('marketplaceId') != settings.marketplace_id for s in item.get('summaries', [])):
+                    raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
+            existing = {p.get('sku'): p for p in self._db().list_products(context, include_archived=True)}
+            for item in page['items']:
+                sku = item.get('sku')
+                summaries = item.get('summaries', [])
+                if not sku or any(s.get('marketplaceId') != settings.marketplace_id for s in summaries):
+                    raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
+                summary = summaries[0] if summaries else {}
+                name, asin = summary.get('itemName') or sku, summary.get('asin')
+                observed = {**item, 'observed_at': datetime.now(timezone.utc).isoformat(), 'source': 'amazon_sp_api'}
+                if sku in existing:
+                    previous = existing[sku]
+                    product = self._db().update_product(context, previous['id'], expected_version=previous['version'],
+                        name=name, asin=asin, observed=observed)
+                else:
+                    product = self.create_product(context, name=name, asin=asin, sku=sku, observed=observed,
+                        idempotency_key='amazon-sku:' + sku)
+                products.append(product)
+            page_hash = hashlib.sha256(json.dumps(page['items'], sort_keys=True, default=str).encode()).hexdigest()
+            cursor_hash = hashlib.sha256((cursor or 'initial').encode()).hexdigest()
+            self._record(context, 'amazon:listings-items',
+                         {'items': page['items'], 'marketplace_id': settings.marketplace_id},
+                         idempotency_key=f'amazon-import:{cursor_hash}:{page_hash}')
+            pagination = page.get('pagination') or {}
+            more = bool(pagination.get('nextToken'))
+            self._db().save_checkpoint(context, provider, next_token=pagination.get('nextToken'),
+                status='partial' if more else 'completed', items_seen=items_seen + len(products))
+            return {'status': 'partial' if more else 'completed', 'imported_count': len(products), 'products': products,
+                    'message': 'Página importada da Amazon.' + (' Há mais páginas a importar.' if more else ''), 'has_more': more}
+        except Exception as exc:
+            self._db().save_checkpoint(context, provider, next_token=cursor, status='failed',
+                                       items_seen=items_seen, last_error_code=getattr(exc, 'code', 'amazon_import_failed'))
+            raise
 
     def economics(self, context: Any, product_id: str) -> dict:
         self.get_product(context, product_id)

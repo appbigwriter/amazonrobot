@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+import team_amazon.api_service as service
+from team_amazon.api_service import WorkerPlatform
+from team_amazon.contracts import DomainError
+
+
+CONTEXT = SimpleNamespace(operation_id="import-resume-op", account_id="seller", marketplace_id="market", currency="USD")
+
+
+class ImportRepository:
+    def __init__(self, *, fail_create=False):
+        self.checkpoint = None
+        self.saved = []
+        self.fail_create = fail_create
+        self.evidence = None
+
+    def get_checkpoint(self, _context, _provider):
+        return self.checkpoint
+
+    def save_checkpoint(self, _context, _provider, **values):
+        self.checkpoint = dict(values)
+        self.saved.append(dict(values))
+        return self.checkpoint
+
+    def list_products(self, _context, include_archived=False):
+        return []
+
+    def create_product(self, *_args, **_kwargs):
+        if self.fail_create:
+            raise DomainError("product_write_failed", "fixture write failed")
+        return {"id": "p-1", "sku": "SKU-1", "version": 1}
+
+    def create_evidence(self, _context, **kwargs):
+        self.evidence = kwargs
+        return {"id": "ev-1", **kwargs}
+
+
+class AmazonProvider:
+    def __init__(self, _settings):
+        pass
+
+    def search_listings(self, page_token=None):
+        assert page_token is None
+        return {"items": [{"sku": "SKU-1", "summaries": [{"marketplaceId": "market", "itemName": "Item"}]}],
+                "pagination": {"nextToken": "opaque-page-2"}}
+
+    def close(self):
+        pass
+
+
+def configure(monkeypatch):
+    monkeypatch.setenv("AMAZON_SP_API_CLIENT_ID", "id")
+    monkeypatch.setenv("AMAZON_SP_API_CLIENT_SECRET", "secret")
+    monkeypatch.setenv("AMAZON_SP_API_REFRESH_TOKEN", "refresh")
+    monkeypatch.setenv("AMAZON_SP_API_SELLER_ID", "seller")
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", "market")
+    monkeypatch.setenv("AMAZON_SP_API_ENDPOINT", "https://sellingpartnerapi-na.amazon.com")
+    monkeypatch.setattr(service, "AmazonReadClient", AmazonProvider)
+
+
+def test_import_preserves_failed_checkpoint_when_persistence_fails(monkeypatch):
+    configure(monkeypatch)
+    repository = ImportRepository(fail_create=True)
+    with pytest.raises(DomainError, match="fixture write failed"):
+        WorkerPlatform(repository).import_amazon(CONTEXT)
+    assert repository.checkpoint == {
+        "next_token": None, "status": "failed", "items_seen": 0,
+        "last_error_code": "product_write_failed",
+    }
+    assert repository.saved[-1]["status"] == "failed"
+
+
+def test_import_page_evidence_idempotency_key_hashes_opaque_cursor(monkeypatch):
+    configure(monkeypatch)
+    repository = ImportRepository()
+    result = WorkerPlatform(repository).import_amazon(CONTEXT)
+    assert result["status"] == "partial"
+    assert repository.evidence is not None
+    assert "opaque-page-2" not in repository.evidence["idempotency_key"]
+    assert repository.evidence["idempotency_key"].startswith("amazon-import:")
+
