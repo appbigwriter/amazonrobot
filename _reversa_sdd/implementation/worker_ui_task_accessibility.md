@@ -5,6 +5,7 @@
 - Estados de tarefa são rotulados como pendente, andamento, bloqueada, aguardando informação, concluída ou desconhecido; não há sucesso implícito para código não reconhecido.
 - Mensagens de transição, conflito 409 e parecer humano recebem foco recuperável para teclado/leitor de tela.
 - A conclusão continua bloqueada sem evidência de verificação humana aprovada do mesmo caso; o servidor continua autoridade da versão e permissões.
+- Evidências selecionadas, caso e parecer são limpos ao trocar o escopo contextual; o estado offline recebe foco e nenhuma fonte de outro contexto pode habilitar conclusão.
 
 ## Evidências
 
