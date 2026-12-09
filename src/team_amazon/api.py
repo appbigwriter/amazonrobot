@@ -1090,6 +1090,14 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             current_model_version=body.current_model_version,
             current_rule_version=body.current_rule_version)
 
+    @application.get("/api/products/{product_id}/custom/proposals/{proposal_id}/history")
+    def custom_proposal_history(product_id: str, proposal_id: str, operation_id: str, account_id: str,
+                                marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                                credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        return store.custom_proposal_history(context, product_id, proposal_id)
+
     @application.patch("/api/products/{product_id}")
     def update_product(product_id: str, body: ProductPatch, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context_auth(body.context, None, "prepare", credentials)

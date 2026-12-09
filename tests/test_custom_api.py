@@ -169,6 +169,19 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     assert stale.json()["status"] == "stale"
     assert stale.json()["activation_requested"] is False
 
+    history = client.get("/api/products/product-1/custom/proposals/custom-proposal-1/history",
+                        headers=operator, params=SCOPE)
+    assert history.status_code == 200, history.text
+    history_body = history.json()
+    assert history_body["external_mutation"] == "not_executed"
+    assert [item["revision"] for item in history_body["items"][:3]] == [1, 2, 3]
+    assert {item["source_type"] for item in history_body["items"]} >= {
+        "operator:custom-proposal", "operator:custom-proposal-revision",
+        "operator:custom-proposal-approval", "operator:custom-activation-check"}
+    product_denied = client.get("/api/products/other-product/custom/proposals/custom-proposal-1/history",
+                                headers=operator, params=SCOPE)
+    assert product_denied.status_code == 404
+
     denied = client.post("/api/products/product-1/custom/readiness", headers=operator, json={
         "context": {**SCOPE, "account_id": "foreign-account"}, "personalization_need": True,
         "regional_availability": "available", "product_suitability": "suitable",

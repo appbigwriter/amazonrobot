@@ -337,6 +337,31 @@ class WorkerPlatform:
         evidence = self._record(context, 'operator:custom-activation-check', result)
         return {**result, 'evidence_id': evidence['id']}
 
+    def custom_proposal_history(self, context: Any, product_id: str, proposal_id: str) -> dict[str, Any]:
+        """Return a safe, context-bound timeline without exposing raw model payloads."""
+        self.get_product(context, product_id)
+        records = [e for e in self._db().list_evidences(context)
+                   if e['source_type'] in {'operator:custom-proposal', 'operator:custom-proposal-revision',
+                                           'operator:custom-proposal-approval', 'operator:custom-activation-check'}
+                   and isinstance(e.get('metadata'), Mapping)]
+        items: list[dict[str, Any]] = []
+        for evidence in records:
+            metadata = evidence['metadata']
+            proposal = metadata.get('proposal') if isinstance(metadata.get('proposal'), Mapping) else metadata
+            if not isinstance(proposal, Mapping) or proposal.get('proposal_id') != proposal_id:
+                continue
+            if proposal.get('product_id') not in (None, product_id):
+                raise DomainError('custom_context_mismatch', 'A proposta não pertence ao produto consultado.')
+            items.append({'evidence_id': evidence['id'], 'source_type': evidence['source_type'],
+                          'collected_at': evidence['collected_at'],
+                          'status': proposal.get('status'), 'revision': proposal.get('revision'),
+                          'reason': metadata.get('reason'), 'correlation_id': metadata.get('correlation_id')})
+        if not items:
+            raise DomainError('custom_proposal_not_found', 'Proposta Custom não encontrada no contexto autorizado.')
+        items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
+        return {'proposal_id': proposal_id, 'product_id': product_id, 'items': items,
+                'external_mutation': 'not_executed'}
+
     def get_budget_envelope(self, context: Any, *, envelope_ref: str, period_start: str,
                             period_end: str, currency: str) -> dict[str, Any]:
         result = self._db().get_budget_envelope(context, envelope_ref=envelope_ref,
