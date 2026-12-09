@@ -79,6 +79,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Rótulo “Última observação” em métricas só é aplicado a valores originalmente `ready`; falha, falta de permissão e cobertura parcial continuam explícitas durante stale global.
 - Filas de casos mostram verificação confirmada, pendente ou resultado não confirmado a partir do contrato retornado; status “concluído” não é tratado como sucesso sem `verified`.
 - Quando o servidor retorna `report` em um caso autorizado, a fila mostra o resultado observado; sem esse campo, nenhum efeito comercial é inventado.
+- A visão geral agora repete explicitamente conta, marketplace, moeda e fuso no corpo do dashboard, distinguindo contexto autorizado de demonstração local.
 
 ## Evidências
 
