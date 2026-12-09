@@ -90,6 +90,8 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
     metric_ref = _text(metric_ref, "metric_ref_required")
     if not isinstance(confounders, list) or any(not isinstance(item, str) for item in confounders):
         raise AnalysisQualityError("confounders_invalid")
+    if direction is not None and direction not in {"up", "down", "flat"}:
+        raise AnalysisQualityError("direction_invalid")
     refs = _refs(evidence_refs)
     if baseline.get("currency") != current.get("currency"):
         return {"classification": "inconclusive", "reason": "incompatible_currency", "metric_ref": metric_ref,
@@ -109,8 +111,11 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
                 "delta": delta, "confounders": list(confounders), "evidence_refs": refs,
                 "causal_claim": False, "next_action": "separate interventions or run controlled test"}
     observed_direction = "up" if delta > 0 else "down" if delta < 0 else "flat"
-    if direction is not None and direction not in {"up", "down", "flat"}:
-        raise AnalysisQualityError("direction_invalid")
+    if direction is not None and direction != observed_direction:
+        return {"classification": "inconclusive", "reason": "direction_mismatch", "metric_ref": metric_ref,
+                "delta": delta, "observed_direction": observed_direction, "expected_direction": direction,
+                "evidence_refs": refs, "causal_claim": False,
+                "next_action": "reconcile expected direction with observed values"}
     return {"classification": "supported", "reason": "observed_change", "metric_ref": metric_ref,
             "delta": delta, "observed_direction": observed_direction, "evidence_refs": refs,
             "causal_claim": False, "next_action": "review alongside intervention history"}

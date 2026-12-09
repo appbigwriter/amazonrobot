@@ -53,6 +53,16 @@ def test_compatible_change_is_observed_only_and_currency_scope_mismatch_blocks()
     assert mismatch["reason"] == "incompatible_currency"
 
 
+def test_change_direction_mismatch_stays_inconclusive():
+    result = evaluate_change(baseline={"value": Decimal("100"), "currency": "BRL", "scope": "a"},
+                             current={"value": Decimal("120"), "currency": "BRL", "scope": "a"},
+                             metric_ref="orders", confounders=[], evidence_refs=["ev"], direction="down")
+    assert result["classification"] == "inconclusive"
+    assert result["reason"] == "direction_mismatch"
+    assert result["observed_direction"] == "up" and result["expected_direction"] == "down"
+    assert result["causal_claim"] is False
+
+
 @pytest.mark.parametrize("kwargs,code", [
     ({"observations": []}, "observations_required"),
     ({"observations": [{"metric_id": "x", "status": "bad"}]}, "observation_status_invalid"),
