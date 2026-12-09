@@ -487,6 +487,16 @@ class EconomicsPayload(BaseModel):
     inputs: EconomicInputs
 
 
+class PricingScenariosPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    scenarios: list[dict[str, Any]] = Field(min_length=2, max_length=20)
+    evidence_refs: list[str] = Field(default_factory=list, max_length=100)
+    logistics_options: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
+    personalization_required: bool = False
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class AuthorityStore:
     """Resolve opaque server-side authority tokens and grants from env."""
 
@@ -1401,6 +1411,16 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                           credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         actor, _access = context_auth(body.context, None, 'prepare', credentials)
         return store.estimate_economics(body.context, product_id, body.inputs, actor)
+
+    @application.post('/api/products/{product_id}/pricing-scenarios')
+    def pricing_scenarios(product_id: str, body: PricingScenariosPayload,
+                          credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        actor, _access = context_auth(body.context, None, 'prepare', credentials)
+        return store.pricing_scenarios(body.context, product_id, scenarios=body.scenarios,
+                                       evidence_refs=body.evidence_refs,
+                                       logistics_options=body.logistics_options,
+                                       personalization_required=body.personalization_required,
+                                       actor=actor, idempotency_key=body.idempotency_key)
 
     @application.get('/api/products/{product_id}/recommendations')
     def recommendations(product_id: str, operation_id: str, account_id: str, marketplace_id: str,

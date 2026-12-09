@@ -36,6 +36,8 @@ from .approval_service import ApprovalService
 from .exposure import assess_freshness, build_envelope_snapshot
 from .pilot_gate import PilotGateError, qualify_pilot
 from .offer_readiness import OfferReadinessError, assess_offer
+from .pricing_scenarios import PricingScenarioError, simulate_price_scenarios
+from .offer_readiness import compare_logistics
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -612,6 +614,36 @@ class WorkerPlatform:
                    'declared_by': actor, 'source_kind': 'operator_declared'}
         evidence = self._record(context, 'operator:economics', payload)
         return {'status': 'estimated', 'evidence_id': evidence['id'], **payload}
+
+    def pricing_scenarios(self, context: Any, product_id: str, *, scenarios: list[Mapping[str, Any]],
+                          evidence_refs: list[str], logistics_options: list[Mapping[str, Any]],
+                          personalization_required: bool, actor: str,
+                          idempotency_key: str | None = None) -> dict[str, Any]:
+        """Compare declared price/logistics alternatives without dispatching them."""
+        self.get_product(context, product_id)
+        records = [e for e in self._db().list_evidences(context)
+                   if e['source_type'] == 'operator:economics' and e['metadata'].get('product_id') == product_id]
+        if not records:
+            raise DomainError('economics_not_found', 'Nenhuma estimativa registrada para este produto.')
+        latest = max(records, key=lambda e: e['collected_at'])
+        refs = list(dict.fromkeys(evidence_refs or [str(latest['id'])]))
+        available = {str(item['id']) for item in self._db().list_evidences(context)}
+        if any(ref not in available for ref in refs) or str(latest['id']) not in refs:
+            raise DomainError('evidence_scope_denied', 'A simulação exige evidência de custos do contexto autorizado.')
+        try:
+            pricing = simulate_price_scenarios(latest['metadata']['inputs'], scenarios,
+                                               cost_version=str(latest['metadata'].get('economic_version', latest['id'])),
+                                               evidence_refs=refs)
+            logistics = compare_logistics(logistics_options, personalization_required=personalization_required) if logistics_options else None
+        except PricingScenarioError as exc:
+            raise DomainError('pricing_scenario_invalid', 'Cenário de preço inválido.') from exc
+        except OfferReadinessError as exc:
+            raise DomainError('logistics_scenario_invalid', 'Cenário logístico inválido.') from exc
+        payload = json.loads(json.dumps({'product_id': product_id, 'pricing': pricing, 'logistics': logistics,
+                   'cost_evidence_id': str(latest['id']), 'evidence_refs': refs,
+                   'declared_by': actor, 'external_mutation': False}, default=str))
+        evidence = self._record(context, 'operator:pricing-scenarios', payload)
+        return {**payload, 'evidence_id': evidence['id']}
 
     def listing_draft(self, context: Any, product_id: str, key: str) -> dict:
         with self._generation_lock:
