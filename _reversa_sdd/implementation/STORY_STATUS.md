@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 159, 'pending_review': 33}
+Total: 192 stories. Contagem: {'partial': 161, 'pending_review': 31}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -100,7 +100,7 @@ Total: 192 stories. Contagem: {'partial': 159, 'pending_review': 33}
 | S11 | US-40-04 | Validar atualização e acessibilidade | pending_review |
 | S11 | US-41-03 | Paginar sem misturar consultas | partial |
 | S11 | US-41-04 | Selecionar alcance e operar por teclado | partial |
-| S11 | US-42-03 | Integrar acesso e download | pending_review |
+| S11 | US-42-03 | Integrar acesso e download | partial |
 | S11 | US-42-04 | Tratar fonte indisponível e acessibilidade | partial |
 | S11 | US-43-02 | Integrar proposta e fundamentos | partial |
 | S11 | US-20-01 | Organizar fila de decisões | partial |
@@ -192,7 +192,7 @@ Total: 192 stories. Contagem: {'partial': 159, 'pending_review': 33}
 | S21 | US-36-04 | Avaliar e registrar decisão | partial |
 | S21 | US-16-04 | Relacionar experimento e decisão | pending_review |
 | S21 | US-21-03 | Comparar resultados e limitações | pending_review |
-| S21 | US-21-04 | Exportar escopo autorizado | pending_review |
+| S21 | US-21-04 | Exportar escopo autorizado | partial |
 | S22 | US-24-03 | Configurar preferências e canais | pending_review |
 | S22 | US-24-04 | Acompanhar entrega e acesso | pending_review |
 | S22 | US-22-04 | Habilitar expansão entre contextos | pending_review |

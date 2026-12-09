@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 159,
-    "pending_review": 33
+    "partial": 161,
+    "pending_review": 31
   },
   "stories": [
     {
@@ -3575,10 +3575,14 @@
         "US-44-03",
         "US-44-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/api.ts",
+        "app/web/src/ExecutionPanel.tsx",
+        "tests/ui/api.test.ts"
+      ],
       "remaining": [
-        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+        "Report-level generated export and browser download verification remain."
       ]
     },
     {
@@ -6887,10 +6891,14 @@
         "US-09-03",
         "US-09-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/api.ts",
+        "app/web/src/ExecutionPanel.tsx",
+        "tests/ui/api.test.ts"
+      ],
       "remaining": [
-        "Authorized download is not implemented; browser accessibility remains."
+        "Browser accessibility and native download verification remain."
       ]
     },
     {
