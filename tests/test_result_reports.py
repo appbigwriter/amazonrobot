@@ -26,6 +26,8 @@ def test_compatible_report_exposes_formula_quality_and_delta_without_causality()
     assert result["comparison"]["delta"] == 2
     assert result["causal_claim"] is False
     assert result["export_scope"]["account_id"] == "acct-1"
+    assert result["source_refs"] == ["report-1", "report-2"]
+    assert result["statuses"] == ["available", "available"]
 
 
 def test_currency_mismatch_blocks_aggregate_with_limitation():

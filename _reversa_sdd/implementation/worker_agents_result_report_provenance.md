@@ -1,0 +1,17 @@
+# Worker agents — proveniência no envelope do relatório (SPEC-21 / SPEC-35)
+
+## Entrega
+
+`build_comparison_report` agora expõe `source_refs`, `observed_at` e `statuses`
+no nível superior, além do bloco detalhado `quality`. Consumidores podem
+renderizar origem, atualização e estado sem reimplementar a leitura interna.
+
+## Verificação
+
+- `python -m pytest -q tests/test_result_reports.py tests/test_analysis_quality.py tests/test_metric_quality.py tests/test_metrics.py tests/test_platform_runtime.py`
+- Resultado: suíte focada verde.
+
+## Limitações
+
+O envelope apenas propaga metadados fornecidos; não verifica autenticidade,
+frescor externo ou causalidade.
