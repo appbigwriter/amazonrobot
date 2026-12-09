@@ -62,7 +62,8 @@ def _event(kind: str, *, correlation_id: str, **payload: Any) -> dict[str, Any]:
 
 
 def _validate_review_evidence(review: Mapping[str, Any], refs: Sequence[str], *,
-                              strict: bool, fact_ids: Sequence[str] | None = None) -> None:
+                              strict: bool, fact_ids: Sequence[str] | None = None,
+                              hypothesis_id: str | None = None) -> None:
     """Validate refs against the review readback, not only its aggregate list.
 
     The aggregate ``evidence_refs`` field is kept for backwards compatibility,
@@ -87,6 +88,15 @@ def _validate_review_evidence(review: Mapping[str, Any], refs: Sequence[str], *,
         if selected_fact_ids is not None and fact.get("fact_id") not in selected_fact_ids:
             continue
         fact_refs.update(_refs(fact.get("evidence_refs")))
+    if hypothesis_id is not None:
+        hypotheses = review.get("hypotheses", [])
+        if not isinstance(hypotheses, list):
+            raise DiagnosticReviewError("hypotheses_invalid")
+        selected = next((item for item in hypotheses
+                         if isinstance(item, Mapping) and item.get("hypothesis_id") == hypothesis_id), None)
+        if selected is None:
+            raise DiagnosticReviewError("hypothesis_not_found")
+        fact_refs.update(_refs(selected.get("evidence_refs")))
     if any(ref not in fact_refs for ref in refs):
         raise DiagnosticReviewError("evidence_not_linked")
     records = review.get("evidence_records")
@@ -174,16 +184,20 @@ def prepare_review(*, review_id: str, case: Mapping[str, Any], objective: str,
         if isinstance(raw, str):
             text = _text(raw, "hypothesis_required")
             hypothesis_id = f"hyp-{index + 1}"
+            hypothesis_refs: list[str] = []
         elif isinstance(raw, Mapping):
             hypothesis_id = _text(raw.get("hypothesis_id", raw.get("id", f"hyp-{index + 1}")), "hypothesis_id_required")
             text = _text(raw.get("text", raw.get("hypothesis")), "hypothesis_required")
+            hypothesis_refs = _refs(raw.get("evidence_refs"))
         else:
             raise DiagnosticReviewError("hypothesis_must_be_text_or_object")
         if hypothesis_id in seen_hypothesis_ids:
             raise DiagnosticReviewError("hypothesis_id_duplicate")
         seen_hypothesis_ids.add(hypothesis_id)
+        all_refs.extend(hypothesis_refs)
         normalized_hypotheses.append({"hypothesis_id": hypothesis_id, "text": text,
-                                     "classification": "hypothesis", "explanation": None, "evidence_refs": []})
+                                     "classification": "hypothesis", "explanation": None,
+                                     "evidence_refs": hypothesis_refs})
     if not facts:
         missing.append("facts")
     missing = list(dict.fromkeys(missing))
@@ -221,7 +235,7 @@ def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classif
     if not isinstance(strict_payload, bool):
         raise DiagnosticReviewError("strict_payload_invalid")
     refs = _refs(evidence_refs)
-    _validate_review_evidence(review, refs, strict=strict)
+    _validate_review_evidence(review, refs, strict=strict, hypothesis_id=hypothesis_id if strict else None)
     if classification == "confirmed" and not refs:
         raise DiagnosticReviewError("confirmation_evidence_required")
     if classification == "confirmed" and any(item.get("status") == "unresolved" for item in review.get("conflicts", [])):

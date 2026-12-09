@@ -163,6 +163,21 @@ def test_strict_hypothesis_resolution_requires_readback_status_and_marks_mode():
     assert resolved["evidence_validation"] == "strict"
 
 
+def test_prepare_review_preserves_hypothesis_evidence_for_strict_resolution():
+    current = review(
+        hypotheses=[{"hypothesis_id": "hyp-1", "text": "Oferta indisponível",
+                     "evidence_refs": ["ev-hyp"]},
+                     {"hypothesis_id": "hyp-2", "text": "Tráfego ausente"}],
+        evidence_records={"ev-hyp": {"status": "validated", "context": CASE["context"]}},
+    )
+    assert current["hypotheses"][0]["evidence_refs"] == ["ev-hyp"]
+    assert "ev-hyp" in current["evidence_refs"]
+    resolved = resolve_hypothesis(current, hypothesis_id="hyp-1", classification="confirmed",
+                                  explanation="Readback ligado à hipótese", evidence_refs=["ev-hyp"],
+                                  expected_version=1, correlation_id="corr-strict", strict_evidence=True)
+    assert resolved["evidence_validation"] == "strict"
+
+
 def test_strict_resolution_rejects_readback_not_attached_to_review_fact():
     current = review(evidence_records={
         "ev-status": {"status": "validated", "context": CASE["context"]},
