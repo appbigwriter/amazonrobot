@@ -1956,6 +1956,55 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         )
         return result
 
+    @application.get('/api/integrations/capabilities')
+    def integration_capabilities(operation_id: str, account_id: str, marketplace_id: str,
+                                  credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        context = query_context(operation_id, account_id, marketplace_id)
+        actor, _access = context_auth(context, None, 'read', credentials)
+        try:
+            amazon_settings = AmazonSettings.from_env(os.environ)
+            configured = (amazon_settings.seller_id == account_id
+                          and amazon_settings.marketplace_id == marketplace_id)
+        except AmazonReadError:
+            configured = False
+        capability = {
+            'id': 'amazon:listings-read',
+            'provider': 'amazon_sp_api',
+            'object_type': 'listings',
+            'scope': {'account_id': account_id, 'marketplace_id': marketplace_id},
+            'read_mode': 'read_only' if configured else 'unavailable',
+            'write_mode': 'not_supported',
+            'verification_mode': 'configuration_only',
+            'constraints': {
+                'page_size': 20, 'max_pages_per_call': 20,
+                'external_mutation': False,
+            },
+            'alternative': 'assisted_import',
+            'configured': configured,
+        }
+        result = {
+            'items': [capability],
+            'coverage': 'configured' if configured else 'unavailable',
+            'external_mutation': False,
+        }
+        store._db().append_audit(
+            context,
+            actor_id=actor,
+            actor_type='human',
+            action='integration:capabilities',
+            object_type='integration_capability',
+            object_id=capability['id'],
+            result=result['coverage'],
+            metadata={
+                'provider': capability['provider'],
+                'read_mode': capability['read_mode'],
+                'write_mode': capability['write_mode'],
+                'configured': configured,
+                'coverage': result['coverage'],
+            },
+        )
+        return result
+
     @application.post('/api/products/{product_id}/listing-draft')
     def listing_draft(product_id: str, body: ListingDraftPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         context = body.context

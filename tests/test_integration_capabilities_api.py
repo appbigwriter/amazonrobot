@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from team_amazon.api import create_app
+from team_amazon.api_service import WorkerPlatform
+
+
+SCOPE = {
+    "operation_id": "integration-capabilities-op",
+    "account_id": "integration-capabilities-account",
+    "marketplace_id": "integration-capabilities-market",
+}
+
+
+class CapabilitiesBackend:
+    def __init__(self):
+        self.audit = []
+
+    def append_audit(self, _context, **kwargs):
+        self.audit.append(kwargs)
+
+
+def _auth(monkeypatch):
+    monkeypatch.setenv("AUTHORITY_READER_TOKEN", "integration-capabilities-token")
+    monkeypatch.setenv("AUTHORITY_READER_OPERATIONS", SCOPE["operation_id"])
+    monkeypatch.setenv("AUTHORITY_READER_ACCOUNTS", SCOPE["account_id"])
+    monkeypatch.setenv("AUTHORITY_READER_MARKETPLACES", SCOPE["marketplace_id"])
+    return {"Authorization": "Bearer integration-capabilities-token"}
+
+
+def _amazon_env(monkeypatch, *, seller_id=SCOPE["account_id"], marketplace_id=SCOPE["marketplace_id"]):
+    monkeypatch.setenv("AMAZON_SP_API_CLIENT_ID", "id")
+    monkeypatch.setenv("AMAZON_SP_API_CLIENT_SECRET", "secret")
+    monkeypatch.setenv("AMAZON_SP_API_REFRESH_TOKEN", "refresh")
+    monkeypatch.setenv("AMAZON_SP_API_SELLER_ID", seller_id)
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", marketplace_id)
+
+
+def test_capabilities_returns_read_only_limits_and_audits_without_external_call(monkeypatch):
+    headers = _auth(monkeypatch)
+    _amazon_env(monkeypatch)
+    backend = CapabilitiesBackend()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/capabilities", params=SCOPE, headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["coverage"] == "configured"
+    assert body["external_mutation"] is False
+    capability = body["items"][0]
+    assert capability["read_mode"] == "read_only"
+    assert capability["write_mode"] == "not_supported"
+    assert capability["verification_mode"] == "configuration_only"
+    assert capability["constraints"] == {
+        "page_size": 20, "max_pages_per_call": 20, "external_mutation": False,
+    }
+    assert backend.audit[0]["action"] == "integration:capabilities"
+    assert backend.audit[0]["metadata"]["read_mode"] == "read_only"
+
+
+def test_capabilities_marks_other_context_configuration_unavailable(monkeypatch):
+    headers = _auth(monkeypatch)
+    _amazon_env(monkeypatch, seller_id="other-seller")
+    backend = CapabilitiesBackend()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/capabilities", params=SCOPE, headers=headers)
+    assert response.status_code == 200, response.text
+    capability = response.json()["items"][0]
+    assert response.json()["coverage"] == "unavailable"
+    assert capability["configured"] is False
+    assert capability["read_mode"] == "unavailable"
+    assert capability["alternative"] == "assisted_import"
+
+
+def test_capabilities_denies_foreign_context_before_audit(monkeypatch):
+    headers = _auth(monkeypatch)
+    _amazon_env(monkeypatch)
+    backend = CapabilitiesBackend()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/capabilities",
+                              params={**SCOPE, "account_id": "foreign-account"}, headers=headers)
+    assert response.status_code == 403
+    assert backend.audit == []
