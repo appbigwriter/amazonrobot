@@ -35,7 +35,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Badge de proposta usa a classe semântica do domínio (`aprovada`, `rejeitada`, `ajustes` etc.), em vez de apresentar toda revisão como pendente.
 - Badges de caso e tarefa também refletem estados concluído, bloqueado, falha e aguardando informação, mantendo a distinção visual entre trabalho pendente e encerrado.
 - O rodapé do shell diferencia sessão conectada em consulta, parcial, stale, erro e acesso negado; não chama a sessão de “dados atualizados” sem consulta bem-sucedida.
-- Helpers de dashboard classificam sessão conectada sem retorno como “nenhum dado retornado” e marcam conexões como última observação tanto em `partial` quanto em `stale`, evitando frescor implícito no snapshot antigo.
+- Helpers de dashboard classificam sessão conectada sem retorno como “nenhum dado retornado” e marcam conexões como última observação somente quando a própria consulta de integrações falha.
 - Ações das filas agora carregam seleção profunda (`case_id`, `task_id`, `proposal_id` e revisão) na URL; a rota preserva query strings, o caso inicia no item solicitado, a tarefa recebe foco no cartão correspondente e a aprovação abre a revisão server-authoritative correspondente quando retornada.
 - Ações repetidas das filas têm `aria-label` contextual com título/identificador e revisão, tornando os links profundos distinguíveis para teclado e leitor de tela.
 - Timestamps do snapshot e da última importação passam por formatação segura; valores inválidos são sinalizados como horário não reconhecido e nunca viram “Invalid Date”.
@@ -44,6 +44,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - O botão de atualização fica indisponível durante `loading`, evitando requisições concorrentes; continua disponível para recuperação após `partial`, `stale` ou erro quando há conexão.
 - Filas vazias agora distinguem demonstração, desconexão, falta de permissão e consulta `stale`; o cliente não afirma “nenhum item persistido” quando não pôde confirmar a resposta.
 - Quando dashboard e integrações falham juntos, o painel de conexões preserva o estado `stale` mesmo sem resposta de integrações, em vez de voltar a “Não consultadas”.
+- Falha isolada do dashboard não rebaixa uma resposta de integrações concluída: o card mostra “Estado retornado” quando sua consulta atual teve sucesso.
 - O aviso textual do cabeçalho da visão operacional é uma região `status` polida e atômica, anunciando mudanças de consulta/frescor sem duplicar o aviso de erro ou parcial.
 - Resposta principal vazia com integração complementar falhando agora é `partial`, não `stale`: a consulta principal respondeu e não há snapshot antigo inventado.
 - Retry concluído com dashboard e integrações bem-sucedidos substitui o aviso anterior de erro/parcial por confirmação factual da consulta; falhas parciais continuam preservadas.

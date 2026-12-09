@@ -38,8 +38,9 @@ describe('contratos de UI', () => {
   it('não chama snapshot vazio ou antigo de dados atualizados', () => {
     expect(dashboardShellStatus(true, false, 'empty')).toBe('Conectado · nenhum dado retornado');
     expect(dashboardShellStatus(true, false, 'stale')).toBe('Conectado · snapshot antigo');
-    expect(dashboardIntegrationIsStale('stale')).toBe(true);
-    expect(dashboardIntegrationIsStale('ready')).toBe(false);
+    expect(dashboardIntegrationIsStale(true, false)).toBe(true);
+    expect(dashboardIntegrationIsStale(false, false)).toBe(false);
+    expect(dashboardIntegrationIsStale(true, true)).toBe(false);
     expect(dashboardCanRefresh(true, 'ready')).toBe(true);
     expect(dashboardCanRefresh(true, 'loading')).toBe(false);
     expect(dashboardCanRefresh(false, 'ready')).toBe(false);

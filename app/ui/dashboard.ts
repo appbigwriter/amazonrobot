@@ -16,8 +16,8 @@ export function dashboardShellStatus(connected: boolean, demoEnabled: boolean, s
 }
 
 /** Complementary cards are also old when the primary dashboard snapshot is old. */
-export function dashboardIntegrationIsStale(state: DataState): boolean {
-  return state === 'partial' || state === 'stale';
+export function dashboardIntegrationIsStale(integrationsFailed: boolean, dashboardForbidden: boolean): boolean {
+  return integrationsFailed && !dashboardForbidden;
 }
 
 export function dashboardCanRefresh(connected: boolean, state: DataState): boolean {
