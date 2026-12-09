@@ -13,6 +13,7 @@ import hashlib
 import json
 import threading
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from app.agents import (AccountHealthAgent, AdsAgent, CatalogAgent, ContentAgent,
                         CustomAgent, ExperimentsAgent, FinanceAgent, IntelligenceAgent,
@@ -749,10 +750,14 @@ class WorkerPlatform:
                 quiet_window = {'start': quiet_hours.get('start', quiet_hours.get('from')),
                                 'end': quiet_hours.get('end', quiet_hours.get('to'))}
             try:
+                try:
+                    local_zone = ZoneInfo(str(getattr(context, 'timezone', 'UTC') or 'UTC'))
+                except Exception:
+                    local_zone = timezone.utc
                 policy = evaluate_notification_policy(
                     {'notification_id': notification_id, 'severity': item.get('severity', 'notice')},
                     {'channel': channel, 'frequency': preference_frequency, 'quiet_window': quiet_window},
-                    at=datetime.now(timezone.utc).strftime('%H:%M'))
+                    at=datetime.now(local_zone).strftime('%H:%M'))
             except NotificationPolicyError as exc:
                 raise DomainError('notification_policy_invalid', 'A política de notificação é inválida.') from exc
             if policy.get('status') == 'suppressed':
