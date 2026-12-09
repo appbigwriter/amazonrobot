@@ -24,16 +24,17 @@ export function ReportImportPanel({ active, api, connected, onReload }: { active
   const scopeKey = active ? contextKey(active) : '';
 
   function showFailure(failure: unknown, fallback: string) { setMessageKind('error'); setMessage(failure instanceof ApiError ? `${failure.message}${failure.errorLine ? ` Linha ${failure.errorLine}.` : ''}${failure.code ? ` Código: ${failure.code}.` : ''}` : fallback); }
-  function setContent(next: string) { if (new Blob([next]).size > MAX_REPORT_BYTES) { setMessageKind('error'); setMessage('O conteúdo excede o limite de 5 MB.'); return; } setCsvText(next); setPreview(null); setPreviewText(null); setResult(null); setMessageKind('status'); setMessage(''); }
+  function setContent(next: string) { requestRef.current += 1; if (new Blob([next]).size > MAX_REPORT_BYTES) { setMessageKind('error'); setMessage('O conteúdo excede o limite de 5 MB.'); return; } setCsvText(next); setPreview(null); setPreviewText(null); setResult(null); setMessageKind('status'); setMessage(''); }
 
   function chooseFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
     if (file.size > MAX_REPORT_BYTES) { setMessageKind('error'); setMessage('O arquivo excede o limite de 5 MB.'); return; }
+    const requestId = ++requestRef.current;
     setName(file.name);
     const reader = new FileReader();
-    reader.onload = () => { setContent(typeof reader.result === 'string' ? reader.result : ''); setMessageKind('status'); setMessage('Arquivo carregado para validação; ainda não foi enviado.'); };
-    reader.onerror = () => { setMessageKind('error'); setMessage('Não foi possível ler o arquivo.'); };
+    reader.onload = () => { if (requestId !== requestRef.current) return; setContent(typeof reader.result === 'string' ? reader.result : ''); setMessageKind('status'); setMessage('Arquivo carregado para validação; ainda não foi enviado.'); };
+    reader.onerror = () => { if (requestId !== requestRef.current) return; setMessageKind('error'); setMessage('Não foi possível ler o arquivo.'); };
     reader.readAsText(file, 'UTF-8');
   }
 
