@@ -81,6 +81,7 @@ def build_ads_exposure_report(*, report_id: str, context: Mapping[str, Any], cur
     known_reserved = Decimal("0")
     unknown_ids: list[str] = []
     stale_ids: list[str] = []
+    missing_source_ids: list[str] = []
     seen: set[str] = set()
     for campaign in campaigns:
         if not isinstance(campaign, Mapping):
@@ -113,15 +114,22 @@ def build_ads_exposure_report(*, report_id: str, context: Mapping[str, Any], cur
             known_spend += spend
         known_reserved += reserved
         observed_at = _timestamp(campaign.get("observed_at"))
+        source_ref = campaign.get("source_ref")
+        if source_ref is None or not isinstance(source_ref, str) or not source_ref.strip():
+            missing_source_ids.append(campaign_id)
+            source_ref = None
+        else:
+            source_ref = source_ref.strip()
         normalized.append({"campaign_id": campaign_id, "status": status, "observed_spend": spend,
                            "reserved": reserved, "observed_at": observed_at,
-                           "source_ref": campaign.get("source_ref")})
-    status = "ready" if not unknown_ids and not stale_ids else "partial"
+                           "source_ref": source_ref})
+    status = "ready" if not unknown_ids and not stale_ids and not missing_source_ids else "partial"
     return {"status": status, "report_id": report_id, "context": dict(context), "currency": currency,
             "period": dict(period), "campaigns": normalized, "known_spend": known_spend,
             "reserved": known_reserved, "unknown_campaigns": unknown_ids, "stale_campaigns": stale_ids,
+            "missing_source_campaigns": missing_source_ids,
             "coverage": "complete" if status == "ready" else "partial",
-            "observed_exposure": None if unknown_ids or stale_ids else known_spend + known_reserved,
+            "observed_exposure": None if unknown_ids or stale_ids or missing_source_ids else known_spend + known_reserved,
             "available_exposure": None,
             "causal_claim": False, "external_mutation": "not_executed"}
 

@@ -43,6 +43,16 @@ def test_unknown_or_stale_campaign_makes_coverage_partial_without_zeroing():
     assert report(campaigns=rows)["stale_campaigns"] == ["c-2"]
 
 
+def test_missing_campaign_source_keeps_exposure_partial_and_unavailable():
+    rows = campaigns()
+    rows[0] = {**rows[0], "source_ref": " "}
+    result = report(campaigns=rows)
+    assert result["status"] == "partial"
+    assert result["missing_source_campaigns"] == ["c-1"]
+    assert result["observed_exposure"] is None
+    assert result["coverage"] == "partial"
+
+
 def test_currency_or_period_mismatch_blocks_aggregate():
     rows = campaigns()
     rows[1] = {**rows[1], "currency": "USD"}
