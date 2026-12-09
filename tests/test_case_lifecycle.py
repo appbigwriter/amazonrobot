@@ -1,7 +1,7 @@
 import pytest
 
-from team_amazon.case_lifecycle import (CaseLifecycleError, add_case_task, close_case, open_case,
-                                        record_finding, reopen_case, transition_case)
+from team_amazon.case_lifecycle import (CaseLifecycleError, add_case_task, close_case, link_case_evidence,
+                                        open_case, record_finding, reopen_case, transition_case)
 
 
 CONTEXT = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
@@ -66,6 +66,39 @@ def test_finding_requires_evidence_for_confirmation_and_preserves_hypothesis_sta
     assert result["hypotheses"][0]["classification"] == "confirmed"
     assert result["hypotheses"][0]["evidence_refs"] == ["ev-readback"]
     assert result["events"][-1]["kind"] == "FindingRecorded"
+
+
+def test_evidence_link_preserves_source_period_and_quarantine_cannot_confirm():
+    quarantined = link_case_evidence(
+        case(), hypothesis_id="hyp-1",
+        evidence={"evidence_id": "upload-1", "source_type": "application/pdf", "source_ref": "upload/ref",
+                  "observed_at": "2026-12-09T10:00:00Z", "collected_at": "2026-12-09T10:01:00Z",
+                  "period": {"from": "2026-12-01", "to": "2026-12-08"}, "status": "quarantined"},
+        correlation_id="corr-evidence", actor_id="operator-1")
+    assert quarantined["evidence_links"][0]["usable"] is False
+    assert "evidence:upload-1:validation" in quarantined["missing_data"]
+    assert quarantined["events"][-1]["kind"] == "EvidenceLinked"
+    with pytest.raises(CaseLifecycleError, match="evidence_not_usable"):
+        record_finding(quarantined, hypothesis_id="hyp-1", classification="confirmed",
+                       explanation="Quarantine não é comprovação", evidence_refs=["upload-1"],
+                       correlation_id="corr-find", actor_id="analyst-1")
+
+
+def test_evidence_link_requires_source_and_deduplicates_ids():
+    with pytest.raises(CaseLifecycleError, match="evidence_source_ref_required"):
+        link_case_evidence(case(), hypothesis_id="hyp-1",
+                           evidence={"evidence_id": "upload-1", "source_type": "text/csv",
+                                     "observed_at": "2026-12-09T10:00:00Z"},
+                           correlation_id="corr-evidence", actor_id="operator-1")
+    active = link_case_evidence(case(), hypothesis_id="hyp-1",
+                                evidence={"evidence_id": "upload-1", "source_type": "text/csv",
+                                          "source_ref": "upload/ref", "observed_at": "2026-12-09T10:00:00Z"},
+                                correlation_id="corr-evidence", actor_id="operator-1")
+    with pytest.raises(CaseLifecycleError, match="evidence_duplicate"):
+        link_case_evidence(active, hypothesis_id="hyp-1",
+                           evidence={"evidence_id": "upload-1", "source_type": "text/csv",
+                                     "source_ref": "upload/ref2", "observed_at": "2026-12-09T10:00:00Z"},
+                           correlation_id="corr-evidence-2", actor_id="operator-1")
 
 
 def test_case_transition_requires_version_reason_and_completion_evidence():

@@ -23,6 +23,7 @@ class CaseLifecycleError(ValueError):
 
 _CONTEXT_KEYS = ("operation_id", "account_id", "marketplace_id")
 _TERMINAL = {"completed", "cancelled"}
+_EVIDENCE_STATES = {"active", "validated", "quarantined", "archived", "discarded"}
 _ALLOWED = {
     "detected": {"investigating", "waiting_information", "cancelled"},
     "investigating": {"prepared", "blocked", "waiting_information", "cancelled"},
@@ -78,6 +79,18 @@ def _event(kind: str, *, correlation_id: str, actor_id: str | None = None, **pay
     return result
 
 
+def _ensure_usable_evidence(case: Mapping[str, Any], refs: Sequence[str]) -> None:
+    """Reject only known quarantined/discarded refs; unknown refs remain external inputs."""
+    links = case.get("evidence_links", [])
+    if not isinstance(links, list):
+        raise CaseLifecycleError("evidence_links_invalid")
+    unusable = {item.get("evidence_id") for item in links if isinstance(item, Mapping)
+                and item.get("status") in {"quarantined", "archived", "discarded"}}
+    blocked = [ref for ref in refs if ref in unusable]
+    if blocked:
+        raise CaseLifecycleError("evidence_not_usable")
+
+
 def open_case(*, case_id: str, context: Mapping[str, Any], issue: str,
               hypotheses: Sequence[str], product_ids: Sequence[str] = (),
               period: Mapping[str, Any] | None = None, evidence_refs: Sequence[str] = (),
@@ -123,8 +136,9 @@ def open_case(*, case_id: str, context: Mapping[str, Any], issue: str,
         "product_ids": product_ids, "evidence_refs": evidence_refs, "hypotheses": normalized_hypotheses,
         "status": "detected", "verified": False, "version": 1,
         "idempotency_key": idempotency_key, "recurrence_fingerprint": fingerprint,
-        "tasks": [], "events": [_event("CaseCreated", correlation_id=correlation_id, actor_id=actor_id,
-                                         case_id=case_id, evidence_refs=evidence_refs)],
+        "tasks": [], "evidence_links": [],
+        "events": [_event("CaseCreated", correlation_id=correlation_id, actor_id=actor_id,
+                           case_id=case_id, evidence_refs=evidence_refs)],
         "deduplicated": False, "external_mutation": "not_executed",
     }
 
@@ -208,6 +222,7 @@ def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classificatio
     if classification not in {"confirmed", "discarded", "hypothesis", "unavailable"}:
         raise CaseLifecycleError("finding_classification_invalid")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
+    _ensure_usable_evidence(case, refs)
     if classification == "confirmed" and not refs:
         raise CaseLifecycleError("confirmation_evidence_required")
     hypotheses = deepcopy(case.get("hypotheses", []))
@@ -227,6 +242,51 @@ def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classificatio
     return result
 
 
+def link_case_evidence(case: Mapping[str, Any], *, hypothesis_id: str, evidence: Mapping[str, Any],
+                       correlation_id: str, actor_id: str) -> dict[str, Any]:
+    """Link source metadata to a hypothesis without treating quarantine as proof."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    actor_id = _text(actor_id, "actor_id_required")
+    if not isinstance(evidence, Mapping):
+        raise CaseLifecycleError("evidence_required")
+    evidence_id = _text(evidence.get("evidence_id", evidence.get("id")), "evidence_id_required")
+    source_type = _text(evidence.get("source_type"), "evidence_source_type_required")
+    source_ref = _text(evidence.get("source_ref"), "evidence_source_ref_required")
+    observed_at = _text(evidence.get("observed_at"), "evidence_observed_at_required")
+    collected_at = evidence.get("collected_at")
+    if collected_at is not None:
+        collected_at = _text(collected_at, "evidence_collected_at_invalid")
+    status = evidence.get("status", "active")
+    if status not in _EVIDENCE_STATES:
+        raise CaseLifecycleError("evidence_status_invalid")
+    period = evidence.get("period")
+    if period is not None and not isinstance(period, Mapping):
+        raise CaseLifecycleError("evidence_period_invalid")
+    hypotheses = case.get("hypotheses", [])
+    if not isinstance(hypotheses, list) or not any(isinstance(item, Mapping) and item.get("id") == hypothesis_id for item in hypotheses):
+        raise CaseLifecycleError("hypothesis_not_found")
+    links = deepcopy(case.get("evidence_links", []))
+    if not isinstance(links, list) or any(isinstance(item, Mapping) and item.get("evidence_id") == evidence_id for item in links):
+        raise CaseLifecycleError("evidence_duplicate")
+    link = {"evidence_id": evidence_id, "hypothesis_id": hypothesis_id, "source_type": source_type,
+            "source_ref": source_ref, "observed_at": observed_at, "collected_at": collected_at,
+            "period": deepcopy(period), "status": status,
+            "usable": status in {"active", "validated"}}
+    result = deepcopy(dict(case))
+    result["evidence_links"] = [*links, link]
+    result["version"] = int(case.get("version", 0)) + 1
+    result["events"] = [*deepcopy(case.get("events", [])), _event("EvidenceLinked", correlation_id=correlation_id,
+                                                                    actor_id=actor_id, case_id=case.get("case_id"),
+                                                                    hypothesis_id=hypothesis_id, evidence_id=evidence_id,
+                                                                    status=status)]
+    if not link["usable"]:
+        result["missing_data"] = [*dict.fromkeys([*result.get("missing_data", []), f"evidence:{evidence_id}:validation"])]
+    return result
+
+
 def transition_case(case: Mapping[str, Any], *, target_status: str, expected_version: int,
                     actor_id: str, correlation_id: str, reason: str | None = None,
                     evidence_refs: Sequence[str] = (), resolution_summary: str | None = None) -> dict[str, Any]:
@@ -243,6 +303,7 @@ def transition_case(case: Mapping[str, Any], *, target_status: str, expected_ver
     actor_id = _text(actor_id, "actor_id_required")
     correlation_id = _text(correlation_id, "correlation_id_required")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
+    _ensure_usable_evidence(case, refs)
     reason_text = reason.strip() if isinstance(reason, str) and reason.strip() else None
     if target_status in {"blocked", "cancelled", "execution_failed"} and not reason_text:
         raise CaseLifecycleError("transition_reason_required")
@@ -302,6 +363,7 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
     correlation_id = _text(correlation_id, "correlation_id_required")
     reason = _text(reason, "reopen_reason_required")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
+    _ensure_usable_evidence(case, refs)
     if not refs:
         raise CaseLifecycleError("reopen_evidence_required")
     result = deepcopy(dict(case))
@@ -316,5 +378,5 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
     return result
 
 
-__all__ = ["CaseLifecycleError", "open_case", "add_case_task", "record_finding", "transition_case",
-           "close_case", "reopen_case"]
+__all__ = ["CaseLifecycleError", "open_case", "add_case_task", "record_finding", "link_case_evidence",
+           "transition_case", "close_case", "reopen_case"]
