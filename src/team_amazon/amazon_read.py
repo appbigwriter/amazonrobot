@@ -167,6 +167,7 @@ class AmazonReadClient:
             access_token = body['access_token']
             expires_in = body['expires_in']
             if (not isinstance(access_token, str) or not access_token.strip()
+                    or access_token != access_token.strip()
                     or isinstance(expires_in, bool) or not isinstance(expires_in, int)
                     or expires_in <= 0):
                 raise ValueError()
