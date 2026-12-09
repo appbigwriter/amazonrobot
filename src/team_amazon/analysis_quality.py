@@ -21,6 +21,22 @@ def _text(value: Any, code: str) -> str:
     return value.strip()
 
 
+def _optional_scope(value: Any) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise AnalysisQualityError("scope_invalid")
+    return value.strip() or None
+
+
+def _optional_currency(value: Any) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value.strip()) != 3 or not value.strip().isupper():
+        raise AnalysisQualityError("currency_invalid")
+    return value.strip()
+
+
 def _refs(value: Any, code: str = "metric_refs_invalid") -> list[str]:
     if value is None:
         return []
@@ -166,8 +182,8 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
     for item in (baseline, current):
         refs.extend(_refs(item.get("evidence_refs"), "evidence_refs_invalid"))
     refs = list(dict.fromkeys(refs))
-    raw_metric_ids = [item.get("metric_id") for item in (baseline, current)
-                      if item.get("metric_id") is not None]
+    raw_metric_ids = [item.get("metric_id").strip() if isinstance(item.get("metric_id"), str) else item.get("metric_id")
+                      for item in (baseline, current) if item.get("metric_id") is not None]
     if any(not isinstance(metric_id, str) or not metric_id.strip() for metric_id in raw_metric_ids):
         raise AnalysisQualityError("metric_identity_invalid")
     observed_metric_ids = set(raw_metric_ids)
@@ -187,10 +203,14 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
             raise AnalysisQualityError("change_value_invalid") from None
         if not finite:
             raise AnalysisQualityError("change_value_invalid")
-    if baseline.get("currency") != current.get("currency"):
+    baseline_currency = _optional_currency(baseline.get("currency"))
+    current_currency = _optional_currency(current.get("currency"))
+    if baseline_currency != current_currency:
         return {"classification": "inconclusive", "reason": "incompatible_currency", "metric_ref": metric_ref,
                 "evidence_refs": refs, "causal_claim": False, "next_action": "align currency or define FX"}
-    if baseline.get("scope") != current.get("scope"):
+    baseline_scope = _optional_scope(baseline.get("scope"))
+    current_scope = _optional_scope(current.get("scope"))
+    if baseline_scope != current_scope:
         return {"classification": "inconclusive", "reason": "incompatible_scope", "metric_ref": metric_ref,
                 "evidence_refs": refs, "causal_claim": False, "next_action": "align analysis scope"}
     if baseline.get("value") is None or current.get("value") is None:

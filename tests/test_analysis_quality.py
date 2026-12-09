@@ -173,6 +173,21 @@ def test_change_metric_identity_mismatch_stays_inconclusive():
         )
 
 
+def test_change_normalizes_context_identity_before_comparison():
+    result = evaluate_change(
+        baseline={"metric_id": " sessions ", "value": 100, "currency": " BRL ", "scope": " account/a "},
+        current={"metric_id": "sessions", "value": 120, "currency": "BRL", "scope": "account/a"},
+        metric_ref="sessions", confounders=[], evidence_refs=[],
+    )
+    assert result["classification"] == "supported"
+    with pytest.raises(AnalysisQualityError, match="currency_invalid"):
+        evaluate_change(
+            baseline={"value": 1, "currency": {"code": "BRL"}, "scope": "a"},
+            current={"value": 2, "currency": "BRL", "scope": "a"},
+            metric_ref="sessions", confounders=[], evidence_refs=[],
+        )
+
+
 @pytest.mark.parametrize("value", [True, float("nan"), float("inf"), "100"])
 def test_change_rejects_non_finite_or_non_numeric_values(value):
     with pytest.raises(AnalysisQualityError, match="change_value_invalid"):
