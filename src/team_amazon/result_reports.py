@@ -27,8 +27,16 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
     report_id = _text(report_id, "report_id_required")
     if not isinstance(context, Mapping) or not context:
         raise ResultReportError("report_context_required")
-    if not isinstance(period, Mapping) or not period.get("from") or not period.get("to"):
+    if not isinstance(period, Mapping):
         raise ResultReportError("report_period_required")
+    if (not isinstance(period.get("from"), str) or not period["from"].strip()
+            or not isinstance(period.get("to"), str) or not period["to"].strip()):
+        raise ResultReportError("report_period_required")
+    normalized_period = {"from": period["from"].strip(), "to": period["to"].strip()}
+    if "timezone" in period:
+        if not isinstance(period["timezone"], str) or not period["timezone"].strip():
+            raise ResultReportError("report_period_required")
+        normalized_period["timezone"] = period["timezone"].strip()
     if not isinstance(baseline, Mapping) or not isinstance(current, Mapping):
         raise ResultReportError("report_observations_required")
     metric_ref = _text(metric_ref, "report_metric_required")
@@ -56,7 +64,7 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
             raise ResultReportError(exc.code) from None
     refs = list(dict.fromkeys([*quality["evidence_refs"], *evidence_refs]))
     return {"status": "ready" if comparison.get("classification") == "supported" else "inconclusive",
-            "report_id": report_id, "context": dict(context), "period": dict(period),
+            "report_id": report_id, "context": dict(context), "period": normalized_period,
             "metric_ref": metric_ref, "quality": quality, "comparison": comparison,
             "evidence_refs": refs, "coverage": quality["coverage"],
             "observation_periods": list(quality["periods"]),

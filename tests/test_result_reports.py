@@ -67,6 +67,13 @@ def test_report_shape_errors_are_stable(kwargs, code):
         build_comparison_report(**kwargs)
 
 
+def test_report_normalizes_period_and_rejects_non_textual_dates():
+    result = report(period={"from": " 2026-12-01 ", "to": "2026-12-14", "timezone": " UTC "})
+    assert result["period"] == {"from": "2026-12-01", "to": "2026-12-14", "timezone": "UTC"}
+    with pytest.raises(ResultReportError, match="report_period_required"):
+        report(period={"from": 20261201, "to": "2026-12-14"})
+
+
 def test_report_validates_metric_and_confounders_before_quality_gate():
     with pytest.raises(ResultReportError, match="report_metric_required"):
         report(metric_ref="", current=observation(status="missing", value=None))
