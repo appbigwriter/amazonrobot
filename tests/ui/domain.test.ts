@@ -17,6 +17,7 @@ import { approvalDecisionClass, approvalDecisionLabel } from '../../app/ui/appro
 import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
+import { contextPermissionLabel } from '../../app/ui/context';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -143,6 +144,11 @@ describe('contratos de UI', () => {
     expect(pauseStatusLabel('unexpected')).toBe('Estado da pausa desconhecido');
     expect(pauseStatusClass('unexpected')).toBe('status-empty');
     expect(pauseStatusClass('paused')).toBe('status-stale');
+  });
+
+  it('não expõe permissões desconhecidas como se fossem válidas', () => {
+    expect(contextPermissionLabel('read')).toBe('Leitura');
+    expect(contextPermissionLabel('unexpected')).toBe('Permissão desconhecida');
   });
 
   it('normaliza estado da proposta sem exibir código cru', () => {
