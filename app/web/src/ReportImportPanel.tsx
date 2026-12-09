@@ -15,6 +15,7 @@ export function ReportImportPanel({ active, api, connected, onReload }: { active
   const [result, setResult] = useState<Awaited<ReturnType<ApiClient['importReport']>> | null>(null);
   const messageRef = useRef<HTMLDivElement | null>(null);
   const previewRef = useRef<HTMLElement | null>(null);
+  const requestRef = useRef(0);
 
   function showFailure(failure: unknown, fallback: string) { setMessage(failure instanceof ApiError ? `${failure.message}${failure.errorLine ? ` Linha ${failure.errorLine}.` : ''}${failure.code ? ` Código: ${failure.code}.` : ''}` : fallback); }
   function setContent(next: string) { if (new Blob([next]).size > MAX_REPORT_BYTES) { setMessage('O conteúdo excede o limite de 5 MB.'); return; } setCsvText(next); setPreview(null); setPreviewText(null); setResult(null); setMessage(''); }
@@ -32,27 +33,31 @@ export function ReportImportPanel({ active, api, connected, onReload }: { active
 
   async function validate() {
     if (!active || !connected || !csvText.trim()) return;
+    const requestId = ++requestRef.current;
     setBusy('preview'); setMessage('Validando formato e preparando prévia…'); setResult(null);
-    try { const next = await api.previewReport(active, csvText, name); setPreview(next); setPreviewText(csvText); setMessage(next.duplicate ? 'Prévia válida, mas este conteúdo já foi importado neste contexto.' : 'Prévia válida; revise as linhas antes de importar.'); }
-    catch (failure) { setPreview(null); setPreviewText(null); showFailure(failure, 'Não foi possível validar o relatório.'); }
-    finally { setBusy('idle'); }
+    try { const next = await api.previewReport(active, csvText, name); if (requestId !== requestRef.current) return; setPreview(next); setPreviewText(csvText); setMessage(next.duplicate ? 'Prévia válida, mas este conteúdo já foi importado neste contexto.' : 'Prévia válida; revise as linhas antes de importar.'); }
+    catch (failure) { if (requestId !== requestRef.current) return; setPreview(null); setPreviewText(null); showFailure(failure, 'Não foi possível validar o relatório.'); }
+    finally { if (requestId === requestRef.current) setBusy('idle'); }
   }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!active || !connected || !preview || previewText !== csvText || !preview.checksum) return;
+    const requestId = ++requestRef.current;
     setBusy('import'); setMessage('Importando o conteúdo validado…'); setResult(null);
     try {
       const imported = await api.importReport(active, csvText, name, preview.checksum);
+      if (requestId !== requestRef.current) return;
       setResult(imported);
       if (imported.status === 'imported') { setMessage(`${imported.acceptedCount} linha(s) nova(s) importada(s); a origem foi registrada.`); onReload(); }
       else if (imported.status === 'duplicate' || imported.duplicate) setMessage('Este conteúdo já estava importado; nenhuma linha nova foi registrada.');
       else setMessage('O relatório não foi importado. Revise o resultado.');
-    } catch (failure) { showFailure(failure, 'Não foi possível importar o relatório.'); }
-    finally { setBusy('idle'); }
+    } catch (failure) { if (requestId !== requestRef.current) return; showFailure(failure, 'Não foi possível importar o relatório.'); }
+    finally { if (requestId === requestRef.current) setBusy('idle'); }
   }
 
   const previewCurrent = Boolean(preview && previewText === csvText && preview.checksum);
+  useEffect(() => { requestRef.current += 1; setCsvText(''); setName('relatorio.csv'); setBusy('idle'); setMessage(''); setPreview(null); setPreviewText(null); setResult(null); }, [active?.id, connected]);
   useEffect(() => { if (previewCurrent) previewRef.current?.focus(); else if (message) messageRef.current?.focus(); }, [previewCurrent, message]);
   return <section className="panel" aria-busy={busy !== 'idle'}>
     <div className="panel-heading"><div><h2>Importar relatório</h2><p className="muted">Use o formato normalizado para trazer sessões, visualizações e pedidos. Arquivos brutos exportados da Amazon precisam ser convertidos antes.</p></div></div>
