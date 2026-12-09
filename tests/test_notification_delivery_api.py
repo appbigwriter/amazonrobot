@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from team_amazon.api import create_app
 from team_amazon.api_service import WorkerPlatform
+from team_amazon.contracts import DomainError
 
 
 SCOPE = {"operation_id": "notify-delivery-op", "account_id": "notify-delivery-account", "marketplace_id": "notify-delivery-market"}
@@ -29,6 +30,8 @@ class NotificationBackend:
 
     def list_audit_page(self, _context, *, limit=50, cursor=None, object_type=None,
                         object_id=None, **_filters):
+        if cursor is not None and not str(cursor).isdigit():
+            raise DomainError("cursor_invalid", "Cursor inválido.")
         events = [dict(event, id=f"audit-{index}", occurred_at=f"2026-12-09T10:0{index}:00Z")
                   for index, event in enumerate(self.audit)
                   if (object_type is None or event.get("object_type") == object_type)
@@ -95,6 +98,10 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
                                            headers=headers,
                                            params={**SCOPE, "account_id": "foreign-account"})
     assert foreign_delivery_history.status_code == 403
+    invalid_delivery_cursor = client.get("/api/notifications/notification-1/delivery-history",
+                                         headers=headers, params={**SCOPE, "cursor": "not-a-cursor"})
+    assert invalid_delivery_cursor.status_code == 400
+    assert invalid_delivery_cursor.json()["error"]["code"] == "cursor_invalid"
 
     email = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
                         json={"context": SCOPE, "channel": "email"})

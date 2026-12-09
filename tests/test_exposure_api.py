@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from team_amazon.api import create_app
 from team_amazon.api_service import WorkerPlatform
+from team_amazon.contracts import DomainError
 
 
 class AuditSink:
@@ -20,7 +21,10 @@ class AuditSink:
         items = [dict(event, id=f"event-{index}", occurred_at=f"2026-12-09T12:0{index}:00Z")
                  for index, event in enumerate(self.events)
                  if event.get("object_type") == "ads_exposure" and event.get("action") == "ads:exposure-preview"]
-        offset = int(cursor or 0)
+        try:
+            offset = int(cursor or 0)
+        except (TypeError, ValueError):
+            raise DomainError("cursor_invalid", "Cursor inválido.") from None
         page = items[offset:offset + limit]
         next_cursor = str(offset + len(page)) if offset + len(page) < len(items) else None
         return {"items": page, "next_cursor": next_cursor, "coverage": "complete"}
@@ -77,6 +81,10 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
         foreign_history = client.get("/api/ads/exposure/history",
                                      params={**scope, "account_id": "foreign-account"}, headers=headers)
         assert foreign_history.status_code == 403
+        invalid_history_cursor = client.get("/api/ads/exposure/history",
+                                             params={**scope, "cursor": "not-a-cursor"}, headers=headers)
+        assert invalid_history_cursor.status_code == 400
+        assert invalid_history_cursor.json()["error"]["code"] == "cursor_invalid"
 
         duplicate = client.post("/api/ads/exposure/preview", json={**body, "reservations": [{"ref": "same", "amount": "1"}], "pending_estimates": [{"ref": "same", "amount": "1"}]}, headers=headers)
         assert duplicate.status_code == 400 and duplicate.json()["error"]["code"] == "duplicate_exposure_ref"
