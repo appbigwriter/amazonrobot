@@ -287,3 +287,9 @@ def test_invalid_context_or_duplicate_hypothesis_is_rejected():
     with pytest.raises(DiagnosticReviewError, match="hypothesis_id_required"):
         resolve_hypothesis(review(), hypothesis_id="", classification="discarded", explanation="x", evidence_refs=[],
                            expected_version=1, correlation_id="corr")
+    with pytest.raises(DiagnosticReviewError, match="hypothesis_id_duplicate"):
+        prepare_review(
+            review_id="duplicate", case=CASE, objective="x", facts=[],
+            hypotheses=[{"hypothesis_id": "same", "text": "A"},
+                        {"hypothesis_id": "same", "text": "B"}], correlation_id="corr",
+        )

@@ -169,6 +169,7 @@ def prepare_review(*, review_id: str, case: Mapping[str, Any], objective: str,
                                  "status": raw.get("status", "observed"), "observed_at": raw.get("observed_at"),
                                  "period": deepcopy(raw.get("period", period)), "evidence_refs": refs})
     normalized_hypotheses: list[dict[str, Any]] = []
+    seen_hypothesis_ids: set[str] = set()
     for index, raw in enumerate(hypotheses):
         if isinstance(raw, str):
             text = _text(raw, "hypothesis_required")
@@ -178,6 +179,9 @@ def prepare_review(*, review_id: str, case: Mapping[str, Any], objective: str,
             text = _text(raw.get("text", raw.get("hypothesis")), "hypothesis_required")
         else:
             raise DiagnosticReviewError("hypothesis_must_be_text_or_object")
+        if hypothesis_id in seen_hypothesis_ids:
+            raise DiagnosticReviewError("hypothesis_id_duplicate")
+        seen_hypothesis_ids.add(hypothesis_id)
         normalized_hypotheses.append({"hypothesis_id": hypothesis_id, "text": text,
                                      "classification": "hypothesis", "explanation": None, "evidence_refs": []})
     if not facts:
