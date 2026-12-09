@@ -1066,12 +1066,19 @@
       "spec": "SPEC-24",
       "title": "Agrupar e reconhecer notificações",
       "sprint": "S14",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/ui/notifications.ts",
+        "app/web/src/NotificationsPanel.tsx",
+        "tests/ui/domain.test.ts",
+        "_reversa_sdd/implementation/worker_ui_notification_grouping.md"
+      ],
+      "criteria_checked": [
+        "Persisted notifications are grouped by server-provided group_key while preserving individual read actions and unread counts."
+      ],
       "remaining": [
-        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+        "Advanced delivery/access tracking, external channel delivery and browser verification remain."
       ]
     },
     {

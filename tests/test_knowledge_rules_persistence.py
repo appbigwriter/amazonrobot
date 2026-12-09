@@ -37,7 +37,7 @@ def test_knowledge_rules_are_contextual_versioned_and_idempotent():
     try:
         with db:
             db.migrate()
-            draft = db.create_knowledge_rule(scope, rule_ref="regional-returns", source_ref=None,
+            draft = db.create_knowledge_rule(scope, rule_ref="unbacked-summary", source_ref=None,
                 source_kind="inference", consulted_at=now, scope={"marketplace_ids": [scope["marketplace_id"]]},
                 status="reviewed", summary="Unverified summary", actor_id="operator")
             assert draft["status"] == "draft"

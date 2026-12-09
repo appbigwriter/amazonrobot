@@ -1314,6 +1314,12 @@ class PostgresPersistence:
                 raise DomainError("knowledge_rule_not_found", "Regra não encontrada no contexto autorizado.")
             if previous["revision"] != expected_revision:
                 raise ConflictError("A regra mudou; recarregue antes de revisar.")
+            latest = cur.execute(
+                f"SELECT max(revision) AS revision FROM {SCHEMA}.knowledge_rules WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND rule_ref=%s",
+                (operation_id, account_id, marketplace_id, previous["rule_ref"]),
+            ).fetchone()
+            if latest and latest["revision"] != expected_revision:
+                raise ConflictError("A regra mudou; recarregue antes de revisar.")
             next_revision = expected_revision + 1
             normalized = self._knowledge_payload(rule_ref=previous["rule_ref"], revision=next_revision,
                                                  source_ref=source_ref, source_kind=source_kind,
