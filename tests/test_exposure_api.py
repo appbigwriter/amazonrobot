@@ -19,7 +19,10 @@ class AuditSink:
         assert object_type == "ads_exposure"
         items = [dict(event, id=f"event-{index}", occurred_at=f"2026-12-09T12:0{index}:00Z")
                  for index, event in enumerate(self.events) if event.get("action") == "ads:exposure-preview"]
-        return {"items": items[:limit], "next_cursor": None, "coverage": "complete"}
+        offset = int(cursor or 0)
+        page = items[offset:offset + limit]
+        next_cursor = str(offset + len(page)) if offset + len(page) < len(items) else None
+        return {"items": page, "next_cursor": next_cursor, "coverage": "complete"}
 
 
 def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
@@ -56,6 +59,19 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
         assert history.json()["items"][0]["spend_age_seconds"] == 301
         assert history.json()["items"][0]["calculated_at"] == "2026-12-09T12:00:00Z"
         assert any(event["action"] == "ads:exposure-history" for event in backend.events)
+
+        second_preview = client.post("/api/ads/exposure/preview",
+                                     json={**body, "calculated_at": "2026-12-09T13:00:00Z"}, headers=headers)
+        assert second_preview.status_code == 200, second_preview.text
+        first_page = client.get("/api/ads/exposure/history", params={**scope, "limit": 1}, headers=headers)
+        assert first_page.status_code == 200, first_page.text
+        assert first_page.json()["next_cursor"] is not None
+        second_page = client.get("/api/ads/exposure/history",
+                                 params={**scope, "limit": 1, "cursor": first_page.json()["next_cursor"]},
+                                 headers=headers)
+        assert second_page.status_code == 200, second_page.text
+        assert second_page.json()["items"][0]["calculated_at"] == "2026-12-09T13:00:00Z"
+        assert second_page.json()["next_cursor"] is None
 
         duplicate = client.post("/api/ads/exposure/preview", json={**body, "reservations": [{"ref": "same", "amount": "1"}], "pending_estimates": [{"ref": "same", "amount": "1"}]}, headers=headers)
         assert duplicate.status_code == 400 and duplicate.json()["error"]["code"] == "duplicate_exposure_ref"
