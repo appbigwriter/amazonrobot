@@ -20,6 +20,25 @@ def test_listing_reads_only_and_reuses_token():
     assert '%2F' in str(calls[-1].url)
 
 
+def test_listing_requests_strip_client_auth_and_cookie_defaults():
+    def handle(request):
+        assert request.headers.get('authorization') is None
+        assert request.headers.get('cookie') is None
+        assert request.headers.get('proxy-authorization') is None
+        if request.url.host == 'api.amazon.com':
+            return httpx.Response(200, json={'access_token': 'token', 'expires_in': 3600})
+        assert request.headers['x-amz-access-token'] == 'token'
+        return httpx.Response(200, json={'sku': 'sku'})
+    client = AmazonReadClient(
+        AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),
+        httpx.Client(transport=httpx.MockTransport(handle), headers={
+            'Authorization': 'Bearer user-secret', 'Cookie': 'session=private',
+            'Proxy-Authorization': 'Basic private',
+        }, auth=('default-user', 'default-password')),
+    )
+    assert client.get_listing('sku')['sku'] == 'sku'
+
+
 def test_amazon_errors_do_not_reveal_response_secrets():
     def handle(request):
         return httpx.Response(403, json={'access_token': 'sensitive'})

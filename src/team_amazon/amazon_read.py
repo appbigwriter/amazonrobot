@@ -20,6 +20,15 @@ _ALLOWED_ENDPOINTS = frozenset({
     'https://sellingpartnerapi-eu.amazon.com',
     'https://sellingpartnerapi-fe.amazon.com',
 })
+_SENSITIVE_CLIENT_HEADERS = frozenset({
+    'authorization', 'proxy-authorization', 'cookie', 'x-amz-security-token',
+})
+
+
+def _strip_sensitive_headers(request: httpx.Request) -> None:
+    for header in tuple(request.headers):
+        if header.lower() in _SENSITIVE_CLIENT_HEADERS:
+            del request.headers[header]
 
 
 def _validate_status(value: Any) -> None:
@@ -137,9 +146,11 @@ class AmazonReadClient:
         if self._token and time.monotonic() < self._expires:
             return self._token
         try:
-            response = self.client.post('https://api.amazon.com/auth/o2/token', data={
+            request = self.client.build_request('POST', 'https://api.amazon.com/auth/o2/token', data={
                 'grant_type': 'refresh_token', 'refresh_token': self.settings.refresh_token,
                 'client_id': self.settings.client_id, 'client_secret': self.settings.client_secret})
+            _strip_sensitive_headers(request)
+            response = self.client.send(request, auth=None, follow_redirects=False)
         except httpx.HTTPError:
             raise AmazonReadError('amazon_token_connection_failed') from None
         if response.status_code != 200:
@@ -160,10 +171,12 @@ class AmazonReadClient:
             raise AmazonReadError('amazon_invalid_sku')
         path = '/listings/2021-08-01/items/' + quote(self.settings.seller_id, safe='') + '/' + quote(sku, safe='')
         try:
-            response = self.client.get(self.settings.endpoint + path,
+            request = self.client.build_request('GET', self.settings.endpoint + path,
                 headers={'x-amz-access-token': self._access_token(), 'user-agent': 'TeamAmazon/0.1'},
                 params={'marketplaceIds': self.settings.marketplace_id,
                         'includedData': 'summaries,attributes,issues,offers,fulfillmentAvailability'})
+            _strip_sensitive_headers(request)
+            response = self.client.send(request, auth=None, follow_redirects=False)
         except httpx.HTTPError:
             raise AmazonReadError('amazon_listing_connection_failed') from None
         if response.status_code != 200:
@@ -188,8 +201,10 @@ class AmazonReadClient:
             params['pageToken'] = page_token
         path = '/listings/2021-08-01/items/' + quote(self.settings.seller_id, safe='')
         try:
-            response = self.client.get(self.settings.endpoint + path,
+            request = self.client.build_request('GET', self.settings.endpoint + path,
                 headers={'x-amz-access-token': self._access_token(), 'user-agent': 'TeamAmazon/0.1'}, params=params)
+            _strip_sensitive_headers(request)
+            response = self.client.send(request, auth=None, follow_redirects=False)
         except httpx.HTTPError:
             raise AmazonReadError('amazon_search_connection_failed') from None
         if response.status_code != 200:
