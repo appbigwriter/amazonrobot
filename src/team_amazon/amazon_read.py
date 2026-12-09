@@ -115,6 +115,9 @@ class AmazonSettings:
                       self.seller_id, self.marketplace_id):
             if not isinstance(value, str) or not value.strip():
                 raise AmazonReadError('amazon_configuration_incomplete')
+        if (self.seller_id != self.seller_id.strip()
+                or self.marketplace_id != self.marketplace_id.strip()):
+            raise AmazonReadError('amazon_configuration_incomplete')
         if not isinstance(self.endpoint, str):
             raise AmazonReadError('amazon_endpoint_not_allowed')
         self.endpoint = self.endpoint.rstrip('/')

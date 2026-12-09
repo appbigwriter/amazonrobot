@@ -87,6 +87,14 @@ def test_direct_settings_constructor_rejects_missing_credential_values(value):
         AmazonSettings(value, 'secret', 'refresh', 'seller', 'market')
 
 
+@pytest.mark.parametrize('field', ['seller', 'marketplace'])
+def test_settings_reject_identifier_with_peripheral_whitespace(field):
+    kwargs = {'seller_id': ' seller ' if field == 'seller' else 'seller',
+              'marketplace_id': ' market ' if field == 'marketplace' else 'market'}
+    with pytest.raises(AmazonReadError, match='configuration_incomplete'):
+        AmazonSettings('id', 'secret', 'refresh', kwargs['seller_id'], kwargs['marketplace_id'])
+
+
 @pytest.mark.parametrize('sku', [None, 1, '   ', 's' * 201])
 def test_listing_rejects_invalid_sku_without_network_call(sku):
     client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),
