@@ -47,6 +47,7 @@ from .custom_flow import CustomFlowError, assess_custom_flow
 from .custom_proposals import (CustomProposalError, approve_custom_proposal,
                                create_custom_proposal, prepare_custom_activation,
                                revise_custom_proposal)
+from .notifications import NotificationError, prepare_delivery
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -508,6 +509,29 @@ class WorkerPlatform:
                                expected_version: int | None = None) -> dict[str, Any]:
         return self._db().mark_notification_read(context, notification_id, recipient_id=actor_id,
                                                   expected_version=expected_version)
+    def prepare_notification_delivery(self, context: Any, notification_id: str, *, actor_id: str,
+                                      channel: str) -> dict[str, Any]:
+        """Prepare a delivery after recipient/context recheck; never dispatches."""
+        page = self._db().list_notifications(context, recipient_id=actor_id, limit=100)
+        item = next((candidate for candidate in page.get('items', [])
+                     if str(candidate.get('id')) == str(notification_id)), None)
+        if not item:
+            raise DomainError('notification_not_found', 'Notificação não encontrada no contexto autorizado.')
+        if 'recipient_ids' not in item:
+            item = {**item, 'recipient_ids': [item.get('recipient_id')]}
+        preferences = self._db().get_notification_preferences(context, recipient_id=actor_id)
+        channels = preferences.get('channels') if isinstance(preferences, Mapping) else {}
+        configured = channel == 'internal' or bool(isinstance(channels, Mapping) and channels.get(channel))
+        try:
+            result = prepare_delivery(item, recipient_id=actor_id,
+                                      channel=channel,
+                                      context={'operation_id': context.operation_id,
+                                               'account_id': context.account_id,
+                                               'marketplace_id': context.marketplace_id},
+                                      authorized=True, configured=configured)
+        except NotificationError as exc:
+            raise DomainError('notification_delivery_invalid', 'A preparação de entrega não é válida.') from exc
+        return {**result, 'configured': configured, 'external_mutation': 'not_executed'}
     def get_notification_preferences(self, context: Any, *, actor_id: str) -> dict[str, Any]:
         return self._db().get_notification_preferences(context, recipient_id=actor_id)
     def update_notification_preferences(self, context: Any, *, actor_id: str,

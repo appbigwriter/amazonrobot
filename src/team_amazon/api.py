@@ -324,6 +324,12 @@ class NotificationReadPayload(BaseModel):
     expected_version: int | None = Field(default=None, ge=1)
 
 
+class NotificationDeliveryPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    channel: Literal['internal', 'email', 'sms', 'webhook'] = 'internal'
+
+
 class AdsExposurePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -821,6 +827,13 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         actor, _access = context_auth(body.context, None, "read", credentials)
         return store.mark_notification_read(body.context, notification_id, actor_id=actor,
                                             expected_version=body.expected_version)
+
+    @application.post("/api/notifications/{notification_id}/delivery-preview")
+    def notification_delivery_preview(notification_id: str, body: NotificationDeliveryPayload,
+                                      credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.prepare_notification_delivery(body.context, notification_id,
+                                                   actor_id=actor, channel=body.channel)
 
     @application.get("/api/notifications/preferences")
     def notification_preferences(operation_id: str, account_id: str, marketplace_id: str,
