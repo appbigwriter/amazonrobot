@@ -68,6 +68,16 @@ def test_strict_idempotency_rejects_changed_case_payload():
                   strict_idempotency="yes")
 
 
+def test_strict_open_recurrence_rejects_changed_hypothesis_or_evidence_payload():
+    current = case()
+    with pytest.raises(CaseLifecycleError, match="recurrence_payload_conflict"):
+        open_case(case_id="case-5", context=CONTEXT, issue=current["issue"],
+                  hypotheses=["Outra hipótese"], product_ids=current["product_ids"], period=current["period"],
+                  evidence_refs=current["evidence_refs"], idempotency_key="new-command",
+                  correlation_id="corr-conflict", actor_id="operator-5", existing_cases=[current],
+                  strict_idempotency=True)
+
+
 def test_tasks_require_responsible_criterion_and_reject_dependency_cycles():
     current = add_case_task(case(), task_id="task-finance", title="Conferir margem", assignee="finance",
                             criterion="Margem observada", correlation_id="corr-task")

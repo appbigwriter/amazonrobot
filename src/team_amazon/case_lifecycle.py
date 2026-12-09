@@ -204,6 +204,13 @@ def open_case(*, case_id: str, context: Mapping[str, Any], issue: str,
             return result
         if (previous.get("recurrence_fingerprint") == fingerprint
                 and previous.get("status") not in _TERMINAL):
+            if strict_idempotency:
+                previous_hypotheses = [item.get("text") for item in previous.get("hypotheses", [])
+                                       if isinstance(item, Mapping)]
+                previous_evidence = _strings(previous.get("evidence_refs", []), "evidence_refs_invalid")
+                if (previous_hypotheses != [item["text"] for item in normalized_hypotheses]
+                        or previous_evidence != evidence_refs):
+                    raise CaseLifecycleError("recurrence_payload_conflict")
             result = deepcopy(dict(previous))
             result["deduplicated"] = True
             result["duplicate_of"] = previous.get("case_id")
