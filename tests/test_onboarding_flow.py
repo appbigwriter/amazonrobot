@@ -24,6 +24,9 @@ def test_draft_preserves_context_and_missing_progress():
     result = session(marketplace_id=None)
     assert result["status"] == "draft"
     assert set(result["missing_data"]) == {"marketplace_id", "objective", "products", "sources"}
+    with pytest.raises(OnboardingError, match="marketplace_id_invalid"):
+        create_onboarding_session(session_id="bad", context={"operation_id": "op-1", "account_id": "acct-1",
+                                                              "marketplace_id": 123})
 
 
 def test_answer_is_versioned_and_unknown_is_explicit():
@@ -32,6 +35,12 @@ def test_answer_is_versioned_and_unknown_is_explicit():
     unknown = save_onboarding_answer(known, field="brand", value=None, source_type="assisted", source_ref="operator-1", expected_revision=2)
     assert known["revision"] == 2 and known["answers"]["objective"]["known"] is True
     assert unknown["answers"]["brand"]["known"] is False
+    with pytest.raises(OnboardingError, match="marketplace_id_invalid"):
+        save_onboarding_answer(unknown, field="marketplace_id", value={"id": "mkt-1"},
+                               source_type="provided", source_ref="form-2", expected_revision=3)
+    marketplace = save_onboarding_answer(unknown, field="marketplace_id", value="mkt-2",
+                                         source_type="provided", source_ref="form-2", expected_revision=3)
+    assert marketplace["answers"]["marketplace_id"]["value"] == "mkt-2"
 
 
 def test_contradiction_is_preserved_and_generates_resolution_question():

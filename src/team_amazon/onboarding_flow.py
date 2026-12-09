@@ -46,8 +46,11 @@ def create_onboarding_session(*, session_id: str, context: Mapping[str, Any], op
         raise OnboardingError("context_required")
     operation_id = _text(context.get("operation_id"), "operation_id_required")
     account_id = _text(context.get("account_id"), "account_id_required")
+    marketplace_id = context.get("marketplace_id")
+    if marketplace_id is not None:
+        marketplace_id = _text(marketplace_id, "marketplace_id_invalid")
     return {"session_id": session_id, "context": {"operation_id": operation_id, "account_id": account_id,
-                                                     "marketplace_id": context.get("marketplace_id")},
+                                                     "marketplace_id": marketplace_id},
             "operation_name": operation_name, "answers": {}, "products": [], "sources": [],
             "contradictions": [], "revision": 1, "status": "draft",
             "missing_data": list(_REQUIRED), "external_mutation": "not_executed"}
@@ -70,6 +73,8 @@ def save_onboarding_answer(session: Mapping[str, Any], *, field: str, value: Any
     answers = dict(result.get("answers", {}))
     previous = answers.get(field)
     unknown = value is None or value == "not_known" or (isinstance(value, Mapping) and value.get("status") == "unknown")
+    if field == "marketplace_id" and not unknown:
+        value = _text(value, "marketplace_id_invalid")
     answer = {"value": None if unknown else value, "known": not unknown, "source_type": source_type, "source_ref": source_ref}
     if previous and previous.get("known") and answer["known"] and previous.get("value") != answer["value"]:
         result.setdefault("contradictions", []).append({"field": field, "previous": previous, "current": answer})
