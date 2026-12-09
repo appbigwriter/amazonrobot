@@ -637,7 +637,7 @@ def link_case_evidence(case: Mapping[str, Any], *, hypothesis_id: str, evidence:
     """Link source metadata to a hypothesis without treating quarantine as proof."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
-    _context(case.get("context"))
+    scope = _context(case.get("context"))
     _check_optional_version(case, expected_version)
     hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
     correlation_id = _text(correlation_id, "correlation_id_required")
@@ -654,6 +654,14 @@ def link_case_evidence(case: Mapping[str, Any], *, hypothesis_id: str, evidence:
     status = evidence.get("status", "active")
     if status not in _EVIDENCE_STATES:
         raise CaseLifecycleError("evidence_status_invalid")
+    linked_scope: dict[str, str] = {}
+    for key in _CONTEXT_KEYS:
+        value = evidence.get(key)
+        if value is not None:
+            value = _text(value, f"evidence_{key}_invalid")
+            if value != scope[key]:
+                raise CaseLifecycleError("evidence_scope_denied")
+            linked_scope[key] = value
     period = evidence.get("period")
     if period is not None and not isinstance(period, Mapping):
         raise CaseLifecycleError("evidence_period_invalid")
@@ -667,6 +675,7 @@ def link_case_evidence(case: Mapping[str, Any], *, hypothesis_id: str, evidence:
             "source_ref": source_ref, "observed_at": observed_at, "collected_at": collected_at,
             "period": deepcopy(period), "status": status,
             "usable": status in {"active", "validated"}}
+    link.update(linked_scope)
     result = deepcopy(dict(case))
     result["evidence_links"] = [*links, link]
     result["version"] = int(case.get("version", 0)) + 1

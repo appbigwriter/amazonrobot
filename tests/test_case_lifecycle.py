@@ -129,6 +129,21 @@ def test_strict_case_evidence_validation_requires_linked_usable_scoped_refs():
     assert missing["status"] == "missing" and missing["external_mutation"] is False
 
 
+def test_evidence_link_preserves_and_checks_optional_context_scope():
+    with pytest.raises(CaseLifecycleError, match="evidence_scope_denied"):
+        link_case_evidence(case(), hypothesis_id="hyp-1",
+                           evidence={"evidence_id": "foreign-scope", "source_type": "text/csv",
+                                     "source_ref": "upload/foreign", "observed_at": "2026-12-09T10:00:00Z",
+                                     "operation_id": "other"}, correlation_id="corr", actor_id="operator-1")
+    linked = link_case_evidence(case(), hypothesis_id="hyp-1",
+                                evidence={"evidence_id": "same-scope", "source_type": "text/csv",
+                                          "source_ref": "upload/same", "observed_at": "2026-12-09T10:00:00Z",
+                                          "operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"},
+                                correlation_id="corr", actor_id="operator-1")
+    assert linked["evidence_links"][0]["operation_id"] == "op-1"
+    assert validate_case_evidence_refs(linked, ["same-scope"])["status"] == "usable"
+
+
 def test_strict_evidence_flag_integrates_with_finding_and_case_transition():
     with pytest.raises(CaseLifecycleError, match="evidence_not_linked"):
         record_finding(case(), hypothesis_id="hyp-1", classification="confirmed",
