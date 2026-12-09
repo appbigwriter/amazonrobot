@@ -55,10 +55,12 @@ function App() {
   const [dataState, setDataState] = useState<DataState>('empty');
   const [connectionState, setConnectionState] = useState<'offline' | 'connecting' | 'connected' | 'error'>('offline');
   const [connectionNotice, setConnectionNotice] = useState('Nenhuma conexão ativa.');
+  const loadRequestRef = useRef(0);
   const activeRoute = routes.find((route) => route.path === path) ?? routes[0];
   useEffect(() => { const heading = mainRef.current?.querySelector<HTMLElement>('h1'); if (!heading) return; heading.tabIndex = -1; heading.focus(); }, [path]);
 
   async function connect(authorityToken: string) {
+    loadRequestRef.current += 1;
     setConnectionState('connecting'); setConnectionNotice('Validando a chave de acesso…'); setDemoEnabled(false);
     try {
       const nextSession = await api.login(authorityToken);
@@ -68,14 +70,16 @@ function App() {
     } catch (error) { api.clearSession(); setSession(null); setAvailableContexts([]); setActive(null); setData(emptyOperationalData()); setIntegrationStatus(null); setDataState('empty'); setConnectionState('error'); setConnectionNotice(error instanceof ApiError ? error.message : 'Não foi possível conectar.'); }
   }
 
-  function optIntoDemo() { api.clearSession(); setSession(null); setDemoEnabled(true); setAvailableContexts(demo.contexts); setActive(demo.contexts[0]); setIntegrationStatus(null); setData({ metrics: demo.metrics, products: demo.products, evidence: demo.evidence, cases: [], tasks: [], proposals: [demo.proposal], generatedAt: null }); setDataState('ready'); setConnectionState('offline'); setConnectionNotice('Demonstração local ativa por escolha explícita.'); }
-  function leaveDemo() { setDemoEnabled(false); setAvailableContexts([]); setActive(null); setData(emptyOperationalData()); setIntegrationStatus(null); setDataState('empty'); setConnectionNotice('Demonstração desligada; nenhuma conexão ativa.'); }
-  function signOut() { api.clearSession(); setSession(null); setAvailableContexts([]); setActive(null); setData(emptyOperationalData()); setIntegrationStatus(null); setDataState('empty'); setConnectionState('offline'); setConnectionNotice('Sessão encerrada; a chave não foi persistida.'); }
+  function optIntoDemo() { loadRequestRef.current += 1; api.clearSession(); setSession(null); setDemoEnabled(true); setAvailableContexts(demo.contexts); setActive(demo.contexts[0]); setIntegrationStatus(null); setData({ metrics: demo.metrics, products: demo.products, evidence: demo.evidence, cases: [], tasks: [], proposals: [demo.proposal], generatedAt: null }); setDataState('ready'); setConnectionState('offline'); setConnectionNotice('Demonstração local ativa por escolha explícita.'); }
+  function leaveDemo() { loadRequestRef.current += 1; setDemoEnabled(false); setAvailableContexts([]); setActive(null); setData(emptyOperationalData()); setIntegrationStatus(null); setDataState('empty'); setConnectionNotice('Demonstração desligada; nenhuma conexão ativa.'); }
+  function signOut() { loadRequestRef.current += 1; api.clearSession(); setSession(null); setAvailableContexts([]); setActive(null); setData(emptyOperationalData()); setIntegrationStatus(null); setDataState('empty'); setConnectionState('offline'); setConnectionNotice('Sessão encerrada; a chave não foi persistida.'); }
 
   async function loadData(context = active) {
     if (!context || demoEnabled || !session) return;
+    const requestId = ++loadRequestRef.current;
     setDataState('loading');
     const [dashboardResult, integrationsResult] = await Promise.allSettled([api.dashboard(context), api.integrationStatus(context)]);
+    if (requestId !== loadRequestRef.current) return;
     const dashboardFailed = dashboardResult.status === 'rejected';
     const integrationsFailed = integrationsResult.status === 'rejected';
     const hasExistingData = data.metrics.length > 0 || data.products.length > 0 || data.cases.length > 0 || data.tasks.length > 0 || data.proposals.length > 0;
@@ -95,7 +99,7 @@ function App() {
     }
   }
   useEffect(() => { if (session && active) void loadData(active); }, [session, active]);
-  async function changeContext(next: OperationContext) { if (demoEnabled) { setActive(next); return; } if (!session) throw new Error('Sessão ausente.'); const previous = active; try { await api.dashboard(next); setActive(next); setDataState('loading'); } catch (error) { setActive(previous); throw error; } }
+  async function changeContext(next: OperationContext) { loadRequestRef.current += 1; if (demoEnabled) { setActive(next); return; } if (!session) throw new Error('Sessão ausente.'); const previous = active; try { await api.dashboard(next); setActive(next); setDataState('loading'); } catch (error) { setActive(previous); throw error; } }
 
   const isConnected = connectionState === 'connected' && Boolean(session) && !demoEnabled;
   return <div className="app-shell">

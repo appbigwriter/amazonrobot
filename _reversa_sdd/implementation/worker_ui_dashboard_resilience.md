@@ -12,6 +12,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Erro de integrações informa que dados principais foram consultados, sem sinalizar saúde falsa.
 - Painel exibe `partial`, `stale` e `forbidden` mesmo quando há cartões anteriores, incluindo o timestamp do snapshot retornado pelo servidor.
 - Composição de rotas limpa produto/proposta/comparador pelo escopo contextual completo, impedindo que seleções e ações de uma conta atravessem a troca de marketplace.
+- `loadData` possui guarda global de request: respostas tardias de dashboard/integrações são descartadas após troca de contexto, logout, revogação ou entrada/saída da demonstração.
 
 ## Evidências
 
