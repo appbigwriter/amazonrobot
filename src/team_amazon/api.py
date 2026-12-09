@@ -374,6 +374,20 @@ class AdsMonitoringPayload(BaseModel):
     metrics: dict[str, Any] = Field(default_factory=dict)
 
 
+class LimitedTestEvaluationPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    test_id: str = Field(min_length=1, max_length=200)
+    version: str = Field(min_length=1, max_length=50)
+    design: Literal['observational', 'controlled', 'native_if_available'] = 'observational'
+    minimum_samples: int = Field(ge=1, le=1_000_000)
+    sample_count: int = Field(ge=0, le=1_000_000)
+    evidence_refs: list[str] = Field(min_length=1, max_length=100)
+    observed_effect: Literal['positive', 'negative', 'neutral'] | None = None
+    decision_rules: list[dict[str, Any]] = Field(min_length=1, max_length=20)
+    deviation: bool = False
+
+
 class BudgetReservationPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -811,6 +825,17 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             policy_revision=body.policy_revision, current_policy_revision=body.current_policy_revision,
             increase=body.increase, authorization_ref=body.authorization_ref,
             metrics=body.metrics, actor=actor)
+
+    @application.post("/api/ads/limited-tests/{test_id}/evaluate")
+    def evaluate_limited_test(test_id: str, body: LimitedTestEvaluationPayload,
+                              credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        if test_id != body.test_id:
+            raise HTTPException(status_code=400, detail={"code": "test_identity_mismatch"})
+        return store.evaluate_limited_test(body.context, test_id=body.test_id, version=body.version,
+            design=body.design, minimum_samples=body.minimum_samples, sample_count=body.sample_count,
+            evidence_refs=body.evidence_refs, observed_effect=body.observed_effect,
+            decision_rules=body.decision_rules, deviation=body.deviation, actor=actor)
 
     @application.get("/api/budgets/{envelope_ref}/reservations")
     def budget_reservations(envelope_ref: str, operation_id: str, account_id: str, marketplace_id: str,

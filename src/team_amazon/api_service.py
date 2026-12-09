@@ -41,6 +41,7 @@ from .offer_readiness import compare_logistics
 from .limited_test import LimitedTestError, prepare_limited_test
 from .ads_monitoring import AdsMonitoringError, assess_ads_adjustment, monitor_ads_budget
 from .ads_stop_rules import StopRuleError, evaluate_stop_rules
+from .experiments import ExperimentError, evaluate_experiment
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -178,6 +179,30 @@ class WorkerPlatform:
                    'prepared_status': prepared.get('status'), 'observed_by': actor,
                    'external_mutation': False}
         evidence = self._record(context, 'operator:ads-monitoring', payload)
+        return {**payload, 'evidence_id': evidence['id']}
+
+    def evaluate_limited_test(self, context: Any, *, test_id: str, version: str,
+                              design: str, minimum_samples: int, sample_count: int,
+                              evidence_refs: list[str], observed_effect: str | None,
+                              decision_rules: list[Mapping[str, Any]], deviation: bool,
+                              actor: str) -> dict[str, Any]:
+        records = [e for e in self._db().list_evidences(context)
+                   if e['source_type'] == 'operator:limited-test' and e['metadata'].get('test_id') == test_id]
+        if not records:
+            raise DomainError('limited_test_not_found', 'Teste limitado não encontrado no contexto autorizado.')
+        available = {str(item['id']) for item in self._db().list_evidences(context)}
+        if any(ref not in available for ref in evidence_refs):
+            raise DomainError('evidence_scope_denied', 'A avaliação referencia evidência fora do contexto autorizado.')
+        experiment = {'experiment_id': test_id, 'version': version, 'design': design,
+                      'decision_rules': [dict(rule) for rule in decision_rules],
+                      'minimum_samples': minimum_samples}
+        try:
+            evaluation = evaluate_experiment(experiment, sample_count=sample_count,
+                evidence_refs=evidence_refs, observed_effect=observed_effect, deviation=deviation)
+        except ExperimentError as exc:
+            raise DomainError('experiment_evaluation_invalid', 'Avaliação do teste inválida.') from exc
+        payload = {**evaluation, 'test_id': test_id, 'reviewed_by': actor, 'external_mutation': False}
+        evidence = self._record(context, 'operator:ads-evaluation', payload)
         return {**payload, 'evidence_id': evidence['id']}
 
     def get_budget_envelope(self, context: Any, *, envelope_ref: str, period_start: str,

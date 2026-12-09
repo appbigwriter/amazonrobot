@@ -30,6 +30,46 @@ def test_stop_rules_are_unknown_when_metric_is_missing():
 
 
 @pytest.mark.integration
+def test_limited_test_evaluation_keeps_underpowered_sample_inconclusive():
+    dsn = _dsn()
+    if not dsn:
+        pytest.skip("DATABASE_URL not configured")
+    scope = {"operation_id": "ads-eval-api-" + str(uuid4()), "account_id": "ads-eval-account", "marketplace_id": "ads-eval-market"}
+    os.environ.update({"DATABASE_URL": dsn, "AMAZON_CURRENCY": "USD", "AMAZON_TIMEZONE": "UTC",
+                       "AUTHORITY_OPERATOR_TOKEN": "ads-eval-token",
+                       "AUTHORITY_OPERATOR_OPERATIONS": scope["operation_id"],
+                       "AUTHORITY_OPERATOR_ACCOUNTS": scope["account_id"],
+                       "AUTHORITY_OPERATOR_MARKETPLACES": scope["marketplace_id"]})
+    db = PostgresPersistence(dsn)
+    try:
+        with db:
+            db.migrate()
+            limited = db.create_evidence(scope, source_type="operator:limited-test", source_ref="operator:limited-test",
+                checksum="ads-eval-test-checksum", classification="proposal",
+                observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc),
+                metadata={"test_id": "ads-test-eval", "status": "eligible_for_review", "stop_rules": ["acos_gt_40"]})
+            result_evidence = db.create_evidence(scope, source_type="manual:ads-result", source_ref="ads-result",
+                checksum="ads-eval-result-checksum", classification="observation",
+                observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), metadata={"sample": 1})
+        with TestClient(create_app(WorkerPlatform(db))) as client:
+            response = client.post("/api/ads/limited-tests/ads-test-eval/evaluate", headers={"Authorization": "Bearer ads-eval-token"}, json={
+                "context": scope, "test_id": "ads-test-eval", "version": "v1", "design": "controlled",
+                "minimum_samples": 100, "sample_count": 5, "evidence_refs": [result_evidence["id"]],
+                "observed_effect": "positive", "decision_rules": [{"if": "positive", "then": "maintain"}]})
+            assert response.status_code == 200, response.text
+            body = response.json()
+            assert body["result"] == "inconclusive"
+            assert "sample_size" in body["missing_data"]
+            assert body["causal_claim"] is False and body["external_mutation"] is False
+    finally:
+        with db:
+            with db._scoped(scope) as cur:
+                cur.execute("DELETE FROM custom_amazonrobot.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+                cur.execute("DELETE FROM custom_amazonrobot.audit_events WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+        db.close()
+
+
+@pytest.mark.integration
 def test_ads_monitoring_api_blocks_spend_when_stop_rule_or_budget_is_triggered():
     dsn = _dsn()
     if not dsn:
