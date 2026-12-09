@@ -29,6 +29,14 @@ class ExportBackend:
     def append_audit(self, _context, **kwargs):
         self.audit.append(kwargs)
 
+    def list_exports(self, _context, *, kind=None, limit=50):
+        items = [{"id": "export-1", "kind": "reports", "checksum": "checksum-1",
+                  "created_by": "reviewer-1", "created_at": "2026-12-09T10:00:00+00:00",
+                  "expires_at": "2026-12-09T10:15:00+00:00", "expired": False}]
+        if kind is not None:
+            items = [item for item in items if item["kind"] == kind]
+        return {"items": items[:limit], "next_cursor": None, "coverage": "complete"}
+
     def list_evidences(self, _context):
         return []
 
@@ -64,9 +72,14 @@ def test_export_download_and_metadata_routes_audit_without_payload_details():
     assert downloaded.status_code == 200, downloaded.text
     metadata = client.get("/api/exports/export-1/metadata", params=scope, headers=headers)
     assert metadata.status_code == 200, metadata.text
+    listed = client.get("/api/exports", params={**scope, "kind": "reports"}, headers=headers)
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["items"][0]["id"] == "export-1"
+    assert listed.json()["items"][0]["expired"] is False
     actions = {(event["action"], event["object_id"]) for event in backend.audit}
     assert ("export:download", "export-1") in actions
     assert ("export:metadata-read", "export-1") in actions
+    assert ("export:list", "operator") in actions
     assert all("report" not in event.get("metadata", {}) for event in backend.audit)
 
     history = client.get("/api/reports/history", params=scope, headers=headers)

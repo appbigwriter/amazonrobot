@@ -1653,6 +1653,20 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  metadata={'kind': export['kind'], 'expires_at': export['expires_at']})
         return export
 
+    @application.get("/api/exports")
+    def list_exports(operation_id: str, account_id: str, marketplace_id: str,
+                     kind: Literal['executions', 'reports'] | None = None,
+                     limit: int = Query(default=50, ge=1, le=100),
+                     currency: str = "USD", timezone: str = "UTC",
+                     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, _access = context_auth(context, None, "read", credentials)
+        result = store.list_exports(context, kind=kind, limit=limit)
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='export:list',
+                                 object_type='export_collection', object_id=actor, result='recorded',
+                                 metadata={'kind': kind, 'limit': limit, 'count': len(result['items'])})
+        return result
+
     @application.get("/api/exports/{export_id}")
     def get_export(export_id: str, operation_id: str, account_id: str, marketplace_id: str,
                    currency: str = "USD", timezone: str = "UTC",

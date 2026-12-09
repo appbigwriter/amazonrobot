@@ -871,6 +871,27 @@ class PostgresPersistence:
             row.pop("expired", None)
             return self._response(row)
 
+    def list_exports(self, context: Any, *, kind: str | None = None,
+                     limit: int = 50) -> dict[str, Any]:
+        """List export metadata in one context without returning payloads."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise DomainError("invalid_limit", "O limite deve estar entre 1 e 100.")
+        if kind is not None and (not isinstance(kind, str) or not kind.strip() or len(kind) > 100):
+            raise DomainError("export_kind_invalid", "Tipo de exportação inválido.")
+        predicates = ["operation_id=%s", "account_id=%s", "marketplace_id=%s"]
+        params: list[Any] = [operation_id, account_id, marketplace_id]
+        if kind is not None:
+            predicates.append("kind=%s")
+            params.append(kind)
+        with self._scoped(context) as cur:
+            rows = cur.execute(
+                f"SELECT id,kind,checksum,created_by,created_at,expires_at,expires_at <= now() AS expired "
+                f"FROM {SCHEMA}.export_jobs WHERE {' AND '.join(predicates)} "
+                "ORDER BY created_at DESC,id DESC LIMIT %s", (*params, limit)).fetchall()
+            return {"items": [self._response(row) for row in rows], "next_cursor": None,
+                    "coverage": "complete"}
+
     def list_audit(self, context: Any, *, correlation_id: str | None = None) -> list[dict[str, Any]]:
         operation_id, account_id, marketplace_id = _context_values(context)
         with self._scoped(context) as cur:

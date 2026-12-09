@@ -815,6 +815,10 @@ class WorkerPlatform:
                                         ttl_seconds=ttl_seconds, idempotency_key=idempotency_key)
     def get_export(self, context: Any, export_id: str) -> dict[str, Any] | None:
         return self._db().get_export(context, export_id)
+    def list_exports(self, context: Any, *, kind: str | None = None,
+                    limit: int = 50) -> dict[str, Any]:
+        return {**self._db().list_exports(context, kind=kind, limit=limit),
+                'external_mutation': False}
     def get_export_metadata(self, context: Any, export_id: str) -> dict[str, Any] | None:
         export = self._db().get_export(context, export_id)
         if not export:
