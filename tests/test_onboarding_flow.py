@@ -1,0 +1,79 @@
+import pytest
+
+from team_amazon.onboarding_flow import (OnboardingError, add_onboarding_product, create_onboarding_session,
+                                         next_onboarding_questions, prepare_diagnostic, save_onboarding_answer)
+
+
+def session(**context):
+    value = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
+    value.update(context)
+    return create_onboarding_session(session_id="sess-1", context=value)
+
+
+def complete_session():
+    current = session()
+    current = save_onboarding_answer(current, field="objective", value="diagnose catalog", source_type="provided", source_ref="form-1", expected_revision=1)
+    current["sources"] = [{"source_ref": "import-1", "mode": "assisted"}]
+    current = add_onboarding_product(current, product={"product_id": "p-1", "asin": "B1", "sku": "SKU1", "source_ref": "import-1"}, expected_revision=2)
+    return current
+
+
+def test_draft_preserves_context_and_missing_progress():
+    result = session(marketplace_id=None)
+    assert result["status"] == "draft"
+    assert set(result["missing_data"]) == {"marketplace_id", "objective", "products", "sources"}
+
+
+def test_answer_is_versioned_and_unknown_is_explicit():
+    current = session()
+    known = save_onboarding_answer(current, field="objective", value="catalog", source_type="provided", source_ref="form-1", expected_revision=1)
+    unknown = save_onboarding_answer(known, field="brand", value=None, source_type="assisted", source_ref="operator-1", expected_revision=2)
+    assert known["revision"] == 2 and known["answers"]["objective"]["known"] is True
+    assert unknown["answers"]["brand"]["known"] is False
+
+
+def test_contradiction_is_preserved_and_generates_resolution_question():
+    current = session()
+    current = save_onboarding_answer(current, field="objective", value="catalog", source_type="provided", source_ref="form-1", expected_revision=1)
+    current = save_onboarding_answer(current, field="objective", value="ads", source_type="observed", source_ref="report-1", expected_revision=2)
+    questions = next_onboarding_questions(current)
+    assert current["status"] == "waiting_data"
+    assert any(question["purpose"] == "resolve_contradiction" for question in questions["questions"])
+
+
+def test_questions_skip_known_fields_and_request_only_missing():
+    current = session()
+    current = save_onboarding_answer(current, field="objective", value="catalog", source_type="provided", source_ref="form-1", expected_revision=1)
+    result = next_onboarding_questions(current)
+    fields = {question["field"] for question in result["questions"]}
+    assert "objective" not in fields and {"products", "sources"}.issubset(fields)
+
+
+def test_product_mapping_preserves_context_identity_and_source():
+    current = session()
+    result = add_onboarding_product(current, product={"product_id": "p-1", "asin": "B1", "sku": "S1", "source_ref": "import-1"}, expected_revision=1)
+    assert result["products"][0]["sku"] == "S1" and result["products"][0]["source_ref"] == "import-1"
+    with pytest.raises(OnboardingError, match="product_context_mismatch"):
+        add_onboarding_product(current, product={"product_id": "p-2", "account_id": "other", "source_ref": "x"}, expected_revision=1)
+
+
+def test_diagnostic_waits_for_missing_data_and_access_with_assisted_alternative():
+    current = session()
+    waiting = prepare_diagnostic(current, command_id="cmd-1", access_available=True)
+    assert waiting["status"] == "waiting_data" and waiting["tasks_created"] is False
+    assisted = prepare_diagnostic(complete_session(), command_id="cmd-2", access_available=False)
+    assert assisted["status"] == "waiting_data" and assisted["alternative"] == "assisted_import"
+
+
+def test_complete_dossier_prepares_diagnostic_without_external_changes():
+    result = prepare_diagnostic(complete_session(), command_id="cmd-1", access_available=True)
+    assert result["status"] == "ready_to_start"
+    assert result["tasks_created"] is False and result["external_mutation"] == "not_executed"
+
+
+def test_revision_conflict_and_invalid_source_are_stable():
+    current = session()
+    with pytest.raises(OnboardingError, match="session_revision_conflict"):
+        save_onboarding_answer(current, field="objective", value="x", source_type="provided", source_ref="f", expected_revision=2)
+    with pytest.raises(OnboardingError, match="source_type_invalid"):
+        save_onboarding_answer(current, field="objective", value="x", source_type="guess", source_ref="f", expected_revision=1)

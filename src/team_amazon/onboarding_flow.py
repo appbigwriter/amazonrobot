@@ -1,0 +1,146 @@
+"""Versioned onboarding and adaptive interview contracts (SPEC-11)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from copy import deepcopy
+from typing import Any
+
+
+class OnboardingError(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+_SOURCES = {"provided", "observed", "imported", "assisted"}
+_REQUIRED = ("marketplace_id", "objective", "products", "sources")
+
+
+def _text(value: Any, code: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise OnboardingError(code)
+    return value.strip()
+
+
+def create_onboarding_session(*, session_id: str, context: Mapping[str, Any], operation_name: str | None = None) -> dict[str, Any]:
+    """Create a serializable draft; the persistence adapter owns storage."""
+    session_id = _text(session_id, "session_id_required")
+    if not isinstance(context, Mapping):
+        raise OnboardingError("context_required")
+    operation_id = _text(context.get("operation_id"), "operation_id_required")
+    account_id = _text(context.get("account_id"), "account_id_required")
+    return {"session_id": session_id, "context": {"operation_id": operation_id, "account_id": account_id,
+                                                     "marketplace_id": context.get("marketplace_id")},
+            "operation_name": operation_name, "answers": {}, "products": [], "sources": [],
+            "contradictions": [], "revision": 1, "status": "draft",
+            "missing_data": list(_REQUIRED), "external_mutation": "not_executed"}
+
+
+def save_onboarding_answer(session: Mapping[str, Any], *, field: str, value: Any, source_type: str,
+                           source_ref: str, expected_revision: int) -> dict[str, Any]:
+    """Save one answer with optimistic revision and explicit provenance."""
+    if not isinstance(session, Mapping):
+        raise OnboardingError("session_required")
+    if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1:
+        raise OnboardingError("expected_revision_invalid")
+    if session.get("revision") != expected_revision:
+        raise OnboardingError("session_revision_conflict")
+    field = _text(field, "field_required")
+    if source_type not in _SOURCES:
+        raise OnboardingError("source_type_invalid")
+    source_ref = _text(source_ref, "source_ref_required")
+    result = deepcopy(dict(session))
+    answers = dict(result.get("answers", {}))
+    previous = answers.get(field)
+    unknown = value is None or value == "not_known" or (isinstance(value, Mapping) and value.get("status") == "unknown")
+    answer = {"value": None if unknown else value, "known": not unknown, "source_type": source_type, "source_ref": source_ref}
+    if previous and previous.get("known") and answer["known"] and previous.get("value") != answer["value"]:
+        result.setdefault("contradictions", []).append({"field": field, "previous": previous, "current": answer})
+    answers[field] = answer
+    result["answers"] = answers
+    result["revision"] = expected_revision + 1
+    result["missing_data"] = _missing(result)
+    result["status"] = "waiting_data" if result["missing_data"] or result.get("contradictions") else "draft"
+    return result
+
+
+def add_onboarding_product(session: Mapping[str, Any], *, product: Mapping[str, Any], expected_revision: int) -> dict[str, Any]:
+    """Attach a context-bound product identity without merging SKU globally."""
+    if not isinstance(product, Mapping):
+        raise OnboardingError("product_required")
+    product_id = _text(product.get("product_id"), "product_id_required")
+    if product.get("account_id") not in {None, session.get("context", {}).get("account_id")}:
+        raise OnboardingError("product_context_mismatch")
+    result = deepcopy(dict(session))
+    if result.get("revision") != expected_revision:
+        raise OnboardingError("session_revision_conflict")
+    products = list(result.get("products", []))
+    if any(item.get("product_id") == product_id for item in products):
+        return result
+    products.append({"product_id": product_id, "asin": product.get("asin"), "sku": product.get("sku"),
+                     "source_ref": _text(product.get("source_ref"), "product_source_ref_required")})
+    result["products"] = products
+    result["revision"] = expected_revision + 1
+    result["missing_data"] = _missing(result)
+    result["status"] = "waiting_data" if result["missing_data"] or result.get("contradictions") else "draft"
+    return result
+
+
+def _missing(session: Mapping[str, Any]) -> list[str]:
+    answers = session.get("answers", {})
+    missing: list[str] = []
+    if not session.get("context", {}).get("marketplace_id") and not answers.get("marketplace_id", {}).get("known"):
+        missing.append("marketplace_id")
+    for field in ("objective",):
+        if not answers.get(field, {}).get("known"):
+            missing.append(field)
+    if not session.get("products"):
+        missing.append("products")
+    if not session.get("sources") and not answers.get("sources", {}).get("known"):
+        missing.append("sources")
+    return list(dict.fromkeys(missing))
+
+
+def next_onboarding_questions(session: Mapping[str, Any]) -> dict[str, Any]:
+    """Ask only for unresolved fields; contradictions get a resolution question."""
+    if not isinstance(session, Mapping):
+        raise OnboardingError("session_required")
+    questions: list[dict[str, str]] = []
+    if session.get("contradictions"):
+        for conflict in session["contradictions"]:
+            questions.append({"field": conflict["field"], "purpose": "resolve_contradiction", "question": f"Qual valor de {conflict['field']} deve prevalecer e qual fonte comprova?"})
+    for field in _missing(session):
+        if field == "marketplace_id":
+            question = "Em qual marketplace a operação será analisada?"
+        elif field == "objective":
+            question = "Qual objetivo principal deve orientar o diagnóstico?"
+        elif field == "products":
+            question = "Quais produtos/ASINs/SKUs devem ser priorizados?"
+        else:
+            question = "Quais fontes autorizadas estão disponíveis?"
+        questions.append({"field": field, "purpose": "fill_missing_data", "question": question})
+    return {"status": "questions_required" if questions else "complete", "questions": questions,
+            "missing_data": _missing(session), "external_mutation": "not_executed"}
+
+
+def prepare_diagnostic(session: Mapping[str, Any], *, command_id: str, access_available: bool) -> dict[str, Any]:
+    """Prepare an idempotent diagnostic command; no specialist executes here."""
+    if not isinstance(session, Mapping):
+        raise OnboardingError("session_required")
+    command_id = _text(command_id, "command_id_required")
+    missing = _missing(session)
+    if session.get("contradictions"):
+        missing.append("contradiction_resolution")
+    if not access_available:
+        return {"status": "waiting_data", "command_id": command_id, "missing_data": list(dict.fromkeys([*missing, "source_access"])),
+                "alternative": "assisted_import", "tasks_created": False, "external_mutation": "not_executed"}
+    if missing:
+        return {"status": "waiting_data", "command_id": command_id, "missing_data": list(dict.fromkeys(missing)),
+                "tasks_created": False, "external_mutation": "not_executed"}
+    return {"status": "ready_to_start", "command_id": command_id, "missing_data": [],
+            "context": dict(session["context"]), "products": deepcopy(session["products"]),
+            "tasks_created": False, "external_mutation": "not_executed"}
+
+
+__all__ = ["OnboardingError", "create_onboarding_session", "save_onboarding_answer", "add_onboarding_product", "next_onboarding_questions", "prepare_diagnostic"]
