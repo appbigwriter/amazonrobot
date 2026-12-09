@@ -64,6 +64,10 @@ def _ensure_listing_identity(product: Mapping[str, Any], listing: Mapping[str, A
         raise DomainError('asin_sku_mismatch', 'O ASIN cadastrado não corresponde ao SKU retornado pela Amazon. Revise o vínculo antes de continuar.')
 
 
+def _missing_required_attribute(value: Any) -> bool:
+    return value is None or value == '' or value == [] or (isinstance(value, str) and not value.strip())
+
+
 def _validate_import_page(page: Any, marketplace_id: str) -> Mapping[str, Any]:
     """Validate provider output before any listing can reach persistence."""
     if not isinstance(page, Mapping):
@@ -1568,7 +1572,7 @@ class WorkerPlatform:
         attributes = listing.get('attributes') or {}
         required = definition['required_fields']
         return {'status': 'requirements_available', 'product_id': product_id, 'product_type': product_type,
-                'required_fields': required, 'missing_fields': [field for field in required if field not in attributes or attributes[field] in (None, '', [])],
+                'required_fields': required, 'missing_fields': [field for field in required if field not in attributes or _missing_required_attribute(attributes[field])],
                 'schema_version': definition['schema_version'], 'evidence_id': evidence['id'],
                 'checked_at': datetime.now(timezone.utc).isoformat(), 'validation_scope': 'top_level_required_fields',
                 'warnings': ['A lista cobre obrigatoriedade no nível principal. Condições, variações e validação completa de payload ainda exigem revisão do schema.']}
