@@ -3395,6 +3395,7 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
+        "app/ui/report.ts",
         "app/web/src/ReportImportPanel.tsx",
         "app/web/src/ReportHistoryPanel.tsx",
         "app/web/src/AuditTimelinePanel.tsx",
@@ -3403,7 +3404,7 @@
         "tests/ui/api.test.ts"
       ],
       "remaining": [
-        "Generated operational report, comparison and export remain."
+        "Generated operational report and browser verification remain."
       ]
     },
     {
@@ -3457,6 +3458,7 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
+        "app/ui/report.ts",
         "app/web/src/ReportImportPanel.tsx",
         "app/web/src/ReportHistoryPanel.tsx",
         "app/web/src/main.tsx",
@@ -3464,7 +3466,7 @@
         "tests/ui/api.test.ts"
       ],
       "remaining": [
-        "Generated comparative report and export remain."
+        "Generated comparative report and browser verification remain."
       ]
     },
     {
