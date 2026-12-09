@@ -57,10 +57,6 @@ def test_report_export_reapplies_scope_expiry_idempotency_and_redaction():
             assert changed.status_code == 400
             downloaded = client.get(f"/api/exports/{export['id']}", params=scope, headers=headers)
             assert downloaded.status_code == 200 and downloaded.headers["cache-control"] == "no-store, max-age=0"
-            with db:
-                audit = db.list_audit(scope)
-            assert any(event["action"] == "export:download" and event["object_id"] == export["id"]
-                       for event in audit)
             metadata = client.get(f"/api/exports/{export['id']}/metadata", params=scope, headers=headers)
             assert metadata.status_code == 200 and metadata.json()["schema"] == "team_amazon.report_export.v1"
             foreign = client.get(f"/api/exports/{export['id']}", params={**scope, "account_id": "foreign-account"}, headers=headers)

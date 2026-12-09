@@ -1558,10 +1558,13 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                         currency: str = "USD", timezone: str = "UTC",
                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
-        context_auth(context, None, "read", credentials)
+        actor, _access = context_auth(context, None, "read", credentials)
         metadata = store.get_export_metadata(context, export_id)
         if not metadata:
             raise HTTPException(status_code=404, detail={"code": "export_not_found"})
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='export:metadata-read',
+                                 object_type='export', object_id=export_id, result='recorded',
+                                 metadata={'kind': metadata['kind'], 'expires_at': metadata['expires_at']})
         return metadata
 
     @application.post("/api/diagnostics/run")
