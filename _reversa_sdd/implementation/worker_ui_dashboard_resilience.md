@@ -75,6 +75,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Mudanças de filas para `partial`, `stale` ou `forbidden` agora movem o foco para o estado contextual, preservando leitura e recuperação por teclado.
 - Quando um snapshot de integrações fica stale ou é negado pelo servidor, o aviso recebe foco após a resposta; a atualização não depende apenas de região viva.
 - O foco do aviso não é roubado durante `loading`; ele é aplicado somente após a resposta stale/403, preservando a leitura do resultado final da consulta.
+- Um 403 de integrações sem snapshot também move foco para o estado `forbidden`; vazio e loading continuam sem foco intrusivo.
 
 ## Evidências
 
