@@ -16,14 +16,13 @@ export function StateView({ state, children, onRetry }: { state: 'loading' | 'em
 
 export function ContextSelector({ active, options = contexts, onChange }: { active: OperationContext | null; options?: OperationContext[]; onChange: (next: OperationContext) => Promise<void> }) {
   const available = options;
-  const fallbackActive = active ?? available[0] ?? null;
-  const [state, setState] = useState<ContextSwitchState>({ active: fallbackActive as OperationContext, requested: null, requestId: 0, status: 'idle' });
+  const [state, setState] = useState<ContextSwitchState>({ active, requested: null, requestId: 0, status: 'idle' });
   const [notice, setNotice] = useState('');
   const selectId = useId();
-  useEffect(() => { if (active) setState((current) => ({ ...current, active })); }, [active]);
+  useEffect(() => { setState((current) => ({ ...current, active, requested: null, status: 'idle' })); }, [active]);
   async function handleChange(value: string) {
     const next = available.find((item) => contextKey(item) === value);
-    if (!next || contextKey(next) === contextKey(state.active)) return;
+    if (!next || (state.active && contextKey(next) === contextKey(state.active))) return;
     const requestId = state.requestId + 1;
     setState({ active: state.active, requested: next, requestId, status: 'pending' });
     setNotice(`Solicitando contexto ${next.accountName} · ${next.marketplaceName}.`);

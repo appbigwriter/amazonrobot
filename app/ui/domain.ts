@@ -74,7 +74,7 @@ export interface TableQuery {
 }
 
 export interface ContextSwitchState {
-  active: OperationContext;
+  active: OperationContext | null;
   requested: OperationContext | null;
   requestId: number;
   status: 'idle' | 'pending' | 'error' | 'revoked';

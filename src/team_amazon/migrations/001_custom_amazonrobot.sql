@@ -306,6 +306,9 @@ CREATE TABLE IF NOT EXISTS custom_amazonrobot.budget_envelopes (
     pending_estimate numeric(20,6) NOT NULL DEFAULT 0 CHECK (pending_estimate >= 0),
     safety_margin numeric(20,6) NOT NULL DEFAULT 0 CHECK (safety_margin >= 0),
     policy_revision text NOT NULL,
+    economic_model jsonb NOT NULL DEFAULT '{}'::jsonb,
+    economic_status text NOT NULL DEFAULT 'missing' CHECK (economic_status IN ('missing','published','estimated','stale')),
+    economic_valid_until date,
     version integer NOT NULL DEFAULT 1 CHECK (version > 0),
     updated_by text NOT NULL,
     updated_at timestamptz NOT NULL DEFAULT now(),
@@ -372,6 +375,11 @@ ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS sku text;
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS currency text;
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS attributes jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS observed jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE custom_amazonrobot.budget_envelopes ADD COLUMN IF NOT EXISTS economic_model jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE custom_amazonrobot.budget_envelopes ADD COLUMN IF NOT EXISTS economic_status text NOT NULL DEFAULT 'missing';
+ALTER TABLE custom_amazonrobot.budget_envelopes ADD COLUMN IF NOT EXISTS economic_valid_until date;
+ALTER TABLE custom_amazonrobot.budget_envelopes DROP CONSTRAINT IF EXISTS budget_economic_status_check;
+ALTER TABLE custom_amazonrobot.budget_envelopes ADD CONSTRAINT budget_economic_status_check CHECK (economic_status IN ('missing','published','estimated','stale'));
 ALTER TABLE custom_amazonrobot.cases ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
 ALTER TABLE custom_amazonrobot.tasks ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
 ALTER TABLE custom_amazonrobot.evidences ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;

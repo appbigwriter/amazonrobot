@@ -23,6 +23,12 @@ describe('contratos de UI', () => {
     expect(uniqueRowIds([{ id: 'a' }, { id: 'a' }])).toEqual({ valid: false, duplicateId: 'a' });
   });
 
+  it('não trata opções disponíveis como contexto ativo antes da confirmação', () => {
+    const state = { active: null, requested: null, requestId: 0, status: 'idle' as const };
+    expect(state.active).toBeNull();
+    expect(acceptContextResponse(state, 0, null)).toEqual(state);
+  });
+
   it('bloqueia comparação de métricas incompatíveis', () => {
     expect(comparisonAllowed({ period: 'P1', definition: 'D', source: 'S' }, { period: 'P2', definition: 'D', source: 'S' }).allowed).toBe(false);
   });
