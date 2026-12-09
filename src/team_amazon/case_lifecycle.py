@@ -101,6 +101,12 @@ def _ensure_usable_evidence(case: Mapping[str, Any], refs: Sequence[str]) -> Non
         raise CaseLifecycleError("evidence_not_usable")
 
 
+def _strict_evidence_flag(value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise CaseLifecycleError("strict_evidence_invalid")
+    return value
+
+
 def validate_case_evidence_refs(case: Mapping[str, Any], evidence_refs: Sequence[str]) -> dict[str, Any]:
     """Strictly validate linked, usable evidence before a case decision.
 
@@ -575,7 +581,8 @@ def prepare_case_dispatch(case: Mapping[str, Any], *, correlation_id: str) -> di
 
 def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classification: str,
                    explanation: str, evidence_refs: Sequence[str], correlation_id: str,
-                   actor_id: str, expected_version: int | None = None) -> dict[str, Any]:
+                   actor_id: str, expected_version: int | None = None,
+                   strict_evidence: bool = False) -> dict[str, Any]:
     """Record a supported or discarded hypothesis; unsupported confirmation fails closed."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
@@ -588,6 +595,8 @@ def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classificatio
     if classification not in {"confirmed", "discarded", "hypothesis", "unavailable"}:
         raise CaseLifecycleError("finding_classification_invalid")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
+    if _strict_evidence_flag(strict_evidence):
+        validate_case_evidence_refs(case, refs)
     _ensure_usable_evidence(case, refs)
     if classification == "confirmed" and not refs:
         raise CaseLifecycleError("confirmation_evidence_required")
@@ -657,7 +666,8 @@ def link_case_evidence(case: Mapping[str, Any], *, hypothesis_id: str, evidence:
 
 def transition_case(case: Mapping[str, Any], *, target_status: str, expected_version: int,
                     actor_id: str, correlation_id: str, reason: str | None = None,
-                    evidence_refs: Sequence[str] = (), resolution_summary: str | None = None) -> dict[str, Any]:
+                    evidence_refs: Sequence[str] = (), resolution_summary: str | None = None,
+                    strict_evidence: bool = False) -> dict[str, Any]:
     """Apply one guarded transition; completion requires verification evidence."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
@@ -672,6 +682,8 @@ def transition_case(case: Mapping[str, Any], *, target_status: str, expected_ver
     actor_id = _text(actor_id, "actor_id_required")
     correlation_id = _text(correlation_id, "correlation_id_required")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
+    if _strict_evidence_flag(strict_evidence):
+        validate_case_evidence_refs(case, refs)
     _ensure_usable_evidence(case, refs)
     reason_text = reason.strip() if isinstance(reason, str) and reason.strip() else None
     if target_status in {"blocked", "cancelled", "execution_failed"} and not reason_text:
@@ -696,7 +708,7 @@ def transition_case(case: Mapping[str, Any], *, target_status: str, expected_ver
 
 def close_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str,
                correlation_id: str, resolution_summary: str,
-               evidence_refs: Sequence[str]) -> dict[str, Any]:
+               evidence_refs: Sequence[str], strict_evidence: bool = False) -> dict[str, Any]:
     """Close only a case in verification, with a criterion and evidence."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
@@ -711,14 +723,15 @@ def close_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str,
     result = transition_case(case, target_status="completed", expected_version=expected_version,
                              actor_id=actor_id, correlation_id=correlation_id,
                              reason="verification_complete", evidence_refs=evidence_refs,
-                             resolution_summary=summary)
+                             resolution_summary=summary, strict_evidence=strict_evidence)
     result["events"].append(_event("CaseClosed", correlation_id=correlation_id, actor_id=actor_id,
                                     case_id=case.get("case_id"), evidence_refs=list(result["resolution"]["evidence_refs"])))
     return result
 
 
 def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str,
-                correlation_id: str, reason: str, evidence_refs: Sequence[str]) -> dict[str, Any]:
+                correlation_id: str, reason: str, evidence_refs: Sequence[str],
+                strict_evidence: bool = False) -> dict[str, Any]:
     """Reopen a resolved case on a documented recurrence, retaining resolution history."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
@@ -733,6 +746,8 @@ def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str
     correlation_id = _text(correlation_id, "correlation_id_required")
     reason = _text(reason, "reopen_reason_required")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
+    if _strict_evidence_flag(strict_evidence):
+        validate_case_evidence_refs(case, refs)
     _ensure_usable_evidence(case, refs)
     if not refs:
         raise CaseLifecycleError("reopen_evidence_required")

@@ -129,6 +129,25 @@ def test_strict_case_evidence_validation_requires_linked_usable_scoped_refs():
     assert missing["status"] == "missing" and missing["external_mutation"] is False
 
 
+def test_strict_evidence_flag_integrates_with_finding_and_case_transition():
+    with pytest.raises(CaseLifecycleError, match="evidence_not_linked"):
+        record_finding(case(), hypothesis_id="hyp-1", classification="confirmed",
+                       explanation="Sem vínculo local", evidence_refs=["unknown-ref"],
+                       correlation_id="corr-find", actor_id="analyst-1", strict_evidence=True)
+    linked = link_case_evidence(case(), hypothesis_id="hyp-1",
+                                evidence={"evidence_id": "linked-1", "source_type": "text/csv",
+                                          "source_ref": "upload/ref", "observed_at": "2026-12-09T10:00:00Z",
+                                          "status": "active"},
+                                correlation_id="corr-link", actor_id="operator-1")
+    found = record_finding(linked, hypothesis_id="hyp-1", classification="confirmed",
+                           explanation="Vínculo local confirmado", evidence_refs=["linked-1"],
+                           correlation_id="corr-find", actor_id="analyst-1", strict_evidence=True)
+    assert found["hypotheses"][0]["classification"] == "confirmed"
+    with pytest.raises(CaseLifecycleError, match="strict_evidence_invalid"):
+        transition_case(linked, target_status="investigating", expected_version=2,
+                        actor_id="analyst-1", correlation_id="corr-transition", strict_evidence="yes")
+
+
 def test_auxiliary_case_mutations_support_optimistic_version_checks():
     current = case()
     with pytest.raises(CaseLifecycleError, match="concurrent_update"):
