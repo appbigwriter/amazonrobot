@@ -124,6 +124,8 @@ class EvidenceStore:
                 "total_facts": len(facts), "coverage": "scoped_evidence"}
 
     def archive(self, evidence_id: str) -> Evidence:
+        if evidence_id not in self.evidence:
+            raise DomainError("evidence_not_found", "A evidência não foi encontrada.")
         item = self.evidence[evidence_id]
         archived = replace(item, status="archived")
         self.evidence[evidence_id] = archived
@@ -133,6 +135,8 @@ class EvidenceStore:
         """Never silently delete; keep a minimum tombstone/reference."""
         if not retention_expired or not policy_approved:
             return {"status": "retained", "evidence_id": evidence_id, "reason": "retention_policy"}
+        if evidence_id not in self.evidence:
+            raise DomainError("evidence_not_found", "A evidência não foi encontrada.")
         item = self.evidence[evidence_id]
         self.evidence[evidence_id] = replace(item, status="discarded")
         return {"status": "discarded", "evidence_id": evidence_id, "checksum": item.checksum}

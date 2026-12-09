@@ -39,6 +39,16 @@ def test_archived_evidence_is_not_current_provenance_or_retrievable_fact():
     assert rejected.value.code == "fact_rejected"
 
 
+def test_evidence_lifecycle_unknown_ids_return_stable_domain_errors():
+    store = EvidenceStore()
+    with pytest.raises(DomainError) as archive_error:
+        store.archive("missing")
+    assert archive_error.value.code == "evidence_not_found"
+    with pytest.raises(DomainError) as discard_error:
+        store.request_discard("missing", retention_expired=True, policy_approved=True)
+    assert discard_error.value.code == "evidence_not_found"
+
+
 def test_attach_and_fact_contracts_reject_duplicates_or_unknown_provenance():
     store = EvidenceStore()
     store.attach("e1", "op", "application/json", "facts.json", b"{}")
