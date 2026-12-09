@@ -41,6 +41,10 @@ export function notificationDeliveryClass(status: string): 'status-ready' | 'sta
   return 'status-empty';
 }
 
+export function notificationDeliveryIsError(status: string): boolean {
+  return status === 'failed' || status === 'blocked' || status === 'expired' || status === 'error';
+}
+
 export function notificationSeverityLabel(severity: string): string {
   const labels: Record<string, string> = { info: 'Informativo', notice: 'Aviso', warning: 'Atenção', critical: 'Crítico' };
   return labels[severity] ?? 'Severidade desconhecida';

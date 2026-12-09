@@ -8,6 +8,7 @@
 - O fluxo de preferências continua server-authoritative e não envia canais externos.
 - Ao perder conexão, lista/preferências e prévias deixam de ser exibidas como atuais; o estado offline recebe foco.
 - Falhas de prévia/reconciliação usam `role="alert"`/`aria-live="assertive"`; estados pendentes ou desconhecidos permanecem anúncios polidos.
+- Falhas de cada item (`failed`, `blocked`, `expired` ou `error`) recebem foco no feedback correspondente; estados informativos não roubam foco.
 
 ## Evidências
 

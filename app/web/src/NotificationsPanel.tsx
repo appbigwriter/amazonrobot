@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { NotificationDeliveryPreview, NotificationDeliveryReconciliation, NotificationItem, NotificationPreferences } from '../../ui/api';
 import type { OperationContext } from '../../ui/domain';
-import { groupNotifications, notificationDeliveryClass, notificationDeliveryLabel, notificationSeverityClass, notificationSeverityLabel } from '../../ui/notifications';
+import { groupNotifications, notificationDeliveryClass, notificationDeliveryIsError, notificationDeliveryLabel, notificationSeverityClass, notificationSeverityLabel } from '../../ui/notifications';
 import { StateView } from '../../ui/components';
 import { contextNoticeLive, contextNoticeRole } from '../../ui/context';
 
@@ -14,6 +14,9 @@ function NotificationRow({ item, saving, canPrepare, onRead, onPrepare, onReconc
   const [preview, setPreview] = useState<NotificationDeliveryPreview | null>(null);
   const [providerStatus, setProviderStatus] = useState('unknown');
   const [reconciliation, setReconciliation] = useState<NotificationDeliveryReconciliation['reconciliation'] | null>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
+  const reconciliationRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { if (preview && notificationDeliveryIsError(preview.status)) previewRef.current?.focus(); if (reconciliation && notificationDeliveryIsError(reconciliation.status)) reconciliationRef.current?.focus(); }, [preview, reconciliation]);
   async function prepare() { const result = await onPrepare(item, channel); if (result) setPreview(result); }
   async function reconcile() { const result = await onReconcile(item, providerStatus === 'unknown' ? null : providerStatus); if (result) setReconciliation(result.reconciliation); }
   return <li className={item.read ? 'notification-read' : undefined}>
@@ -25,8 +28,8 @@ function NotificationRow({ item, saving, canPrepare, onRead, onPrepare, onReconc
       {!item.read && <button className="button button-subtle" onClick={() => onRead(item)} disabled={saving}>Marcar como lida</button>}
       {canPrepare && <><label>Canal<select value={channel} onChange={(event) => setChannel(event.target.value)} disabled={saving}><option value="internal">Interno</option><option value="email">E-mail</option><option value="sms">SMS</option><option value="webhook">Webhook</option></select></label><button className="button button-subtle" onClick={() => void prepare()} disabled={saving}>{saving ? 'Preparando…' : 'Preparar prévia'}</button><label>Retorno<select value={providerStatus} onChange={(event) => setProviderStatus(event.target.value)} disabled={saving}>{providerStatuses.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label><button className="button button-subtle" onClick={() => void reconcile()} disabled={saving}>{saving ? 'Reconciliando…' : 'Reconciliar status'}</button></>}
     </div>
-    {preview && <div className={`state ${preview.status === 'pending' ? 'state-pending' : preview.status === 'suppressed' ? 'state-stale' : 'state-error'}`} role={contextNoticeRole(preview.status)} aria-live={contextNoticeLive(preview.status)}>Prévia {notificationDeliveryLabel(preview.status).toLowerCase()}. {preview.reason ? `Motivo: ${preview.reason}.` : 'Nenhum envio foi executado.'}</div>}
-    {reconciliation && <div className={`state ${reconciliation.status === 'delivered' ? 'state-pending' : reconciliation.status === 'unknown' ? 'state-stale' : reconciliation.status === 'failed' ? 'state-error' : 'state-pending'}`} role={contextNoticeRole(reconciliation.status)} aria-live={contextNoticeLive(reconciliation.status)}>Reconciliação: {notificationDeliveryLabel(reconciliation.status).toLowerCase()}. {reconciliation.retry === 'reconcile_first' ? 'Confirme o retorno antes de repetir.' : reconciliation.retry === true ? 'Nova tentativa idempotente pode ser avaliada pelo servidor.' : 'Nenhum envio foi executado pela UI.'}</div>}
+    {preview && <div ref={previewRef} tabIndex={notificationDeliveryIsError(preview.status) ? -1 : undefined} className={`state ${preview.status === 'pending' ? 'state-pending' : preview.status === 'suppressed' ? 'state-stale' : 'state-error'}`} role={notificationDeliveryIsError(preview.status) ? 'alert' : 'status'} aria-live={notificationDeliveryIsError(preview.status) ? 'assertive' : 'polite'}>Prévia {notificationDeliveryLabel(preview.status).toLowerCase()}. {preview.reason ? `Motivo: ${preview.reason}.` : 'Nenhum envio foi executado.'}</div>}
+    {reconciliation && <div ref={reconciliationRef} tabIndex={notificationDeliveryIsError(reconciliation.status) ? -1 : undefined} className={`state ${reconciliation.status === 'delivered' ? 'state-pending' : reconciliation.status === 'unknown' ? 'state-stale' : reconciliation.status === 'failed' ? 'state-error' : 'state-pending'}`} role={notificationDeliveryIsError(reconciliation.status) ? 'alert' : 'status'} aria-live={notificationDeliveryIsError(reconciliation.status) ? 'assertive' : 'polite'}>Reconciliação: {notificationDeliveryLabel(reconciliation.status).toLowerCase()}. {reconciliation.retry === 'reconcile_first' ? 'Confirme o retorno antes de repetir.' : reconciliation.retry === true ? 'Nova tentativa idempotente pode ser avaliada pelo servidor.' : 'Nenhum envio foi executado pela UI.'}</div>}
   </li>;
 }
 

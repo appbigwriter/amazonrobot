@@ -3,7 +3,7 @@ import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionC
 import { contexts } from '../../app/ui/fixtures';
 import { comparisonReportFilename, comparisonReportJson, compareReports, filterReportHistory, reportHistoryCsv, reportHistoryFilename } from '../../app/ui/report';
 import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../app/ui/execution';
-import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryLabel, notificationSeverityClass, notificationSeverityLabel } from '../../app/ui/notifications';
+import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryIsError, notificationDeliveryLabel, notificationSeverityClass, notificationSeverityLabel } from '../../app/ui/notifications';
 import { auditCoverageClass, auditCoverageLabel, auditResultClass, auditResultLabel } from '../../app/ui/audit';
 import { exposureStatusClass, exposureStatusLabel } from '../../app/ui/exposure';
 import { readinessStatusClass, readinessStatusLabel } from '../../app/ui/readiness';
@@ -89,6 +89,9 @@ describe('contratos de UI', () => {
     expect(notificationDeliveryLabel('unexpected')).toBe('unexpected');
     expect(notificationDeliveryLabel('suppressed')).toBe('Suprimida');
     expect(notificationDeliveryClass('suppressed')).toBe('status-stale');
+    expect(notificationDeliveryIsError('failed')).toBe(true);
+    expect(notificationDeliveryIsError('expired')).toBe(true);
+    expect(notificationDeliveryIsError('unknown')).toBe(false);
   });
 
   it('normaliza severidade desconhecida sem expor valor cru', () => {
