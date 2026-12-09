@@ -1,0 +1,79 @@
+from decimal import Decimal
+
+import pytest
+
+from team_amazon.metric_quality import (
+    MetricObservation,
+    MetricQualityError,
+    compare_metric,
+    derive_metric,
+)
+
+
+def obs(metric, value, *, status="available", scope="account/market", period="2026-12", currency="BRL", refs=()):
+    return MetricObservation(metric, value, status, scope, period, currency, refs)
+
+
+def test_acos_has_explicit_formula_and_preserves_evidence():
+    result = derive_metric("acos", obs("spend", "20", refs=("spend-1",)), obs("sales", "100", refs=("sales-1",)))
+    assert result.value == Decimal("20")
+    assert result.status == "available"
+    assert result.formula == "spend / attributed_sales * 100"
+    assert result.evidence_ids == ("spend-1", "sales-1")
+
+
+def test_zero_sales_is_not_calculable_and_spend_is_preserved():
+    result = derive_metric("acos", obs("spend", "20"), obs("sales", "0"))
+    assert result.value is None
+    assert result.status == "not_calculable"
+    assert result.inputs["numerator"] == Decimal("20")
+    assert result.warnings == ("missing_denominator",)
+
+
+def test_zero_is_observed_and_missing_is_not_zero():
+    zero = derive_metric("ctr", obs("clicks", "0"), obs("impressions", "100"))
+    assert zero.value == Decimal("0")
+    missing = derive_metric("ctr", obs("clicks", None, status="missing"), obs("impressions", "100"))
+    assert missing.value is None
+    assert missing.status == "missing"
+
+
+def test_stale_partial_and_estimated_quality_propagate():
+    stale = derive_metric("roas", obs("sales", "100", status="stale"), obs("spend", "20"))
+    assert stale.status == "partial"
+    estimated = derive_metric("roas", obs("sales", "100", status="estimated"), obs("spend", "20"))
+    assert estimated.status == "estimated"
+    assert estimated.value == Decimal("5")
+
+
+@pytest.mark.parametrize("left,right,warning", [
+    (obs("spend", "20", scope="a"), obs("sales", "100", scope="b"), "incompatible_scope"),
+    (obs("spend", "20", currency="USD"), obs("sales", "100", currency="BRL"), "incompatible_currency"),
+])
+def test_incompatible_context_blocks_aggregation(left, right, warning):
+    result = derive_metric("acos", left, right)
+    assert result.status == "blocked"
+    assert result.warnings == (warning,)
+
+
+def test_compare_requires_same_metric_scope_currency_and_current_sources():
+    result = compare_metric(obs("sales", "120", refs=("new",)), obs("sales", "100", refs=("old",)))
+    assert result.value == Decimal("20")
+    assert result.evidence_ids == ("new", "old")
+    blocked = compare_metric(obs("sales", "120", currency="USD"), obs("sales", "100", currency="BRL"))
+    assert blocked.status == "blocked"
+    partial = compare_metric(obs("sales", "120", status="partial"), obs("sales", "100"))
+    assert partial.status == "partial"
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"metric_id": "", "value": "1"},
+    {"metric_id": "x", "value": "NaN"},
+    {"metric_id": "x", "value": True},
+    {"metric_id": "x", "value": None, "status": "available"},
+    {"metric_id": "x", "value": "1", "status": "bogus"},
+])
+def test_observation_contract_rejects_ambiguous_values(kwargs):
+    with pytest.raises(MetricQualityError):
+        values = {"status": "available", **kwargs}
+        MetricObservation(scope="a", period="p", currency="BRL", evidence_ids=(), **values)
