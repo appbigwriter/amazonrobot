@@ -67,6 +67,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Falha 403 da consulta de integrações agora aparece como “Acesso negado”/estado `forbidden`, separada de `stale`; um snapshot anterior não é tratado como autorizado para nova decisão.
 - O cartão Amazon explicita cobertura parcial, checkpoint pendente e falha de sincronização; o operador não precisa inferir completude apenas do selo de status.
 - A mensagem dinâmica de cobertura parcial usa região `status` ao vivo, mantendo a atualização acessível sem depender de cor ou mudança visual isolada.
+- Filas vazias em estado `partial` agora informam que a ausência não foi confirmada, em vez de afirmar que não há itens persistidos.
 
 ## Evidências
 

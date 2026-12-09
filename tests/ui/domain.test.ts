@@ -49,6 +49,7 @@ describe('contratos de UI', () => {
     expect(dashboardCanRefresh(false, 'ready')).toBe(false);
     expect(dashboardQueueEmpty('stale', true, false, 'cases')).toContain('não pode ser confirmada');
     expect(dashboardQueueEmpty('forbidden', true, false, 'tasks')).toContain('Sem permissão');
+    expect(dashboardQueueEmpty('partial', true, false, 'cases')).toContain('Dados parciais');
     expect(dashboardIntegrationEmptyState(true)).toBe('stale');
     expect(dashboardIntegrationEmptyState(false)).toBe('empty');
     expect(dashboardIntegrationStatusKind(true, true)).toBe('loading');

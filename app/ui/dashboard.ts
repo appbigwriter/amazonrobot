@@ -33,6 +33,7 @@ export function dashboardQueueEmpty(state: DataState, connected: boolean, demoEn
   if (state === 'forbidden') return 'Sem permissão para confirmar esta fila neste contexto.';
   if (state === 'error') return 'Não foi possível consultar esta fila agora.';
   if (state === 'stale') return 'A consulta falhou; a fila não pode ser confirmada agora.';
+  if (state === 'partial') return 'Dados parciais; esta fila não pode ser confirmada agora.';
   if (!connected) return kind === 'cases' ? 'Conecte uma chave de acesso para listar casos.' : 'Conecte uma chave de acesso para listar tarefas e propostas.';
   return kind === 'cases' ? 'Nenhum caso persistido neste contexto.' : 'Nenhuma tarefa ou proposta persistida.';
 }
