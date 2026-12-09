@@ -15,6 +15,7 @@
 - A primeira consulta após a troca recebe filtros vazios explicitamente; o reset não depende de um render posterior do React.
 - Respostas assíncronas antigas são descartadas por contador de requisição e não podem sobrescrever notificações do contexto atual.
 - Marcações, prévias, reconciliações e salvamento de preferências também verificam o contador antes de aplicar respostas, evitando mutações visuais fora do contexto.
+- O contador é reiniciado pela chave contextual completa antes de cada carga, incluindo troca de conta/marketplace e conexão.
 
 ## Evidências
 
