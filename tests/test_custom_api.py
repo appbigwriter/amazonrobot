@@ -1,0 +1,153 @@
+"""HTTP contract for the assisted Amazon Custom readiness flow."""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime
+
+from fastapi.testclient import TestClient
+
+from team_amazon.api import create_app
+from team_amazon.api_service import WorkerPlatform
+
+
+SCOPE = {"operation_id": "custom-api-op", "account_id": "custom-api-account", "marketplace_id": "custom-api-market"}
+
+
+class MemoryBackend:
+    """Small repository double exercising the same public WorkerPlatform seam."""
+
+    def __init__(self) -> None:
+        self.products = {"product-1": {"id": "product-1", "name": "Custom mug", "sku": "CUSTOM-1"}}
+        self.evidences: list[dict] = []
+        self.audit: list[dict] = []
+        self.next_id = 1
+
+    def get_product(self, context, product_id):
+        product = self.products.get(product_id)
+        if product and context.operation_id == SCOPE["operation_id"] and context.account_id == SCOPE["account_id"] and context.marketplace_id == SCOPE["marketplace_id"]:
+            return product
+        return None
+
+    def list_evidences(self, context):
+        if (context.operation_id, context.account_id, context.marketplace_id) != tuple(SCOPE.values()):
+            return []
+        return list(self.evidences)
+
+    def create_evidence(self, context, *, source_type, source_ref, checksum, classification,
+                        observed_at, collected_at, metadata=None, idempotency_key=None, evidence_id=None):
+        for item in self.evidences:
+            if item["checksum"] == checksum:
+                return item
+            if idempotency_key and item.get("idempotency_key") == idempotency_key:
+                return item
+        item = {"id": f"evidence-{self.next_id}", "operation_id": context.operation_id,
+                "account_id": context.account_id, "marketplace_id": context.marketplace_id,
+                "source_type": source_type, "source_ref": source_ref, "checksum": checksum,
+                "classification": classification, "status": "active",
+                "observed_at": observed_at.isoformat() if isinstance(observed_at, datetime) else str(observed_at),
+                "collected_at": collected_at.isoformat() if isinstance(collected_at, datetime) else str(collected_at),
+                "metadata": dict(metadata or {}), "version": 1, "idempotency_key": idempotency_key}
+        self.next_id += 1
+        self.evidences.append(item)
+        return item
+
+    def append_audit(self, context, **kwargs):
+        self.audit.append(kwargs)
+
+
+def _configure_authority() -> None:
+    os.environ.update({
+        "AUTHORITY_OPERATOR_TOKEN": "custom-operator-token",
+        "AUTHORITY_OPERATOR_OPERATIONS": SCOPE["operation_id"],
+        "AUTHORITY_OPERATOR_ACCOUNTS": SCOPE["account_id"],
+        "AUTHORITY_OPERATOR_MARKETPLACES": SCOPE["marketplace_id"],
+        "AUTHORITY_REVIEWER_TOKEN": "custom-reviewer-token",
+        "AUTHORITY_REVIEWER_OPERATIONS": SCOPE["operation_id"],
+        "AUTHORITY_REVIEWER_ACCOUNTS": SCOPE["account_id"],
+        "AUTHORITY_REVIEWER_MARKETPLACES": SCOPE["marketplace_id"],
+    })
+
+
+def _proposal_body(**overrides):
+    body = {
+        "context": SCOPE,
+        "proposal_id": "custom-proposal-1",
+        "model_version": "custom-model-v1",
+        "options": [
+            {"id": "text", "kind": "text", "label": "Texto", "required": True,
+             "constraints": {"max_length": 20}, "fabricable": True, "additional_cost": "2", "lead_time": "1d"},
+            {"id": "color", "kind": "select", "label": "Cor", "required": True,
+             "constraints": {"allowed_values": ["red", "blue"]}, "fabricable": True,
+             "additional_cost": "0", "lead_time": "1d"},
+        ],
+        "pricing_rules": [{"ref": "custom-price-v1"}],
+        "production_handoff": "internal-custom-review",
+        "captured": {"text": "hello", "color": "red"},
+        "production": {"text": "hello", "color": "red"},
+        "costs_validated": True,
+        "logistics_validated": True,
+        "rule_version": "custom-rule-v1",
+        "idempotency_key": "custom-proposal-request-1",
+    }
+    body.update(overrides)
+    return body
+
+
+def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_closed():
+    _configure_authority()
+    backend = MemoryBackend()
+    client = TestClient(create_app(WorkerPlatform(backend)))
+    operator = {"Authorization": "Bearer custom-operator-token"}
+    reviewer = {"Authorization": "Bearer custom-reviewer-token"}
+
+    readiness = client.post("/api/products/product-1/custom/readiness", headers=operator, json={
+        "context": SCOPE, "personalization_need": True, "regional_availability": "available",
+        "product_suitability": "suitable",
+        "eligibility": {"status": "confirmed", "checked_at": "2026-12-09T10:00:00Z",
+                         "valid_until": "2027-01-01", "evidence_refs": ["eligibility-1"], "rule_refs": ["rule-1"]},
+    })
+    assert readiness.status_code == 200, readiness.text
+    assert readiness.json()["status"] == "eligible_for_review"
+    assert readiness.json()["external_mutation"] == "not_executed"
+
+    prepared = client.post("/api/products/product-1/custom/proposals", headers=operator,
+                           json=_proposal_body())
+    assert prepared.status_code == 201, prepared.text
+    assert prepared.json()["status"] == "ready_for_review"
+    assert prepared.json()["revision"] == 1
+    repeated = client.post("/api/products/product-1/custom/proposals", headers=operator,
+                           json=_proposal_body())
+    assert repeated.status_code == 201, repeated.text
+    assert repeated.json()["evidence_id"] == prepared.json()["evidence_id"]
+
+    approved = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/approve",
+                           headers=reviewer, json={"context": SCOPE, "expected_revision": 1,
+                           "authorization_ref": "human-review-1"})
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "approved"
+    assert approved.json()["external_mutation"] == "not_executed"
+
+    activation = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/activation-check",
+                             headers=operator, json={"context": SCOPE,
+                             "authorization_ref": "human-review-1", "correlation_id": "corr-1",
+                             "current_model_version": "custom-model-v1", "current_rule_version": "custom-rule-v1"})
+    assert activation.status_code == 200, activation.text
+    assert activation.json()["status"] == "pending_external"
+    assert activation.json()["activation_requested"] is False
+    assert activation.json()["external_mutation"] == "not_executed"
+
+    stale = client.post("/api/products/product-1/custom/proposals/custom-proposal-1/activation-check",
+                        headers=operator, json={"context": SCOPE,
+                        "authorization_ref": "human-review-1", "correlation_id": "corr-2",
+                        "current_model_version": "custom-model-v2", "current_rule_version": "custom-rule-v1"})
+    assert stale.status_code == 200, stale.text
+    assert stale.json()["status"] == "stale"
+    assert stale.json()["activation_requested"] is False
+
+    denied = client.post("/api/products/product-1/custom/readiness", headers=operator, json={
+        "context": {**SCOPE, "account_id": "foreign-account"}, "personalization_need": True,
+        "regional_availability": "available", "product_suitability": "suitable",
+        "eligibility": {"status": "pending"}})
+    assert denied.status_code == 403
+

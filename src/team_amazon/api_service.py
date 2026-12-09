@@ -42,6 +42,10 @@ from .limited_test import LimitedTestError, prepare_limited_test
 from .ads_monitoring import AdsMonitoringError, assess_ads_adjustment, monitor_ads_budget
 from .ads_stop_rules import StopRuleError, evaluate_stop_rules
 from .experiments import ExperimentError, evaluate_experiment
+from .custom_readiness import CustomReadinessError, assess_custom, build_custom_model
+from .custom_flow import CustomFlowError, assess_custom_flow
+from .custom_proposals import (CustomProposalError, approve_custom_proposal,
+                               create_custom_proposal, prepare_custom_activation)
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -204,6 +208,96 @@ class WorkerPlatform:
         payload = {**evaluation, 'test_id': test_id, 'reviewed_by': actor, 'external_mutation': False}
         evidence = self._record(context, 'operator:ads-evaluation', payload)
         return {**payload, 'evidence_id': evidence['id']}
+
+    def custom_readiness(self, context: Any, product_id: str, *, personalization_need: bool,
+                         regional_availability: str, product_suitability: str,
+                         eligibility: Mapping[str, Any], alternatives: list[str]) -> dict[str, Any]:
+        """Assess Custom locally; the endpoint never enrolls an account or product."""
+        self.get_product(context, product_id)
+        facts = {'product_id': product_id, 'account_id': context.account_id,
+                 'marketplace_id': context.marketplace_id,
+                 'personalization_need': personalization_need,
+                 'regional_availability': regional_availability,
+                 'product_suitability': product_suitability,
+                 'eligibility': dict(eligibility), 'alternatives': list(alternatives)}
+        try:
+            result = assess_custom(facts)
+        except CustomReadinessError as exc:
+            raise DomainError('custom_readiness_invalid', 'A avaliação Custom não atende ao contrato local.') from exc
+        evidence = self._record(context, 'operator:custom-readiness', result)
+        return {**result, 'evidence_id': evidence['id']}
+
+    def prepare_custom_proposal(self, context: Any, product_id: str, *, proposal_id: str,
+                                model_version: str, options: list[Mapping[str, Any]],
+                                pricing_rules: list[Mapping[str, Any]], production_handoff: str,
+                                captured: Mapping[str, Any], production: Mapping[str, Any],
+                                costs_validated: bool, logistics_validated: bool,
+                                rule_version: str | None, actor: str,
+                                idempotency_key: str | None = None) -> dict[str, Any]:
+        """Prepare a versioned Custom proposal and persist its review dossier only."""
+        self.get_product(context, product_id)
+        try:
+            model = build_custom_model(options, pricing_rules=pricing_rules,
+                                       production_handoff=production_handoff)
+            flow = assess_custom_flow(model=model, captured=captured, production=production,
+                                      costs_validated=costs_validated,
+                                      logistics_validated=logistics_validated,
+                                      rule_version=rule_version)
+            proposal = create_custom_proposal(
+                proposal_id=proposal_id,
+                context={'operation_id': context.operation_id, 'account_id': context.account_id,
+                         'marketplace_id': context.marketplace_id, 'product_id': product_id},
+                flow_result=flow, model_version=model_version)
+        except (CustomReadinessError, CustomFlowError, CustomProposalError) as exc:
+            raise DomainError('custom_proposal_invalid', 'A proposta Custom não pode ser preparada.') from exc
+        payload = {'proposal': proposal, 'model': model, 'flow': flow, 'prepared_by': actor,
+                   'external_mutation': 'not_executed'}
+        evidence = self._record(context, 'operator:custom-proposal', payload,
+                                idempotency_key=idempotency_key)
+        return {**proposal, 'model': model, 'flow': flow, 'evidence_id': evidence['id'],
+                'external_mutation': 'not_executed'}
+
+    def _latest_custom_proposal(self, context: Any, proposal_id: str) -> dict[str, Any]:
+        records = [e for e in self._db().list_evidences(context)
+                   if e['source_type'] in {'operator:custom-proposal', 'operator:custom-proposal-approval'}
+                   and isinstance(e.get('metadata'), Mapping)
+                   and isinstance(e['metadata'].get('proposal'), Mapping)
+                   and e['metadata']['proposal'].get('proposal_id') == proposal_id]
+        if not records:
+            raise DomainError('custom_proposal_not_found', 'Proposta Custom não encontrada no contexto autorizado.')
+        return dict(max(records, key=lambda e: (e['collected_at'], e['id']))['metadata']['proposal'])
+
+    def approve_custom_proposal(self, context: Any, proposal_id: str, *, expected_revision: int,
+                                actor: str, authorization_ref: str,
+                                idempotency_key: str | None = None) -> dict[str, Any]:
+        proposal = self._latest_custom_proposal(context, proposal_id)
+        try:
+            approved = approve_custom_proposal(proposal, expected_revision=expected_revision,
+                                               actor_id=actor, authorization_ref=authorization_ref)
+        except CustomProposalError as exc:
+            raise DomainError('custom_proposal_approval_invalid', 'A aprovação Custom não pode ser registrada.') from exc
+        payload = {'proposal': approved, 'approved_by': actor,
+                   'authorization_ref': authorization_ref, 'external_mutation': 'not_executed'}
+        evidence = self._record(context, 'operator:custom-proposal-approval', payload,
+                                idempotency_key=idempotency_key)
+        return {**approved, 'evidence_id': evidence['id'], 'external_mutation': 'not_executed'}
+
+    def custom_activation_check(self, context: Any, proposal_id: str, *, actor: str,
+                                authorization_ref: str, correlation_id: str,
+                                current_model_version: str, current_rule_version: str | None) -> dict[str, Any]:
+        proposal = self._latest_custom_proposal(context, proposal_id)
+        try:
+            result = prepare_custom_activation(
+                proposal, context={'account_id': context.account_id,
+                                   'marketplace_id': context.marketplace_id,
+                                   'product_id': proposal.get('product_id')},
+                actor_id=actor, authorization_ref=authorization_ref,
+                correlation_id=correlation_id, current_model_version=current_model_version,
+                current_rule_version=current_rule_version)
+        except CustomProposalError as exc:
+            raise DomainError('custom_activation_invalid', 'A ativação Custom não pode ser preparada.') from exc
+        evidence = self._record(context, 'operator:custom-activation-check', result)
+        return {**result, 'evidence_id': evidence['id']}
 
     def get_budget_envelope(self, context: Any, *, envelope_ref: str, period_start: str,
                             period_end: str, currency: str) -> dict[str, Any]:
@@ -593,11 +687,13 @@ class WorkerPlatform:
         return {'status': 'imported', 'evidence_id': evidence['id'], 'rows_count': len(rows), 'accepted_count': len(rows), 'duplicate': False,
                 'period': parsed['period'], 'warnings': parsed['warnings'], 'checksum': parsed['checksum']}
 
-    def _record(self, context: Any, source: str, payload: Mapping[str, Any]) -> dict:
+    def _record(self, context: Any, source: str, payload: Mapping[str, Any],
+                *, idempotency_key: str | None = None) -> dict:
         now = datetime.now(timezone.utc)
         checksum = hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
         return self._db().create_evidence(context, source_type=source, source_ref=source,
-            checksum=checksum, classification='observation', observed_at=now, collected_at=now, metadata=payload)
+            checksum=checksum, classification='observation', observed_at=now, collected_at=now,
+            metadata=payload, idempotency_key=idempotency_key)
 
     def diagnose_product(self, context: Any, product_id: str, objective: str, command_id: str) -> dict:
         product = self.get_product(context, product_id)

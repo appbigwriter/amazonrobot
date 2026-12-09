@@ -388,6 +388,49 @@ class LimitedTestEvaluationPayload(BaseModel):
     deviation: bool = False
 
 
+class CustomReadinessPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    personalization_need: bool
+    regional_availability: Literal['available', 'unavailable', 'unknown'] = 'unknown'
+    product_suitability: Literal['suitable', 'conditional', 'unsuitable', 'unknown'] = 'unknown'
+    eligibility: dict[str, Any]
+    alternatives: list[str] = Field(default_factory=list, max_length=20)
+
+
+class CustomProposalPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    proposal_id: str = Field(min_length=1, max_length=200)
+    model_version: str = Field(min_length=1, max_length=200)
+    options: list[dict[str, Any]] = Field(min_length=1, max_length=100)
+    pricing_rules: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    production_handoff: str = Field(min_length=1, max_length=500)
+    captured: dict[str, Any]
+    production: dict[str, Any]
+    costs_validated: bool = False
+    logistics_validated: bool = False
+    rule_version: str | None = Field(default=None, max_length=200)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class CustomProposalApprovalPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_revision: int = Field(ge=1)
+    authorization_ref: str = Field(min_length=1, max_length=300)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class CustomActivationPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    authorization_ref: str = Field(min_length=1, max_length=300)
+    correlation_id: str = Field(min_length=1, max_length=300)
+    current_model_version: str = Field(min_length=1, max_length=200)
+    current_rule_version: str | None = Field(default=None, max_length=200)
+
+
 class BudgetReservationPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -976,6 +1019,56 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
         context_auth(context, None, "read", credentials)
         return store.offer_readiness(context, product_id, region=region)
+
+    @application.post("/api/products/{product_id}/custom/readiness")
+    def custom_readiness(product_id: str, body: CustomReadinessPayload,
+                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.custom_readiness(body.context, product_id,
+            personalization_need=body.personalization_need,
+            regional_availability=body.regional_availability,
+            product_suitability=body.product_suitability,
+            eligibility=body.eligibility, alternatives=body.alternatives)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='custom:readiness',
+                                 object_type='product', object_id=product_id, result=result['status'],
+                                 metadata={'evidence_id': result['evidence_id']})
+        return result
+
+    @application.post("/api/products/{product_id}/custom/proposals", status_code=201)
+    def custom_proposal(product_id: str, body: CustomProposalPayload,
+                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.prepare_custom_proposal(body.context, product_id,
+            proposal_id=body.proposal_id, model_version=body.model_version,
+            options=body.options, pricing_rules=body.pricing_rules,
+            production_handoff=body.production_handoff, captured=body.captured,
+            production=body.production, costs_validated=body.costs_validated,
+            logistics_validated=body.logistics_validated, rule_version=body.rule_version,
+            actor=actor, idempotency_key=body.idempotency_key)
+
+    @application.post("/api/products/{product_id}/custom/proposals/{proposal_id}/approve")
+    def approve_custom_proposal(proposal_id: str, product_id: str, body: CustomProposalApprovalPayload,
+                                credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "approve", credentials)
+        candidate = store._latest_custom_proposal(body.context, proposal_id)
+        if candidate.get('product_id') != product_id:
+            raise HTTPException(status_code=403, detail={'code': 'custom_context_mismatch'})
+        proposal = store.approve_custom_proposal(body.context, proposal_id,
+            expected_revision=body.expected_revision, actor=actor,
+            authorization_ref=body.authorization_ref, idempotency_key=body.idempotency_key)
+        return proposal
+
+    @application.post("/api/products/{product_id}/custom/proposals/{proposal_id}/activation-check")
+    def custom_activation_check(proposal_id: str, product_id: str, body: CustomActivationPayload,
+                                credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        proposal = store._latest_custom_proposal(body.context, proposal_id)
+        if proposal.get('product_id') != product_id:
+            raise HTTPException(status_code=403, detail={'code': 'custom_context_mismatch'})
+        return store.custom_activation_check(body.context, proposal_id, actor=actor,
+            authorization_ref=body.authorization_ref, correlation_id=body.correlation_id,
+            current_model_version=body.current_model_version,
+            current_rule_version=body.current_rule_version)
 
     @application.patch("/api/products/{product_id}")
     def update_product(product_id: str, body: ProductPatch, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
