@@ -45,7 +45,8 @@ def test_quality_blocks_exact_duplicate_observations():
     revised = assess_series_quality([
         observation(), observation(observed_at="2026-12-09T11:00:00Z")
     ])
-    assert revised["status"] == "ready"
+    assert revised["status"] == "inconclusive"
+    assert "source_revised" in revised["missing_data"]
 
 
 def test_quality_blocks_missing_stale_currency_or_scope_mixes():

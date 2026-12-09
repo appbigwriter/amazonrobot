@@ -90,6 +90,7 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
     source_refs: set[str] = set()
     observed_at: set[str] = set()
     observation_keys: set[tuple[str, str, str, str, str]] = set()
+    observation_versions: dict[tuple[str, str, str, str], set[str]] = {}
     statuses: list[str] = []
     refs: list[str] = []
     for index, item in enumerate(observations):
@@ -127,6 +128,12 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
         refs.extend(_refs(item.get("evidence_refs"), "evidence_refs_invalid"))
         if all(isinstance(item.get(field), str) and item[field].strip()
                for field in ("metric_id", "scope", "period", "source_ref", "observed_at")):
+            base_key = tuple(item[field].strip() for field in ("metric_id", "scope", "period", "source_ref"))
+            observed_value = item["observed_at"].strip()
+            versions = observation_versions.setdefault(base_key, set())
+            if versions and observed_value not in versions:
+                missing.append("source_revised")
+            versions.add(observed_value)
             observation_key = tuple(item[field].strip() for field in
                                    ("metric_id", "scope", "period", "source_ref", "observed_at"))
             if observation_key in observation_keys:

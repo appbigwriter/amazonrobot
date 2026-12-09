@@ -5,7 +5,8 @@
 `assess_series_quality` identifica repetição da mesma métrica, escopo, período
 fonte e timestamp de observação e adiciona `duplicate_observation` às lacunas.
 Uma atualização da mesma fonte com `observed_at` diferente é preservada como
-revisão; observações de fontes distintas continuam distinguíveis por
+revisão e marca `source_revised`, mantendo a série inconclusiva até seleção de
+uma versão; observações de fontes distintas continuam distinguíveis por
 `source_ref`.
 
 ## Verificação
