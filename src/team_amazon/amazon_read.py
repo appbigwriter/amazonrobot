@@ -74,11 +74,11 @@ def _validate_listing_item(item: Any, marketplace_id: str, *, expected_sku: str 
             if not isinstance(issue, dict):
                 raise AmazonReadError('amazon_invalid_issue_shape')
             for key in ('code', 'severity', 'message'):
-                if key in issue and not isinstance(issue[key], str):
+                if key in issue and (not isinstance(issue[key], str) or not issue[key].strip()):
                     raise AmazonReadError('amazon_invalid_issue_shape')
             for key in ('attributeNames', 'enforcementActions'):
                 if key in issue and (not isinstance(issue[key], list) or
-                                     any(not isinstance(value, str) for value in issue[key])):
+                                     any(not isinstance(value, str) or not value.strip() for value in issue[key])):
                     raise AmazonReadError('amazon_invalid_issue_shape')
             if 'status' in issue:
                 _validate_status(issue['status'])
@@ -89,7 +89,9 @@ def _validate_listing_item(item: Any, marketplace_id: str, *, expected_sku: str 
         for entry in fulfillment:
             if not isinstance(entry, dict):
                 raise AmazonReadError('amazon_invalid_fulfillment_shape')
-            if 'fulfillmentChannelCode' in entry and not isinstance(entry['fulfillmentChannelCode'], str):
+            if ('fulfillmentChannelCode' in entry
+                    and (not isinstance(entry['fulfillmentChannelCode'], str)
+                         or not entry['fulfillmentChannelCode'].strip())):
                 raise AmazonReadError('amazon_invalid_fulfillment_shape')
             if 'quantity' in entry:
                 quantity = entry['quantity']
