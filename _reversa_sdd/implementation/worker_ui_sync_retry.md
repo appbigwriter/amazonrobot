@@ -20,6 +20,7 @@ Fechamento frontend dos contratos de sincronização Amazon e das tentativas rep
 - Produtos e seleção de dossiê não são renderizados com dados antigos quando a sessão fica offline.
 - Sincronização Amazon oculta progresso/mensagens server-side sem conexão e move foco ao aviso offline.
 - Ações de importação e reinício não são renderizadas no estado offline, evitando rótulos de progresso sem autoridade ativa.
+- O estado vazio do catálogo recebe foco quando a conexão cai, mantendo a recuperação por teclado consistente.
 
 ## Evidências
 
