@@ -67,6 +67,22 @@ def test_change_direction_mismatch_stays_inconclusive():
     assert result["causal_claim"] is False
 
 
+def test_change_metric_identity_mismatch_stays_inconclusive():
+    mismatch = evaluate_change(
+        baseline={"metric_id": "sessions", "value": Decimal("100"), "currency": "BRL", "scope": "a"},
+        current={"metric_id": "orders", "value": Decimal("120"), "currency": "BRL", "scope": "a"},
+        metric_ref="sessions", confounders=[], evidence_refs=[],
+    )
+    assert mismatch["classification"] == "inconclusive"
+    assert mismatch["reason"] == "incompatible_metric"
+    with pytest.raises(AnalysisQualityError, match="metric_identity_invalid"):
+        evaluate_change(
+            baseline={"metric_id": {"id": "sessions"}, "value": 1, "currency": "BRL", "scope": "a"},
+            current={"value": 2, "currency": "BRL", "scope": "a"},
+            metric_ref="sessions", confounders=[], evidence_refs=[],
+        )
+
+
 @pytest.mark.parametrize("kwargs,code", [
     ({"observations": []}, "observations_required"),
     ({"observations": [{"metric_id": "x", "status": "bad"}]}, "observation_status_invalid"),

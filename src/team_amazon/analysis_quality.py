@@ -98,6 +98,15 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
     if direction is not None and direction not in {"up", "down", "flat"}:
         raise AnalysisQualityError("direction_invalid")
     refs = _refs(evidence_refs)
+    raw_metric_ids = [item.get("metric_id") for item in (baseline, current)
+                      if item.get("metric_id") is not None]
+    if any(not isinstance(metric_id, str) or not metric_id.strip() for metric_id in raw_metric_ids):
+        raise AnalysisQualityError("metric_identity_invalid")
+    observed_metric_ids = set(raw_metric_ids)
+    if len(observed_metric_ids) > 1 or any(metric_id != metric_ref for metric_id in observed_metric_ids):
+        return {"classification": "inconclusive", "reason": "incompatible_metric", "metric_ref": metric_ref,
+                "observed_metric_ids": sorted(observed_metric_ids), "evidence_refs": refs,
+                "causal_claim": False, "next_action": "align metric identity before comparing"}
     if baseline.get("currency") != current.get("currency"):
         return {"classification": "inconclusive", "reason": "incompatible_currency", "metric_ref": metric_ref,
                 "evidence_refs": refs, "causal_claim": False, "next_action": "align currency or define FX"}
