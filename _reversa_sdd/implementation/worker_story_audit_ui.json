@@ -782,7 +782,7 @@
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Persisted approval history and authorized revocation with reason/idempotency are connected."
+        "Persisted approval history, authorized revocation, and server revalidation of the exact approved dispatch payload are connected."
       ],
       "remaining": [
         "Rejection/change requests and browser verification remain."
@@ -1410,7 +1410,7 @@
       "npm test -- --run"
     ],
     "result": "pass",
-    "tests": "2 arquivos / 24 testes",
+    "tests": "2 arquivos / 25 testes",
     "browser_smoke": "pending_environment_no_controlled_browser"
   }
 }
