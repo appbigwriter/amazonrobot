@@ -51,10 +51,14 @@ def test_limited_test_evaluation_keeps_underpowered_sample_inconclusive():
             result_evidence = db.create_evidence(scope, source_type="manual:ads-result", source_ref="ads-result",
                 checksum="ads-eval-result-checksum", classification="observation",
                 observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), metadata={"sample": 1})
+            cost_evidence = db.create_evidence(scope, source_type="manual:ads-cost", source_ref="ads-cost",
+                checksum="ads-eval-cost-checksum", classification="observation",
+                observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), metadata={"currency": "USD"})
         with TestClient(create_app(WorkerPlatform(db))) as client:
             response = client.post("/api/ads/limited-tests/ads-test-eval/evaluate", headers={"Authorization": "Bearer ads-eval-token"}, json={
                 "context": scope, "test_id": "ads-test-eval", "version": "v1", "design": "controlled",
                 "minimum_samples": 100, "sample_count": 5, "evidence_refs": [result_evidence["id"]],
+                "cost_evidence_refs": [cost_evidence["id"]],
                 "observed_effect": "positive", "decision_rules": [{"if": "positive", "then": "maintain"}],
                 "idempotency_key": "ads-evaluation-once"})
             assert response.status_code == 200, response.text
@@ -62,9 +66,12 @@ def test_limited_test_evaluation_keeps_underpowered_sample_inconclusive():
             assert body["result"] == "inconclusive"
             assert "sample_size" in body["missing_data"]
             assert body["causal_claim"] is False and body["external_mutation"] is False
+            assert body["cost_evidence_refs"] == [cost_evidence["id"]]
+            assert body["costs_linked"] is True
             repeated = client.post("/api/ads/limited-tests/ads-test-eval/evaluate", headers={"Authorization": "Bearer ads-eval-token"}, json={
                 "context": scope, "test_id": "ads-test-eval", "version": "v1", "design": "controlled",
                 "minimum_samples": 100, "sample_count": 5, "evidence_refs": [result_evidence["id"]],
+                "cost_evidence_refs": [cost_evidence["id"]],
                 "observed_effect": "positive", "decision_rules": [{"if": "positive", "then": "maintain"}],
                 "idempotency_key": "ads-evaluation-once"})
             assert repeated.status_code == 200, repeated.text

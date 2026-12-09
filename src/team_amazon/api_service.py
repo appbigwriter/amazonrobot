@@ -229,23 +229,27 @@ class WorkerPlatform:
                               design: str, minimum_samples: int, sample_count: int,
                               evidence_refs: list[str], observed_effect: str | None,
                               decision_rules: list[Mapping[str, Any]], deviation: bool,
-                              actor: str, idempotency_key: str | None = None) -> dict[str, Any]:
+                              actor: str, cost_evidence_refs: list[str] | None = None,
+                              idempotency_key: str | None = None) -> dict[str, Any]:
         records = [e for e in self._db().list_evidences(context)
                    if e['source_type'] == 'operator:limited-test' and e['metadata'].get('test_id') == test_id]
         if not records:
             raise DomainError('limited_test_not_found', 'Teste limitado não encontrado no contexto autorizado.')
         available = {str(item['id']) for item in self._db().list_evidences(context)}
-        if any(ref not in available for ref in evidence_refs):
+        cost_refs = list(dict.fromkeys(str(ref) for ref in (cost_evidence_refs or []) if str(ref).strip()))
+        all_refs = list(dict.fromkeys([*evidence_refs, *cost_refs]))
+        if any(ref not in available for ref in all_refs):
             raise DomainError('evidence_scope_denied', 'A avaliação referencia evidência fora do contexto autorizado.')
         experiment = {'experiment_id': test_id, 'version': version, 'design': design,
                       'decision_rules': [dict(rule) for rule in decision_rules],
                       'minimum_samples': minimum_samples}
         try:
             evaluation = evaluate_experiment(experiment, sample_count=sample_count,
-                evidence_refs=evidence_refs, observed_effect=observed_effect, deviation=deviation)
+                evidence_refs=all_refs, observed_effect=observed_effect, deviation=deviation)
         except ExperimentError as exc:
             raise DomainError('experiment_evaluation_invalid', 'Avaliação do teste inválida.') from exc
-        payload = {**evaluation, 'test_id': test_id, 'reviewed_by': actor, 'external_mutation': False}
+        payload = {**evaluation, 'test_id': test_id, 'cost_evidence_refs': cost_refs,
+                   'costs_linked': bool(cost_refs), 'reviewed_by': actor, 'external_mutation': False}
         evidence = self._record(context, 'operator:ads-evaluation', payload,
                                 idempotency_key=idempotency_key)
         return {**payload, 'evidence_id': evidence['id']}
