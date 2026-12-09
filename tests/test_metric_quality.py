@@ -64,6 +64,12 @@ def test_incompatible_period_blocks_derived_metric():
     assert result.warnings == ("incompatible_period",)
 
 
+def test_missing_currency_does_not_mix_with_declared_currency():
+    result = derive_metric("acos", obs("spend", "20", currency=None), obs("sales", "100", currency="BRL"))
+    assert result.status == "blocked"
+    assert result.warnings == ("incompatible_currency",)
+
+
 def test_compare_requires_same_metric_scope_currency_and_current_sources():
     result = compare_metric(obs("sales", "120", refs=("new",)), obs("sales", "100", refs=("old",)))
     assert result.value == Decimal("20")

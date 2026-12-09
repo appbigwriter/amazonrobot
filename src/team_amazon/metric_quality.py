@@ -116,7 +116,7 @@ def derive_metric(metric_id: str, numerator: MetricObservation,
         return DerivedMetric(key, None, "blocked", formula, inputs, evidence, ("incompatible_scope",))
     if numerator.period != denominator.period:
         return DerivedMetric(key, None, "blocked", formula, inputs, evidence, ("incompatible_period",))
-    if numerator.currency and denominator.currency and numerator.currency != denominator.currency:
+    if numerator.currency != denominator.currency:
         return DerivedMetric(key, None, "blocked", formula, inputs, evidence, ("incompatible_currency",))
     if numerator.value is None:
         return DerivedMetric(key, None, "missing", formula, inputs, evidence, ("missing_numerator",))
