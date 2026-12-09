@@ -46,6 +46,28 @@ def test_repeated_idempotency_or_open_recurrence_returns_existing_case():
     assert same_key["duplicate_of"] == "case-1"
 
 
+def test_strict_idempotency_rejects_changed_case_payload():
+    current = case()
+    same = open_case(case_id="case-2", context=CONTEXT, issue=current["issue"],
+                     hypotheses=[item["text"] for item in current["hypotheses"]],
+                     product_ids=current["product_ids"], period=current["period"],
+                     evidence_refs=current["evidence_refs"], idempotency_key=current["idempotency_key"],
+                     correlation_id="corr-retry", actor_id="operator-2", existing_cases=[current],
+                     strict_idempotency=True)
+    assert same["deduplicated"] is True
+    with pytest.raises(CaseLifecycleError, match="idempotency_payload_conflict"):
+        open_case(case_id="case-3", context=CONTEXT, issue=current["issue"],
+                  hypotheses=[item["text"] for item in current["hypotheses"]],
+                  product_ids=current["product_ids"], period=current["period"],
+                  evidence_refs=["different-evidence"], idempotency_key=current["idempotency_key"],
+                  correlation_id="corr-conflict", actor_id="operator-3", existing_cases=[current],
+                  strict_idempotency=True)
+    with pytest.raises(CaseLifecycleError, match="strict_idempotency_invalid"):
+        open_case(case_id="case-4", context=CONTEXT, issue="x", hypotheses=["h"],
+                  idempotency_key="cmd-x", correlation_id="corr", actor_id="operator",
+                  strict_idempotency="yes")
+
+
 def test_tasks_require_responsible_criterion_and_reject_dependency_cycles():
     current = add_case_task(case(), task_id="task-finance", title="Conferir margem", assignee="finance",
                             criterion="Margem observada", correlation_id="corr-task")

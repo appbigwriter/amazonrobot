@@ -161,7 +161,8 @@ def open_case(*, case_id: str, context: Mapping[str, Any], issue: str,
               hypotheses: Sequence[str], product_ids: Sequence[str] = (),
               period: Mapping[str, Any] | None = None, evidence_refs: Sequence[str] = (),
               idempotency_key: str, correlation_id: str, actor_id: str,
-              existing_cases: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
+              existing_cases: Sequence[Mapping[str, Any]] = (),
+              strict_idempotency: bool = False) -> dict[str, Any]:
     """Create a detected case or return a matching open case without duplication."""
     case_id = _text(case_id, "case_id_required")
     scope = _context(context)
@@ -169,6 +170,8 @@ def open_case(*, case_id: str, context: Mapping[str, Any], issue: str,
     actor_id = _text(actor_id, "actor_id_required")
     correlation_id = _text(correlation_id, "correlation_id_required")
     idempotency_key = _text(idempotency_key, "idempotency_key_required")
+    if not isinstance(strict_idempotency, bool):
+        raise CaseLifecycleError("strict_idempotency_invalid")
     product_ids = _strings(product_ids, "product_ids_invalid")
     evidence_refs = _strings(evidence_refs, "evidence_refs_invalid")
     if not isinstance(hypotheses, (list, tuple)) or not hypotheses:
@@ -186,6 +189,15 @@ def open_case(*, case_id: str, context: Mapping[str, Any], issue: str,
         if previous.get("context") != scope:
             continue
         if previous.get("idempotency_key") == idempotency_key:
+            if strict_idempotency:
+                previous_hypotheses = [item.get("text") for item in previous.get("hypotheses", [])
+                                       if isinstance(item, Mapping)]
+                previous_products = _strings(previous.get("product_ids", []), "product_ids_invalid")
+                previous_evidence = _strings(previous.get("evidence_refs", []), "evidence_refs_invalid")
+                if (previous.get("issue") != issue or previous_hypotheses != [item["text"] for item in normalized_hypotheses]
+                        or previous_products != product_ids or previous.get("period") != period
+                        or previous_evidence != evidence_refs):
+                    raise CaseLifecycleError("idempotency_payload_conflict")
             result = deepcopy(dict(previous))
             result["deduplicated"] = True
             result["duplicate_of"] = previous.get("case_id")
