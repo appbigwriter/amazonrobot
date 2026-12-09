@@ -103,6 +103,18 @@ def test_settings_reject_credential_with_peripheral_whitespace(field):
         AmazonSettings(values['client_id'], values['client_secret'], values['refresh_token'], 'seller', 'market')
 
 
+@pytest.mark.parametrize('field', ['client_id', 'client_secret', 'refresh_token', 'seller_id', 'marketplace_id'])
+def test_settings_reject_control_characters(field):
+    values = {
+        'client_id': 'id', 'client_secret': 'secret', 'refresh_token': 'refresh',
+        'seller_id': 'seller', 'marketplace_id': 'market',
+    }
+    values[field] += '\nvalue'
+    with pytest.raises(AmazonReadError, match='configuration_incomplete'):
+        AmazonSettings(values['client_id'], values['client_secret'], values['refresh_token'],
+                       values['seller_id'], values['marketplace_id'])
+
+
 @pytest.mark.parametrize('sku', [None, 1, '   ', 's' * 201])
 def test_listing_rejects_invalid_sku_without_network_call(sku):
     client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),

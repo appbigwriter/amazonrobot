@@ -113,7 +113,8 @@ class AmazonSettings:
     def __post_init__(self):
         for value in (self.client_id, self.client_secret, self.refresh_token,
                       self.seller_id, self.marketplace_id):
-            if not isinstance(value, str) or not value.strip() or value != value.strip():
+            if (not isinstance(value, str) or not value.strip() or value != value.strip()
+                    or any(ord(char) < 32 or ord(char) == 127 for char in value)):
                 raise AmazonReadError('amazon_configuration_incomplete')
         if not isinstance(self.endpoint, str):
             raise AmazonReadError('amazon_endpoint_not_allowed')
