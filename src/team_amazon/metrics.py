@@ -38,6 +38,15 @@ class MetricDictionary:
         self.definitions: dict[str, MetricDefinition] = {}
 
     def register(self, definition: MetricDefinition) -> MetricDefinition:
+        if not isinstance(definition, MetricDefinition):
+            raise ValueError("metric_definition_invalid")
+        fields = (definition.name, definition.numerator, definition.denominator,
+                  definition.scope, definition.source)
+        if any(not isinstance(value, str) or not value.strip() for value in fields):
+            raise ValueError("metric_definition_invalid")
+        existing = self.definitions.get(definition.name)
+        if existing is not None and existing != definition:
+            raise ValueError("metric_definition_conflict")
         self.definitions[definition.name] = definition
         return definition
 

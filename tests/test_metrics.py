@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from team_amazon.metrics import MetricResult, MetricSeries, calculate, calculate_margin, compare
+from team_amazon.metrics import MetricDefinition, MetricDictionary, MetricResult, MetricSeries, calculate, calculate_margin, compare
 
 
 def test_calculate_rejects_non_finite_and_boolean_values():
@@ -33,3 +33,14 @@ def test_margin_rejects_invalid_costs_but_keeps_missing_cost_estimate():
         calculate_margin(100, [("cost", 20)])
     estimated = calculate_margin(100, {"cost": 20}, required_costs=("cost", "shipping"))
     assert estimated.status == "estimated" and estimated.value == Decimal("80")
+
+
+def test_metric_dictionary_rejects_invalid_or_conflicting_definitions():
+    dictionary = MetricDictionary()
+    definition = MetricDefinition("orders_per_click", "orders", "clicks", "same_period", "report")
+    assert dictionary.register(definition) is definition
+    assert dictionary.register(definition) is definition
+    with pytest.raises(ValueError, match="metric_definition_conflict"):
+        dictionary.register(MetricDefinition("orders_per_click", "orders", "sessions", "same_period", "report"))
+    with pytest.raises(ValueError, match="metric_definition_invalid"):
+        dictionary.register(MetricDefinition("", "orders", "clicks", "same_period", "report"))
