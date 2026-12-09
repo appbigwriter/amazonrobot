@@ -448,6 +448,31 @@ class PostgresPersistence:
         return {"items": [self._response(row) for row in rows], "next_cursor": next_cursor,
                 "total": total}
 
+    def list_custom_proposal_evidences_page(self, context: Any, *, proposal_id: str,
+                                            limit: int = 50, cursor: int = 0) -> dict[str, Any]:
+        """Page proposal and activation evidence without loading unrelated history."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(proposal_id, str) or not proposal_id.strip():
+            raise DomainError("proposal_id_required", "Identificador de proposta é obrigatório.")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise DomainError("invalid_limit", "O limite deve estar entre 1 e 100.")
+        if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
+            raise DomainError("cursor_invalid", "Cursor inválido.")
+        source_values = ['operator:custom-proposal', 'operator:custom-proposal-revision',
+                         'operator:custom-proposal-approval', 'operator:custom-activation-check']
+        where = ("operation_id=%s AND account_id=%s AND marketplace_id=%s AND source_type=ANY(%s) "
+                 "AND (metadata->'proposal'->>'proposal_id'=%s OR metadata->>'proposal_id'=%s)")
+        params = (operation_id, account_id, marketplace_id, source_values, proposal_id.strip(), proposal_id.strip())
+        columns = "id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version"
+        with self._scoped(context) as cur:
+            total = cur.execute(f"SELECT count(*) AS total FROM {SCHEMA}.evidences WHERE {where}", params).fetchone()["total"]
+            rows = cur.execute(
+                f"SELECT {columns} FROM {SCHEMA}.evidences WHERE {where} ORDER BY collected_at,id OFFSET %s LIMIT %s",
+                (*params, cursor, limit)).fetchall()
+        next_cursor = cursor + len(rows) if cursor + len(rows) < total else None
+        return {"items": [self._response(row) for row in rows], "next_cursor": next_cursor,
+                "total": total}
+
     def get_evidence_by_idempotency(self, context: Any, *, source_type: str,
                                     idempotency_key: str) -> dict[str, Any] | None:
         """Resolve one internal command replay without widening list_evidences output."""

@@ -520,7 +520,11 @@ class WorkerPlatform:
         if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
             raise DomainError('cursor_invalid', 'Cursor inválido.')
         self.get_product(context, product_id)
-        records = [e for e in self._db().list_evidences(context)
+        repository = self._db()
+        page_lookup = getattr(repository, 'list_custom_proposal_evidences_page', None)
+        page_result = (page_lookup(context, proposal_id=proposal_id, limit=limit, cursor=cursor)
+                       if callable(page_lookup) else None)
+        records = page_result['items'] if page_result is not None else [e for e in repository.list_evidences(context)
                    if e['source_type'] in {'operator:custom-proposal', 'operator:custom-proposal-revision',
                                            'operator:custom-proposal-approval', 'operator:custom-activation-check'}
                    and isinstance(e.get('metadata'), Mapping)]
@@ -538,11 +542,17 @@ class WorkerPlatform:
                           'reason': metadata.get('reason'), 'correlation_id': metadata.get('correlation_id')})
         if not items:
             raise DomainError('custom_proposal_not_found', 'Proposta Custom não encontrada no contexto autorizado.')
-        items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
-        page = items[cursor:cursor + limit]
-        next_cursor = cursor + len(page) if cursor + len(page) < len(items) else None
+        if page_result is None:
+            items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
+            total = len(items)
+            page = items[cursor:cursor + limit]
+            next_cursor = cursor + len(page) if cursor + len(page) < total else None
+        else:
+            total = page_result['total']
+            next_cursor = page_result['next_cursor']
+            page = items
         return {'proposal_id': proposal_id, 'product_id': product_id, 'items': page,
-                'total': len(items), 'next_cursor': next_cursor,
+                'total': total, 'next_cursor': next_cursor,
                 'external_mutation': 'not_executed'}
 
     def get_budget_envelope(self, context: Any, *, envelope_ref: str, period_start: str,
