@@ -102,6 +102,9 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
                                          headers=headers, params={**SCOPE, "cursor": "not-a-cursor"})
     assert invalid_delivery_cursor.status_code == 400
     assert invalid_delivery_cursor.json()["error"]["code"] == "cursor_invalid"
+    invalid_delivery_limit = client.get("/api/notifications/notification-1/delivery-history",
+                                         headers=headers, params={**SCOPE, "limit": 101})
+    assert invalid_delivery_limit.status_code == 422
 
     email = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
                         json={"context": SCOPE, "channel": "email"})
