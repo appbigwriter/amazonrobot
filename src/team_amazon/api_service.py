@@ -214,6 +214,29 @@ class WorkerPlatform:
         return {'items': items, 'next_cursor': page.get('next_cursor'),
                 'coverage': page.get('coverage', 'complete'), 'external_mutation': False}
 
+    def ads_exposure_report_history(self, context: Any, *, limit: int = 50,
+                                    cursor: str | None = None) -> dict[str, Any]:
+        """Return redacted, paginated aggregate-report audit metadata."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise DomainError('invalid_limit', 'O limite deve estar entre 1 e 100.')
+        if cursor is not None and (not isinstance(cursor, str) or not cursor.strip()):
+            raise DomainError('cursor_invalid', 'Cursor inválido.')
+        page = self._db().list_audit_page(context, limit=limit, cursor=cursor,
+                                          object_type='ads_exposure_report')
+        items: list[dict[str, Any]] = []
+        for event in page.get('items', []):
+            if event.get('action') != 'ads:exposure-report':
+                continue
+            metadata = event.get('metadata') if isinstance(event.get('metadata'), Mapping) else {}
+            period = metadata.get('period') if isinstance(metadata.get('period'), Mapping) else None
+            items.append({'event_id': event.get('id'), 'occurred_at': event.get('occurred_at'),
+                          'report_id': event.get('object_id'), 'status': event.get('result'),
+                          'currency': metadata.get('currency'), 'period': dict(period) if period else None,
+                          'campaign_count': metadata.get('campaign_count', 0),
+                          'coverage': metadata.get('coverage'), 'external_mutation': False})
+        return {'items': items, 'next_cursor': page.get('next_cursor'),
+                'coverage': page.get('coverage', 'complete'), 'external_mutation': False}
+
     def prepare_limited_test(self, context: Any, product_id: str, *, test_id: str, region: str,
                              objective: str, targeting: list[Mapping[str, Any]], budget: Mapping[str, Any],
                              duration: str, stop_rules: list[str], product_evidence_refs: list[str],

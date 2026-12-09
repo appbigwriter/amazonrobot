@@ -984,7 +984,24 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  object_id=body.report_id, result=result['status'],
                                  metadata={'campaign_count': len(result.get('campaigns', [])),
                                            'coverage': result.get('coverage'),
-                                           'currency': result.get('currency')})
+                                           'currency': result.get('currency'),
+                                           'period': result.get('period')})
+        return result
+
+    @application.get("/api/ads/exposure/reports/history")
+    def ads_exposure_report_history(operation_id: str, account_id: str, marketplace_id: str,
+                                    currency: str = "USD", timezone: str = "UTC",
+                                    limit: int = Query(default=50, ge=1, le=100),
+                                    cursor: str | None = None,
+                                    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, _access = context_auth(context, None, "read", credentials)
+        result = store.ads_exposure_report_history(context, limit=limit, cursor=cursor)
+        store._db().append_audit(context, actor_id=actor, actor_type='human',
+                                 action='ads:exposure-report-history',
+                                 object_type='ads_exposure_report_history', object_id=operation_id,
+                                 result='recorded', metadata={'count': len(result['items']),
+                                                              'limit': limit, 'cursor': cursor})
         return result
 
     @application.get("/api/ads/exposure/history")
