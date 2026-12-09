@@ -49,6 +49,7 @@ def test_questions_skip_known_fields_and_request_only_missing():
     result = next_onboarding_questions(current)
     fields = {question["field"] for question in result["questions"]}
     assert "objective" not in fields and {"products", "sources"}.issubset(fields)
+    assert result["question_ids"] == [f"missing:{question['field']}" for question in result["questions"]]
 
 
 def test_product_mapping_preserves_context_identity_and_source():
@@ -104,6 +105,19 @@ def test_contradiction_resolution_selects_cited_source_and_clears_question():
     assert resolved["contradictions"] == [] and resolved["answers"]["objective"]["value"] == "catalog"
     assert resolved["resolution_history"][0]["source_ref"] == "form-1"
     assert not any(question["purpose"] == "resolve_contradiction" for question in next_onboarding_questions(resolved)["questions"])
+
+
+def test_adaptive_questions_have_stable_ids_for_contradictions_and_missing_data():
+    current = save_onboarding_answer(session(), field="objective", value="catalog", source_type="provided",
+                                     source_ref="form-1", expected_revision=1)
+    current = save_onboarding_answer(current, field="objective", value="ads", source_type="observed",
+                                     source_ref="report-1", expected_revision=2)
+    result = next_onboarding_questions(current)
+    contradiction = next(question for question in result["questions"]
+                         if question["purpose"] == "resolve_contradiction")
+    assert contradiction["question_id"] == "resolve:objective"
+    assert result["question_ids"] == [question["question_id"] for question in result["questions"]]
+    assert len(result["question_ids"]) == len(set(result["question_ids"]))
 
 
 def test_contradiction_resolution_rejects_uncited_source_and_stale_revision():

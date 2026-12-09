@@ -173,7 +173,10 @@ def next_onboarding_questions(session: Mapping[str, Any]) -> dict[str, Any]:
     questions: list[dict[str, str]] = []
     if session.get("contradictions"):
         for conflict in session["contradictions"]:
-            questions.append({"field": conflict["field"], "purpose": "resolve_contradiction", "question": f"Qual valor de {conflict['field']} deve prevalecer e qual fonte comprova?"})
+            field = conflict["field"]
+            questions.append({"question_id": f"resolve:{field}", "field": field,
+                              "purpose": "resolve_contradiction",
+                              "question": f"Qual valor de {field} deve prevalecer e qual fonte comprova?"})
     for field in _missing(session):
         if field == "marketplace_id":
             question = "Em qual marketplace a operação será analisada?"
@@ -183,8 +186,10 @@ def next_onboarding_questions(session: Mapping[str, Any]) -> dict[str, Any]:
             question = "Quais produtos/ASINs/SKUs devem ser priorizados?"
         else:
             question = "Quais fontes autorizadas estão disponíveis?"
-        questions.append({"field": field, "purpose": "fill_missing_data", "question": question})
+        questions.append({"question_id": f"missing:{field}", "field": field,
+                          "purpose": "fill_missing_data", "question": question})
     return {"status": "questions_required" if questions else "complete", "questions": questions,
+            "question_ids": [question["question_id"] for question in questions],
             "missing_data": _missing(session), "external_mutation": "not_executed"}
 
 
