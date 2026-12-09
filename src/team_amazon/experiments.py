@@ -178,7 +178,10 @@ def evaluate_experiment(experiment: Mapping[str, Any], *, sample_count: int, evi
     design = design.strip()
     if isinstance(sample_count, bool) or not isinstance(sample_count, int) or sample_count < 0:
         raise ExperimentError("sample_count_invalid")
-    refs = _refs(evidence_refs)
+    refs = _refs(experiment.get("evidence_refs"), "evidence_refs_invalid")
+    for ref in _refs(evidence_refs):
+        if ref not in refs:
+            refs.append(ref)
     rules = experiment.get("decision_rules")
     if not isinstance(rules, list) or not rules:
         raise ExperimentError("decision_rules_required")

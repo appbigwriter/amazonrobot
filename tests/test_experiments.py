@@ -89,6 +89,7 @@ def test_mature_controlled_result_preserves_original_rules():
     assert result["result"] == "favorable"
     assert result["causal_claim"] is True
     assert result["decision_rules"] == plan["decision_rules"]
+    assert result["evidence_refs"] == ["ev-design", "ev-result"]
     plan["decision_rules"][0]["if"] = "changed"
     assert result["decision_rules"][0]["if"] == "positive"
 
