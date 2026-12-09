@@ -1063,7 +1063,12 @@ class PostgresPersistence:
                              period_end: str, currency: str, limit_amount: Any,
                              observed_spend: Any = None, pending_estimate: Any = 0,
                              safety_margin: Any = 0, policy_revision: str,
-                             actor_id: str, expected_version: int | None = None) -> dict[str, Any]:
+                             actor_id: str, expected_version: int | None = None,
+                             observed_spend_status: str | None = None,
+                             observed_spend_at: datetime | None = None,
+                             spend_tolerance_seconds: int = 3600,
+                             native_limit_verified: bool = False,
+                             containment_action: str = "review_policy") -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         if not isinstance(envelope_ref, str) or not envelope_ref.strip() or not isinstance(policy_revision, str) or not policy_revision.strip() or not isinstance(actor_id, str) or not actor_id.strip():
             raise DomainError("budget_envelope_invalid", "Envelope, política e ator são obrigatórios.")
@@ -1076,13 +1081,23 @@ class PostgresPersistence:
         pending_value = _money(pending_estimate, "pending_estimate_invalid")
         margin_value = _money(safety_margin, "safety_margin_invalid")
         assert limit_value is not None and pending_value is not None and margin_value is not None
+        spend_status = observed_spend_status or ("known" if spend_value is not None else "unknown")
+        if spend_status not in {"known", "estimated", "unknown"}:
+            raise DomainError("observed_spend_status_invalid", "Status de gasto observado inválido.")
+        if not isinstance(spend_tolerance_seconds, int) or isinstance(spend_tolerance_seconds, bool) or spend_tolerance_seconds < 0:
+            raise DomainError("spend_tolerance_invalid", "Tolerância de gasto inválida.")
+        if not isinstance(native_limit_verified, bool) or not isinstance(containment_action, str) or not containment_action.strip():
+            raise DomainError("monitoring_policy_invalid", "Política de contenção inválida.")
+        spend_at = observed_spend_at or (datetime.now(timezone.utc) if spend_value is not None else None)
+        if spend_status != "unknown" and spend_at is None:
+            raise DomainError("observed_spend_at_required", "Gasto conhecido exige data de leitura.")
         with self._scoped(context) as cur:
             key = (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)
             current = cur.execute(f"SELECT version FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s FOR UPDATE", key).fetchone()
             current_version = int(current["version"]) if current else 0
             if expected_version is not None and expected_version != current_version:
                 raise ConflictError()
-            row = cur.execute(f"INSERT INTO {SCHEMA}.budget_envelopes(operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,version,updated_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency) DO UPDATE SET limit_amount=EXCLUDED.limit_amount,observed_spend=EXCLUDED.observed_spend,pending_estimate=EXCLUDED.pending_estimate,safety_margin=EXCLUDED.safety_margin,policy_revision=EXCLUDED.policy_revision,version=custom_amazonrobot.budget_envelopes.version+1,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,version,updated_by,updated_at", (*key, limit_value, spend_value, pending_value, margin_value, policy_revision.strip(), current_version + 1, actor_id.strip())).fetchone()
+            row = cur.execute(f"INSERT INTO {SCHEMA}.budget_envelopes(operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,observed_spend_at,observed_spend_status,spend_tolerance_seconds,native_limit_verified,containment_action,version,updated_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency) DO UPDATE SET limit_amount=EXCLUDED.limit_amount,observed_spend=EXCLUDED.observed_spend,pending_estimate=EXCLUDED.pending_estimate,safety_margin=EXCLUDED.safety_margin,policy_revision=EXCLUDED.policy_revision,observed_spend_at=EXCLUDED.observed_spend_at,observed_spend_status=EXCLUDED.observed_spend_status,spend_tolerance_seconds=EXCLUDED.spend_tolerance_seconds,native_limit_verified=EXCLUDED.native_limit_verified,containment_action=EXCLUDED.containment_action,version=custom_amazonrobot.budget_envelopes.version+1,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,economic_model,economic_status,economic_valid_until,observed_spend_at,observed_spend_status,spend_tolerance_seconds,native_limit_verified,containment_action,version,updated_by,updated_at", (*key, limit_value, spend_value, pending_value, margin_value, policy_revision.strip(), spend_at, spend_status, spend_tolerance_seconds, native_limit_verified, containment_action.strip(), current_version + 1, actor_id.strip())).fetchone()
             assert row is not None
             return self._response(row)
 
@@ -1093,16 +1108,73 @@ class PostgresPersistence:
         currency = str(currency).upper().strip()
         with self._scoped(context) as cur:
             key = (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)
-            row = cur.execute(f"SELECT operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,economic_model,economic_status,economic_valid_until,version,updated_by,updated_at FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s", key).fetchone()
+            row = cur.execute(f"SELECT operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,economic_model,economic_status,economic_valid_until,observed_spend_at,observed_spend_status,spend_tolerance_seconds,native_limit_verified,containment_action,version,updated_by,updated_at FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s", key).fetchone()
             if not row:
                 return None
             reserved = cur.execute(f"SELECT COALESCE(sum(amount),0) AS reserved FROM {SCHEMA}.budget_reservations WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s AND status IN ('reserved','unknown')", key).fetchone()["reserved"]
             result = self._response(row)
             result["reserved"] = _json(reserved)
-            result["available_exposure"] = _json((row["limit_amount"] - (row["observed_spend"] or 0) - row["pending_estimate"] - reserved - row["safety_margin"]))
+            raw_available = row["limit_amount"] - (row["observed_spend"] or 0) - row["pending_estimate"] - reserved - row["safety_margin"]
+            observed_at = row["observed_spend_at"]
+            age_seconds = None if observed_at is None else max(0, int((datetime.now(timezone.utc) - observed_at).total_seconds()))
+            status = row["observed_spend_status"]
+            monitoring_status = "unknown" if status == "unknown" or row["observed_spend"] is None or age_seconds is None else "stale" if age_seconds > row["spend_tolerance_seconds"] else "current"
+            result["spend_age_seconds"] = age_seconds
+            result["monitoring_status"] = monitoring_status
+            result["available_exposure"] = _json(raw_available) if monitoring_status == "current" else None
+            result["raw_available_exposure"] = _json(raw_available)
+            result["increase_blocked"] = monitoring_status != "current"
+            result["containment"] = row["containment_action"] if monitoring_status != "current" else "none"
             valid_until = row["economic_valid_until"]
             result["economic_current"] = bool(row["economic_status"] == "published" and valid_until is not None and valid_until >= datetime.now(timezone.utc).date())
             result["investment_ready"] = bool(result["economic_current"] and not (row["economic_model"] or {}).get("gaps"))
+            result["external_mutation"] = False
+            return result
+
+    def update_budget_observation(self, context: Any, *, envelope_ref: str, period_start: str,
+                                 period_end: str, currency: str, observed_spend: Any,
+                                 pending_estimate: Any, observed_spend_status: str,
+                                 observed_spend_at: datetime, spend_tolerance_seconds: int,
+                                 native_limit_verified: bool, expected_version: int,
+                                 actor_id: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if observed_spend_status not in {"known", "estimated", "unknown"}:
+            raise DomainError("observed_spend_status_invalid", "Status de gasto observado inválido.")
+        if not isinstance(observed_spend_at, datetime):
+            raise DomainError("observed_spend_at_required", "Leitura exige data de observação.")
+        if observed_spend_status == "unknown" and observed_spend is not None:
+            raise DomainError("observed_spend_status_invalid", "Gasto desconhecido não pode carregar valor.")
+        if observed_spend_status != "unknown" and observed_spend is None:
+            raise DomainError("observed_spend_status_invalid", "Gasto conhecido exige valor.")
+        if not isinstance(spend_tolerance_seconds, int) or isinstance(spend_tolerance_seconds, bool) or spend_tolerance_seconds < 0:
+            raise DomainError("spend_tolerance_invalid", "Tolerância de gasto inválida.")
+        if not isinstance(native_limit_verified, bool) or not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("monitoring_policy_invalid", "Leitura exige ator e limite booleano.")
+        spend_value = _money(observed_spend, "observed_spend_invalid", allow_none=True)
+        pending_value = _money(pending_estimate, "pending_estimate_invalid")
+        assert pending_value is not None
+        period_start, period_end = _period_values(period_start, period_end)
+        currency = str(currency).upper().strip()
+        columns = "operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,economic_model,economic_status,economic_valid_until,observed_spend_at,observed_spend_status,spend_tolerance_seconds,native_limit_verified,containment_action,version,updated_by,updated_at"
+        with self._scoped(context) as cur:
+            key = (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)
+            row = cur.execute(f"UPDATE {SCHEMA}.budget_envelopes SET observed_spend=%s,pending_estimate=%s,observed_spend_at=%s,observed_spend_status=%s,spend_tolerance_seconds=%s,native_limit_verified=%s,version=version+1,updated_by=%s,updated_at=now() WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s AND version=%s RETURNING {columns}", (spend_value, pending_value, observed_spend_at, observed_spend_status, spend_tolerance_seconds, native_limit_verified, actor_id.strip(), *key, expected_version)).fetchone()
+            if not row:
+                current = cur.execute(f"SELECT version FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s", key).fetchone()
+                if not current:
+                    raise DomainError("budget_envelope_not_found", "Envelope de orçamento não encontrado.")
+                raise ConflictError("Leitura econômica foi alterada; recarregue antes de atualizar.")
+            result = self._response(row)
+            reserved = cur.execute(f"SELECT COALESCE(sum(amount),0) AS reserved FROM {SCHEMA}.budget_reservations WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s AND status IN ('reserved','unknown')", key).fetchone()["reserved"]
+            raw_available = row["limit_amount"] - (row["observed_spend"] or 0) - row["pending_estimate"] - reserved - row["safety_margin"]
+            age_seconds = max(0, int((datetime.now(timezone.utc) - row["observed_spend_at"]).total_seconds()))
+            monitoring_status = "stale" if age_seconds > row["spend_tolerance_seconds"] else "current"
+            result["spend_age_seconds"] = age_seconds
+            result["monitoring_status"] = monitoring_status
+            result["available_exposure"] = _json(raw_available) if monitoring_status == "current" else None
+            result["raw_available_exposure"] = _json(raw_available)
+            result["increase_blocked"] = monitoring_status != "current"
+            result["containment"] = row["containment_action"] if monitoring_status != "current" else "none"
             result["external_mutation"] = False
             return result
 

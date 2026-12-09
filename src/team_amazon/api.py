@@ -373,6 +373,21 @@ class BudgetEconomicModelPayload(BaseModel):
     source_refs: list[str] = Field(default_factory=list, max_length=100)
 
 
+class BudgetObservationPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    period_start: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    period_end: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    currency: str = Field(min_length=3, max_length=3)
+    expected_version: int = Field(ge=1)
+    observed_spend: Decimal | None = None
+    pending_estimate: Decimal = Decimal("0")
+    observed_spend_status: Literal['known', 'estimated', 'unknown']
+    observed_spend_at: datetime
+    spend_tolerance_seconds: int = Field(ge=0, le=31_536_000)
+    native_limit_verified: bool = False
+
+
 class DiagnosticPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -704,6 +719,24 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='budget:economic_model',
                                  object_type='budget_envelope', object_id=envelope_ref, result=body.status,
                                  metadata={'model_ref': body.model_ref, 'investment_ready': result['investment_ready']})
+        return result
+
+    @application.put("/api/budgets/{envelope_ref}/observation")
+    def update_budget_observation(envelope_ref: str, body: BudgetObservationPayload,
+                                  credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.update_budget_observation(body.context, envelope_ref=envelope_ref,
+            period_start=body.period_start, period_end=body.period_end, currency=body.currency,
+            observed_spend=body.observed_spend, pending_estimate=body.pending_estimate,
+            observed_spend_status=body.observed_spend_status, observed_spend_at=body.observed_spend_at,
+            spend_tolerance_seconds=body.spend_tolerance_seconds,
+            native_limit_verified=body.native_limit_verified, expected_version=body.expected_version,
+            actor_id=actor)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='budget:observation',
+                                 object_type='budget_envelope', object_id=envelope_ref,
+                                 result=body.observed_spend_status,
+                                 metadata={'monitoring_status': result['monitoring_status'],
+                                           'increase_blocked': result['increase_blocked']})
         return result
 
     @application.post("/api/budgets/{envelope_ref}/reservations", status_code=201)

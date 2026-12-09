@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -42,9 +43,18 @@ def test_budget_routes_preserve_scope_idempotency_and_unknown_reservation():
                 "source_refs": ["evidence-api"]}, headers=headers)
             assert economic.status_code == 200, economic.text
             assert economic.json()["investment_ready"] is True
+            observation = client.put("/api/budgets/ads-daily/observation", json={"context": scope,
+                "period_start": "2026-12-09", "period_end": "2026-12-09", "currency": "USD",
+                "expected_version": 2, "observed_spend": "10", "pending_estimate": "5",
+                "observed_spend_status": "known",
+                "observed_spend_at": (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat(),
+                "spend_tolerance_seconds": 3600, "native_limit_verified": False}, headers=headers)
+            assert observation.status_code == 200, observation.text
+            assert observation.json()["monitoring_status"] == "stale"
             envelope = client.get("/api/budgets/ads-daily", params={**scope, "period_start": "2026-12-09", "period_end": "2026-12-09", "currency": "USD"}, headers=headers)
             assert envelope.status_code == 200 and envelope.json()["reserved"] == "20.100000"
             assert envelope.json()["economic_status"] == "published" and envelope.json()["investment_ready"] is True
+            assert envelope.json()["monitoring_status"] == "stale" and envelope.json()["increase_blocked"] is True
             reconciled = client.post(f"/api/budgets/reservations/{reservation['id']}/reconcile", json={"context": scope, "expected_version": 1, "outcome": "unknown"}, headers=headers)
             assert reconciled.status_code == 200 and reconciled.json()["status"] == "unknown" and reconciled.json()["external_mutation"] is False
             denied = client.get("/api/budgets/ads-daily", params={**scope, "account_id": "foreign-account", "period_start": "2026-12-09", "period_end": "2026-12-09", "currency": "USD"}, headers=headers)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -48,6 +49,16 @@ def test_budget_reservation_is_atomic_idempotent_and_unknown_is_retained():
                 status="estimated", valid_until=None, costs_considered=["fees"], gaps=["returns"],
                 source_refs=["evidence-partial"], actor_id="finance-1")
             assert estimated["investment_ready"] is False
+            stale = db.update_budget_observation(scope, envelope_ref="ads-daily", period_start="2026-12-09",
+                period_end="2026-12-09", currency="USD", observed_spend="10", pending_estimate="5",
+                observed_spend_status="known", observed_spend_at=datetime.now(timezone.utc) - timedelta(hours=2),
+                spend_tolerance_seconds=3600, native_limit_verified=False, expected_version=3, actor_id="finance-1")
+            assert stale["monitoring_status"] == "stale" and stale["increase_blocked"] is True
+            current = db.update_budget_observation(scope, envelope_ref="ads-daily", period_start="2026-12-09",
+                period_end="2026-12-09", currency="USD", observed_spend="10", pending_estimate="5",
+                observed_spend_status="known", observed_spend_at=datetime.now(timezone.utc),
+                spend_tolerance_seconds=3600, native_limit_verified=True, expected_version=4, actor_id="finance-1")
+            assert current["monitoring_status"] == "current" and current["increase_blocked"] is False
             first = db.reserve_budget(scope, **envelope, amount="60", reservation_ref="campaign-a", idempotency_key="budget-once")
             repeated = db.reserve_budget(scope, **envelope, amount="99", reservation_ref="changed", idempotency_key="budget-once")
             assert repeated["id"] == first["id"]
