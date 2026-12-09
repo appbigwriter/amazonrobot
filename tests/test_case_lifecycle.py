@@ -592,3 +592,20 @@ def test_dispatch_plan_distinguishes_waiting_verification_from_completed():
     complete = case(tasks=[{"task_id": "task-a", "status": "completed", "verified": True, "depends_on": []}], version=1)
     result = prepare_case_dispatch(complete, correlation_id="corr-complete")
     assert result["status"] == "completed" and result["dispatchable_task_ids"] == []
+
+
+def test_dispatch_plan_requires_verified_readback_before_releasing_dependents():
+    pending_readback = case(tasks=[
+        {"task_id": "task-a", "status": "completed", "verified": False, "depends_on": []},
+        {"task_id": "task-b", "status": "ready", "depends_on": ["task-a"]},
+    ], version=1)
+    plan = prepare_case_dispatch(pending_readback, correlation_id="corr-readback")
+    assert plan["status"] == "blocked"
+    assert plan["dispatchable_task_ids"] == []
+    assert plan["blocked"][0]["reason"] == "dependency_verification_pending"
+    assert plan["blocked"][0]["pending_verification"] == ["task-a"]
+
+    only_pending_readback = case(tasks=[
+        {"task_id": "task-a", "status": "completed", "verified": False, "depends_on": []},
+    ], version=1)
+    assert prepare_case_dispatch(only_pending_readback, correlation_id="corr-readback")["status"] == "waiting_verification"

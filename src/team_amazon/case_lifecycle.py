@@ -632,16 +632,24 @@ def prepare_case_dispatch(case: Mapping[str, Any], *, correlation_id: str) -> di
             continue
         dependencies = sorted(graph[task_id])
         pending = [dependency for dependency in dependencies if by_id[dependency].get("status") != "completed"]
-        if status == "ready" and not pending:
+        verification_pending = [dependency for dependency in dependencies
+                                if by_id[dependency].get("status") == "completed"
+                                and by_id[dependency].get("verified") is not True]
+        if status == "ready" and not pending and not verification_pending:
             ready.append(task_id)
         else:
             blocked.append({"task_id": task_id, "status": status, "pending_dependencies": pending,
-                            "reason": "dependency_pending" if pending else "task_not_ready"})
+                            "pending_verification": verification_pending,
+                            "reason": ("dependency_pending" if pending else
+                                       "dependency_verification_pending" if verification_pending else
+                                       "task_not_ready")})
     if ready:
         plan_status = "ready"
     elif blocked:
         plan_status = "blocked"
     elif any(item.get("status") in {"in_progress", "waiting_information"} for item in tasks):
+        plan_status = "waiting_verification"
+    elif any(item.get("status") == "completed" and item.get("verified") is not True for item in tasks):
         plan_status = "waiting_verification"
     else:
         plan_status = "completed"
