@@ -55,15 +55,16 @@ export function ContextSelector({ active, options = contexts, onChange }: { acti
   </div>;
 }
 
-export function MetricCard({ metric, stale = false }: { metric: MetricValue; stale?: boolean }) {
+export function MetricCard({ metric, stale = false, refreshing = false }: { metric: MetricValue; stale?: boolean; refreshing?: boolean }) {
   const stateLabel: Record<string, string> = { ready: 'Disponível', stale: 'Atrasado', empty: 'Indisponível', error: 'Falha ao consultar', loading: 'Carregando…', forbidden: 'Sem permissão', partial: 'Parcial' };
-  const displayState = dashboardMetricState(metric.state, stale);
+  const displayState = refreshing ? 'loading' : dashboardMetricState(metric.state, stale);
   const stateClass = displayState === 'loading' ? 'status-pending' : `status-${displayState}`;
   return <article className="metric-card" aria-label={metric.label}>
-    <div className="metric-heading"><span>{metric.label}</span><span className={`status-chip ${stateClass}`}>{stale ? 'Última observação' : stateLabel[metric.state] ?? 'Estado não reconhecido'}</span></div>
+    <div className="metric-heading"><span>{metric.label}</span><span className={`status-chip ${stateClass}`}>{refreshing ? 'Atualizando…' : stale ? 'Última observação' : stateLabel[metric.state] ?? 'Estado não reconhecido'}</span></div>
     <strong className="metric-value">{metricDisplay(metric)}</strong>
     <div className="metric-meta">{metric.unit} · {metric.period}</div>
-      {stale && <p className="metric-note">Snapshot antigo; confirme antes de decidir.</p>}
+      {refreshing && <p className="metric-note">Consulta em andamento; valor anterior mantido.</p>}
+      {!refreshing && stale && <p className="metric-note">Snapshot antigo; confirme antes de decidir.</p>}
       {metric.coverage && <p className="metric-note">Cobertura: {metric.coverage}</p>}
     {metric.note && <p className="metric-note">{metric.note}</p>}
     <details><summary>Definição e origem</summary><p>{metric.definition}</p><p>{metric.source ?? 'Origem não disponível.'}{metric.updatedAt ? ` · atualizado em ${formatDashboardTimestamp(metric.updatedAt)}` : ''}</p></details>

@@ -49,6 +49,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - A classe visual do selo acompanha o texto: filas stale usam `status-stale`, não o estilo de consulta pronta.
 - Métricas preservadas em snapshot `stale` exibem “Última observação” e aviso de confirmação no próprio cartão, sem alterar o valor retornado.
 - O rótulo global stale só substitui métricas originalmente `ready`; estados individuais `error`, `forbidden` e `partial` continuam visíveis.
+- Durante `loading`, cartões existentes exibem “Atualizando…” e declaram que o valor anterior está sendo mantido até a resposta, em vez de parecerem frescos.
 - Durante um refresh, o status de integrações anterior é identificado como “Última observação” até a nova resposta chegar; o snapshot não é apagado nem tratado como fresco.
 - Em uma primeira falha sem snapshot de integrações, o selo é “Não confirmadas”, não “Última observação”; o cliente não sugere histórico que não recebeu.
 - O aviso textual do cabeçalho da visão operacional é uma região `status` polida e atômica, anunciando mudanças de consulta/frescor sem duplicar o aviso de erro ou parcial.
