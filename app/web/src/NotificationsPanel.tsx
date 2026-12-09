@@ -46,13 +46,15 @@ export function NotificationsPanel({ active, api, connected }: { active: Operati
   const messageRef = useRef<HTMLDivElement | null>(null);
   const focusMessageRef = useRef(false);
   const focusListRef = useRef(false);
+  const loadRequestRef = useRef(0);
 
   async function load(focus = false, reset = true, filterOverride?: { severity?: string; eventType?: string }) {
+    const requestId = ++loadRequestRef.current;
     if (!active || !connected) return;
     if (focus) focusListRef.current = true;
     setStatus('loading'); setMessage('');
-    try { const [page, prefs] = await Promise.all([api.notifications(active, { unread: unreadOnly, severity: (filterOverride?.severity ?? severityFilter) || undefined, eventType: (filterOverride?.eventType ?? eventTypeFilter).trim() || undefined, limit: 50, cursor: reset ? undefined : nextCursor ?? undefined }), api.notificationPreferences(active)]); setItems((current) => reset ? page.items : [...current, ...page.items]); setNextCursor(page.nextCursor); setPreferences(prefs); setPreferenceDraft({ channels: Object.fromEntries(Object.keys(channelLabels).map((channel) => [channel, Boolean(prefs.requestedChannels[channel] ?? prefs.channels[channel])])), frequency: prefs.frequency }); setStatus('idle'); }
-    catch (error) { focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar notificações.'); }
+    try { const [page, prefs] = await Promise.all([api.notifications(active, { unread: unreadOnly, severity: (filterOverride?.severity ?? severityFilter) || undefined, eventType: (filterOverride?.eventType ?? eventTypeFilter).trim() || undefined, limit: 50, cursor: reset ? undefined : nextCursor ?? undefined }), api.notificationPreferences(active)]); if (requestId !== loadRequestRef.current) return; setItems((current) => reset ? page.items : [...current, ...page.items]); setNextCursor(page.nextCursor); setPreferences(prefs); setPreferenceDraft({ channels: Object.fromEntries(Object.keys(channelLabels).map((channel) => [channel, Boolean(prefs.requestedChannels[channel] ?? prefs.channels[channel])])), frequency: prefs.frequency }); setStatus('idle'); }
+    catch (error) { if (requestId !== loadRequestRef.current) return; focusMessageRef.current = true; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar notificações.'); }
   }
   useEffect(() => { setItems([]); setNextCursor(null); setPreferences(null); setPreferenceDraft(null); setSeverityFilter(''); setEventTypeFilter(''); void load(false, true, { severity: '', eventType: '' }); }, [active?.id, connected, unreadOnly]);
   function applyFilters(event: React.FormEvent<HTMLFormElement>) { event.preventDefault(); setItems([]); setNextCursor(null); void load(true, true); }

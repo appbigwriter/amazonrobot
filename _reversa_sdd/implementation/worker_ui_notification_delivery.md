@@ -13,6 +13,7 @@
 - Preferências de canais e frequência são controladas pelo snapshot server-authoritative; após salvar ou trocar contexto, a UI não mantém valores antigos no formulário.
 - Severidade e tipo de evento também são limpos ao trocar o contexto autorizado, evitando recortes silenciosos herdados da conta anterior.
 - A primeira consulta após a troca recebe filtros vazios explicitamente; o reset não depende de um render posterior do React.
+- Respostas assíncronas antigas são descartadas por contador de requisição e não podem sobrescrever notificações do contexto atual.
 
 ## Evidências
 

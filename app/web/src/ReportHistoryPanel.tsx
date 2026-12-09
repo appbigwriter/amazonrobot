@@ -19,17 +19,19 @@ export function ReportHistoryPanel({ active, api, connected }: { active: Operati
   const [comparison, setComparison] = useState<ReportComparisonResult | null>(null);
   const [comparisonDownloadStatus, setComparisonDownloadStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
   const comparisonExportKeyRef = useRef<string | undefined>(undefined);
+  const loadRequestRef = useRef(0);
   const messageRef = useRef<HTMLDivElement | null>(null);
   const focusTargetRef = useRef<'message' | 'result' | null>(null);
   const [form, setForm] = useState({ reportId: '', from: '', to: '', metricRef: '', baseline: '', current: '', evidenceRefs: '' });
   const [filters, setFilters] = useState<{ coverage: ReportHistoryCoverageFilter; query: string }>({ coverage: 'all', query: '' });
 
   async function load(focus = false) {
+    const requestId = ++loadRequestRef.current;
     if (!active || !connected) return;
     if (focus) focusTargetRef.current = 'result';
     setStatus('loading'); setMessage('');
-    try { setItems(await api.reportHistory(active)); setStatus('idle'); }
-    catch (error) { focusTargetRef.current = 'message'; setStatus(items.length ? 'stale' : 'error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o histórico de relatórios.'); }
+    try { const next = await api.reportHistory(active); if (requestId !== loadRequestRef.current) return; setItems(next); setStatus('idle'); }
+    catch (error) { if (requestId !== loadRequestRef.current) return; focusTargetRef.current = 'message'; setStatus(items.length ? 'stale' : 'error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o histórico de relatórios.'); }
   }
   useEffect(() => { setCompareIds(null); setDownloadStatus('idle'); setComparison(null); setComparisonStatus('idle'); setComparisonDownloadStatus('idle'); setComparisonMessage(''); setFilters({ coverage: 'all', query: '' }); setForm({ reportId: '', from: '', to: '', metricRef: '', baseline: '', current: '', evidenceRefs: '' }); void load(); }, [active?.id, connected]);
 
