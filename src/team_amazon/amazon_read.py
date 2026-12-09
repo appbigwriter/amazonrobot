@@ -43,7 +43,7 @@ def _validate_status(value: Any) -> None:
 
 def _validate_listing_item(item: Any, marketplace_id: str, *, expected_sku: str | None = None) -> dict:
     if (not isinstance(item, dict) or not isinstance(item.get('sku'), str)
-            or not item['sku'] or len(item['sku']) > 200):
+            or not item['sku'].strip() or len(item['sku']) > 200):
         raise AmazonReadError('amazon_invalid_listing_shape')
     if expected_sku is not None and item['sku'] != expected_sku:
         raise AmazonReadError('amazon_listing_identity_mismatch')

@@ -136,6 +136,18 @@ def test_listing_shape_validation_is_strict(item, code):
         client.get_listing('sku')
 
 
+def test_search_rejects_blank_sku_shape():
+    def handle(request):
+        if request.url.host == 'api.amazon.com':
+            return httpx.Response(200, json={'access_token': 'token', 'expires_in': 3600})
+        return httpx.Response(200, json={'items': [{'sku': '   '}]})
+
+    client = AmazonReadClient(AmazonSettings('id', 'secret', 'refresh', 'seller', 'market'),
+                              httpx.Client(transport=httpx.MockTransport(handle)))
+    with pytest.raises(AmazonReadError, match='invalid_listing_shape'):
+        client.search_listings()
+
+
 def test_search_rejects_repeated_skus_before_returning_page():
     def handle(request):
         if request.url.host == 'api.amazon.com':
