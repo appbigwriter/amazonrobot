@@ -1896,8 +1896,13 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         imports = [e for e in evidence if e['source_type'] == 'amazon:listings-items']
         last_import = max((e['collected_at'] for e in imports), default=None)
         checkpoint = store._db().get_checkpoint(context, 'amazon:listings')
-        result = {'amazon': {'configured': all(os.getenv(k) for k in ('AMAZON_SP_API_CLIENT_ID', 'AMAZON_SP_API_CLIENT_SECRET',
-                    'AMAZON_SP_API_REFRESH_TOKEN', 'AMAZON_SP_API_SELLER_ID', 'AMAZON_MARKETPLACE_ID')),
+        configured_keys = ('AMAZON_SP_API_CLIENT_ID', 'AMAZON_SP_API_CLIENT_SECRET',
+                           'AMAZON_SP_API_REFRESH_TOKEN', 'AMAZON_SP_API_SELLER_ID',
+                           'AMAZON_MARKETPLACE_ID')
+        configured = (all(os.getenv(key) for key in configured_keys)
+                      and os.getenv('AMAZON_SP_API_SELLER_ID') == account_id
+                      and os.getenv('AMAZON_MARKETPLACE_ID') == marketplace_id)
+        result = {'amazon': {'configured': configured,
                     'mode': 'read_only', 'last_import_at': last_import,
                     'sync_status': checkpoint['status'] if checkpoint else 'not_started',
                     'has_more': bool(checkpoint and checkpoint.get('next_token')),

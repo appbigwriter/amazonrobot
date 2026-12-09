@@ -69,3 +69,17 @@ def test_integration_status_denies_foreign_context_before_reads(monkeypatch):
                               params={**SCOPE, "account_id": "foreign-account"}, headers=headers)
     assert response.status_code == 403
     assert backend.audit == []
+
+
+def test_integration_status_marks_credentials_for_another_context_unconfigured(monkeypatch):
+    headers = _auth(monkeypatch)
+    monkeypatch.setenv("AMAZON_SP_API_CLIENT_ID", "id")
+    monkeypatch.setenv("AMAZON_SP_API_CLIENT_SECRET", "secret")
+    monkeypatch.setenv("AMAZON_SP_API_REFRESH_TOKEN", "refresh")
+    monkeypatch.setenv("AMAZON_SP_API_SELLER_ID", "other-seller")
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", SCOPE["marketplace_id"])
+    backend = IntegrationBackend()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/status", params=SCOPE, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["amazon"]["configured"] is False
