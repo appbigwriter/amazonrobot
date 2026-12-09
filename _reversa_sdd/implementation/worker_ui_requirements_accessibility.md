@@ -9,6 +9,7 @@
 - Perda de conexão também limpa o resultado anterior, evitando misturar estado offline com requisitos persistidos.
 - Estados de loading/erro/resultado são condicionados à conexão, sem janela visual de dados antigos durante a desconexão.
 - Ao perder uma conexão existente, o estado vazio recebe foco para recuperação imediata por teclado.
+- A seleção é reiniciada pelo escopo contextual completo, evitando que a mesma identificação de produto carregue requisitos de outra conta ou marketplace.
 
 ## Evidências
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
 import type { ProductRequirements } from '../../ui/api';
+import { contextKey } from '../../ui/domain';
 import type { OperationContext, ProductRow } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 import { requirementsStatusClass, requirementsStatusLabel } from '../../ui/requirements';
@@ -15,7 +16,8 @@ export function ProductRequirementsPanel({ active, products, api, connected }: {
   const offlineRef = useRef<HTMLDivElement | null>(null);
   const wasConnectedRef = useRef(connected);
   const requestRef = useRef(0);
-  useEffect(() => { requestRef.current += 1; setProductId(''); setRequirements(null); setMessage(''); setStatus('idle'); }, [active?.id, connected]);
+  const scopeKey = active ? contextKey(active) : '';
+  useEffect(() => { requestRef.current += 1; setProductId(''); setRequirements(null); setMessage(''); setStatus('idle'); }, [scopeKey, connected]);
   useEffect(() => { if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [connected]);
   function selectProduct(value: string) { setProductId(value); setRequirements(null); setMessage(''); setStatus('idle'); }
   async function fetchRequirements() { if (!active || !connected || !productId) return; const requestId = ++requestRef.current; setStatus('loading'); setMessage('Consultando requisitos do listing…'); setRequirements(null); try { const result = await api.productRequirements(active, productId); if (requestId !== requestRef.current) return; setRequirements(result); setStatus('idle'); setMessage(result.status === 'requirements_available' ? 'Consulta concluída no escopo informado.' : 'A fonte não disponibilizou requisitos completos para este produto.'); } catch (failure) { if (requestId !== requestRef.current) return; setStatus('error'); setMessage(failure instanceof ApiError ? failure.message : 'Não foi possível consultar requisitos.'); } }
