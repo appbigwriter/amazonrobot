@@ -12,6 +12,7 @@ Integração aos contratos `POST /api/exports/executions` e `GET /api/exports/{e
 - Mensagem com ID e expiração; erro de API ou indisponibilidade de download permanece visível.
 - Ação disponível para sessão conectada com permissão de leitura; não exige publicação Amazon.
 - Exportação invalida respostas antigas ao trocar proposta/contexto e renova a chave idempotente por escopo.
+- Preparar, enviar, reconciliar ou atualizar o histórico também invalida a chave anterior, exigindo novo snapshot para os itens atuais.
 
 ## Evidências
 
