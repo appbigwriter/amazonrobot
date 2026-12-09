@@ -13,6 +13,8 @@ import { EconomicPanel } from './EconomicPanel';
 import { ConversationConnected, DiagnosticPanelConnected, ProductDossierConnected, ProductManagerConnected } from './ConnectedActions';
 import { CaseLifecyclePanel } from './CaseLifecyclePanel';
 import { ApprovalHistoryPanel } from './ApprovalHistoryPanel';
+import { ReportHistoryPanel } from './ReportHistoryPanel';
+import { AuditTimelinePanel } from './AuditTimelinePanel';
 
 type Route = { path: string; label: string; group: string };
 const routes: Route[] = [
@@ -113,12 +115,12 @@ function Page({ route, active, data, integrationStatus, state, api, connected, d
     '/aprovacoes': <div className="stack"><ProposalPanel proposals={data.proposals} connected={connected} onCompare={(proposal) => { setSelectedProposal(proposal); setCompareOpen(true); }} /><ApprovalHistoryPanel active={active} proposal={selectedProposal} api={api} connected={connected} onReload={onReload} /></div>,
     '/conversa': <ConversationConnected active={active} api={api} connected={connected} demoEnabled={demoEnabled} onNavigate={onNavigate} />,
     '/equipe': <div className="stack"><CaseLifecyclePanel active={active} cases={data.cases} api={api} connected={connected} onReload={onReload} /><TaskBoard active={active} tasks={data.tasks} cases={data.cases} evidence={data.evidence} api={api} connected={connected} onReload={onReload} /></div>,
-    '/relatorios': <ReportImportPanel active={active} api={api} connected={connected} onReload={onReload} />,
+    '/relatorios': <div className="stack"><ReportImportPanel active={active} api={api} connected={connected} onReload={onReload} /><ReportHistoryPanel active={active} api={api} connected={connected} /></div>,
     '/listings': <div className="stack"><ListingStudio active={active} products={data.products} api={api} connected={connected} /><ProductRequirementsPanel active={active} products={data.products} api={api} connected={connected} /></div>,
     '/crescimento': <RecommendationsPanel title="Recomendações de crescimento" area="ads" active={active} products={data.products} api={api} connected={connected} />,
     '/personalizacao': <RecommendationsPanel title="Recomendações de personalização" area="custom" active={active} products={data.products} api={api} connected={connected} />,
     '/oferta': <EconomicPanel active={active} products={data.products} api={api} connected={connected} onReload={onReload} />,
-    '/configuracoes': <div className="stack"><Workspace title="Configurações e integrações" description="Credenciais não são exibidas; revogação impede novas ações." items={connected ? ['Sessão autenticada; acessos resolvidos com segurança'] : ['Nenhuma sessão autenticada']} /><IntegrationCardsStatus status={integrationStatus} connected={connected} /></div>,
+    '/configuracoes': <div className="stack"><Workspace title="Configurações e integrações" description="Credenciais não são exibidas; revogação impede novas ações." items={connected ? ['Sessão autenticada; acessos resolvidos com segurança'] : ['Nenhuma sessão autenticada']} /><IntegrationCardsStatus status={integrationStatus} connected={connected} /><AuditTimelinePanel active={active} api={api} connected={connected} /></div>,
     '/notificacoes': <Workspace title="Notificações" description="Avisos só abrem após revalidar acesso atual." items={connected ? ['Notificações ainda não disponíveis'] : ['Sem conexão · nenhum aviso lido']} />,
     '/onboarding': <Workspace title="Onboarding e entrevista" description="Lacunas permanecem explícitas; concluir não confirma saúde." items={connected ? ['Operação autenticada; progresso pronto para ser salvo'] : ['Conecte uma chave de acesso para salvar progresso']} />,
   };

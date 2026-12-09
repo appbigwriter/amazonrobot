@@ -125,6 +125,16 @@ class WorkerPlatform:
             raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
         approval = ApprovalService(self._db()).applicable_for_dispatch(context, proposal_id, revision=int(revision_id), payload=payload)
         return {'status': 'allowed', 'approval': approval, 'external_execution': False}
+    def prepare_execution(self, context: Any, *, proposal_id: str, revision_id: str, payload: Mapping[str, Any], idempotency_key: str, mode: str = 'assisted') -> dict[str, Any]:
+        if not str(revision_id).isdigit() or int(revision_id) < 1:
+            raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
+        return self._db().prepare_execution(context, proposal_id=proposal_id, revision=int(revision_id), payload=payload, idempotency_key=idempotency_key, mode=mode)
+    def list_executions(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
+        return self._db().list_executions(context, proposal_id=proposal_id)
+    def send_execution(self, context: Any, execution_id: str, *, expected_version: int, idempotency_key: str) -> dict[str, Any]:
+        return self._db().send_execution(context, execution_id, expected_version=expected_version, idempotency_key=idempotency_key)
+    def reconcile_execution(self, context: Any, execution_id: str, *, expected_version: int, outcome: str, external_reference: str | None = None, verification: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        return self._db().reconcile_execution(context, execution_id, expected_version=expected_version, outcome=outcome, external_reference=external_reference, verification=verification)
     def run_diagnostic(self, scope: ContextScope, specialty: str, payload: Mapping[str, Any]) -> dict[str, Any]: return _diagnostic(scope, specialty, payload)
     def converse(self, scope: ContextScope, **kwargs: Any) -> dict[str, Any]:
         with self._generation_lock:

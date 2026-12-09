@@ -797,15 +797,17 @@
       "accepted": false,
       "evidence_paths": [
         "app/web/src/ReportImportPanel.tsx",
+        "app/web/src/ReportHistoryPanel.tsx",
+        "app/web/src/AuditTimelinePanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Normalized report import and dashboard refresh are connected."
+        "Persisted report history and context-bound audit timeline with opaque cursor are connected."
       ],
       "remaining": [
-        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+        "Generated operational report, comparison and export remain."
       ]
     },
     {
@@ -817,15 +819,16 @@
       "accepted": false,
       "evidence_paths": [
         "app/web/src/ReportImportPanel.tsx",
+        "app/web/src/ReportHistoryPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Normalized report import and dashboard refresh are connected."
+        "Imported report history preserves period, checksum, coverage and warnings without hiding partial coverage."
       ],
       "remaining": [
-        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+        "Generated comparative report and export remain."
       ]
     },
     {
@@ -1410,7 +1413,7 @@
       "npm test -- --run"
     ],
     "result": "pass",
-    "tests": "2 arquivos / 25 testes",
+    "tests": "2 arquivos / 26 testes",
     "browser_smoke": "pending_environment_no_controlled_browser"
   }
 }

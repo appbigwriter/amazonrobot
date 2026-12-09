@@ -153,6 +153,32 @@ class ProposalDispatchCheckPayload(BaseModel):
     payload: dict[str, Any]
 
 
+class ExecutionPreparePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    proposal_id: str
+    revision_id: str
+    payload: dict[str, Any]
+    idempotency_key: str = Field(min_length=1, max_length=200)
+    mode: Literal['assisted', 'simulated'] = 'assisted'
+
+
+class ExecutionSendPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int = Field(ge=1)
+    idempotency_key: str = Field(min_length=1, max_length=200)
+
+
+class ExecutionReconcilePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int = Field(ge=1)
+    outcome: Literal['confirmed', 'partial', 'unknown', 'failed']
+    external_reference: str | None = Field(default=None, max_length=500)
+    verification: dict[str, Any] = Field(default_factory=dict)
+
+
 class DiagnosticPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -545,6 +571,45 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def check_proposal_dispatch(proposal_id: str, body: ProposalDispatchCheckPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context_auth(body.context, None, "prepare", credentials)
         return store.check_dispatch(body.context, proposal_id, body.revision_id, payload=body.payload)
+
+    @application.post("/api/executions/prepare", status_code=201)
+    def prepare_execution(body: ExecutionPreparePayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        execution = store.prepare_execution(body.context, proposal_id=body.proposal_id, revision_id=body.revision_id,
+                                            payload=body.payload, idempotency_key=body.idempotency_key, mode=body.mode)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='execution:prepare',
+                                 object_type='execution', object_id=execution['id'], result='recorded',
+                                 metadata={'proposal_id': body.proposal_id, 'revision': body.revision_id, 'mode': body.mode})
+        return execution
+
+    @application.get("/api/executions")
+    def executions(operation_id: str, account_id: str, marketplace_id: str, proposal_id: str | None = None,
+                   currency: str = "USD", timezone: str = "UTC",
+                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_executions(context, proposal_id=proposal_id)}
+
+    @application.post("/api/executions/{execution_id}/send")
+    def send_execution(execution_id: str, body: ExecutionSendPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        execution = store.send_execution(body.context, execution_id, expected_version=body.expected_version,
+                                         idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='execution:send_assisted',
+                                 object_type='execution', object_id=execution_id, result='recorded',
+                                 metadata={'version': execution['version'], 'external_execution': False})
+        return execution
+
+    @application.post("/api/executions/{execution_id}/reconcile")
+    def reconcile_execution(execution_id: str, body: ExecutionReconcilePayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        execution = store.reconcile_execution(body.context, execution_id, expected_version=body.expected_version,
+                                              outcome=body.outcome, external_reference=body.external_reference,
+                                              verification=body.verification)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='execution:reconcile',
+                                 object_type='execution', object_id=execution_id, result=body.outcome,
+                                 metadata={'version': execution['version'], 'external_execution': False})
+        return execution
 
     @application.post("/api/diagnostics/run")
     def diagnostics(body: DiagnosticPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

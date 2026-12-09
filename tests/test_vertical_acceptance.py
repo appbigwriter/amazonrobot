@@ -112,6 +112,24 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
                                               'payload': proposal['payload']}, headers=operator)
         assert dispatch_check.status_code == 200
         assert dispatch_check.json()['status'] == 'allowed'
+        prepared_execution = restarted.post('/api/executions/prepare', json={
+            'context': scope, 'proposal_id': proposal['id'], 'revision_id': str(proposal['revision']),
+            'payload': proposal['payload'], 'idempotency_key': 'vertical-execution'}, headers=operator)
+        assert prepared_execution.status_code == 201
+        execution = prepared_execution.json()
+        sent_execution = restarted.post('/api/executions/' + execution['id'] + '/send', json={
+            'context': scope, 'expected_version': execution['version'], 'idempotency_key': 'vertical-send'}, headers=operator)
+        assert sent_execution.status_code == 200 and sent_execution.json()['status'] == 'sent_assisted'
+        reconciled_unknown = restarted.post('/api/executions/' + execution['id'] + '/reconcile', json={
+            'context': scope, 'expected_version': sent_execution.json()['version'], 'outcome': 'unknown',
+            'verification': {'source': 'vertical-fixture'}}, headers=operator)
+        assert reconciled_unknown.status_code == 200 and reconciled_unknown.json()['status'] == 'unknown'
+        reconciled = restarted.post('/api/executions/' + execution['id'] + '/reconcile', json={
+            'context': scope, 'expected_version': reconciled_unknown.json()['version'], 'outcome': 'confirmed',
+            'external_reference': 'vertical-fixture-ref', 'verification': {'applied': True}}, headers=operator)
+        assert reconciled.status_code == 200 and reconciled.json()['status'] == 'confirmed'
+        listed_executions = restarted.get('/api/executions', params=scope, headers=operator)
+        assert listed_executions.status_code == 200 and listed_executions.json()['items'][0]['status'] == 'confirmed'
         revoked = restarted.post('/api/proposals/' + proposal['id'] + '/revoke',
                                  json={'context': scope, 'revision_id': str(proposal['revision']),
                                        'reason': 'Revisão de política antes do envio'}, headers=reviewer)
@@ -168,5 +186,5 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         second_db.close()
         with PostgresPersistence(dsn) as cleanup:
             with cleanup._scoped(scope) as cursor:
-                for table in ('audit_events', 'idempotency_keys', 'approval_decisions', 'proposals', 'evidences', 'tasks', 'cases', 'products'):
+                for table in ('audit_events', 'idempotency_keys', 'executions', 'approval_decisions', 'proposals', 'evidences', 'tasks', 'cases', 'products'):
                     cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))

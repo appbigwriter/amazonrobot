@@ -42,11 +42,11 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             assert persistence.migrate() == []
             with persistence.conn.cursor() as cur:
                 rows = cur.execute("SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname='custom_amazonrobot'").fetchall()
-                assert {row["tablename"] for row in rows} >= {"products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "audit_events", "idempotency_keys", "schema_migrations"}
+                assert {row["tablename"] for row in rows} >= {"products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "executions", "audit_events", "idempotency_keys", "schema_migrations"}
                 managed = {row["tablename"]: row["rowsecurity"] for row in rows}
-                assert all(managed[name] for name in ("products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "audit_events", "idempotency_keys", "schema_migrations")), managed
+                assert all(managed[name] for name in ("products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "executions", "audit_events", "idempotency_keys", "schema_migrations")), managed
                 policies = cur.execute("SELECT tablename FROM pg_policies WHERE schemaname='custom_amazonrobot'").fetchall()
-                assert {row["tablename"] for row in policies} >= {"products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "audit_events", "idempotency_keys"}
+                assert {row["tablename"] for row in policies} >= {"products", "cases", "tasks", "evidences", "proposals", "approval_decisions", "executions", "audit_events", "idempotency_keys"}
             first = persistence.create_product(context, name="Roundtrip", asin="B-TEST", sku="SKU-TEST", currency="USD", attributes={"color": "blue"}, observed={"price": 10}, idempotency_key="product-once")
             again = persistence.create_product(context, name="Should not duplicate", idempotency_key="product-once")
             assert again["id"] == first["id"]
@@ -101,6 +101,16 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             assert persistence.list_approvals(other_context) == []
             with pytest.raises(ConflictError):
                 persistence.record_approval(context, decision_proposal["id"], revision=2, payload={"title": "changed", "budget": 25}, actor_id="approver-1", decision="approved", idempotency_key="approval-once")
+            execution = persistence.prepare_execution(context, proposal_id=decision_proposal["id"], revision=2, payload={"title": "v2", "budget": 25}, idempotency_key="execution-once")
+            assert execution["status"] == "prepared" and execution["mode"] == "assisted"
+            sent = persistence.send_execution(context, execution["id"], expected_version=1, idempotency_key="send-once")
+            assert sent["status"] == "sent_assisted" and sent["version"] == 2
+            assert persistence.send_execution(context, execution["id"], expected_version=1, idempotency_key="send-once")["id"] == execution["id"]
+            unknown = persistence.reconcile_execution(context, execution["id"], expected_version=2, outcome="unknown", verification={"source": "fixture"})
+            assert unknown["status"] == "unknown" and unknown["confirmed_at"] is None
+            confirmed = persistence.reconcile_execution(context, execution["id"], expected_version=3, outcome="confirmed", external_reference="fixture-ref", verification={"applied": True})
+            assert confirmed["status"] == "confirmed" and confirmed["external_reference"] == "fixture-ref"
+            assert persistence.list_executions(other_context) == []
             revoked = persistence.revoke_approval(context, decision_proposal["id"], revision=2, actor_id="manager-1", reason="policy changed", idempotency_key="revoke-once")
             assert revoked["decision"] == "revoked"
             assert [item["decision"] for item in persistence.list_approvals(context, proposal_id=decision_proposal["id"])] == ["approved", "revoked"]
@@ -131,7 +141,7 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             cleanup_contexts = [context] + locals().get("concurrent_contexts", [])
             for cleanup_context in cleanup_contexts:
                 with cleanup._scoped(cleanup_context) as cur:
-                    for table in ("audit_events", "idempotency_keys", "approval_decisions", "proposals", "evidences", "tasks", "cases", "products"):
+                    for table in ("audit_events", "idempotency_keys", "executions", "approval_decisions", "proposals", "evidences", "tasks", "cases", "products"):
                         cur.execute(f"DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s", (cleanup_context["operation_id"],))
 
 

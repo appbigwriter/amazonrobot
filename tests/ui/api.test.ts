@@ -249,6 +249,25 @@ describe('cliente API da UI', () => {
     expect(body).toMatchObject({ revision_id: '2', payload: { title: 'Depois' }, context: { operation_id: 'op-1' } });
   });
 
+  it('consulta histórico de relatórios e auditoria com cursor opaco contextual', async () => {
+    const calls: string[] = [];
+    const client = new ApiClient('/api', async (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      if (String(input).includes('/reports/history')) return new Response(JSON.stringify({ items: [{ evidence_id: 'ev-r1', name: 'relatorio.csv', checksum: 'b'.repeat(64), period: { start: '2026-12-01', end: '2026-12-02' }, rows_count: 2, coverage: 'partial', warnings: ['Cobertura parcial'], collected_at: '2026-12-09T10:00:00Z' }] }), { status: 200 });
+      if (String(input).includes('/audit/')) return new Response(JSON.stringify({ id: 'audit-1', actor_id: 'reviewer-1', actor_type: 'human', action: 'proposal:approve', object_type: 'proposal', object_id: 'p1', result: 'recorded', correlation_id: 'corr-1', metadata: { external_execution: false }, occurred_at: '2026-12-09T10:01:00Z', references: [{ id: 'ev-r1', access: 'available' }] }), { status: 200 });
+      return new Response(JSON.stringify({ items: [{ id: 'audit-1', actor_id: 'reviewer-1', action: 'proposal:approve', object_type: 'proposal', object_id: 'p1', result: 'recorded', metadata: {}, occurred_at: '2026-12-09T10:01:00Z' }], next_cursor: 'opaque-next', coverage: 'complete' }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    const reports = await client.reportHistory(context);
+    const page = await client.auditPage(context, { limit: 10, result: 'recorded', objectType: 'proposal' });
+    const detail = await client.auditDetail(context, 'audit-1');
+    expect(reports[0]).toMatchObject({ evidenceId: 'ev-r1', period: '2026-12-01 a 2026-12-02', coverage: 'partial' });
+    expect(page).toMatchObject({ nextCursor: 'opaque-next', coverage: 'complete' });
+    expect(detail.references[0]).toMatchObject({ id: 'ev-r1', access: 'available' });
+    expect(calls[1]).toContain('result=recorded');
+    expect(calls[1]).toContain('object_type=proposal');
+  });
+
   it('converte validação FastAPI 422 em mensagem legível com localização', async () => {
     const client = new ApiClient('/api', async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'inputs', 'price'], msg: 'valor inválido', type: 'value_error' }] }), { status: 422 }));
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject({ status: 422, message: 'valor inválido (body.inputs.price)' });

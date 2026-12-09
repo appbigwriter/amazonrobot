@@ -508,7 +508,8 @@
       ],
       "criteria_tested": [
         "Dispatch-check endpoint admits exact approved revision/payload without external execution.",
-        "Revoked approval is retained and dispatch-check returns a conflict."
+        "Revoked approval is retained and dispatch-check returns a conflict.",
+        "Prepared execution is linked to the approved proposal and context."
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
@@ -521,10 +522,14 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent"
+        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Persisted execution transitions sent_assisted → unknown → confirmed without re-send.",
+        "External reference and verification are retained in the execution history.",
+        "Execution reads remain context-scoped."
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
