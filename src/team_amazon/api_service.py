@@ -39,6 +39,8 @@ from .offer_readiness import OfferReadinessError, assess_offer
 from .pricing_scenarios import PricingScenarioError, simulate_price_scenarios
 from .offer_readiness import compare_logistics
 from .limited_test import LimitedTestError, prepare_limited_test
+from .ads_monitoring import AdsMonitoringError, assess_ads_adjustment, monitor_ads_budget
+from .ads_stop_rules import StopRuleError, evaluate_stop_rules
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -146,6 +148,36 @@ class WorkerPlatform:
         payload = {**result, 'product_evidence_refs': list(product_evidence_refs),
                    'economic_evidence_refs': economic_model['evidence_refs'], 'prepared_by': actor}
         evidence = self._record(context, 'operator:limited-test', payload)
+        return {**payload, 'evidence_id': evidence['id']}
+
+    def monitor_limited_test(self, context: Any, *, test_id: str, currency: str,
+                             observed_spend: Any, observed_at: str | None, limit: Any,
+                             reserved: Any, tolerance_seconds: int, policy_revision: str,
+                             current_policy_revision: str, increase: Any,
+                             authorization_ref: str | None, metrics: Mapping[str, Any],
+                             actor: str) -> dict[str, Any]:
+        records = [e for e in self._db().list_evidences(context)
+                   if e['source_type'] == 'operator:limited-test' and e['metadata'].get('test_id') == test_id]
+        if not records:
+            raise DomainError('limited_test_not_found', 'Teste limitado não encontrado no contexto autorizado.')
+        prepared = max(records, key=lambda e: e['collected_at'])['metadata']
+        try:
+            monitor = monitor_ads_budget(scope={'operation_id': context.operation_id, 'account_id': context.account_id,
+                'marketplace_id': context.marketplace_id}, currency=currency, observed_spend=observed_spend,
+                observed_at=observed_at, limit=limit, reserved=reserved, tolerance_seconds=tolerance_seconds,
+                policy_revision=policy_revision, current_policy_revision=current_policy_revision)
+            stop = evaluate_stop_rules(prepared.get('stop_rules', []), metrics=metrics, observed_spend=observed_spend)
+            adjustment = assess_ads_adjustment(monitor, increase=increase, authorization_ref=authorization_ref)
+        except (AdsMonitoringError, StopRuleError) as exc:
+            raise DomainError('ads_monitoring_invalid', 'Monitoramento Ads inválido.') from exc
+        if stop['status'] == 'triggered' and adjustment.get('status') != 'blocked':
+            adjustment = {"status": "blocked", "reason": "stop_rule_triggered",
+                          "triggered": stop['triggered'], "external_mutation": "not_executed"}
+        payload = {'test_id': test_id, 'monitor': _serialize_exposure(monitor),
+                   'stop_evaluation': _serialize_exposure(stop), 'adjustment': _serialize_exposure(adjustment),
+                   'prepared_status': prepared.get('status'), 'observed_by': actor,
+                   'external_mutation': False}
+        evidence = self._record(context, 'operator:ads-monitoring', payload)
         return {**payload, 'evidence_id': evidence['id']}
 
     def get_budget_envelope(self, context: Any, *, envelope_ref: str, period_start: str,

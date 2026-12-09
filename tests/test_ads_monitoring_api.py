@@ -1,0 +1,78 @@
+"""HTTP contract for bounded Ads monitoring and stop criteria."""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from dotenv import dotenv_values
+from fastapi.testclient import TestClient
+
+from team_amazon.api import create_app
+from team_amazon.api_service import WorkerPlatform
+from team_amazon.persistence import PostgresPersistence
+from team_amazon.ads_stop_rules import evaluate_stop_rules
+
+
+def _dsn() -> str | None:
+    if os.environ.get("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
+    return dotenv_values(Path(__file__).parents[1] / ".env").get("DATABASE_URL")
+
+
+def test_stop_rules_are_unknown_when_metric_is_missing():
+    result = evaluate_stop_rules(["acos_gt_40", "stock_below_3"], metrics={"acos": 20})
+    assert result["status"] == "unknown"
+    assert "metric:stock" in result["missing_data"]
+
+
+@pytest.mark.integration
+def test_ads_monitoring_api_blocks_spend_when_stop_rule_or_budget_is_triggered():
+    dsn = _dsn()
+    if not dsn:
+        pytest.skip("DATABASE_URL not configured")
+    scope = {"operation_id": "ads-monitor-api-" + str(uuid4()), "account_id": "ads-monitor-account", "marketplace_id": "ads-monitor-market"}
+    os.environ.update({"DATABASE_URL": dsn, "AMAZON_CURRENCY": "USD", "AMAZON_TIMEZONE": "UTC",
+                       "AUTHORITY_OPERATOR_TOKEN": "ads-monitor-token",
+                       "AUTHORITY_OPERATOR_OPERATIONS": scope["operation_id"],
+                       "AUTHORITY_OPERATOR_ACCOUNTS": scope["account_id"],
+                       "AUTHORITY_OPERATOR_MARKETPLACES": scope["marketplace_id"]})
+    db = PostgresPersistence(dsn)
+    try:
+        with db:
+            db.migrate()
+            evidence = db.create_evidence(scope, source_type="operator:limited-test", source_ref="operator:limited-test",
+                checksum="ads-monitor-test-checksum", classification="proposal",
+                observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc),
+                metadata={"test_id": "ads-test-monitor", "status": "eligible_for_review", "stop_rules": ["acos_gt_40", "stock_below_3"]})
+        with TestClient(create_app(WorkerPlatform(db))) as client:
+            headers = {"Authorization": "Bearer ads-monitor-token"}
+            body = {"context": scope, "test_id": "ads-test-monitor", "currency": "USD",
+                    "observed_spend": "10", "observed_at": "2026-12-09T12:00:00Z", "limit": "100", "reserved": "5",
+                    "tolerance_seconds": 86400, "policy_revision": "p1", "current_policy_revision": "p1",
+                    "increase": "10", "metrics": {"acos": "20", "stock": "10"}}
+            current = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json=body, headers=headers)
+            assert current.status_code == 200, current.text
+            assert current.json()["monitor"]["status"] == "current"
+            assert current.json()["stop_evaluation"]["status"] == "clear"
+            assert current.json()["adjustment"]["reason"] == "authorization_required"
+            triggered = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json={**body,
+                "observed_spend": "95", "metrics": {"acos": "50", "stock": "10"}}, headers=headers)
+            assert triggered.status_code == 200, triggered.text
+            result = triggered.json()
+            assert result["monitor"]["status"] == "paused"
+            assert result["stop_evaluation"]["status"] == "triggered"
+            assert result["adjustment"]["status"] == "blocked"
+            assert result["external_mutation"] is False
+            denied = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json={**body,
+                "context": {**scope, "account_id": "foreign-account"}}, headers=headers)
+            assert denied.status_code == 403
+    finally:
+        with db:
+            with db._scoped(scope) as cur:
+                cur.execute("DELETE FROM custom_amazonrobot.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+                cur.execute("DELETE FROM custom_amazonrobot.audit_events WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+        db.close()

@@ -357,6 +357,23 @@ class LimitedTestPayload(BaseModel):
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
+class AdsMonitoringPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    test_id: str = Field(min_length=1, max_length=200)
+    currency: str = Field(min_length=3, max_length=3)
+    observed_spend: Decimal | None = Field(default=None, ge=0)
+    observed_at: str | None = Field(default=None, max_length=80)
+    limit: Decimal = Field(ge=0)
+    reserved: Decimal = Field(ge=0)
+    tolerance_seconds: int = Field(ge=0, le=31_536_000)
+    policy_revision: str = Field(min_length=1, max_length=200)
+    current_policy_revision: str = Field(min_length=1, max_length=200)
+    increase: Decimal = Field(ge=0)
+    authorization_ref: str | None = Field(default=None, max_length=300)
+    metrics: dict[str, Any] = Field(default_factory=dict)
+
+
 class BudgetReservationPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -781,6 +798,19 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             targeting=body.targeting, budget=body.budget, duration=body.duration,
             stop_rules=body.stop_rules, product_evidence_refs=body.product_evidence_refs,
             actor=actor, idempotency_key=body.idempotency_key)
+
+    @application.post("/api/ads/limited-tests/{test_id}/monitor")
+    def monitor_limited_test(test_id: str, body: AdsMonitoringPayload,
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        if test_id != body.test_id:
+            raise HTTPException(status_code=400, detail={"code": "test_identity_mismatch"})
+        return store.monitor_limited_test(body.context, test_id=body.test_id, currency=body.currency,
+            observed_spend=body.observed_spend, observed_at=body.observed_at, limit=body.limit,
+            reserved=body.reserved, tolerance_seconds=body.tolerance_seconds,
+            policy_revision=body.policy_revision, current_policy_revision=body.current_policy_revision,
+            increase=body.increase, authorization_ref=body.authorization_ref,
+            metrics=body.metrics, actor=actor)
 
     @application.get("/api/budgets/{envelope_ref}/reservations")
     def budget_reservations(envelope_ref: str, operation_id: str, account_id: str, marketplace_id: str,
