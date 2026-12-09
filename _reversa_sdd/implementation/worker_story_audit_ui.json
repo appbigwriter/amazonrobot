@@ -758,11 +758,13 @@
       "evidence_paths": [
         "app/web/src/main.tsx",
         "app/ui/components.tsx",
-        "_reversa_sdd/implementation/worker_ui_proposal_review.md"
+        "_reversa_sdd/implementation/worker_ui_proposal_review.md",
+        "_reversa_sdd/implementation/worker_ui_proposal_attachments.md"
       ],
       "criteria_checked": [
         "Before/after comparison includes the factual evidence base, payload hash and server-authoritative caveat.",
-        "Decision controls require a reason for rejection/change requests and do not treat unavailable evidence as confirmation."
+        "Decision controls require a reason for rejection/change requests and do not treat unavailable evidence as confirmation.",
+        "Existing available evidence can be selected and linked to the exact proposal revision through scoped server endpoints; no upload is fabricated."
       ],
       "remaining": [
         "Browser acceptance remains."
@@ -779,7 +781,8 @@
         "app/ui/api.ts",
         "app/ui/components.tsx",
         "app/web/src/main.tsx",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_proposal_attachments.md"
       ],
       "criteria_checked": [
         "Selected revision approval envelope and role gate exist locally.",
