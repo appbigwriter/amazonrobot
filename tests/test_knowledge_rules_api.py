@@ -53,6 +53,10 @@ def test_knowledge_rule_routes_are_auth_context_bound_and_versioned():
                 "idempotency_key": "revision-api", "source_ref": "doc-api-v2", "support_refs": ["e-api-v2"]}.items() if k != "rule_ref"}, headers=headers)
             assert revised.status_code == 201, revised.text
             assert revised.json()["version"] == "v2" and revised.json()["reassessment_required"] is True
+            retired = client.post(f"/api/rules/{revised.json()['id']}/retire",
+                                  json={"context": scope, "expected_revision": 2}, headers=headers)
+            assert retired.status_code == 200, retired.text
+            assert retired.json()["status"] == "retired"
             foreign = client.get("/api/rules", params={**scope, "account_id": "foreign-account"}, headers=headers)
             assert foreign.status_code == 403
             no_auth = client.get("/api/rules", params=scope)

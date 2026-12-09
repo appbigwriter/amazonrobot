@@ -28,7 +28,7 @@ transformar conteúdo de regra em permissão ou execução externa.
 
 - `python -m pytest -q tests/test_rules_contract.py` — **8 passed**.
 - `python -m pytest -vv tests/test_knowledge_rules_persistence.py::test_knowledge_rules_are_contextual_versioned_and_idempotent` — **1 passed** (70,20 s; PostgreSQL real, schema `custom_amazonrobot`).
-- `python -m pytest -q tests/test_knowledge_rules_api.py` — **1 passed** (47,95 s; TestClient/auth/escopo/revisão).
+- `python -m pytest -q tests/test_knowledge_rules_api.py` — **1 passed** (29,30 s; TestClient/auth/escopo/revisão/invalidação).
 - `python -m compileall -q src/team_amazon tests` — passou.
 - `git diff --check` — passou; apenas avisos de normalização LF/CRLF já presentes.
 - Migração aplicada via `python -m team_amazon.persistence migrate` sem

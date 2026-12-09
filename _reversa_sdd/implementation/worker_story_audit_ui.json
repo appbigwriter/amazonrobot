@@ -1086,12 +1086,19 @@
       "spec": "SPEC-24",
       "title": "Configurar preferências e canais",
       "sprint": "S22",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/web/src/NotificationsPanel.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_notification_preferences.md"
+      ],
+      "criteria_checked": [
+        "Authorized users can persist contextual channel/frequency preferences with expected_version, and server pending reasons are shown explicitly."
+      ],
       "remaining": [
-        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+        "External delivery, advanced quiet-hours UX and browser verification remain."
       ]
     },
     {

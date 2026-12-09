@@ -170,6 +170,12 @@ class KnowledgeRuleRevisionPayload(BaseModel):
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
+class KnowledgeRuleRetirePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_revision: int = Field(ge=1)
+
+
 class ProposalEvidencePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -834,7 +840,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         return {**result, 'external_mutation': False}
 
     @application.post("/api/rules/{rule_id}/retire")
-    def retire_rule(rule_id: str, body: KnowledgeRuleRevisionPayload,
+    def retire_rule(rule_id: str, body: KnowledgeRuleRetirePayload,
                     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, "prepare", credentials)
         result = store.retire_knowledge_rule(body.context, rule_id, expected_revision=body.expected_revision, actor_id=actor)
