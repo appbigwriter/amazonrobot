@@ -11,13 +11,14 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Falha do dashboard com dados anteriores fica `stale`; sem dados anteriores permanece `error`/`forbidden` conforme resposta.
 - Erro de integrações informa que dados principais foram consultados, sem sinalizar saúde falsa.
 - Painel exibe `partial`, `stale` e `forbidden` mesmo quando há cartões anteriores, incluindo o timestamp do snapshot retornado pelo servidor.
+- Composição de rotas limpa produto/proposta/comparador pelo escopo contextual completo, impedindo que seleções e ações de uma conta atravessem a troca de marketplace.
 
 ## Evidências
 
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       33 passed (33)
+Tests       69 passed (69)
 
 npm run build
 tsc -b && vite build

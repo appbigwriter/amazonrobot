@@ -134,7 +134,7 @@ function QueuePanel({ title, cases = [], tasks = [], proposals = [], empty }: { 
 
 function Page({ route, active, authorizedContexts, data, integrationStatus, state, api, connected, demoEnabled, onReload, onNavigate }: { route: Route; active: OperationContext | null; authorizedContexts: OperationContext[]; data: OperationalData; integrationStatus: IntegrationStatus | null; state: DataState; api: ApiClient; connected: boolean; demoEnabled: boolean; onReload: () => void; onNavigate: (path: string) => void }) {
   const [selectedProduct, setSelectedProduct] = useState<ProductRow | null>(null); const [compareOpen, setCompareOpen] = useState(false); const [selectedProposal, setSelectedProposal] = useState<ProposalRevision | null>(null);
-  useEffect(() => { setSelectedProduct(null); setCompareOpen(false); setSelectedProposal(null); }, [active?.id]);
+  useEffect(() => { setSelectedProduct(null); setCompareOpen(false); setSelectedProposal(null); }, [active ? contextKey(active) : '']);
   const content: Record<string, React.ReactNode> = {
     '/produtos': <div className="stack"><AmazonImportButtonV2 active={active} api={api} connected={connected} syncStatus={integrationStatus?.amazon} onReload={onReload} /><ProductManagerConnected active={active} products={data.products} evidence={data.evidence} state={state} connected={connected} api={api} onSelect={setSelectedProduct} onReload={onReload} selected={selectedProduct} onClose={() => setSelectedProduct(null)} /><ProductDossierConnected active={active} selected={selectedProduct} api={api} connected={connected} /></div>,
     '/diagnosticos': <DiagnosticPanelConnected active={active} products={data.products} api={api} connected={connected} demoEnabled={demoEnabled} />,
