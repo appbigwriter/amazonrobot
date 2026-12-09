@@ -1,0 +1,152 @@
+"""Versioned, evidence-bound diagnostic review (SPEC-13 / SPEC-25).
+
+Facts and hypotheses arrive as authorized inputs. This module separates what
+was observed from what remains a hypothesis and never calls a specialist or
+executes a proposed action.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from copy import deepcopy
+from typing import Any
+
+
+class DiagnosticReviewError(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+_CONTEXT_KEYS = ("operation_id", "account_id", "marketplace_id")
+_RESOLUTION_STATES = {"confirmed", "discarded", "inconclusive"}
+
+
+def _text(value: Any, code: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise DiagnosticReviewError(code)
+    return value.strip()
+
+
+def _context(value: Any) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        raise DiagnosticReviewError("context_required")
+    return {key: _text(value.get(key), f"{key}_required") for key in _CONTEXT_KEYS}
+
+
+def _refs(value: Any, code: str = "evidence_refs_invalid") -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, (list, tuple, set)):
+        raise DiagnosticReviewError(code)
+    result: list[str] = []
+    for item in value:
+        item = _text(item, code)
+        if item not in result:
+            result.append(item)
+    return result
+
+
+def _event(kind: str, *, correlation_id: str, **payload: Any) -> dict[str, Any]:
+    result = {"kind": kind, "correlation_id": correlation_id}
+    result.update(deepcopy(payload))
+    return result
+
+
+def prepare_review(*, review_id: str, case: Mapping[str, Any], objective: str,
+                   facts: Sequence[Mapping[str, Any]], hypotheses: Sequence[Any],
+                   correlation_id: str, period: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Prepare a bounded review, preserving missing evidence rather than guessing."""
+    review_id = _text(review_id, "review_id_required")
+    if not isinstance(case, Mapping):
+        raise DiagnosticReviewError("case_required")
+    case_id = _text(case.get("case_id", case.get("id")), "case_id_required")
+    scope = _context(case.get("context"))
+    objective = _text(objective, "objective_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if not isinstance(facts, (list, tuple)):
+        raise DiagnosticReviewError("facts_invalid")
+    if not isinstance(hypotheses, (list, tuple)) or not hypotheses:
+        raise DiagnosticReviewError("hypotheses_required")
+    if period is not None and not isinstance(period, Mapping):
+        raise DiagnosticReviewError("period_invalid")
+    normalized_facts: list[dict[str, Any]] = []
+    missing: list[str] = []
+    all_refs: list[str] = []
+    for index, raw in enumerate(facts):
+        if not isinstance(raw, Mapping):
+            raise DiagnosticReviewError("fact_must_be_object")
+        fact_id = _text(raw.get("fact_id", raw.get("id", f"fact-{index + 1}")), "fact_id_required")
+        name = _text(raw.get("name", raw.get("attribute")), "fact_name_required")
+        refs = _refs(raw.get("evidence_refs"))
+        if not refs:
+            missing.append(f"fact:{fact_id}:evidence")
+        all_refs.extend(refs)
+        normalized_facts.append({"fact_id": fact_id, "name": name, "value": deepcopy(raw.get("value")),
+                                 "status": raw.get("status", "observed"), "observed_at": raw.get("observed_at"),
+                                 "period": deepcopy(raw.get("period", period)), "evidence_refs": refs})
+    normalized_hypotheses: list[dict[str, Any]] = []
+    for index, raw in enumerate(hypotheses):
+        if isinstance(raw, str):
+            text = _text(raw, "hypothesis_required")
+            hypothesis_id = f"hyp-{index + 1}"
+        elif isinstance(raw, Mapping):
+            hypothesis_id = _text(raw.get("hypothesis_id", raw.get("id", f"hyp-{index + 1}")), "hypothesis_id_required")
+            text = _text(raw.get("text", raw.get("hypothesis")), "hypothesis_required")
+        else:
+            raise DiagnosticReviewError("hypothesis_must_be_text_or_object")
+        normalized_hypotheses.append({"hypothesis_id": hypothesis_id, "text": text,
+                                     "classification": "hypothesis", "explanation": None, "evidence_refs": []})
+    if not facts:
+        missing.append("facts")
+    missing = list(dict.fromkeys(missing))
+    return {"review_id": review_id, "case_id": case_id, "context": scope, "objective": objective,
+            "period": deepcopy(period), "facts": normalized_facts, "hypotheses": normalized_hypotheses,
+            "evidence_refs": list(dict.fromkeys(all_refs)), "status": "waiting_data" if missing else "ready_for_review",
+            "missing_data": missing, "version": 1,
+            "events": [_event("DiagnosticReviewPrepared", correlation_id=correlation_id, review_id=review_id,
+                               case_id=case_id, fact_count=len(normalized_facts), hypothesis_count=len(normalized_hypotheses))],
+            "authorization_required": True, "external_mutation": "not_executed"}
+
+
+def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classification: str,
+                       explanation: str, evidence_refs: Sequence[str], expected_version: int,
+                       correlation_id: str) -> dict[str, Any]:
+    """Resolve one hypothesis only with linked evidence and an expected version."""
+    if not isinstance(review, Mapping):
+        raise DiagnosticReviewError("review_required")
+    hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
+    explanation = _text(explanation, "explanation_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if classification not in _RESOLUTION_STATES:
+        raise DiagnosticReviewError("classification_invalid")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise DiagnosticReviewError("review_version_invalid")
+    if review.get("version") != expected_version:
+        raise DiagnosticReviewError("concurrent_update")
+    refs = _refs(evidence_refs)
+    known_refs = set(_refs(review.get("evidence_refs")))
+    unknown = [ref for ref in refs if ref not in known_refs]
+    if unknown:
+        raise DiagnosticReviewError("evidence_not_linked")
+    if classification == "confirmed" and not refs:
+        raise DiagnosticReviewError("confirmation_evidence_required")
+    hypotheses = deepcopy(review.get("hypotheses", []))
+    if not isinstance(hypotheses, list):
+        raise DiagnosticReviewError("hypotheses_invalid")
+    selected = next((item for item in hypotheses if isinstance(item, Mapping) and item.get("hypothesis_id") == hypothesis_id), None)
+    if selected is None:
+        raise DiagnosticReviewError("hypothesis_not_found")
+    selected.update({"classification": classification, "explanation": explanation, "evidence_refs": refs})
+    result = deepcopy(dict(review))
+    result["hypotheses"] = hypotheses
+    result["version"] = expected_version + 1
+    unresolved = [item for item in hypotheses if item.get("classification") == "hypothesis"]
+    result["status"] = "in_review" if unresolved else ("inconclusive" if any(item.get("classification") == "inconclusive" for item in hypotheses) else "resolved")
+    result["events"] = [*deepcopy(review.get("events", [])), _event("HypothesisResolved", correlation_id=correlation_id,
+                                                                       review_id=review.get("review_id"), hypothesis_id=hypothesis_id,
+                                                                       classification=classification, evidence_refs=refs)]
+    return result
+
+
+__all__ = ["DiagnosticReviewError", "prepare_review", "resolve_hypothesis"]
