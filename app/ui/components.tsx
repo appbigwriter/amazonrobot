@@ -20,22 +20,31 @@ export function ContextSelector({ active, options = contexts, onChange }: { acti
   const [state, setState] = useState<ContextSwitchState>({ active, requested: null, requestId: 0, status: 'idle' });
   const [notice, setNotice] = useState('');
   const selectId = useId();
-  useEffect(() => { setState((current) => ({ ...current, active, requested: null, status: 'idle' })); }, [active]);
+  const requestRef = useRef(0);
+  const noticeRef = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => { requestRef.current += 1; setState((current) => ({ ...current, active, requested: null, status: 'idle' })); }, [active]);
+  useEffect(() => { if (state.status === 'error') noticeRef.current?.focus(); }, [state.status, notice]);
   async function handleChange(value: string) {
     const next = available.find((item) => contextKey(item) === value);
     if (!next || (state.active && contextKey(next) === contextKey(state.active))) return;
-    const requestId = state.requestId + 1;
+    const requestId = ++requestRef.current;
     setState({ active: state.active, requested: next, requestId, status: 'pending' });
     setNotice(`Solicitando contexto ${next.accountName} · ${next.marketplaceName}.`);
-    try { await onChange(next); setState({ active: next, requested: null, requestId, status: 'idle' }); setNotice('Contexto confirmado; filtros incompatíveis foram removidos.'); }
-    catch { setState({ active: state.active, requested: null, requestId, status: 'error' }); setNotice('Troca recusada pelo servidor; o contexto anterior permanece ativo.'); }
+    try {
+      await onChange(next);
+      if (requestId !== requestRef.current) return;
+      setState({ active: next, requested: null, requestId, status: 'idle' }); setNotice('Contexto confirmado; filtros incompatíveis foram removidos.');
+    } catch {
+      if (requestId !== requestRef.current) return;
+      setState({ active: state.active, requested: null, requestId, status: 'error' }); setNotice('Troca recusada pelo servidor; o contexto anterior permanece ativo.');
+    }
   }
   return <div className="context-control">
     <label htmlFor={selectId}>Contexto ativo</label>
     <select id={selectId} value={state.requested ? contextKey(state.requested) : state.active ? contextKey(state.active) : ''} onChange={(event) => void handleChange(event.target.value)} disabled={state.status === 'pending' || available.length === 0} aria-describedby={`${selectId}-status`}>
       {available.length === 0 ? <option value="">Nenhum contexto autorizado</option> : available.map((item) => <option key={contextKey(item)} value={contextKey(item)}>{item.accountName} · {item.marketplaceName}</option>)}
     </select>
-    <span id={`${selectId}-status`} className="context-status" aria-live="polite">{state.status === 'pending' ? 'Validando…' : notice}</span>
+    <span ref={noticeRef} id={`${selectId}-status`} className="context-status" aria-live="polite" tabIndex={state.status === 'error' ? -1 : undefined}>{state.status === 'pending' ? 'Validando…' : notice}</span>
     <span className="context-meta">{state.active ? `${state.active.currency} · ${state.active.timezone}` : 'Sem contexto ativo'}</span>
   </div>;
 }

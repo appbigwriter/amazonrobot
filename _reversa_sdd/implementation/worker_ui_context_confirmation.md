@@ -9,6 +9,8 @@ Endurecimento do seletor contextual para US-22-04/US-39-01.
 - Opções retornadas pela sessão não são tratadas como contexto ativo antes de confirmação assíncrona.
 - Estado inicial e encerramento de sessão exibem “Sem contexto ativo”, mesmo quando existem opções disponíveis.
 - Troca recusada mantém o contexto anterior; troca confirmada atualiza o contexto e filtros dependentes.
+- Respostas tardias de uma troca pendente são ignoradas quando o contexto ativo muda antes da confirmação.
+- A recusa server-authoritative recebe foco programático para que teclado e tecnologia assistiva percebam a falha sem perder o contexto anterior.
 - Teste unitário cobre ausência de confirmação e resposta nula.
 
 ## Evidências
@@ -16,7 +18,7 @@ Endurecimento do seletor contextual para US-22-04/US-39-01.
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       39 passed (39)
+Tests       68 passed (68)
 
 npm run build
 tsc -b && vite build
