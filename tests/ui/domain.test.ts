@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionCanSubmit, decisionFailureState, idempotencyKey, metricDisplay, nextTableQuery, shouldCreateIntent, uniqueRowIds } from '../../app/ui/domain';
+import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionCanSubmit, decisionFailureState, focusLoopIndex, idempotencyKey, metricDisplay, nextTableQuery, shouldCreateIntent, uniqueRowIds } from '../../app/ui/domain';
 import { contexts } from '../../app/ui/fixtures';
 import { compareReports, reportHistoryCsv } from '../../app/ui/report';
 import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../app/ui/execution';
@@ -43,6 +43,12 @@ describe('contratos de UI', () => {
     expect(executionStatusClass('confirmed')).toBe('status-ready');
     expect(executionNeedsReadback('sent_assisted')).toBe(true);
     expect(executionNeedsReadback('prepared')).toBe(false);
+  });
+
+  it('cicla foco do modal sem escapar para a página', () => {
+    expect(focusLoopIndex(3, 2, true)).toBe(0);
+    expect(focusLoopIndex(3, 0, false)).toBe(2);
+    expect(focusLoopIndex(0, 0, true)).toBe(-1);
   });
 
   it('exige evidência para concluir workflow', () => {

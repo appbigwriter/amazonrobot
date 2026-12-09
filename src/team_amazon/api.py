@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import uuid
 import secrets
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
@@ -136,6 +137,36 @@ class ProposalRevisionPayload(BaseModel):
     context: ContextPayload
     expected_revision: int = Field(ge=1)
     desired: dict[str, Any]
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class KnowledgeRulePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    rule_ref: str = Field(min_length=1, max_length=200)
+    source_ref: str | None = Field(default=None, max_length=1000)
+    source_kind: Literal["official", "business", "inference"] = "inference"
+    consulted_at: datetime
+    scope: dict[str, list[str]] = Field(default_factory=dict)
+    status: Literal["draft", "reviewed", "stale", "conflicting", "retired"] = "draft"
+    summary: str = Field(min_length=1, max_length=10000)
+    support_refs: list[str] = Field(default_factory=list, max_length=100)
+    affected_decisions: list[str] = Field(default_factory=list, max_length=100)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class KnowledgeRuleRevisionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_revision: int = Field(ge=1)
+    source_ref: str | None = Field(default=None, max_length=1000)
+    source_kind: Literal["official", "business", "inference"] = "inference"
+    consulted_at: datetime
+    scope: dict[str, list[str]] = Field(default_factory=dict)
+    status: Literal["draft", "reviewed", "stale", "conflicting", "retired"] = "draft"
+    summary: str = Field(min_length=1, max_length=10000)
+    support_refs: list[str] = Field(default_factory=list, max_length=100)
+    affected_decisions: list[str] = Field(default_factory=list, max_length=100)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
@@ -765,6 +796,52 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "read", credentials)
         return {"items": store.list_proposals(query_context(operation_id, account_id, marketplace_id, currency, timezone))}
+
+    @application.get("/api/rules")
+    def rules(operation_id: str, account_id: str, marketplace_id: str, rule_ref: str | None = None,
+              rule_status: str | None = None, latest_only: bool = True, currency: str = "USD",
+              timezone: str = "UTC", credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_knowledge_rules(context, rule_ref=rule_ref, status=rule_status, latest_only=latest_only),
+                "external_mutation": False}
+
+    @application.post("/api/rules", status_code=201)
+    def create_rule(body: KnowledgeRulePayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.create_knowledge_rule(body.context, rule_ref=body.rule_ref, source_ref=body.source_ref,
+            source_kind=body.source_kind, consulted_at=body.consulted_at, scope=body.scope, status=body.status,
+            summary=body.summary, support_refs=body.support_refs, affected_decisions=body.affected_decisions,
+            idempotency_key=body.idempotency_key, actor_id=actor)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='knowledge_rule:create',
+                                 object_type='knowledge_rule', object_id=result['id'], result='recorded',
+                                 metadata={'revision': result['revision'], 'affected_decisions': result['affected_decisions']})
+        return {**result, 'external_mutation': False}
+
+    @application.post("/api/rules/{rule_id}/revision", status_code=201)
+    def create_rule_revision(rule_id: str, body: KnowledgeRuleRevisionPayload,
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.create_knowledge_rule_revision(body.context, rule_id,
+            expected_revision=body.expected_revision, source_ref=body.source_ref, source_kind=body.source_kind,
+            consulted_at=body.consulted_at, scope=body.scope, status=body.status, summary=body.summary,
+            support_refs=body.support_refs, affected_decisions=body.affected_decisions,
+            idempotency_key=body.idempotency_key, actor_id=actor)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='knowledge_rule:revision',
+                                 object_type='knowledge_rule', object_id=result['id'], result='recorded',
+                                 metadata={'supersedes_id': result['supersedes_id'], 'revision': result['revision'],
+                                           'reassessment_required': result['reassessment_required']})
+        return {**result, 'external_mutation': False}
+
+    @application.post("/api/rules/{rule_id}/retire")
+    def retire_rule(rule_id: str, body: KnowledgeRuleRevisionPayload,
+                    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.retire_knowledge_rule(body.context, rule_id, expected_revision=body.expected_revision, actor_id=actor)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='knowledge_rule:retire',
+                                 object_type='knowledge_rule', object_id=result['id'], result='recorded',
+                                 metadata={'revision': result['revision']})
+        return {**result, 'external_mutation': False}
 
     @application.post("/api/proposals", status_code=201)
     def create_proposal(body: ProposalPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

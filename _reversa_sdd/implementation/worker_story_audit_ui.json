@@ -128,12 +128,19 @@
       "spec": "SPEC-09",
       "title": "Validar acessibilidade e recuperação",
       "sprint": "S03",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/ui/domain.ts",
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts",
+        "_reversa_sdd/implementation/worker_ui_accessibility_focus.md"
+      ],
+      "criteria_checked": [
+        "Proposal comparator captures forward and reverse keyboard focus, excludes disabled controls and restores the origin focus on close."
+      ],
       "remaining": [
-        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
+        "Browser-level screen-reader acceptance and full route composition remain."
       ]
     },
     {

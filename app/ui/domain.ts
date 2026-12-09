@@ -148,6 +148,12 @@ export function shouldCreateIntent(existingKeys: Set<string>, key: string): bool
   return true;
 }
 
+export function focusLoopIndex(count: number, current: number, forward: boolean): number {
+  if (count <= 0) return -1;
+  const next = current + (forward ? 1 : -1);
+  return (next + count) % count;
+}
+
 export type DecisionApprovalState = 'idle' | 'loading' | 'approved' | 'error' | 'unknown';
 
 export function decisionCanSubmit(canApprove: boolean, revisionStatus: string, state: DecisionApprovalState): boolean {

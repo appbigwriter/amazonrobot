@@ -1204,6 +1204,151 @@ class PostgresPersistence:
             assert row is not None
             return self._response(row)
 
+    @staticmethod
+    def _knowledge_columns() -> str:
+        return ("id,operation_id,account_id,marketplace_id,rule_ref,revision,source_ref,source_kind,"
+                "consulted_at,scope,status,summary,support_refs,affected_decisions,supersedes_id,"
+                "idempotency_key,created_by,created_at,updated_at,version")
+
+    @staticmethod
+    def _knowledge_payload(*, rule_ref: str, revision: int, source_ref: str | None,
+                           source_kind: str, consulted_at: Any, scope: Mapping[str, Any],
+                           status: str, summary: str, support_refs: list[str],
+                           affected_decisions: list[str]) -> dict[str, Any]:
+        from .rules import RuleError, register_rule
+        try:
+            normalized = register_rule({
+                "rule_id": rule_ref, "version": f"v{revision}", "source_ref": source_ref,
+                "source_kind": source_kind,
+                "consulted_at": consulted_at.isoformat() if hasattr(consulted_at, "isoformat") else consulted_at,
+                "scope": scope, "status": status, "summary": summary,
+                "support_refs": support_refs, "affected_decisions": affected_decisions,
+            })
+        except RuleError as exc:
+            raise DomainError("knowledge_rule_invalid", f"Regra inválida: {exc.code}.") from exc
+        return normalized
+
+    @classmethod
+    def _knowledge_response(cls, row: Mapping[str, Any]) -> dict[str, Any]:
+        result = cls._response(row)
+        revision = result.pop("revision")
+        result["rule_id"] = result.pop("rule_ref")
+        result["version"] = f"v{revision}"
+        result["revision"] = revision
+        result["execution_effect"] = False
+        result["authorization_unchanged"] = True
+        result["reassessment_required"] = bool(result.get("affected_decisions"))
+        return result
+
+    def create_knowledge_rule(self, context: Any, *, rule_ref: str, source_ref: str | None,
+                              source_kind: str, consulted_at: datetime, scope: Mapping[str, Any],
+                              status: str = "draft", summary: str, support_refs: list[str] | None = None,
+                              affected_decisions: list[str] | None = None, idempotency_key: str | None = None,
+                              actor_id: str, rule_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(rule_ref, str) or not rule_ref.strip() or not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("knowledge_rule_invalid", "Regra e ator são obrigatórios.")
+        if not isinstance(consulted_at, datetime):
+            raise DomainError("knowledge_rule_invalid", "consulted_at deve ser datetime.")
+        normalized = self._knowledge_payload(rule_ref=rule_ref.strip(), revision=1, source_ref=source_ref,
+                                             source_kind=source_kind, consulted_at=consulted_at, scope=scope,
+                                             status=status, summary=summary, support_refs=list(support_refs or []),
+                                             affected_decisions=list(affected_decisions or []))
+        rule_id = rule_id or uuid4()
+        columns = self._knowledge_columns()
+        with self._scoped(context) as cur:
+            if idempotency_key:
+                prior = cur.execute(f"SELECT {columns} FROM {SCHEMA}.knowledge_rules WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
+                if prior:
+                    if prior["account_id"] != account_id or prior["marketplace_id"] != marketplace_id or prior["rule_ref"] != rule_ref.strip():
+                        raise DomainError("idempotency_scope_conflict", "Chave de regra já pertence a outro contexto.")
+                    return self._knowledge_response(prior)
+            row = cur.execute(
+                f"INSERT INTO {SCHEMA}.knowledge_rules({columns}) VALUES (%s,%s,%s,%s,%s,1,%s,%s,%s,%s,%s,%s,%s,%s,NULL,%s,%s,now(),now(),1) RETURNING {columns}",
+                (rule_id, operation_id, account_id, marketplace_id, rule_ref.strip(), normalized["source_ref"],
+                 normalized["source_kind"], consulted_at, Jsonb(normalized["scope"]), normalized["status"],
+                 normalized["summary"], Jsonb(normalized["support_refs"]), Jsonb(normalized["affected_decisions"]),
+                 idempotency_key, actor_id.strip())).fetchone()
+            assert row is not None
+            return self._knowledge_response(row)
+
+    def get_knowledge_rule(self, context: Any, rule_id: UUID | str) -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        columns = self._knowledge_columns()
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT {columns} FROM {SCHEMA}.knowledge_rules WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(rule_id), operation_id, account_id, marketplace_id)).fetchone()
+            return self._knowledge_response(row) if row else None
+
+    def list_knowledge_rules(self, context: Any, *, rule_ref: str | None = None,
+                             status: str | None = None, latest_only: bool = True) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        columns = self._knowledge_columns()
+        predicates = ["operation_id=%s", "account_id=%s", "marketplace_id=%s"]
+        params: list[Any] = [operation_id, account_id, marketplace_id]
+        if rule_ref:
+            predicates.append("rule_ref=%s")
+            params.append(rule_ref)
+        if status:
+            predicates.append("status=%s")
+            params.append(status)
+        latest = "" if not latest_only else " AND revision=(SELECT max(k2.revision) FROM custom_amazonrobot.knowledge_rules k2 WHERE k2.operation_id=knowledge_rules.operation_id AND k2.account_id=knowledge_rules.account_id AND k2.marketplace_id=knowledge_rules.marketplace_id AND k2.rule_ref=knowledge_rules.rule_ref)"
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT {columns} FROM {SCHEMA}.knowledge_rules WHERE {' AND '.join(predicates)}{latest} ORDER BY rule_ref,revision", params).fetchall()
+            return [self._knowledge_response(row) for row in rows]
+
+    def create_knowledge_rule_revision(self, context: Any, rule_id: UUID | str, *, expected_revision: int,
+                                       source_ref: str | None, source_kind: str, consulted_at: datetime,
+                                       scope: Mapping[str, Any], status: str = "draft", summary: str,
+                                       support_refs: list[str] | None = None, affected_decisions: list[str] | None = None,
+                                       idempotency_key: str | None = None, actor_id: str,
+                                       revision_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(expected_revision, int) or isinstance(expected_revision, bool) or expected_revision < 1:
+            raise DomainError("knowledge_rule_revision_invalid", "Revisão esperada inválida.")
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("actor_required", "A revisão precisa identificar o ator.")
+        columns = self._knowledge_columns()
+        with self._scoped(context) as cur:
+            previous = cur.execute(f"SELECT {columns} FROM {SCHEMA}.knowledge_rules WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s FOR UPDATE", (str(rule_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not previous:
+                raise DomainError("knowledge_rule_not_found", "Regra não encontrada no contexto autorizado.")
+            if previous["revision"] != expected_revision:
+                raise ConflictError("A regra mudou; recarregue antes de revisar.")
+            next_revision = expected_revision + 1
+            normalized = self._knowledge_payload(rule_ref=previous["rule_ref"], revision=next_revision,
+                                                 source_ref=source_ref, source_kind=source_kind,
+                                                 consulted_at=consulted_at, scope=scope, status=status,
+                                                 summary=summary, support_refs=list(support_refs or []),
+                                                 affected_decisions=list(affected_decisions or []))
+            if idempotency_key:
+                prior = cur.execute(f"SELECT {columns} FROM {SCHEMA}.knowledge_rules WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
+                if prior:
+                    if prior["account_id"] != account_id or prior["marketplace_id"] != marketplace_id or prior["rule_ref"] != previous["rule_ref"] or prior["revision"] != next_revision:
+                        raise DomainError("idempotency_scope_conflict", "Chave de revisão já pertence a outro contexto.")
+                    return self._knowledge_response(prior)
+            revision_id = revision_id or uuid4()
+            cur.execute(f"UPDATE {SCHEMA}.knowledge_rules SET status=CASE WHEN status='retired' THEN status ELSE 'stale' END,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(rule_id), operation_id, account_id, marketplace_id))
+            row = cur.execute(
+                f"INSERT INTO {SCHEMA}.knowledge_rules({columns}) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now(),now(),1) RETURNING {columns}",
+                (revision_id, operation_id, account_id, marketplace_id, previous["rule_ref"], next_revision,
+                 normalized["source_ref"], normalized["source_kind"], consulted_at, Jsonb(normalized["scope"]),
+                 normalized["status"], normalized["summary"], Jsonb(normalized["support_refs"]),
+                 Jsonb(normalized["affected_decisions"]), previous["id"], idempotency_key, actor_id.strip())).fetchone()
+            assert row is not None
+            return self._knowledge_response(row)
+
+    def retire_knowledge_rule(self, context: Any, rule_id: UUID | str, *, expected_revision: int,
+                              actor_id: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("actor_required", "A invalidação precisa identificar o ator.")
+        with self._scoped(context) as cur:
+            columns = self._knowledge_columns()
+            row = cur.execute(f"UPDATE {SCHEMA}.knowledge_rules SET status='retired',version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND revision=%s RETURNING {columns}", (str(rule_id), operation_id, account_id, marketplace_id, expected_revision)).fetchone()
+            if not row:
+                raise ConflictError("Regra ausente ou revisão desatualizada.")
+            return self._knowledge_response(row)
+
     def dashboard_snapshot(self, context: Any) -> dict[str, list[dict[str, Any]]]:
         """Read the dashboard collections in one context-bound transaction.
 

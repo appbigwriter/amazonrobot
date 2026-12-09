@@ -148,6 +148,20 @@ class WorkerPlatform:
     def list_tasks(self, context: Any, case_id: str | None = None) -> list[dict[str, Any]]: return self._db().list_tasks(context, case_id=case_id)  # type: ignore[attr-defined]
     def create_task(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_task(context, case_id=kwargs["case_id"], title=kwargs["title"], assignee=kwargs["assignee"], criterion=kwargs["criterion"], priority=kwargs.get("priority", 0), depends_on=list(kwargs.get("depends_on", ())), idempotency_key=kwargs.get("idempotency_key"))
     def list_proposals(self, context: Any) -> list[dict[str, Any]]: return self._db().list_proposals(context)  # type: ignore[attr-defined]
+
+    def list_knowledge_rules(self, context: Any, *, rule_ref: str | None = None,
+                             status: str | None = None, latest_only: bool = True) -> list[dict[str, Any]]:
+        return self._db().list_knowledge_rules(context, rule_ref=rule_ref, status=status, latest_only=latest_only)
+
+    def create_knowledge_rule(self, context: Any, **kwargs: Any) -> dict[str, Any]:
+        return self._db().create_knowledge_rule(context, **kwargs)
+
+    def create_knowledge_rule_revision(self, context: Any, rule_id: str, **kwargs: Any) -> dict[str, Any]:
+        return self._db().create_knowledge_rule_revision(context, rule_id, **kwargs)
+
+    def retire_knowledge_rule(self, context: Any, rule_id: str, **kwargs: Any) -> dict[str, Any]:
+        return self._db().retire_knowledge_rule(context, rule_id, **kwargs)
+
     def create_proposal(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_proposal(context, case_id=kwargs["case_id"], offer_ref=kwargs["offer_id"], revision=1, payload=kwargs["desired"], idempotency_key=kwargs.get("idempotency_key"))
     def create_proposal_revision(self, context: Any, proposal_id: str, *, expected_revision: int,
                                  payload: Mapping[str, Any], idempotency_key: str | None = None) -> dict[str, Any]:
