@@ -97,6 +97,14 @@ def _validate_review_evidence(review: Mapping[str, Any], refs: Sequence[str], *,
         if selected is None:
             raise DiagnosticReviewError("hypothesis_not_found")
         fact_refs.update(_refs(selected.get("evidence_refs")))
+    elif selected_fact_ids is None:
+        hypotheses = review.get("hypotheses", [])
+        if not isinstance(hypotheses, list):
+            raise DiagnosticReviewError("hypotheses_invalid")
+        for hypothesis in hypotheses:
+            if not isinstance(hypothesis, Mapping):
+                raise DiagnosticReviewError("hypothesis_must_be_object")
+            fact_refs.update(_refs(hypothesis.get("evidence_refs")))
     if any(ref not in fact_refs for ref in refs):
         raise DiagnosticReviewError("evidence_not_linked")
     records = review.get("evidence_records")
@@ -145,7 +153,8 @@ def _contradictions(facts: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 def prepare_review(*, review_id: str, case: Mapping[str, Any], objective: str,
                    facts: Sequence[Mapping[str, Any]], hypotheses: Sequence[Any],
                    correlation_id: str, period: Mapping[str, Any] | None = None,
-                   evidence_records: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
+                   evidence_records: Mapping[str, Mapping[str, Any]] | None = None,
+                   strict_evidence: bool = False) -> dict[str, Any]:
     """Prepare a bounded review, preserving missing evidence rather than guessing."""
     review_id = _text(review_id, "review_id_required")
     if not isinstance(case, Mapping):
@@ -154,6 +163,7 @@ def prepare_review(*, review_id: str, case: Mapping[str, Any], objective: str,
     scope = _context(case.get("context"))
     objective = _text(objective, "objective_required")
     correlation_id = _text(correlation_id, "correlation_id_required")
+    strict = _strict_evidence_flag(strict_evidence)
     if not isinstance(facts, (list, tuple)):
         raise DiagnosticReviewError("facts_invalid")
     if not isinstance(hypotheses, (list, tuple)) or not hypotheses:
@@ -207,14 +217,18 @@ def prepare_review(*, review_id: str, case: Mapping[str, Any], objective: str,
     conflicts = _contradictions(normalized_facts)
     missing.extend(f"fact_conflict:{conflict['field']}" for conflict in conflicts)
     missing = list(dict.fromkeys(missing))
-    return {"review_id": review_id, "case_id": case_id, "context": scope, "objective": objective,
+    result = {"review_id": review_id, "case_id": case_id, "context": scope, "objective": objective,
             "period": deepcopy(period), "facts": normalized_facts, "hypotheses": normalized_hypotheses,
             "evidence_refs": list(dict.fromkeys(all_refs)), "status": "waiting_data" if missing else "ready_for_review",
             "missing_data": missing, "conflicts": conflicts, "version": 1,
             "evidence_records": deepcopy(dict(evidence_records)) if evidence_records is not None else None,
             "events": [_event("DiagnosticReviewPrepared", correlation_id=correlation_id, review_id=review_id,
                                case_id=case_id, fact_count=len(normalized_facts), hypothesis_count=len(normalized_hypotheses))],
-            "authorization_required": True, "external_mutation": "not_executed"}
+            "authorization_required": True, "evidence_validation": "strict" if strict else "legacy",
+            "external_mutation": "not_executed"}
+    if strict:
+        _validate_review_evidence(result, result["evidence_refs"], strict=True)
+    return result
 
 
 def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classification: str,

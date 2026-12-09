@@ -188,6 +188,18 @@ def test_strict_resolution_rejects_mismatched_evidence_record_identity():
                            expected_version=1, correlation_id="corr-strict", strict_evidence=True)
 
 
+def test_strict_review_preparation_validates_readback_before_ready_state():
+    with pytest.raises(DiagnosticReviewError, match="evidence_status_unknown"):
+        review(strict_evidence=True)
+    with pytest.raises(DiagnosticReviewError, match="evidence_not_usable"):
+        review(strict_evidence=True, evidence_records={"ev-status": {"status": "archived"}})
+    prepared = review(strict_evidence=True, evidence_records={
+        "ev-status": {"evidence_id": "ev-status", "status": "validated", "context": CASE["context"]},
+    })
+    assert prepared["status"] == "ready_for_review"
+    assert prepared["evidence_validation"] == "strict"
+
+
 def test_strict_resolution_rejects_readback_not_attached_to_review_fact():
     current = review(evidence_records={
         "ev-status": {"status": "validated", "context": CASE["context"]},
