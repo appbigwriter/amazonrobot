@@ -58,6 +58,12 @@ def test_series_average_revalidates_public_values():
     series.values[" 2026-01 "] = Decimal("2")
     with pytest.raises(ValueError, match="metric_period_conflict"):
         series.average()
+    broken = MetricSeries()
+    broken.values = []
+    with pytest.raises(ValueError, match="metric_series_invalid"):
+        broken.average()
+    with pytest.raises(ValueError, match="metric_series_invalid"):
+        broken.put("2026-01", 1)
 
 
 def test_compare_blocks_different_metric_names():
