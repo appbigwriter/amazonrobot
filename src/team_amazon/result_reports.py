@@ -82,6 +82,7 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
             "metric_ref": metric_ref, "quality": quality, "comparison": comparison,
             "classification": comparison.get("classification"), "reason": comparison.get("reason"),
             "next_action": comparison.get("next_action"), "delta": comparison.get("delta"),
+            "confounders": list(confounders),
             "evidence_refs": refs, "coverage": quality["coverage"],
             "observation_periods": list(quality["periods"]),
             "source_refs": list(quality["source_refs"]), "observed_at": list(quality["observed_at"]),
