@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import date
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -38,7 +40,17 @@ def _period(value: Any, code: str) -> dict[str, str]:
         raise AdsExposureReportError(code)
     start = _text(value.get("from"), code)
     end = _text(value.get("to"), code)
-    if end < start:
+    try:
+        date.fromisoformat(start)
+        date.fromisoformat(end)
+    except ValueError:
+        raise AdsExposureReportError(code) from None
+    try:
+        start_date = date.fromisoformat(start)
+        end_date = date.fromisoformat(end)
+    except ValueError:
+        raise AdsExposureReportError(code) from None
+    if end_date < start_date:
         raise AdsExposureReportError(code)
     return {"from": start, "to": end}
 

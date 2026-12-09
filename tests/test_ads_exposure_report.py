@@ -59,6 +59,11 @@ def test_report_period_is_normalized_without_client_metadata():
     assert result["period"] == {"from": "2026-12-01", "to": "2026-12-07"}
 
 
+def test_report_rejects_non_iso_period_dates():
+    with pytest.raises(AdsExposureReportError, match="period_required"):
+        report(period={"from": "2026-99-99", "to": "2026-99-99"})
+
+
 def test_foreign_campaign_context_is_rejected_not_hidden():
     rows = campaigns()
     rows[0] = {**rows[0], "account_id": "other"}
