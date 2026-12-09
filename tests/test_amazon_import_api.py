@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from team_amazon.api import create_app
 from team_amazon.api_service import WorkerPlatform
+from team_amazon.amazon_read import AmazonReadError
 
 
 SCOPE = {
@@ -22,12 +23,15 @@ class ImportBackend:
 
 
 class ImportPlatform(WorkerPlatform):
-    def __init__(self, backend: ImportBackend):
+    def __init__(self, backend: ImportBackend, *, error: Exception | None = None):
         super().__init__(backend)
         self.calls = []
+        self.error = error
 
     def import_amazon(self, context, restart=False):
         self.calls.append((context, restart))
+        if self.error:
+            raise self.error
         return {
             "status": "partial", "imported_count": 2, "has_more": True,
             "products": [{"id": "p-1"}], "message": "fixture page",
@@ -71,3 +75,16 @@ def test_amazon_import_denies_foreign_context_before_service(monkeypatch):
     assert response.status_code == 403
     assert platform.calls == []
     assert backend.audit == []
+
+
+def test_amazon_import_audits_provider_failure_without_raw_message(monkeypatch):
+    headers = _auth(monkeypatch)
+    backend = ImportBackend()
+    platform = ImportPlatform(backend, error=AmazonReadError("amazon_rate_limited", 429))
+    with TestClient(create_app(platform)) as client:
+        response = client.post("/api/amazon/import", json={"context": SCOPE}, headers=headers)
+    assert response.status_code == 502
+    event = next(event for event in backend.audit if event["action"] == "amazon:listings-import")
+    assert event["result"] == "failed"
+    assert event["metadata"] == {"restart": False, "error_code": "amazon_rate_limited"}
+    assert "429" not in str(event)

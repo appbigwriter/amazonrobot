@@ -1807,7 +1807,20 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def import_amazon(body: AmazonImportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         context = body.context
         actor, _access = context_auth(context, None, 'import', credentials)
-        result = store.import_amazon(context, restart=body.restart)
+        try:
+            result = store.import_amazon(context, restart=body.restart)
+        except AmazonReadError as exc:
+            store._db().append_audit(
+                context,
+                actor_id=actor,
+                actor_type='human',
+                action='amazon:listings-import',
+                object_type='amazon_import',
+                object_id=context.operation_id,
+                result='failed',
+                metadata={'restart': body.restart, 'error_code': exc.code},
+            )
+            raise
         store._db().append_audit(
             context,
             actor_id=actor,
