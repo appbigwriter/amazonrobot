@@ -119,6 +119,8 @@ def calculate(name: str, numerator: Decimal | int | float | None, denominator: D
 def compare(current: MetricResult, previous: MetricResult, currency: str, previous_currency: str) -> MetricResult:
     if not isinstance(current, MetricResult) or not isinstance(previous, MetricResult):
         raise ValueError("metric_results_invalid")
+    if not isinstance(current.inputs, dict) or not isinstance(previous.inputs, dict):
+        raise ValueError("metric_inputs_invalid")
     if (not isinstance(current.name, str) or not current.name.strip()
             or not isinstance(previous.name, str) or not previous.name.strip()):
         raise ValueError("metric_name_invalid")
@@ -130,8 +132,8 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
         _finite_decimal(previous.value)
     if not isinstance(current.status, str) or not isinstance(previous.status, str):
         raise ValueError("metric_status_invalid")
-    current_scope = current.inputs.get("scope") if isinstance(current.inputs, dict) else None
-    previous_scope = previous.inputs.get("scope") if isinstance(previous.inputs, dict) else None
+    current_scope = current.inputs.get("scope")
+    previous_scope = previous.inputs.get("scope")
     for scope in (current_scope, previous_scope):
         if scope is not None and not isinstance(scope, str):
             raise ValueError("metric_context_invalid")

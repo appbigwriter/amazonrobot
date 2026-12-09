@@ -144,6 +144,9 @@ def test_compare_rejects_non_text_quality_status():
     with pytest.raises(ValueError, match="metric_status_invalid"):
         compare(MetricResult("sales", 12, [], "x", {}),
                 MetricResult("sales", 10, "calculated", "x", {}), "BRL", "BRL")
+    with pytest.raises(ValueError, match="metric_inputs_invalid"):
+        compare(MetricResult("sales", 12, "calculated", "x", []),
+                MetricResult("sales", 10, "calculated", "x", {}), "BRL", "BRL")
 
 
 def test_compare_blocks_explicit_scope_mismatch_and_preserves_context():
