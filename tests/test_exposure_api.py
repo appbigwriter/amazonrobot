@@ -85,6 +85,9 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
                                              params={**scope, "cursor": "not-a-cursor"}, headers=headers)
         assert invalid_history_cursor.status_code == 400
         assert invalid_history_cursor.json()["error"]["code"] == "cursor_invalid"
+        invalid_history_limit = client.get("/api/ads/exposure/history",
+                                            params={**scope, "limit": 101}, headers=headers)
+        assert invalid_history_limit.status_code == 422
 
         duplicate = client.post("/api/ads/exposure/preview", json={**body, "reservations": [{"ref": "same", "amount": "1"}], "pending_estimates": [{"ref": "same", "amount": "1"}]}, headers=headers)
         assert duplicate.status_code == 400 and duplicate.json()["error"]["code"] == "duplicate_exposure_ref"
