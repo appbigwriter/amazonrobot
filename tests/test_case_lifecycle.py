@@ -1,7 +1,7 @@
 import pytest
 
-from team_amazon.case_lifecycle import (CaseLifecycleError, add_case_task, open_case,
-                                        record_finding, transition_case)
+from team_amazon.case_lifecycle import (CaseLifecycleError, add_case_task, close_case, open_case,
+                                        record_finding, reopen_case, transition_case)
 
 
 CONTEXT = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
@@ -81,7 +81,8 @@ def test_case_transition_requires_version_reason_and_completion_evidence():
         transition_case(verification, target_status="completed", expected_version=5,
                         actor_id="reviewer-1", correlation_id="corr-close")
     completed = transition_case(verification, target_status="completed", expected_version=5,
-                                actor_id="reviewer-1", correlation_id="corr-close", evidence_refs=["ev-final"])
+                                actor_id="reviewer-1", correlation_id="corr-close", evidence_refs=["ev-final"],
+                                resolution_summary="Readback confirmou a correção")
     assert completed["verified"] is True and completed["status"] == "completed"
     assert completed["events"][-1]["evidence_refs"] == ["ev-final"]
 
@@ -96,3 +97,32 @@ def test_invalid_transition_and_stale_version_fail_closed():
     with pytest.raises(CaseLifecycleError, match="transition_reason_required"):
         transition_case(case(), target_status="cancelled", expected_version=1,
                         actor_id="operator-1", correlation_id="corr-cancel")
+
+
+def test_close_and_reopen_preserve_resolution_and_require_recurrence_evidence():
+    verification = case(status="verification", version=1)
+    with pytest.raises(CaseLifecycleError, match="reopen_requires_completed"):
+        reopen_case(verification, expected_version=1, actor_id="reviewer-1", correlation_id="corr-reopen",
+                    reason="Recorrência", evidence_refs=["ev-recurrence"])
+    closed = close_case(verification, expected_version=1, actor_id="reviewer-1", correlation_id="corr-close",
+                        resolution_summary="Critério conferido em readback", evidence_refs=["ev-final"])
+    assert closed["status"] == "completed" and closed["resolution"]["summary"].startswith("Critério")
+    assert closed["events"][-1]["kind"] == "CaseClosed"
+    with pytest.raises(CaseLifecycleError, match="reopen_evidence_required"):
+        reopen_case(closed, expected_version=2, actor_id="operator-1", correlation_id="corr-reopen",
+                    reason="Recorrência", evidence_refs=[])
+    reopened = reopen_case(closed, expected_version=2, actor_id="operator-1", correlation_id="corr-reopen",
+                           reason="O problema voltou após nova leitura", evidence_refs=["ev-recurrence"])
+    assert reopened["status"] == "investigating" and reopened["verified"] is False
+    assert reopened["resolution"]["evidence_refs"] == ["ev-final"]
+    assert reopened["events"][-1]["kind"] == "CaseReopened"
+
+
+def test_close_rejects_pending_tasks_and_missing_resolution_summary():
+    with pytest.raises(CaseLifecycleError, match="resolution_summary_required"):
+        close_case(case(status="verification", version=1), expected_version=1, actor_id="reviewer-1",
+                   correlation_id="corr-close", resolution_summary="", evidence_refs=["ev-final"])
+    pending = case(status="verification", version=1, tasks=[{"task_id": "task-1", "status": "ready"}])
+    with pytest.raises(CaseLifecycleError, match="tasks_pending"):
+        close_case(pending, expected_version=1, actor_id="reviewer-1", correlation_id="corr-close",
+                   resolution_summary="Critério conferido", evidence_refs=["ev-final"])

@@ -229,7 +229,7 @@ def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classificatio
 
 def transition_case(case: Mapping[str, Any], *, target_status: str, expected_version: int,
                     actor_id: str, correlation_id: str, reason: str | None = None,
-                    evidence_refs: Sequence[str] = ()) -> dict[str, Any]:
+                    evidence_refs: Sequence[str] = (), resolution_summary: str | None = None) -> dict[str, Any]:
     """Apply one guarded transition; completion requires verification evidence."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
@@ -248,10 +248,15 @@ def transition_case(case: Mapping[str, Any], *, target_status: str, expected_ver
         raise CaseLifecycleError("transition_reason_required")
     if target_status == "completed" and not refs:
         raise CaseLifecycleError("missing_completion_evidence")
+    if target_status == "completed":
+        resolution_summary = _text(resolution_summary, "resolution_summary_required")
     result = deepcopy(dict(case))
     result["status"] = target_status
     result["verified"] = target_status == "completed"
     result["version"] = expected_version + 1
+    if target_status == "completed":
+        result["resolution"] = {"summary": resolution_summary, "evidence_refs": refs,
+                                 "verified": True, "version": result["version"]}
     result["events"] = [*deepcopy(case.get("events", [])), _event("CaseTransitioned", correlation_id=correlation_id,
                                                                     actor_id=actor_id, case_id=case.get("case_id"),
                                                                     from_status=current, to_status=target_status,
@@ -259,4 +264,57 @@ def transition_case(case: Mapping[str, Any], *, target_status: str, expected_ver
     return result
 
 
-__all__ = ["CaseLifecycleError", "open_case", "add_case_task", "record_finding", "transition_case"]
+def close_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str,
+               correlation_id: str, resolution_summary: str,
+               evidence_refs: Sequence[str]) -> dict[str, Any]:
+    """Close only a case in verification, with a criterion and evidence."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    if case.get("status") != "verification":
+        raise CaseLifecycleError("close_requires_verification")
+    summary = _text(resolution_summary, "resolution_summary_required")
+    tasks = case.get("tasks", [])
+    if not isinstance(tasks, list) or any(not isinstance(task, Mapping) for task in tasks):
+        raise CaseLifecycleError("tasks_invalid")
+    if any(task.get("status") != "completed" for task in tasks):
+        raise CaseLifecycleError("tasks_pending")
+    result = transition_case(case, target_status="completed", expected_version=expected_version,
+                             actor_id=actor_id, correlation_id=correlation_id,
+                             reason="verification_complete", evidence_refs=evidence_refs,
+                             resolution_summary=summary)
+    result["events"].append(_event("CaseClosed", correlation_id=correlation_id, actor_id=actor_id,
+                                    case_id=case.get("case_id"), evidence_refs=list(result["resolution"]["evidence_refs"])))
+    return result
+
+
+def reopen_case(case: Mapping[str, Any], *, expected_version: int, actor_id: str,
+                correlation_id: str, reason: str, evidence_refs: Sequence[str]) -> dict[str, Any]:
+    """Reopen a resolved case on a documented recurrence, retaining resolution history."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    if case.get("status") != "completed":
+        raise CaseLifecycleError("reopen_requires_completed")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise CaseLifecycleError("case_version_invalid")
+    if case.get("version") != expected_version:
+        raise CaseLifecycleError("concurrent_update")
+    actor_id = _text(actor_id, "actor_id_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    reason = _text(reason, "reopen_reason_required")
+    refs = _strings(evidence_refs, "evidence_refs_invalid")
+    if not refs:
+        raise CaseLifecycleError("reopen_evidence_required")
+    result = deepcopy(dict(case))
+    result["status"] = "investigating"
+    result["verified"] = False
+    result["version"] = expected_version + 1
+    result["reopened_from"] = expected_version
+    result["recurrence"] = {"reason": reason, "evidence_refs": refs}
+    result["events"] = [*deepcopy(case.get("events", [])), _event("CaseReopened", correlation_id=correlation_id,
+                                                                    actor_id=actor_id, case_id=case.get("case_id"),
+                                                                    reason=reason, evidence_refs=refs)]
+    return result
+
+
+__all__ = ["CaseLifecycleError", "open_case", "add_case_task", "record_finding", "transition_case",
+           "close_case", "reopen_case"]
