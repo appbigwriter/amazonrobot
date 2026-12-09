@@ -1059,6 +1059,95 @@ class PostgresPersistence:
             assert row is not None
             return self._response(row)
 
+    def record_usage(self, context: Any, *, task_id: str, agent_id: str,
+                     units: Any, currency: str, cost: Any = None,
+                     cost_status: str = "unknown", period: str,
+                     metadata: Mapping[str, Any] | None = None,
+                     idempotency_key: str | None = None,
+                     event_id: UUID | None = None) -> dict[str, Any]:
+        """Record attributable AI/tool usage without conflating Ads spend.
+
+        ``unknown`` cost is intentionally represented as ``NULL`` and exposed
+        as unavailable; it is never normalized to zero.  The operation scope
+        is checked in SQL in addition to RLS so a privileged database role
+        cannot accidentally replay a key into another account.
+        """
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(task_id, str) or not task_id.strip() or not isinstance(agent_id, str) or not agent_id.strip():
+            raise DomainError("usage_invalid", "Tarefa e agente são obrigatórios.")
+        if not isinstance(period, str) or not period.strip() or len(period.strip()) > 100:
+            raise DomainError("usage_period_required", "Período de consumo é obrigatório.")
+        currency = str(currency).upper().strip()
+        if len(currency) != 3 or not currency.isalpha():
+            raise DomainError("usage_currency_invalid", "Moeda de consumo inválida.")
+        try:
+            from .security import SecurityContractError, UsageEvent
+            event = UsageEvent(task_id=task_id.strip(), agent_id=agent_id.strip(), units=units,
+                               currency=currency, cost=cost, cost_status=cost_status,
+                               period=period.strip())
+        except SecurityContractError as exc:
+            raise DomainError(exc.code, "Consumo de agente inválido.") from None
+        if metadata is None:
+            metadata = {}
+        if not isinstance(metadata, Mapping):
+            raise DomainError("usage_metadata_invalid", "Metadados de consumo inválidos.")
+        event_id = event_id or uuid4()
+        columns = "id,operation_id,account_id,marketplace_id,task_id,agent_id,units,currency,cost,cost_status,period,cost_domain,metadata,idempotency_key,created_at"
+        values = (operation_id, account_id, marketplace_id, event.task_id, event.agent_id,
+                  event.units, event.currency, event.cost, event.cost_status, event.period,
+                  "ai", Jsonb(dict(metadata)), idempotency_key)
+        with self._scoped(context) as cur:
+            if idempotency_key:
+                prior = cur.execute(f"SELECT {columns} FROM {SCHEMA}.usage_events WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
+                if prior:
+                    if prior["account_id"] != account_id or prior["marketplace_id"] != marketplace_id:
+                        raise DomainError("idempotency_scope_conflict", "Chave de consumo já pertence a outro contexto.")
+                    same = (prior["task_id"], prior["agent_id"], prior["units"], prior["currency"],
+                            prior["cost"], prior["cost_status"], prior["period"], prior["metadata"]) == (
+                                event.task_id, event.agent_id, event.units, event.currency, event.cost,
+                                event.cost_status, event.period, dict(metadata))
+                    if not same:
+                        raise DomainError("idempotency_payload_conflict", "Chave de consumo já foi usada com outro payload.")
+                    return self._response(prior) | {"cost_available": prior["cost"] is not None, "external_mutation": False}
+            row = cur.execute(f"INSERT INTO {SCHEMA}.usage_events(id,operation_id,account_id,marketplace_id,task_id,agent_id,units,currency,cost,cost_status,period,cost_domain,metadata,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING {columns}", (event_id, *values)).fetchone()
+            assert row is not None
+            return self._response(row) | {"cost_available": row["cost"] is not None, "external_mutation": False}
+
+    def list_usage(self, context: Any, *, task_id: str | None = None,
+                   period: str | None = None, limit: int = 100) -> dict[str, Any]:
+        """Return scoped usage rows and a fail-closed aggregate."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
+            raise DomainError("usage_limit_invalid", "O limite de consumo deve estar entre 1 e 500.")
+        predicates = ["operation_id=%s", "account_id=%s", "marketplace_id=%s"]
+        params: list[Any] = [operation_id, account_id, marketplace_id]
+        if task_id is not None:
+            if not isinstance(task_id, str) or not task_id.strip():
+                raise DomainError("usage_task_required", "Tarefa inválida.")
+            predicates.append("task_id=%s")
+            params.append(task_id.strip())
+        if period is not None:
+            if not isinstance(period, str) or not period.strip():
+                raise DomainError("usage_period_required", "Período inválido.")
+            predicates.append("period=%s")
+            params.append(period.strip())
+        where = " AND ".join(predicates)
+        columns = "id,operation_id,account_id,marketplace_id,task_id,agent_id,units,currency,cost,cost_status,period,cost_domain,metadata,idempotency_key,created_at"
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT {columns} FROM {SCHEMA}.usage_events WHERE {where} ORDER BY created_at,id LIMIT %s", (*params, limit)).fetchall()
+        items = [self._response(row) | {"cost_available": row["cost"] is not None, "external_mutation": False} for row in rows]
+        currencies = {str(item["currency"]) for item in items if item.get("cost") is not None}
+        known_costs = [Decimal(str(item["cost"])) for item in items if item.get("cost") is not None]
+        statuses = {str(item["cost_status"]) for item in items}
+        aggregate_currency = next(iter(currencies)) if len(currencies) == 1 else (context.currency if hasattr(context, "currency") else None)
+        total_cost = sum(known_costs, Decimal("0")) if known_costs and len(currencies) <= 1 else None
+        aggregate_status = "unknown" if "unknown" in statuses else ("estimated" if "estimated" in statuses else ("known" if statuses else "unknown"))
+        return {"items": items, "summary": {"units": _json(sum((Decimal(str(item["units"])) for item in items), Decimal("0"))),
+                "total_cost": _json(total_cost), "currency": aggregate_currency,
+                "cost_status": aggregate_status, "cost_available": total_cost is not None and aggregate_status != "unknown",
+                "missing_cost_count": sum(1 for item in items if item.get("cost") is None),
+                "cost_domain": "ai", "ads_excluded": True}, "external_mutation": False}
+
     def save_budget_envelope(self, context: Any, *, envelope_ref: str, period_start: str,
                              period_end: str, currency: str, limit_amount: Any,
                              observed_spend: Any = None, pending_estimate: Any = 0,

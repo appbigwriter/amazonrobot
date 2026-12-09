@@ -396,6 +396,20 @@ class BudgetObservationPayload(BaseModel):
     native_limit_verified: bool = False
 
 
+class UsagePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    task_id: str = Field(min_length=1, max_length=300)
+    agent_id: str = Field(min_length=1, max_length=300)
+    units: Decimal = Field(ge=0)
+    currency: str = Field(min_length=3, max_length=3)
+    cost: Decimal | None = Field(default=None, ge=0)
+    cost_status: Literal['known', 'estimated', 'unknown'] = 'unknown'
+    period: str = Field(min_length=1, max_length=100)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class DiagnosticPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -771,6 +785,35 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  result=body.observed_spend_status,
                                  metadata={'monitoring_status': result['monitoring_status'],
                                            'increase_blocked': result['increase_blocked']})
+        return result
+
+    @application.post("/api/usage", status_code=201)
+    def record_usage(body: UsagePayload,
+                     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.record_usage(body.context, task_id=body.task_id, agent_id=body.agent_id,
+                                    units=body.units, currency=body.currency, cost=body.cost,
+                                    cost_status=body.cost_status, period=body.period,
+                                    metadata={**body.metadata, "recorded_by": actor},
+                                    idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='usage:record',
+                                 object_type='usage_event', object_id=result['id'], result=body.cost_status,
+                                 metadata={'task_id': body.task_id, 'agent_id': body.agent_id,
+                                           'cost_available': result['cost_available'], 'cost_domain': 'ai'})
+        return result
+
+    @application.get("/api/usage")
+    def list_usage(operation_id: str, account_id: str, marketplace_id: str,
+                   task_id: str | None = None, period: str | None = None,
+                   limit: int = Query(default=100, ge=1, le=500), currency: str = "USD",
+                   timezone: str = "UTC",
+                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, access = context_auth(context, None, "read", credentials)
+        result = store.list_usage(context, task_id=task_id, period=period, limit=limit)
+        result["permissions"] = {"actor": actor, "permissions_version": access.permissions_version,
+                                  "scope": {"operation_id": access.operation_id, "account_id": access.account_id,
+                                             "marketplace_id": access.marketplace_id}}
         return result
 
     @application.post("/api/budgets/{envelope_ref}/reservations", status_code=201)

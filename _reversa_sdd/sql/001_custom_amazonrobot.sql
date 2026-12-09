@@ -371,6 +371,28 @@ CREATE TABLE IF NOT EXISTS custom_amazonrobot.knowledge_rules (
     FOREIGN KEY (supersedes_id) REFERENCES custom_amazonrobot.knowledge_rules(id) ON DELETE RESTRICT
 );
 
+-- Metered AI/tool consumption is deliberately separate from Ads budgets.
+-- Unknown cost stays NULL so the UI cannot present unmeasured work as free.
+CREATE TABLE IF NOT EXISTS custom_amazonrobot.usage_events (
+    id uuid PRIMARY KEY,
+    operation_id text NOT NULL,
+    account_id text NOT NULL,
+    marketplace_id text NOT NULL,
+    task_id text NOT NULL,
+    agent_id text NOT NULL,
+    units numeric(20,6) NOT NULL CHECK (units >= 0),
+    currency text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
+    cost numeric(20,6),
+    cost_status text NOT NULL CHECK (cost_status IN ('known','estimated','unknown')),
+    period text NOT NULL,
+    cost_domain text NOT NULL DEFAULT 'ai' CHECK (cost_domain = 'ai'),
+    metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+    idempotency_key text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK ((cost_status = 'unknown' AND cost IS NULL) OR (cost_status IN ('known','estimated') AND cost IS NOT NULL)),
+    UNIQUE (operation_id, idempotency_key)
+);
+
 -- Additive guards for a schema that may already contain an earlier scaffold.
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
 ALTER TABLE custom_amazonrobot.proposals ADD COLUMN IF NOT EXISTS supersedes_id uuid;
@@ -428,6 +450,7 @@ CREATE INDEX IF NOT EXISTS budget_envelopes_scope_idx ON custom_amazonrobot.budg
 CREATE INDEX IF NOT EXISTS budget_reservations_scope_idx ON custom_amazonrobot.budget_reservations(operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, status);
 CREATE INDEX IF NOT EXISTS knowledge_rules_scope_idx ON custom_amazonrobot.knowledge_rules(operation_id, account_id, marketplace_id, rule_ref, revision);
 CREATE INDEX IF NOT EXISTS knowledge_rules_status_idx ON custom_amazonrobot.knowledge_rules(operation_id, account_id, marketplace_id, status, consulted_at);
+CREATE INDEX IF NOT EXISTS usage_events_scope_idx ON custom_amazonrobot.usage_events(operation_id, account_id, marketplace_id, period, created_at);
 
 -- Context is set with SET LOCAL by persistence.py. Missing context returns no rows.
 CREATE OR REPLACE FUNCTION custom_amazonrobot.scope_value(key text)
@@ -439,7 +462,7 @@ DO $$
 DECLARE
     table_name text;
 BEGIN
-    FOREACH table_name IN ARRAY ARRAY['products','cases','tasks','evidences','proposals','proposal_evidence_refs','approval_decisions','executions','publication_attempts','pause_barriers','export_jobs','audit_events','idempotency_keys','sync_checkpoints','notification_preferences','notifications','budget_envelopes','budget_reservations','knowledge_rules'] LOOP
+    FOREACH table_name IN ARRAY ARRAY['products','cases','tasks','evidences','proposals','proposal_evidence_refs','approval_decisions','executions','publication_attempts','pause_barriers','export_jobs','audit_events','idempotency_keys','sync_checkpoints','notification_preferences','notifications','budget_envelopes','budget_reservations','knowledge_rules','usage_events'] LOOP
         EXECUTE format('ALTER TABLE custom_amazonrobot.%I ENABLE ROW LEVEL SECURITY', table_name);
         EXECUTE format('ALTER TABLE custom_amazonrobot.%I FORCE ROW LEVEL SECURITY', table_name);
         EXECUTE format('DROP POLICY IF EXISTS operation_scope ON custom_amazonrobot.%I', table_name);
@@ -463,8 +486,8 @@ DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
         EXECUTE 'REVOKE ALL ON SCHEMA custom_amazonrobot FROM anon';
-        EXECUTE 'REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.proposal_evidence_refs, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.publication_attempts, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.notification_preferences, custom_amazonrobot.notifications, custom_amazonrobot.budget_envelopes, custom_amazonrobot.budget_reservations, custom_amazonrobot.knowledge_rules, custom_amazonrobot.schema_migrations FROM anon';
+        EXECUTE 'REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.proposal_evidence_refs, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.publication_attempts, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.notification_preferences, custom_amazonrobot.notifications, custom_amazonrobot.budget_envelopes, custom_amazonrobot.budget_reservations, custom_amazonrobot.knowledge_rules, custom_amazonrobot.usage_events, custom_amazonrobot.schema_migrations FROM anon';
     END IF;
 END $$;
 
-REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.proposal_evidence_refs, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.publication_attempts, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.notification_preferences, custom_amazonrobot.notifications, custom_amazonrobot.budget_envelopes, custom_amazonrobot.budget_reservations, custom_amazonrobot.knowledge_rules, custom_amazonrobot.schema_migrations FROM PUBLIC;
+REVOKE ALL ON custom_amazonrobot.products, custom_amazonrobot.cases, custom_amazonrobot.tasks, custom_amazonrobot.evidences, custom_amazonrobot.proposals, custom_amazonrobot.proposal_evidence_refs, custom_amazonrobot.approval_decisions, custom_amazonrobot.executions, custom_amazonrobot.publication_attempts, custom_amazonrobot.pause_barriers, custom_amazonrobot.export_jobs, custom_amazonrobot.audit_events, custom_amazonrobot.idempotency_keys, custom_amazonrobot.sync_checkpoints, custom_amazonrobot.notification_preferences, custom_amazonrobot.notifications, custom_amazonrobot.budget_envelopes, custom_amazonrobot.budget_reservations, custom_amazonrobot.knowledge_rules, custom_amazonrobot.usage_events, custom_amazonrobot.schema_migrations FROM PUBLIC;

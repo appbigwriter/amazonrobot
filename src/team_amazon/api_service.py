@@ -128,6 +128,10 @@ class WorkerPlatform:
         return self._db().link_budget_economic_model(context, **kwargs)
     def update_budget_observation(self, context: Any, **kwargs: Any) -> dict[str, Any]:
         return self._db().update_budget_observation(context, **kwargs)
+    def record_usage(self, context: Any, **kwargs: Any) -> dict[str, Any]:
+        return self._db().record_usage(context, **kwargs)
+    def list_usage(self, context: Any, **kwargs: Any) -> dict[str, Any]:
+        return self._db().list_usage(context, **kwargs)
     def get_product(self, context: Any, product_id: str) -> dict[str, Any]:
         row = self._db().get_product(context, product_id)
         if not row: raise DomainError("product_not_found", "Produto não encontrado no contexto atual.")
