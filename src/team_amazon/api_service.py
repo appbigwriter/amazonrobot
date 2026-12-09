@@ -47,7 +47,7 @@ from .custom_flow import CustomFlowError, assess_custom_flow
 from .custom_proposals import (CustomProposalError, approve_custom_proposal,
                                create_custom_proposal, prepare_custom_activation,
                                revise_custom_proposal)
-from .notifications import NotificationError, prepare_delivery
+from .notifications import NotificationError, group_notifications, prepare_delivery
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -521,10 +521,14 @@ class WorkerPlatform:
                                                idempotency_key=idempotency_key)
     def list_notifications(self, context: Any, *, actor_id: str, unread_only: bool = False,
                            severity: str | None = None, event_type: str | None = None,
-                           cursor: int = 0, limit: int = 50) -> dict[str, Any]:
-        return self._db().list_notifications(context, recipient_id=actor_id, unread_only=unread_only,
-                                              severity=severity, event_type=event_type,
-                                              cursor=cursor, limit=limit)
+                           cursor: int = 0, limit: int = 50, grouped: bool = False) -> dict[str, Any]:
+        result = self._db().list_notifications(context, recipient_id=actor_id, unread_only=unread_only,
+                                                severity=severity, event_type=event_type,
+                                                cursor=cursor, limit=limit)
+        if not grouped:
+            return result
+        items = group_notifications(result.get('items', []))
+        return {**result, 'items': items, 'total': len(items), 'next_cursor': None, 'grouped': True}
     def mark_notification_read(self, context: Any, notification_id: str, *, actor_id: str,
                                expected_version: int | None = None) -> dict[str, Any]:
         return self._db().mark_notification_read(context, notification_id, recipient_id=actor_id,

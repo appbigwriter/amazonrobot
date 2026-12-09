@@ -14,6 +14,7 @@ SCOPE = {"operation_id": "notify-delivery-op", "account_id": "notify-delivery-ac
 class NotificationBackend:
     def __init__(self) -> None:
         self.audit = []
+        self.extra = None
         self.item = {"id": "notification-1", "operation_id": SCOPE["operation_id"],
                      "account_id": SCOPE["account_id"], "marketplace_id": SCOPE["marketplace_id"],
                      "recipient_id": "operator", "event_id": "event-1", "event_type": "approval_pending",
@@ -30,7 +31,8 @@ class NotificationBackend:
                            severity=None, event_type=None, cursor=0, limit=50):
         if recipient_id != self.item["recipient_id"]:
             return {"items": [], "next_cursor": None, "total": 0}
-        return {"items": [self.item], "next_cursor": None, "total": 1}
+        items = [self.item] + ([self.extra] if self.extra else [])
+        return {"items": items, "next_cursor": None, "total": len(items)}
 
     def get_notification_preferences(self, _context, *, recipient_id):
         return {"recipient_id": recipient_id, "channels": {"internal": True, "email": False}, "version": 1}
@@ -87,6 +89,14 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert listed.json()["total"] == 1
     assert any(item["action"] == "notification:list" and item["metadata"]["total"] == 1
                for item in backend.audit)
+
+    backend.extra = {**backend.item, "id": "notification-2", "event_id": "event-2", "title": "Follow-up"}
+    grouped = client.get("/api/notifications", headers=headers,
+                         params={**SCOPE, "unread": "true", "grouped": "true"})
+    assert grouped.status_code == 200, grouped.text
+    assert grouped.json()["grouped"] is True
+    assert grouped.json()["total"] == 1
+    assert grouped.json()["items"][0]["event_ids"] == ["event-1", "event-2"]
 
     reconciled = client.post("/api/notifications/notification-1/delivery-reconcile", headers=headers,
                              json={"context": SCOPE, "provider_status": "timeout", "expected_version": 1})
