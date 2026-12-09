@@ -80,6 +80,8 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
     return {"status": "ready" if comparison.get("classification") == "supported" else "inconclusive",
             "report_id": report_id, "context": deepcopy(normalized_context), "period": dict(normalized_period),
             "metric_ref": metric_ref, "quality": quality, "comparison": comparison,
+            "classification": comparison.get("classification"), "reason": comparison.get("reason"),
+            "next_action": comparison.get("next_action"),
             "evidence_refs": refs, "coverage": quality["coverage"],
             "observation_periods": list(quality["periods"]),
             "source_refs": list(quality["source_refs"]), "observed_at": list(quality["observed_at"]),

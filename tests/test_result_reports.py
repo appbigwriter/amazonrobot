@@ -23,6 +23,9 @@ def report(**overrides):
 def test_compatible_report_exposes_formula_quality_and_delta_without_causality():
     result = report()
     assert result["status"] == "ready"
+    assert result["classification"] == "supported"
+    assert result["reason"] == "observed_change"
+    assert result["next_action"] == "review alongside intervention history"
     assert result["comparison"]["delta"] == 2
     assert result["causal_claim"] is False
     assert result["export_scope"]["account_id"] == "acct-1"
