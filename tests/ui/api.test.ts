@@ -74,6 +74,7 @@ describe('cliente API da UI', () => {
     expect(integrations.amazon.hasMore).toBe(true);
     expect(integrations.amazon.itemsSeen).toBe(15);
     expect(integrations.database.connected).toBe(true);
+      expect(recommendations[0].status).toBe('blocked');
     expect(recommendations[0].blockers).toEqual(['evidência']);
     expect(recommendations[0].evidenceRefs).toEqual(['ev-1']);
     expect(calls[0]).toContain('/integrations/status?');
@@ -289,6 +290,29 @@ describe('cliente API da UI', () => {
     expect(calls[0].body).toMatchObject({ proposal_id: 'p1', revision_id: '2', idempotency_key: 'prepare-uuid', mode: 'assisted' });
     expect(calls[2].body).toMatchObject({ expected_version: 1, idempotency_key: 'send-uuid' });
     expect(calls[3].body).toMatchObject({ expected_version: 2, outcome: 'unknown', verification: { note: 'Ainda não reconciliado' } });
+  });
+
+  it('consulta e atualiza barreira de pausa com versão esperada', async () => {
+    const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
+    const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input: String(input), body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {} });
+      if (String(input).endsWith('/pause?account_id=a1&marketplace_id=br&operation_id=op-1')) return new Response(JSON.stringify({ operation_id: 'op-1', account_id: 'a1', marketplace_id: 'br', status: 'running', generation: 0, version: 1 }), { status: 200 });
+      if (String(input).includes('/pause/request')) return new Response(JSON.stringify({ operation_id: 'op-1', account_id: 'a1', marketplace_id: 'br', status: 'requested', generation: 0, version: 2, requested_by: 'reviewer-1', reason: 'Retenção preventiva' }), { status: 200 });
+      if (String(input).includes('/pause/confirm')) return new Response(JSON.stringify({ operation_id: 'op-1', account_id: 'a1', marketplace_id: 'br', status: 'paused', generation: 1, version: 3, requested_by: 'reviewer-1', reason: 'Retenção preventiva' }), { status: 200 });
+      return new Response(JSON.stringify({ operation_id: 'op-1', account_id: 'a1', marketplace_id: 'br', status: 'running', generation: 2, version: 4 }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'approve' as const };
+    const initial = await client.pauseState(context);
+    const requested = await client.requestPause(context, 'Retenção preventiva');
+    const confirmed = await client.confirmPause(context, requested.version);
+    const resumed = await client.resumePause(context, confirmed.version);
+    expect(initial.status).toBe('running');
+    expect(requested).toMatchObject({ status: 'requested', version: 2 });
+    expect(confirmed).toMatchObject({ status: 'paused', version: 3 });
+    expect(resumed).toMatchObject({ status: 'running', generation: 2, version: 4 });
+    expect(calls[1].body).toMatchObject({ reason: 'Retenção preventiva', context: { operation_id: 'op-1' } });
+    expect(calls[2].body).toMatchObject({ expected_version: 2 });
+    expect(calls[3].body).toMatchObject({ expected_version: 3 });
   });
 
   it('converte validação FastAPI 422 em mensagem legível com localização', async () => {

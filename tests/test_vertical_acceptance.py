@@ -130,6 +130,11 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         assert reconciled.status_code == 200 and reconciled.json()['status'] == 'confirmed'
         listed_executions = restarted.get('/api/executions', params=scope, headers=operator)
         assert listed_executions.status_code == 200 and listed_executions.json()['items'][0]['status'] == 'confirmed'
+        pending_execution = restarted.post('/api/executions/prepare', json={
+            'context': scope, 'proposal_id': proposal['id'], 'revision_id': str(proposal['revision']),
+            'payload': proposal['payload'], 'idempotency_key': 'vertical-execution-pending'}, headers=operator)
+        assert pending_execution.status_code == 201
+        pending = pending_execution.json()
         pause_requested = restarted.post('/api/pause/request', json={'context': scope, 'reason': 'Review external action'}, headers=reviewer)
         assert pause_requested.status_code == 200 and pause_requested.json()['status'] == 'requested'
         repeated_pause = restarted.post('/api/pause/request', json={'context': scope, 'reason': 'Review external action'}, headers=reviewer)
@@ -140,11 +145,14 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
             'context': scope, 'proposal_id': proposal['id'], 'revision_id': str(proposal['revision']),
             'payload': proposal['payload'], 'idempotency_key': 'vertical-execution-after-pause'}, headers=operator)
         assert blocked_prepare.status_code == 409
-        blocked_send = restarted.post('/api/executions/' + execution['id'] + '/send', json={
-            'context': scope, 'expected_version': reconciled.json()['version'], 'idempotency_key': 'vertical-send-after-pause'}, headers=operator)
+        blocked_send = restarted.post('/api/executions/' + pending['id'] + '/send', json={
+            'context': scope, 'expected_version': pending['version'], 'idempotency_key': 'vertical-send-after-pause'}, headers=operator)
         assert blocked_send.status_code == 409
         pause_resumed = restarted.post('/api/pause/resume', json={'context': scope, 'expected_version': pause_confirmed.json()['version']}, headers=reviewer)
         assert pause_resumed.status_code == 200 and pause_resumed.json()['status'] == 'running'
+        stale_send = restarted.post('/api/executions/' + pending['id'] + '/send', json={
+            'context': scope, 'expected_version': pending['version'], 'idempotency_key': 'vertical-send-after-resume'}, headers=operator)
+        assert stale_send.status_code == 409
         revoked = restarted.post('/api/proposals/' + proposal['id'] + '/revoke',
                                  json={'context': scope, 'revision_id': str(proposal['revision']),
                                        'reason': 'Revisão de política antes do envio'}, headers=reviewer)

@@ -492,10 +492,11 @@ class PostgresPersistence:
         return cur.execute(f"SELECT operation_id,account_id,marketplace_id,status,generation,version,requested_by,reason,requested_at,paused_at,resumed_at FROM {SCHEMA}.pause_barriers WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s FOR UPDATE", (operation_id, account_id, marketplace_id)).fetchone()
 
     @classmethod
-    def _assert_pause_open(cls, cur: Any, operation_id: str, account_id: str, marketplace_id: str) -> None:
+    def _assert_pause_open(cls, cur: Any, operation_id: str, account_id: str, marketplace_id: str) -> int:
         barrier = cls._pause_select(cur, operation_id, account_id, marketplace_id)
         if barrier and barrier["status"] in {"requested", "paused"}:
             raise DomainError("pause_barrier_active", "Despacho retido pela barreira de pausa persistida.")
+        return int(barrier["generation"] if barrier else 0)
 
     def get_pause(self, context: Any) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
@@ -554,8 +555,8 @@ class PostgresPersistence:
         normalized, payload_hash = _payload_hash(payload)
         execution_id = execution_id or uuid4()
         with self._scoped(context) as cur:
-            self._assert_pause_open(cur, operation_id, account_id, marketplace_id)
-            existing = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
+            pause_generation = self._assert_pause_open(cur, operation_id, account_id, marketplace_id)
+            existing = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
             if existing:
                 if existing["account_id"] != account_id or existing["marketplace_id"] != marketplace_id or existing["proposal_id"] != UUID(str(proposal_id)) or existing["revision"] != revision or existing["payload_hash"] != payload_hash:
                     raise DomainError("idempotency_scope_conflict", "Chave de execução já foi usada em outro contexto ou conteúdo.")
@@ -566,14 +567,14 @@ class PostgresPersistence:
             approval = cur.execute(f"SELECT decision,payload_hash FROM {SCHEMA}.approval_decisions WHERE proposal_id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND revision=%s ORDER BY created_at DESC,id DESC LIMIT 1", (str(proposal_id), operation_id, account_id, marketplace_id, revision)).fetchone()
             if not approval or approval["decision"] != "approved" or approval["payload_hash"] != payload_hash:
                 raise ConflictError("Execução exige aprovação vigente para a revisão.")
-            row = cur.execute(f"INSERT INTO {SCHEMA}.executions(id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,mode,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'prepared',%s,%s) RETURNING id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at", (execution_id, str(proposal_id), operation_id, account_id, marketplace_id, revision, Jsonb(normalized), payload_hash, mode, idempotency_key)).fetchone()
+            row = cur.execute(f"INSERT INTO {SCHEMA}.executions(id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'prepared',%s,%s) RETURNING id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at", (execution_id, str(proposal_id), operation_id, account_id, marketplace_id, revision, Jsonb(normalized), payload_hash, pause_generation, mode, idempotency_key)).fetchone()
             assert row is not None
             return self._response(row)
 
     def get_execution(self, context: Any, execution_id: UUID | str) -> dict[str, Any] | None:
         operation_id, account_id, marketplace_id = _context_values(context)
         with self._scoped(context) as cur:
-            row = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(execution_id), operation_id, account_id, marketplace_id)).fetchone()
+            row = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(execution_id), operation_id, account_id, marketplace_id)).fetchone()
             return self._response(row) if row else None
 
     def list_executions(self, context: Any, *, proposal_id: UUID | str | None = None) -> list[dict[str, Any]]:
@@ -584,7 +585,7 @@ class PostgresPersistence:
             if proposal_id is not None:
                 where += " AND proposal_id=%s"
                 params.append(str(proposal_id))
-            rows = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE {where} ORDER BY created_at,id", params).fetchall()
+            rows = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE {where} ORDER BY created_at,id", params).fetchall()
             return [self._response(row) for row in rows]
 
     def send_execution(self, context: Any, execution_id: UUID | str, *, expected_version: int, idempotency_key: str) -> dict[str, Any]:
@@ -592,18 +593,20 @@ class PostgresPersistence:
         if not idempotency_key or len(idempotency_key) > 200:
             raise DomainError("idempotency_key_required", "Envio assistido precisa de chave idempotente.")
         with self._scoped(context) as cur:
-            self._assert_pause_open(cur, operation_id, account_id, marketplace_id)
-            row = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(execution_id), operation_id, account_id, marketplace_id)).fetchone()
+            current_generation = self._assert_pause_open(cur, operation_id, account_id, marketplace_id)
+            row = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(execution_id), operation_id, account_id, marketplace_id)).fetchone()
             if not row:
                 raise ConflictError("Execução não encontrada no contexto atual.")
             if row["status"] != "prepared":
                 if row["idempotency_key"] == idempotency_key:
                     return self._response(row)
                 raise ConflictError("Execução já foi enviada ou reconciliada.")
+            if int(row["pause_generation"]) != current_generation:
+                raise DomainError("fencing_stale", "Execução foi preparada antes da barreira; revalide e prepare novamente.")
             conflict = cur.execute(f"SELECT id,account_id,marketplace_id FROM {SCHEMA}.executions WHERE operation_id=%s AND idempotency_key=%s AND id<>%s", (operation_id, idempotency_key, str(execution_id))).fetchone()
             if conflict:
                 raise DomainError("idempotency_scope_conflict", "Chave de envio já foi usada por outra execução.")
-            updated = cur.execute(f"UPDATE {SCHEMA}.executions SET status='sent_assisted',sent_at=now(),idempotency_key=%s,version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND status='prepared' AND version=%s RETURNING id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at", (idempotency_key, str(execution_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            updated = cur.execute(f"UPDATE {SCHEMA}.executions SET status='sent_assisted',sent_at=now(),idempotency_key=%s,version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND status='prepared' AND version=%s RETURNING id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at", (idempotency_key, str(execution_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
             if not updated:
                 raise ConflictError("Execução foi alterada antes do envio.")
             return self._response(updated)
@@ -613,14 +616,14 @@ class PostgresPersistence:
         if outcome not in {"confirmed", "partial", "unknown", "failed"}:
             raise DomainError("invalid_reconciliation", "Resultado de reconciliação inválido.")
         with self._scoped(context) as cur:
-            row = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(execution_id), operation_id, account_id, marketplace_id)).fetchone()
+            row = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(execution_id), operation_id, account_id, marketplace_id)).fetchone()
             if not row:
                 raise ConflictError("Execução não encontrada no contexto atual.")
             if row["status"] == outcome:
                 return self._response(row)
             if row["status"] not in {"sent_assisted", "unknown", "partial"}:
                 raise ConflictError("Execução ainda não está disponível para reconciliação.")
-            updated = cur.execute(f"UPDATE {SCHEMA}.executions SET status=%s,confirmed_at=CASE WHEN %s='confirmed' THEN now() ELSE NULL END,external_reference=%s,verification=%s,version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at", (outcome, outcome, external_reference, Jsonb(verification or {}), str(execution_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            updated = cur.execute(f"UPDATE {SCHEMA}.executions SET status=%s,confirmed_at=CASE WHEN %s='confirmed' THEN now() ELSE NULL END,external_reference=%s,verification=%s,version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at", (outcome, outcome, external_reference, Jsonb(verification or {}), str(execution_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
             if not updated:
                 raise ConflictError("Execução foi alterada antes da reconciliação.")
             return self._response(updated)

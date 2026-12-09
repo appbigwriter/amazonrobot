@@ -60,6 +60,7 @@ export interface ReportHistoryItem { evidenceId: string; name: string; checksum:
 export interface AuditEvent { id: string; actorId: string | null; actorType: string | null; action: string; objectType: string; objectId: string; result: string; correlationId: string | null; metadata: Record<string, unknown>; occurredAt: string | null; references: Array<{ id: string; access: string }>; }
 export interface AuditPage { items: AuditEvent[]; nextCursor: string | null; coverage: string; }
 export interface ApiExecution { id: string; proposalId: string; revision: number; payload: Record<string, unknown>; payloadHash: string; status: string; mode: string; idempotencyKey: string | null; sentAt: string | null; confirmedAt: string | null; externalReference: string | null; verification: Record<string, unknown>; version: number; createdAt: string | null; updatedAt: string | null; }
+export interface PauseBarrier { operationId: string; accountId: string; marketplaceId: string; status: 'running' | 'requested' | 'paused' | string; generation: number; version: number; requestedBy: string | null; reason: string | null; requestedAt: string | null; pausedAt: string | null; resumedAt: string | null; }
 
 type Json = Record<string, unknown>;
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -166,6 +167,10 @@ function normalizeEconomics(value: unknown, context: OperationContext): Economic
   const currency = stringValue(rawInputs.currency, context.currency).toUpperCase() === 'USD' ? 'USD' : 'BRL';
   return { status: stringValue(item.status, 'unknown'), inputs: Object.keys(rawInputs).length ? { price: stringValue(rawInputs.price), unitCost: stringValue(rawInputs.unit_cost ?? rawInputs.unitCost), fees: stringValue(rawInputs.fees), shipping: stringValue(rawInputs.shipping), taxes: stringValue(rawInputs.taxes), packaging: stringValue(rawInputs.packaging), currency, observedOn: stringValue(rawInputs.observed_on ?? rawInputs.observedOn), unit: 'per_item' } : null, result: { totalReportedCost: decimalText(rawResult.total_reported_cost ?? rawResult.totalReportedCost), unitContribution: decimalText(rawResult.unit_contribution ?? rawResult.unitContribution), contributionPct: decimalText(rawResult.contribution_pct ?? rawResult.contributionPct), breakEvenAcosPct: decimalText(rawResult.break_even_acos_pct ?? rawResult.breakEvenAcosPct), warnings: array(rawResult.warnings ?? item.warnings).map(String) }, evidenceId: typeof item.evidence_id === 'string' ? item.evidence_id : null };
 }
+function normalizePause(value: unknown, context: OperationContext): PauseBarrier {
+  const item = record(value);
+  return { operationId: stringValue(item.operation_id ?? item.operationId, context.id), accountId: stringValue(item.account_id ?? item.accountId, context.accountId), marketplaceId: stringValue(item.marketplace_id ?? item.marketplaceId, context.marketplaceId), status: stringValue(item.status, 'running'), generation: Number(item.generation ?? 0), version: Number(item.version ?? 1), requestedBy: typeof item.requested_by === 'string' ? item.requested_by : null, reason: typeof item.reason === 'string' ? item.reason : null, requestedAt: typeof item.requested_at === 'string' ? item.requested_at : null, pausedAt: typeof item.paused_at === 'string' ? item.paused_at : null, resumedAt: typeof item.resumed_at === 'string' ? item.resumed_at : null };
+}
 
 export class ApiClient {
   private readonly baseUrl: string;
@@ -210,6 +215,14 @@ export class ApiClient {
   }
 
   async integrationStatus(context: OperationContext): Promise<IntegrationStatus> { const payload = record(await this.request<unknown>(`/integrations/status${this.scope(context)}`)); const amazon = record(payload.amazon); const openai = record(payload.openai); const database = record(payload.database); return { amazon: { configured: Boolean(amazon.configured), mode: stringValue(amazon.mode, 'unknown'), lastImportAt: typeof amazon.last_import_at === 'string' ? amazon.last_import_at : null, syncStatus: stringValue(amazon.sync_status, 'not_started'), hasMore: Boolean(amazon.has_more), itemsSeen: Number(amazon.items_seen ?? 0), lastErrorCode: typeof amazon.last_error_code === 'string' ? amazon.last_error_code : null }, openai: { configured: Boolean(openai.configured) }, database: { connected: Boolean(database.connected) } }; }
+
+  async pauseState(context: OperationContext): Promise<PauseBarrier> { return normalizePause(await this.request<unknown>(`/pause${this.scope(context)}`), context); }
+
+  async requestPause(context: OperationContext, reason: string): Promise<PauseBarrier> { return normalizePause(await this.request<unknown>('/pause/request', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, reason }) }), context); }
+
+  async confirmPause(context: OperationContext, expectedVersion: number): Promise<PauseBarrier> { return normalizePause(await this.request<unknown>('/pause/confirm', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, expected_version: expectedVersion }) }), context); }
+
+  async resumePause(context: OperationContext, expectedVersion: number): Promise<PauseBarrier> { return normalizePause(await this.request<unknown>('/pause/resume', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, expected_version: expectedVersion }) }), context); }
 
   async products(context: OperationContext, search = ''): Promise<ProductRow[]> { const payload = record(await this.request<unknown>(`/products${this.scope(context)}&search=${encodeURIComponent(search)}`)); return array(payload.items ?? payload.products ?? payload).map(normalizeProduct).filter((item): item is ProductRow => Boolean(item)); }
 

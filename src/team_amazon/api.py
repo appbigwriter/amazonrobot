@@ -321,7 +321,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     @application.exception_handler(DomainError)
     async def domain_error(_request: Request, exc: DomainError) -> JSONResponse:
         code = getattr(exc, "code", "domain_error")
-        status_code = 409 if code in {"conflict", "dependency_cycle", "duplicate_sku", "pause_barrier_active"} else 400
+        status_code = 409 if code in {"conflict", "dependency_cycle", "duplicate_sku", "pause_barrier_active", "fencing_stale"} else 400
         if code.endswith("not_found"):
             status_code = 404
         return JSONResponse(status_code=status_code, content={"error": {"code": code, "message": str(exc)}})

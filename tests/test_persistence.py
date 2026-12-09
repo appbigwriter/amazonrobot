@@ -111,6 +111,8 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             confirmed = persistence.reconcile_execution(context, execution["id"], expected_version=3, outcome="confirmed", external_reference="fixture-ref", verification={"applied": True})
             assert confirmed["status"] == "confirmed" and confirmed["external_reference"] == "fixture-ref"
             assert persistence.list_executions(other_context) == []
+            pending_execution = persistence.prepare_execution(context, proposal_id=decision_proposal["id"], revision=2, payload={"title": "v2", "budget": 25}, idempotency_key="execution-pending")
+            assert pending_execution["pause_generation"] == 0
             requested_pause = persistence.request_pause(context, actor_id="manager-1", reason="Review external action")
             assert requested_pause["status"] == "requested" and requested_pause["version"] == 2
             confirmed_pause = persistence.confirm_pause(context, actor_id="manager-1", expected_version=requested_pause["version"])
@@ -118,9 +120,11 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             with pytest.raises(DomainError, match="pausa"):
                 persistence.prepare_execution(context, proposal_id=decision_proposal["id"], revision=2, payload={"title": "v2", "budget": 25}, idempotency_key="execution-after-pause")
             with pytest.raises(DomainError, match="pausa"):
-                persistence.send_execution(context, execution["id"], expected_version=4, idempotency_key="send-after-pause")
+                persistence.send_execution(context, pending_execution["id"], expected_version=1, idempotency_key="send-after-pause")
             resumed_pause = persistence.resume_pause(context, actor_id="manager-1", expected_version=confirmed_pause["version"])
             assert resumed_pause["status"] == "running" and resumed_pause["generation"] == 2
+            with pytest.raises(DomainError, match="barreira"):
+                persistence.send_execution(context, pending_execution["id"], expected_version=1, idempotency_key="send-after-resume")
             revoked = persistence.revoke_approval(context, decision_proposal["id"], revision=2, actor_id="manager-1", reason="policy changed", idempotency_key="revoke-once")
             assert revoked["decision"] == "revoked"
             assert [item["decision"] for item in persistence.list_approvals(context, proposal_id=decision_proposal["id"])] == ["approved", "revoked"]

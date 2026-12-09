@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08",
+  "generated_at": "2026-12-09",
   "owner": "worker_ui",
   "scope": [
     "SPEC-09",
@@ -73,6 +73,7 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
+        "app/web/src/ReadinessPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/components.tsx",
         "tests/ui/domain.test.ts"
@@ -490,12 +491,14 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
+        "app/web/src/ReadinessPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Growth page reads the recommendations contract without mutations."
+        "Growth page reads the recommendations contract without mutations.",
+        "Readiness states, blockers, required evidence, next step and server-declared side effects are rendered explicitly."
       ],
       "remaining": [
         "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
@@ -548,12 +551,14 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
+        "app/web/src/ReadinessPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Personalization page reads blockers/evidence without claiming eligibility."
+        "Personalization page reads blockers/evidence without claiming eligibility.",
+        "Readiness states, blockers, required evidence, next step and server-declared side effects are rendered explicitly."
       ],
       "remaining": [
         "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."

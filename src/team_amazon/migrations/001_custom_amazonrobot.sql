@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS custom_amazonrobot.approval_decisions (
     revision integer NOT NULL CHECK (revision > 0),
     payload jsonb NOT NULL,
     payload_hash text NOT NULL,
+    pause_generation bigint NOT NULL DEFAULT 0 CHECK (pause_generation >= 0),
     decision text NOT NULL CHECK (decision IN ('approved','rejected','changes_requested','revoked')),
     actor_id text NOT NULL,
     reason text,
@@ -197,6 +198,7 @@ CREATE TABLE IF NOT EXISTS custom_amazonrobot.sync_checkpoints (
 
 -- Additive guards for a schema that may already contain an earlier scaffold.
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+ALTER TABLE custom_amazonrobot.executions ADD COLUMN IF NOT EXISTS pause_generation bigint NOT NULL DEFAULT 0;
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS asin text;
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS sku text;
 ALTER TABLE custom_amazonrobot.products ADD COLUMN IF NOT EXISTS currency text;

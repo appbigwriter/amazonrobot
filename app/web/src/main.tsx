@@ -17,6 +17,7 @@ import { ReportHistoryPanel } from './ReportHistoryPanel';
 import { AuditTimelinePanel } from './AuditTimelinePanel';
 import { ExecutionPanel } from './ExecutionPanel';
 import { ReadinessPanel } from './ReadinessPanel';
+import { PauseControlPanel } from './PauseControlPanel';
 
 type Route = { path: string; label: string; group: string };
 const routes: Route[] = [
@@ -122,7 +123,7 @@ function Page({ route, active, data, integrationStatus, state, api, connected, d
     '/crescimento': <ReadinessPanel title="Recomendações de crescimento" area="ads" active={active} products={data.products} api={api} connected={connected} />,
     '/personalizacao': <ReadinessPanel title="Recomendações de personalização" area="custom" active={active} products={data.products} api={api} connected={connected} />,
     '/oferta': <EconomicPanel active={active} products={data.products} api={api} connected={connected} onReload={onReload} />,
-    '/configuracoes': <div className="stack"><Workspace title="Configurações e integrações" description="Credenciais não são exibidas; revogação impede novas ações." items={connected ? ['Sessão autenticada; acessos resolvidos com segurança'] : ['Nenhuma sessão autenticada']} /><IntegrationCardsStatus status={integrationStatus} connected={connected} /><AuditTimelinePanel active={active} api={api} connected={connected} /></div>,
+    '/configuracoes': <div className="stack"><Workspace title="Configurações e integrações" description="Credenciais não são exibidas; revogação impede novas ações." items={connected ? ['Sessão autenticada; acessos resolvidos com segurança'] : ['Nenhuma sessão autenticada']} /><IntegrationCardsStatus status={integrationStatus} connected={connected} /><PauseControlPanel active={active} api={api} connected={connected} /><AuditTimelinePanel active={active} api={api} connected={connected} /></div>,
     '/notificacoes': <Workspace title="Notificações" description="Avisos só abrem após revalidar acesso atual." items={connected ? ['Notificações ainda não disponíveis'] : ['Sem conexão · nenhum aviso lido']} />,
     '/onboarding': <Workspace title="Onboarding e entrevista" description="Lacunas permanecem explícitas; concluir não confirma saúde." items={connected ? ['Operação autenticada; progresso pronto para ser salvo'] : ['Conecte uma chave de acesso para salvar progresso']} />,
   };

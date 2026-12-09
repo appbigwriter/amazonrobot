@@ -7,7 +7,7 @@ Supabase no cliente.
 
 ## Resultado verificável
 
-`npm run build` passou e `npm test -- --run` passou com 2 arquivos e 20 testes.
+`npm run build` passou e `npm test -- --run` passou com 2 arquivos e 27 testes.
 O bundle foi produzido pelo Vite. O primeiro `npm install` encontrou um erro
 transitório `ENOTEMPTY` no `node_modules`; uma nova execução concluiu.
 
@@ -21,7 +21,7 @@ transitório `ENOTEMPTY` no `node_modules`; uma nova execução concluiu.
 | SPEC-13 | Diagnóstico e ciclo de casos conectado, detalhe versionado, transições permitidas e bloqueio de conclusão sem verificação | Timeline/reabertura auditada e smoke browser |
 | SPEC-14 | Tabela contextual, ASIN/SKU, dossiê persistido por produto, versão, atributos/observações e evidências | Histórico, plano e vínculos de módulos do domínio |
 | SPEC-15 | Rota de listings e comparador antes/depois | Esquema de categoria e publicação |
-| SPEC-16/17/18 | Rotas com estados de aptidão, elegibilidade, custos e cobertura | Dados, limites e decisões reais |
+| SPEC-16/17/18 | Rotas com painéis de readiness Ads/Personalização, requisitos, oferta/finanças, estados de aptidão, elegibilidade, custos e cobertura | Evidências, limites e decisões reais; sem smoke browser |
 | SPEC-19/20/21/22/24 | Rotas governança/configuração/relatório/notificação com estados de acesso; fila, diff, aprovação server-authoritative, histórico, revogação, revalidação de despacho, histórico de relatórios e timeline de auditoria | Mutação adicional, rejeição/ajustes, preferências e exportação |
 | SPEC-23 | Conversa contextual e chave de idempotência local | Persistência de caso/tarefa no domínio |
 | SPEC-39 | Seletor de conta/marketplace, troca pendente, recusa e requestId | Revogação/runtime real |
