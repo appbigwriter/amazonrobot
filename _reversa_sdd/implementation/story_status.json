@@ -1808,7 +1808,8 @@
       "evidence": [
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_comparison_export.md"
       ],
       "remaining": [
         "Case lifecycle persistence and close/reopen controls are not implemented."
@@ -2211,7 +2212,8 @@
       "evidence": [
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_comparison_export.md"
       ],
       "remaining": [
         "Version submission/publication/confirmation are intentionally unavailable."
@@ -3484,7 +3486,8 @@
         "app/web/src/ReportHistoryPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_comparison_export.md"
       ],
       "remaining": [
         "Generated comparative report and browser verification remain."
@@ -3544,7 +3547,8 @@
         "app/ui/api.ts",
         "app/web/src/ReportHistoryPanel.tsx",
         "tests/ui/api.test.ts",
-        "app/ui/report.ts"
+        "app/ui/report.ts",
+        "_reversa_sdd/implementation/worker_ui_comparison_export.md"
       ],
       "remaining": [
         "Browser verification and a native end-to-end flow with persisted metric observations remain."
@@ -3608,6 +3612,7 @@
         "app/ui/report.ts",
         "tests/ui/domain.test.ts",
         "_reversa_sdd/implementation/worker_ui_report_export_scope.md",
+        "_reversa_sdd/implementation/worker_ui_comparison_export.md",
         "_reversa_sdd/implementation/worker_ui_export_metadata.md"
       ],
       "remaining": [
