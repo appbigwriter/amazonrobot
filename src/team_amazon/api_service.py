@@ -600,7 +600,15 @@ class WorkerPlatform:
         result = calculate_economics(inputs)
         result['warnings'] = ['Estimativa somente dos custos declarados por unidade; custos omitidos ou incorretos alteram o resultado.',
                               'Não representa lucro, margem confirmada nem autorização para iniciar Ads.']
-        payload = {'product_id': product_id, 'inputs': inputs.model_dump(mode='json'), 'result': result,
+        prior = [e for e in self._db().list_evidences(context)
+                 if e['source_type'] == 'operator:economics' and e['metadata'].get('product_id') == product_id]
+        economic_version = max((int(e['metadata'].get('economic_version', 0)) for e in prior), default=0) + 1
+        if inputs.missing_costs:
+            result['status'] = 'estimated'
+            result['missing_costs'] = list(inputs.missing_costs)
+            result['warnings'].append('Custos ausentes foram identificados explicitamente; o cálculo não representa margem completa.')
+        payload = {'product_id': product_id, 'economic_version': economic_version,
+                   'inputs': inputs.model_dump(mode='json'), 'result': result,
                    'declared_by': actor, 'source_kind': 'operator_declared'}
         evidence = self._record(context, 'operator:economics', payload)
         return {'status': 'estimated', 'evidence_id': evidence['id'], **payload}

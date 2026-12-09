@@ -89,3 +89,10 @@ def test_allowed_decimal_precision_is_not_converted_to_float():
     ))
     assert result["total_reported_cost"] == "0.000001"
     assert result["unit_contribution"] == "0.123455"
+
+
+def test_missing_logistics_is_explicit_and_never_treated_as_zero_cost():
+    result = calculate_economics(values(shipping="0", missing_costs=["shipping"]))
+    assert result["status"] == "estimated"
+    assert result["missing_costs"] == ["shipping"]
+    assert "missing_costs_explicitly_identified" in result["warnings"]

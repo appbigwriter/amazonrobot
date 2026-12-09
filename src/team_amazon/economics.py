@@ -34,6 +34,14 @@ class EconomicInputs(BaseModel):
     currency: Literal["USD", "BRL"]
     observed_on: date
     unit: Literal["per_item"] = "per_item"
+    missing_costs: tuple[Literal["unit_cost", "fees", "shipping", "taxes", "packaging"], ...] = ()
+
+    @field_validator("missing_costs")
+    @classmethod
+    def _unique_missing_costs(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if len(set(value)) != len(value):
+            raise ValueError("missing_costs_duplicate")
+        return value
 
     @field_validator(*_MONEY_FIELDS, mode="before")
     @classmethod
@@ -76,8 +84,12 @@ def calculate_economics(inputs: EconomicInputs | Mapping[str, Any]) -> dict[str,
         if data.price > 0 and contribution > 0
         else None
     )
+    missing_costs = list(data.missing_costs)
+    warnings = ["estimated_from_declared_costs_only", "not_a_profit_guarantee"]
+    if missing_costs:
+        warnings.append("missing_costs_explicitly_identified")
     return {
-        "status": "calculated",
+        "status": "estimated" if missing_costs else "calculated",
         "currency": data.currency,
         "unit": data.unit,
         "observed_on": data.observed_on.isoformat(),
@@ -85,7 +97,8 @@ def calculate_economics(inputs: EconomicInputs | Mapping[str, Any]) -> dict[str,
         "unit_contribution": _decimal_text(contribution),
         "contribution_pct": None if contribution_pct is None else _decimal_text(contribution_pct),
         "break_even_acos_pct": None if break_even_acos is None else _decimal_text(break_even_acos),
-        "warnings": ["estimated_from_declared_costs_only", "not_a_profit_guarantee"],
+        "missing_costs": missing_costs,
+        "warnings": warnings,
     }
 
 
