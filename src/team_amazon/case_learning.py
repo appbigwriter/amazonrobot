@@ -45,11 +45,30 @@ def _context(value: Any) -> dict[str, str]:
     return {key: _text(value.get(key), f"{key}_required") for key in _CONTEXT_KEYS}
 
 
+def _validate_strict_evidence(case: Mapping[str, Any], refs: Sequence[str],
+                              scope: Mapping[str, str]) -> None:
+    links = case.get("evidence_links", [])
+    if not isinstance(links, list):
+        raise CaseLearningError("evidence_links_invalid")
+    by_id = {item.get("evidence_id"): item for item in links if isinstance(item, Mapping)
+             and isinstance(item.get("evidence_id"), str)}
+    if any(ref not in by_id for ref in refs):
+        raise CaseLearningError("evidence_not_linked")
+    for ref in refs:
+        link = by_id[ref]
+        if link.get("status") not in {"active", "validated"}:
+            raise CaseLearningError("evidence_not_usable")
+        for key in _CONTEXT_KEYS:
+            linked_scope = link.get(key)
+            if linked_scope is not None and linked_scope != scope[key]:
+                raise CaseLearningError("evidence_scope_denied")
+
+
 def consolidate_case_result(*, case: Mapping[str, Any], outcome_status: str,
                             outcome_summary: str, evidence_refs: Sequence[str],
                             limitations: Sequence[str], follow_up: Mapping[str, Any] | None,
                             learning: Sequence[Mapping[str, Any]], expected_version: int,
-                            correlation_id: str) -> dict[str, Any]:
+                            correlation_id: str, strict_evidence: bool = False) -> dict[str, Any]:
     """Prepare a final/inconclusive result without changing external state."""
     if not isinstance(case, Mapping):
         raise CaseLearningError("case_required")
@@ -61,6 +80,8 @@ def consolidate_case_result(*, case: Mapping[str, Any], outcome_status: str,
     correlation_id = _text(correlation_id, "correlation_id_required")
     if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
         raise CaseLearningError("case_version_invalid")
+    if not isinstance(strict_evidence, bool):
+        raise CaseLearningError("strict_evidence_invalid")
     if case.get("version") != expected_version:
         raise CaseLearningError("concurrent_update")
     refs = _refs(evidence_refs)
@@ -87,6 +108,8 @@ def consolidate_case_result(*, case: Mapping[str, Any], outcome_status: str,
         if follow_up is None:
             raise CaseLearningError("follow_up_required")
         limits = list(dict.fromkeys([*limits, "resultado externo não confirmado"] if outcome_status == "unknown" else limits))
+    if strict_evidence and refs:
+        _validate_strict_evidence(case, refs, scope)
     known_refs = set(refs)
     normalized_learning: list[dict[str, Any]] = []
     if outcome_status == "confirmed":

@@ -71,3 +71,20 @@ def test_learning_confidence_is_bounded_and_id_is_deterministic():
     with pytest.raises(CaseLearningError, match="learning_confidence_invalid"):
         consolidate_case_result(**base(learning=[{"statement": "Claim", "scope": "mkt-1",
                                                    "evidence_refs": ["ev-final"], "confidence": "certain"}]))
+
+
+def test_strict_learning_requires_linked_usable_scoped_evidence():
+    linked_case = {**CASE, "evidence_links": [{"evidence_id": "ev-final", "status": "active",
+                                                 "operation_id": "op-1", "account_id": "acct-1",
+                                                 "marketplace_id": "mkt-1"}]}
+    result = consolidate_case_result(**base(case=linked_case, strict_evidence=True))
+    assert result["result_known"] is True
+    with pytest.raises(CaseLearningError, match="evidence_not_linked"):
+        consolidate_case_result(**base(case=CASE, strict_evidence=True))
+    archived = {**linked_case, "evidence_links": [{**linked_case["evidence_links"][0], "status": "archived"}]}
+    with pytest.raises(CaseLearningError, match="evidence_not_usable"):
+        consolidate_case_result(**base(case=archived, strict_evidence=True))
+    with pytest.raises(CaseLearningError, match="evidence_scope_denied"):
+        consolidate_case_result(**base(case={**linked_case, "evidence_links": [{**linked_case["evidence_links"][0],
+                                                                                   "operation_id": "other"}]},
+                                       strict_evidence=True))
