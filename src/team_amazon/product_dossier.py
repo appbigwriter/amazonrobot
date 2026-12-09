@@ -282,7 +282,7 @@ def build_product_dossier(product: Mapping[str, Any], *, context: Mapping[str, A
                                   *(ref for module in module_views.values() for ref in module["missing_data"])]))
     identifiers = {"product_id": product_id, "name": product.get("name"), "brand": product.get("brand"),
                    "asin": product.get("asin"), "sku": product.get("sku")}
-    return {"status": "waiting_data" if missing else "observed", "product_id": product_id,
+    return {"status": "waiting_data" if missing else "observed", "version": 1, "product_id": product_id,
             "context": requested, "identifiers": identifiers, "offers": offers, "facts": facts_view,
             "fact_conflicts": fact_conflicts,
             "plan": plan_view, "history": {"state": history_state, "version": 1,
@@ -316,10 +316,56 @@ def append_history(dossier: Mapping[str, Any], event: Mapping[str, Any], *, expe
         raise ProductDossierError("history_evidence_refs_invalid")
     result["history"] = {"state": "available", "version": expected_version + 1,
                           "events": [*deepcopy(events), new_event], "missing_data": []}
+    result["version"] = int(dossier.get("version", 1)) + 1
     result["missing_data"] = [ref for ref in result.get("missing_data", []) if ref != "history"]
     if result.get("status") == "waiting_data" and not result["missing_data"]:
         result["status"] = "observed"
     return result
 
 
-__all__ = ["ProductDossierError", "build_product_dossier", "append_history"]
+def resolve_product_fact_conflict(dossier: Mapping[str, Any], *, attribute: str,
+                                  selected_fact_index: int, rationale: str,
+                                  evidence_refs: list[str], expected_version: int) -> dict[str, Any]:
+    """Record a supported choice while preserving every original fact value."""
+    if not isinstance(dossier, Mapping):
+        raise ProductDossierError("dossier_required")
+    _context(dossier.get("context"))
+    attribute = _text(attribute, "attribute_required")
+    rationale = _text(rationale, "conflict_rationale_required")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise ProductDossierError("dossier_version_invalid")
+    if dossier.get("version", 1) != expected_version:
+        raise ProductDossierError("dossier_version_conflict")
+    if isinstance(selected_fact_index, bool) or not isinstance(selected_fact_index, int) or selected_fact_index < 0:
+        raise ProductDossierError("selected_fact_index_invalid")
+    if not isinstance(evidence_refs, list) or any(not isinstance(ref, str) or not ref.strip() for ref in evidence_refs):
+        raise ProductDossierError("conflict_evidence_refs_invalid")
+    refs = list(dict.fromkeys(ref.strip() for ref in evidence_refs))
+    if not refs:
+        raise ProductDossierError("conflict_evidence_required")
+    conflicts = deepcopy(dossier.get("fact_conflicts", []))
+    if not isinstance(conflicts, list):
+        raise ProductDossierError("fact_conflicts_invalid")
+    conflict = next((item for item in conflicts if isinstance(item, Mapping) and item.get("attribute") == attribute), None)
+    if conflict is None:
+        raise ProductDossierError("fact_conflict_not_found")
+    if conflict.get("status") == "resolved":
+        raise ProductDossierError("fact_conflict_already_resolved")
+    if selected_fact_index not in conflict.get("fact_indexes", []):
+        raise ProductDossierError("selected_fact_not_in_conflict")
+    known_refs = set(conflict.get("evidence_refs", []))
+    if any(ref not in known_refs for ref in refs):
+        raise ProductDossierError("conflict_evidence_not_linked")
+    conflict["status"] = "resolved"
+    conflict["resolution"] = {"selected_fact_index": selected_fact_index, "rationale": rationale,
+                               "evidence_refs": refs}
+    result = deepcopy(dict(dossier))
+    result["fact_conflicts"] = conflicts
+    result["missing_data"] = [item for item in result.get("missing_data", []) if item != f"fact_conflict:{attribute}"]
+    result["version"] = expected_version + 1
+    if result.get("status") == "waiting_data" and not result["missing_data"]:
+        result["status"] = "observed"
+    return result
+
+
+__all__ = ["ProductDossierError", "build_product_dossier", "append_history", "resolve_product_fact_conflict"]

@@ -1,6 +1,7 @@
 import pytest
 
-from team_amazon.product_dossier import ProductDossierError, append_history, build_product_dossier
+from team_amazon.product_dossier import (ProductDossierError, append_history, build_product_dossier,
+                                         resolve_product_fact_conflict)
 
 
 CONTEXT = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
@@ -142,3 +143,32 @@ def test_dossier_preserves_conflicting_facts_and_exposes_pending_resolution():
     assert result["fact_conflicts"][0]["attribute"] == "weight"
     assert set(result["fact_conflicts"][0]["evidence_refs"]) == {"ev-a", "ev-b"}
     assert "fact_conflict:weight" in result["missing_data"]
+
+
+def test_product_fact_conflict_resolution_preserves_values_and_versions_evidence():
+    current = build_product_dossier(product(facts=[
+        {"attribute": "weight", "value": "1 kg", "status": "observed", "evidence_refs": ["ev-a"]},
+        {"attribute": "weight", "value": "2 kg", "status": "observed", "evidence_refs": ["ev-b"]},
+    ]), context=CONTEXT, modules=modules(), cases=[])
+    resolved = resolve_product_fact_conflict(current, attribute="weight", selected_fact_index=0,
+                                              rationale="Documento mais recente", evidence_refs=["ev-a"],
+                                              expected_version=1)
+    assert resolved["version"] == 2 and resolved["fact_conflicts"][0]["status"] == "resolved"
+    assert resolved["facts"][0]["value"] == "1 kg" and resolved["facts"][1]["value"] == "2 kg"
+    assert "fact_conflict:weight" not in resolved["missing_data"]
+    with pytest.raises(ProductDossierError, match="dossier_version_conflict"):
+        resolve_product_fact_conflict(current, attribute="weight", selected_fact_index=0,
+                                      rationale="Stale", evidence_refs=["ev-a"], expected_version=2)
+
+
+def test_product_fact_conflict_resolution_rejects_unlinked_evidence_or_index():
+    current = build_product_dossier(product(facts=[
+        {"attribute": "weight", "value": "1 kg", "status": "observed", "evidence_refs": ["ev-a"]},
+        {"attribute": "weight", "value": "2 kg", "status": "observed", "evidence_refs": ["ev-b"]},
+    ]), context=CONTEXT, modules=modules(), cases=[])
+    with pytest.raises(ProductDossierError, match="selected_fact_not_in_conflict"):
+        resolve_product_fact_conflict(current, attribute="weight", selected_fact_index=9, rationale="x",
+                                      evidence_refs=["ev-a"], expected_version=1)
+    with pytest.raises(ProductDossierError, match="conflict_evidence_not_linked"):
+        resolve_product_fact_conflict(current, attribute="weight", selected_fact_index=0, rationale="x",
+                                      evidence_refs=["other"], expected_version=1)
