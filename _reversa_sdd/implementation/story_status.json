@@ -942,7 +942,9 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent"
+        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
@@ -3386,12 +3388,14 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/web/src/ReportImportPanel.tsx",
+        "app/web/src/ReportHistoryPanel.tsx",
+        "app/web/src/AuditTimelinePanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
         "tests/ui/api.test.ts"
       ],
       "remaining": [
-        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+        "Generated operational report, comparison and export remain."
       ]
     },
     {
@@ -3446,12 +3450,13 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/web/src/ReportImportPanel.tsx",
+        "app/web/src/ReportHistoryPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
         "tests/ui/api.test.ts"
       ],
       "remaining": [
-        "Import is connected, but historical browsing, generated operational report, comparison and export remain."
+        "Generated comparative report and export remain."
       ]
     },
     {
