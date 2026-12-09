@@ -107,6 +107,9 @@ def _validate_review_evidence(review: Mapping[str, Any], refs: Sequence[str], *,
         record = records.get(ref)
         if not isinstance(record, Mapping):
             raise DiagnosticReviewError("evidence_status_unknown")
+        record_id = record.get("evidence_id", record.get("id"))
+        if record_id is not None and record_id != ref:
+            raise DiagnosticReviewError("evidence_record_mismatch")
         status = record.get("status")
         if status not in _EVIDENCE_STATES:
             raise DiagnosticReviewError("evidence_status_invalid")

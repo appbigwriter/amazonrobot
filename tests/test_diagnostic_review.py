@@ -178,6 +178,16 @@ def test_prepare_review_preserves_hypothesis_evidence_for_strict_resolution():
     assert resolved["evidence_validation"] == "strict"
 
 
+def test_strict_resolution_rejects_mismatched_evidence_record_identity():
+    current = review(evidence_records={
+        "ev-status": {"evidence_id": "different-ref", "status": "validated", "context": CASE["context"]},
+    })
+    with pytest.raises(DiagnosticReviewError, match="evidence_record_mismatch"):
+        resolve_hypothesis(current, hypothesis_id="hyp-1", classification="confirmed",
+                           explanation="Identidade divergente", evidence_refs=["ev-status"],
+                           expected_version=1, correlation_id="corr-strict", strict_evidence=True)
+
+
 def test_strict_resolution_rejects_readback_not_attached_to_review_fact():
     current = review(evidence_records={
         "ev-status": {"status": "validated", "context": CASE["context"]},
