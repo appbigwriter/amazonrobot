@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 156,
-    "pending_review": 36
+    "partial": 157,
+    "pending_review": 35
   },
   "stories": [
     {
@@ -904,7 +904,8 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent"
+        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
@@ -3324,10 +3325,15 @@
         "US-46-01",
         "US-46-02"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/api.ts",
+        "app/web/src/ApprovalHistoryPanel.tsx",
+        "app/web/src/main.tsx",
+        "tests/ui/api.test.ts"
+      ],
       "remaining": [
-        "Review dialog is local/read-only; decision submission and revocation remain."
+        "Rejection/change requests and browser verification remain."
       ]
     },
     {
@@ -7053,7 +7059,9 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination"
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "remaining": [
         "Browser focus/announcement behavior and authorized correlation API are pending."
@@ -7086,7 +7094,9 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination"
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "remaining": [
         "Browser focus/announcement behavior and authorized correlation API are pending."

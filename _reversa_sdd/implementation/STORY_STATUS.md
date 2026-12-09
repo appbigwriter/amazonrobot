@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 156, 'pending_review': 36}
+Total: 192 stories. Contagem: {'partial': 157, 'pending_review': 35}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -129,7 +129,7 @@ Total: 192 stories. Contagem: {'partial': 156, 'pending_review': 36}
 | S14 | US-14-03 | Validar fatos com comprovações | partial |
 | S14 | US-14-04 | Conectar plano, histórico e módulos | pending_review |
 | S14 | US-20-03 | Registrar decisão versionada | partial |
-| S14 | US-20-04 | Acompanhar decisão e revogação | pending_review |
+| S14 | US-20-04 | Acompanhar decisão e revogação | partial |
 | S14 | US-21-01 | Consultar histórico de trabalho | partial |
 | S14 | US-21-02 | Emitir relatório operacional do MVP | partial |
 | S14 | US-24-01 | Receber avisos internos relevantes | pending_review |
