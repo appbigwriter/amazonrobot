@@ -118,6 +118,29 @@ def test_contradiction_resolution_requires_known_fact_and_evidence():
                               evidence_refs=["ev-status"], expected_version=1, correlation_id="corr")
 
 
+def test_strict_contradiction_resolution_is_idempotent_and_rejects_payload_conflicts():
+    current = review(facts=[
+        {"fact_id": "fact-1", "name": "status", "value": "A", "evidence_refs": ["ev-status"]},
+        {"fact_id": "fact-2", "name": "status", "value": "B", "evidence_refs": ["ev-status"]},
+    ])
+    resolved = resolve_contradiction(current, field="status", selected_fact_id="fact-1",
+                                     rationale="Fonte mais recente", evidence_refs=["ev-status"],
+                                     expected_version=1, correlation_id="corr-conflict", strict_payload=True)
+    repeated = resolve_contradiction(resolved, field="status", selected_fact_id="fact-1",
+                                     rationale="Fonte mais recente", evidence_refs=["ev-status"],
+                                     expected_version=2, correlation_id="corr-retry", strict_payload=True)
+    assert repeated["contradiction_resolution_deduplicated"] is True
+    assert repeated["version"] == 2 and repeated["contradiction_resolution_validation"] == "strict"
+    with pytest.raises(DiagnosticReviewError, match="contradiction_payload_conflict"):
+        resolve_contradiction(resolved, field="status", selected_fact_id="fact-1",
+                              rationale="Outra fonte", evidence_refs=["ev-status"], expected_version=2,
+                              correlation_id="corr-conflict-2", strict_payload=True)
+    with pytest.raises(DiagnosticReviewError, match="strict_payload_invalid"):
+        resolve_contradiction(current, field="status", selected_fact_id="fact-1",
+                              rationale="Fonte mais recente", evidence_refs=["ev-status"], expected_version=1,
+                              correlation_id="corr-invalid", strict_payload="yes")
+
+
 def test_strict_hypothesis_resolution_requires_readback_status_and_marks_mode():
     current = review()
     with pytest.raises(DiagnosticReviewError, match="evidence_status_unknown"):

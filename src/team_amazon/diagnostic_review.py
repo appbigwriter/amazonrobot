@@ -254,7 +254,8 @@ def resolve_hypothesis(review: Mapping[str, Any], *, hypothesis_id: str, classif
 
 def resolve_contradiction(review: Mapping[str, Any], *, field: str, selected_fact_id: str,
                           rationale: str, evidence_refs: Sequence[str], expected_version: int,
-                          correlation_id: str, strict_evidence: bool = False) -> dict[str, Any]:
+                          correlation_id: str, strict_evidence: bool = False,
+                          strict_payload: bool = False) -> dict[str, Any]:
     """Record a supported choice without deleting either contradictory fact."""
     if not isinstance(review, Mapping):
         raise DiagnosticReviewError("review_required")
@@ -268,6 +269,8 @@ def resolve_contradiction(review: Mapping[str, Any], *, field: str, selected_fac
     if review.get("version") != expected_version:
         raise DiagnosticReviewError("concurrent_update")
     strict = _strict_evidence_flag(strict_evidence)
+    if not isinstance(strict_payload, bool):
+        raise DiagnosticReviewError("strict_payload_invalid")
     refs = _refs(evidence_refs)
     if not refs:
         raise DiagnosticReviewError("contradiction_evidence_required")
@@ -277,17 +280,32 @@ def resolve_contradiction(review: Mapping[str, Any], *, field: str, selected_fac
     conflict = next((item for item in conflicts if isinstance(item, Mapping) and item.get("field") == field), None)
     if conflict is None:
         raise DiagnosticReviewError("contradiction_not_found")
-    if conflict.get("status") == "resolved":
-        raise DiagnosticReviewError("contradiction_already_resolved")
     if selected_fact_id not in conflict.get("fact_ids", []):
         raise DiagnosticReviewError("selected_fact_not_in_conflict")
     _validate_review_evidence(review, refs, strict=strict,
                               fact_ids=conflict.get("fact_ids") if strict else None)
+    if conflict.get("status") == "resolved":
+        if strict_payload:
+            existing_resolution = conflict.get("resolution")
+            if not isinstance(existing_resolution, Mapping):
+                raise DiagnosticReviewError("contradiction_payload_conflict")
+            existing_refs = _refs(existing_resolution.get("evidence_refs"))
+            if (existing_resolution.get("selected_fact_id") == selected_fact_id
+                    and existing_resolution.get("rationale") == rationale
+                    and existing_refs == refs):
+                result = deepcopy(dict(review))
+                result["contradiction_resolution_deduplicated"] = True
+                result["evidence_validation"] = "strict" if strict else "legacy"
+                result["contradiction_resolution_validation"] = "strict"
+                return result
+            raise DiagnosticReviewError("contradiction_payload_conflict")
+        raise DiagnosticReviewError("contradiction_already_resolved")
     conflict["status"] = "resolved"
     conflict["resolution"] = {"selected_fact_id": selected_fact_id, "rationale": rationale, "evidence_refs": refs}
     result = deepcopy(dict(review))
     result["conflicts"] = conflicts
     result["evidence_validation"] = "strict" if strict else "legacy"
+    result["contradiction_resolution_validation"] = "strict" if strict_payload else "legacy"
     result["missing_data"] = [item for item in result.get("missing_data", []) if item != f"fact_conflict:{field}"]
     result["version"] = expected_version + 1
     result["status"] = "waiting_data" if result["missing_data"] else "ready_for_review"
