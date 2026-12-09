@@ -6,6 +6,7 @@ import { executionNeedsReadback, executionStatusClass, filterExecutions } from '
 import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryLabel } from '../../app/ui/notifications';
 import { auditCoverageClass, auditCoverageLabel } from '../../app/ui/audit';
 import { exposureStatusClass, exposureStatusLabel } from '../../app/ui/exposure';
+import { readinessStatusClass, readinessStatusLabel } from '../../app/ui/readiness';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -85,6 +86,13 @@ describe('contratos de UI', () => {
     expect(exposureStatusLabel('estimated', 'current')).toBe('Estimativa');
     expect(exposureStatusLabel('known', 'stale')).toBe('Desatualizada');
     expect(exposureStatusClass('known', 'stale')).toBe('status-stale');
+  });
+
+  it('normaliza readiness bloqueado e desconhecido', () => {
+    expect(readinessStatusLabel('blocked')).toBe('Bloqueado');
+    expect(readinessStatusClass('blocked')).toBe('status-stale');
+    expect(readinessStatusLabel('unexpected')).toBe('Estado desconhecido');
+    expect(readinessStatusClass('unexpected')).toBe('status-empty');
   });
 
   it('nomeia exportação de relatório pelo escopo autorizado', () => {
