@@ -1366,10 +1366,15 @@ class WorkerPlatform:
                         or any(s.get('marketplaceId') != settings.marketplace_id for s in summaries)):
                     raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
                 summary = summaries[0] if summaries else {}
-                name, asin = summary.get('itemName') or sku, summary.get('asin')
+                asin = summary.get('asin')
+                if asin is not None and (not isinstance(asin, str) or not asin.strip()):
+                    raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
+                name = summary.get('itemName') or sku
                 observed = {**item, 'observed_at': datetime.now(timezone.utc).isoformat(), 'source': 'amazon_sp_api'}
                 if sku in existing:
                     previous = existing[sku]
+                    if previous.get('asin') and asin and previous['asin'] != asin:
+                        raise DomainError('asin_sku_mismatch', 'O ASIN retornado não corresponde ao SKU persistido.')
                     product = self._db().update_product(context, previous['id'], expected_version=previous['version'],
                         name=name, asin=asin, observed=observed)
                 else:

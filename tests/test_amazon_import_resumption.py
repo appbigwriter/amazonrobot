@@ -13,11 +13,12 @@ CONTEXT = SimpleNamespace(operation_id="import-resume-op", account_id="seller", 
 
 
 class ImportRepository:
-    def __init__(self, *, fail_create=False):
+    def __init__(self, *, fail_create=False, existing_products=None):
         self.checkpoint = None
         self.saved = []
         self.fail_create = fail_create
         self.evidence = None
+        self.existing_products = list(existing_products or [])
 
     def get_checkpoint(self, _context, _provider):
         return self.checkpoint
@@ -28,7 +29,7 @@ class ImportRepository:
         return self.checkpoint
 
     def list_products(self, _context, include_archived=False):
-        return []
+        return self.existing_products
 
     def create_product(self, *_args, **_kwargs):
         if self.fail_create:
@@ -56,6 +57,12 @@ class AmazonProvider:
 class MissingSummaryProvider(AmazonProvider):
     def search_listings(self, page_token=None):
         return {"items": [{"sku": "SKU-1"}], "pagination": {}}
+
+
+class ConflictingAsinProvider(AmazonProvider):
+    def search_listings(self, page_token=None):
+        return {"items": [{"sku": "SKU-1", "summaries": [{"marketplaceId": "market", "asin": "ASIN-NEW"}]}],
+                "pagination": {}}
 
 
 def configure(monkeypatch):
@@ -98,4 +105,16 @@ def test_import_rejects_listing_without_marketplace_summary(monkeypatch):
         WorkerPlatform(repository).import_amazon(CONTEXT)
     assert repository.checkpoint["status"] == "failed"
     assert repository.checkpoint["last_error_code"] == "amazon_identity_mismatch"
+
+
+def test_import_rejects_conflicting_asin_for_existing_sku(monkeypatch):
+    configure(monkeypatch)
+    monkeypatch.setattr(service, "AmazonReadClient", ConflictingAsinProvider)
+    repository = ImportRepository(existing_products=[
+        {"id": "p-1", "sku": "SKU-1", "asin": "ASIN-OLD", "version": 1},
+    ])
+    with pytest.raises(DomainError, match="ASIN retornado"):
+        WorkerPlatform(repository).import_amazon(CONTEXT)
+    assert repository.checkpoint["status"] == "failed"
+    assert repository.checkpoint["last_error_code"] == "asin_sku_mismatch"
 
