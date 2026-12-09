@@ -478,4 +478,14 @@ describe('cliente API da UI', () => {
     const page = await client.notifications(context, { cursor: 25, limit: 50 });
     expect(page).toMatchObject({ nextCursor: null, total: 25 });
   });
+
+  it('envia filtros de severidade e tipo de evento', async () => {
+    const client = new ApiClient('/api', async (input: RequestInfo | URL) => {
+      expect(String(input)).toContain('severity=critical');
+      expect(String(input)).toContain('event_type=case.updated');
+      return new Response(JSON.stringify({ items: [], next_cursor: null, total: 0 }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    await client.notifications(context, { severity: 'critical', eventType: 'case.updated' });
+  });
 });
