@@ -75,6 +75,8 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
         assert history.json()["items"][0]["observed_spend_status"] == "known"
         assert history.json()["items"][0]["snapshot_status"] == "estimated"
         assert history.json()["items"][0]["native_limit_verified"] is True
+        assert history.json()["items"][0]["budget_source"] == "operator_input"
+        assert history.json()["items"][0]["budget_envelope_ref"] is None
         assert history.json()["items"][0]["containment"] == "review_policy"
         assert history.json()["items"][0]["spend_age_seconds"] == 301
         assert history.json()["items"][0]["calculated_at"] == "2026-12-09T12:00:00Z"
@@ -136,6 +138,8 @@ def test_ads_exposure_preview_can_use_persisted_budget_without_trusting_client_v
     with TestClient(create_app(WorkerPlatform(backend))) as client:
         response = client.post("/api/ads/exposure/preview", json=body,
                                headers={"Authorization": "Bearer exposure-persisted-token"})
+        history = client.get("/api/ads/exposure/history", params={**scope, "limit": 10},
+                             headers={"Authorization": "Bearer exposure-persisted-token"})
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["source"] == "persisted_envelope"
@@ -144,5 +148,8 @@ def test_ads_exposure_preview_can_use_persisted_budget_without_trusting_client_v
     assert result["snapshot"]["observed_spend"] == "20.000000"
     assert result["snapshot"]["available_exposure"] == "52.000000"
     assert result["freshness"]["status"] == "current"
+    assert history.status_code == 200, history.text
+    assert history.json()["items"][0]["budget_source"] == "persisted_envelope"
+    assert history.json()["items"][0]["budget_envelope_ref"] == "ads-daily"
     preview_audit = next(event for event in backend.events if event["action"] == "ads:exposure-preview")
     assert preview_audit["metadata"]["budget_source"] == "persisted_envelope"

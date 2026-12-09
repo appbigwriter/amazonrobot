@@ -203,6 +203,8 @@ class WorkerPlatform:
                 'observed_spend_status': metadata.get('observed_spend_status'),
                 'snapshot_status': metadata.get('snapshot_status'),
                 'native_limit_verified': bool(metadata.get('native_limit_verified', False)),
+                'budget_source': metadata.get('budget_source', 'operator_input'),
+                'budget_envelope_ref': metadata.get('budget_envelope_ref'),
                 'containment': metadata.get('containment'),
                 'spend_age_seconds': metadata.get('spend_age_seconds'),
                 'calculated_at': metadata.get('calculated_at'),
