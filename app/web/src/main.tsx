@@ -42,6 +42,7 @@ function useRoute() {
 
 function App() {
   const { path, navigate } = useRoute();
+  const mainRef = useRef<HTMLElement | null>(null);
   const api = useMemo(() => new ApiClient(), []);
   const demo = useDemoData();
   const [demoEnabled, setDemoEnabled] = useState(false);
@@ -54,6 +55,7 @@ function App() {
   const [connectionState, setConnectionState] = useState<'offline' | 'connecting' | 'connected' | 'error'>('offline');
   const [connectionNotice, setConnectionNotice] = useState('Nenhuma conexão ativa.');
   const activeRoute = routes.find((route) => route.path === path) ?? routes[0];
+  useEffect(() => { const heading = mainRef.current?.querySelector<HTMLElement>('h1'); if (!heading) return; heading.tabIndex = -1; heading.focus(); }, [path]);
 
   async function connect(authorityToken: string) {
     setConnectionState('connecting'); setConnectionNotice('Validando a chave de acesso…'); setDemoEnabled(false);
@@ -97,7 +99,7 @@ function App() {
   const isConnected = connectionState === 'connected' && Boolean(session) && !demoEnabled;
   return <div className="app-shell">
     <aside className="sidebar"><div className="brand"><span className="brand-mark">TA</span><span>Team Amazon</span></div><nav aria-label="Navegação principal">{['Operação', 'Catálogo', 'Expansão', 'Governança', 'Sistema'].map((group) => <div key={group}><div className="nav-section">{group}</div>{routes.filter((route) => route.group === group).map((route) => <a key={route.path} href={route.path} aria-current={routeAriaCurrent(path, route.path)} className={`nav-link ${path === route.path ? 'active' : ''}`} onClick={(event) => { event.preventDefault(); navigate(route.path); }}>{route.label}</a>)}</div>)}</nav><div className="sidebar-footer">{isConnected ? 'Conectado · dados atualizados' : demoEnabled ? 'Demonstração local ativada' : 'Offline · conecte para consultar'}</div></aside>
-    <div className="main"><header className="topbar"><ContextSelector active={active} options={availableContexts} onChange={changeContext} /><ConnectionPanel state={connectionState} notice={connectionNotice} demoEnabled={demoEnabled} connected={isConnected} onConnect={connect} onDemo={optIntoDemo} onLeaveDemo={leaveDemo} onSignOut={signOut} /></header><main className="main-content"><DemoDataBanner enabled={demoEnabled} connected={isConnected} />{path === '/visao-geral' ? <Dashboard active={active} data={data} integrationStatus={integrationStatus} state={dataState} connected={isConnected} demoEnabled={demoEnabled} onReload={() => void loadData()} /> : <Page route={activeRoute} active={active} authorizedContexts={availableContexts} data={data} integrationStatus={integrationStatus} state={dataState} api={api} connected={isConnected} demoEnabled={demoEnabled} onReload={() => void loadData()} onNavigate={navigate} />}</main></div>
+    <div className="main"><header className="topbar"><ContextSelector active={active} options={availableContexts} onChange={changeContext} /><ConnectionPanel state={connectionState} notice={connectionNotice} demoEnabled={demoEnabled} connected={isConnected} onConnect={connect} onDemo={optIntoDemo} onLeaveDemo={leaveDemo} onSignOut={signOut} /></header><main ref={mainRef} className="main-content"><DemoDataBanner enabled={demoEnabled} connected={isConnected} />{path === '/visao-geral' ? <Dashboard active={active} data={data} integrationStatus={integrationStatus} state={dataState} connected={isConnected} demoEnabled={demoEnabled} onReload={() => void loadData()} /> : <Page route={activeRoute} active={active} authorizedContexts={availableContexts} data={data} integrationStatus={integrationStatus} state={dataState} api={api} connected={isConnected} demoEnabled={demoEnabled} onReload={() => void loadData()} onNavigate={navigate} />}</main></div>
   </div>;
 }
 
