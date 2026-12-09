@@ -1,0 +1,262 @@
+"""Pure, context-scoped case lifecycle contract (SPEC-06).
+
+This module prepares immutable-ish dictionaries for a repository adapter. It
+does not persist, notify, call providers, or decide that a hypothesis is true
+without evidence. The service layer can map the returned events to its own
+transaction and audit tables.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from copy import deepcopy
+import hashlib
+import json
+from typing import Any
+
+
+class CaseLifecycleError(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+_CONTEXT_KEYS = ("operation_id", "account_id", "marketplace_id")
+_TERMINAL = {"completed", "cancelled"}
+_ALLOWED = {
+    "detected": {"investigating", "waiting_information", "cancelled"},
+    "investigating": {"prepared", "blocked", "waiting_information", "cancelled"},
+    "prepared": {"awaiting_approval", "executing", "blocked", "cancelled"},
+    "awaiting_approval": {"executing", "blocked", "cancelled"},
+    "executing": {"verification", "execution_failed", "blocked", "cancelled"},
+    "verification": {"completed", "investigating", "blocked", "cancelled"},
+    "waiting_information": {"investigating", "blocked", "cancelled"},
+    "blocked": {"investigating", "cancelled"},
+    "execution_failed": {"investigating", "cancelled"},
+}
+
+
+def _text(value: Any, code: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise CaseLifecycleError(code)
+    return value.strip()
+
+
+def _context(value: Any) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        raise CaseLifecycleError("context_required")
+    return {key: _text(value.get(key), f"{key}_required") for key in _CONTEXT_KEYS}
+
+
+def _strings(value: Any, code: str) -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, (list, tuple, set)):
+        raise CaseLifecycleError(code)
+    result: list[str] = []
+    for item in value:
+        item = _text(item, code)
+        if item not in result:
+            result.append(item)
+    return result
+
+
+def _fingerprint(*, issue: str, product_ids: Sequence[str], period: Mapping[str, Any] | None) -> str:
+    try:
+        raw = json.dumps({"issue": issue, "product_ids": list(product_ids), "period": period},
+                         ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    except (TypeError, ValueError):
+        raise CaseLifecycleError("case_payload_invalid") from None
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _event(kind: str, *, correlation_id: str, actor_id: str | None = None, **payload: Any) -> dict[str, Any]:
+    result = {"kind": kind, "correlation_id": correlation_id}
+    if actor_id is not None:
+        result["actor_id"] = actor_id
+    result.update(deepcopy(payload))
+    return result
+
+
+def open_case(*, case_id: str, context: Mapping[str, Any], issue: str,
+              hypotheses: Sequence[str], product_ids: Sequence[str] = (),
+              period: Mapping[str, Any] | None = None, evidence_refs: Sequence[str] = (),
+              idempotency_key: str, correlation_id: str, actor_id: str,
+              existing_cases: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
+    """Create a detected case or return a matching open case without duplication."""
+    case_id = _text(case_id, "case_id_required")
+    scope = _context(context)
+    issue = _text(issue, "issue_required")
+    actor_id = _text(actor_id, "actor_id_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    idempotency_key = _text(idempotency_key, "idempotency_key_required")
+    product_ids = _strings(product_ids, "product_ids_invalid")
+    evidence_refs = _strings(evidence_refs, "evidence_refs_invalid")
+    if not isinstance(hypotheses, (list, tuple)) or not hypotheses:
+        raise CaseLifecycleError("hypotheses_required")
+    normalized_hypotheses = []
+    for index, hypothesis in enumerate(hypotheses):
+        normalized_hypotheses.append({"id": f"hyp-{index + 1}", "text": _text(hypothesis, "hypothesis_required"),
+                                      "classification": "hypothesis", "evidence_refs": []})
+    if period is not None and not isinstance(period, Mapping):
+        raise CaseLifecycleError("period_invalid")
+    fingerprint = _fingerprint(issue=issue, product_ids=product_ids, period=period)
+    for previous in existing_cases:
+        if not isinstance(previous, Mapping):
+            continue
+        if previous.get("context") != scope:
+            continue
+        if previous.get("idempotency_key") == idempotency_key:
+            result = deepcopy(dict(previous))
+            result["deduplicated"] = True
+            result["duplicate_of"] = previous.get("case_id")
+            return result
+        if (previous.get("recurrence_fingerprint") == fingerprint
+                and previous.get("status") not in _TERMINAL):
+            result = deepcopy(dict(previous))
+            result["deduplicated"] = True
+            result["duplicate_of"] = previous.get("case_id")
+            result["recurrence"] = "existing_open_case"
+            return result
+    return {
+        "case_id": case_id, "context": scope, "issue": issue, "period": deepcopy(period),
+        "product_ids": product_ids, "evidence_refs": evidence_refs, "hypotheses": normalized_hypotheses,
+        "status": "detected", "verified": False, "version": 1,
+        "idempotency_key": idempotency_key, "recurrence_fingerprint": fingerprint,
+        "tasks": [], "events": [_event("CaseCreated", correlation_id=correlation_id, actor_id=actor_id,
+                                         case_id=case_id, evidence_refs=evidence_refs)],
+        "deduplicated": False, "external_mutation": "not_executed",
+    }
+
+
+def _task_graph(tasks: Sequence[Mapping[str, Any]]) -> dict[str, set[str]]:
+    graph: dict[str, set[str]] = {}
+    for task in tasks:
+        if not isinstance(task, Mapping):
+            raise CaseLifecycleError("task_invalid")
+        task_id = _text(task.get("task_id"), "task_id_required")
+        dependencies = set(_strings(task.get("depends_on", []), "dependencies_invalid"))
+        graph[task_id] = dependencies
+    for task_id, dependencies in graph.items():
+        unknown = dependencies.difference(graph)
+        if unknown:
+            raise CaseLifecycleError("dependency_unknown")
+        if task_id in dependencies:
+            raise CaseLifecycleError("dependency_cycle")
+    visiting: set[str] = set()
+    visited: set[str] = set()
+
+    def visit(node: str) -> None:
+        if node in visiting:
+            raise CaseLifecycleError("dependency_cycle")
+        if node in visited:
+            return
+        visiting.add(node)
+        for dependency in graph[node]:
+            visit(dependency)
+        visiting.remove(node)
+        visited.add(node)
+
+    for node in graph:
+        visit(node)
+    return graph
+
+
+def add_case_task(case: Mapping[str, Any], *, task_id: str, title: str, assignee: str,
+                  criterion: str, correlation_id: str, depends_on: Sequence[str] = (),
+                  priority: int = 0) -> dict[str, Any]:
+    """Add a responsible task and derive readiness from a validated DAG."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    _context(case.get("context"))
+    case_id = _text(case.get("case_id"), "case_id_required")
+    task_id, title, assignee, criterion = (_text(task_id, "task_id_required"), _text(title, "task_title_required"),
+                                           _text(assignee, "task_assignee_required"), _text(criterion, "task_criterion_required"))
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if isinstance(priority, bool) or not isinstance(priority, int):
+        raise CaseLifecycleError("task_priority_invalid")
+    tasks = deepcopy(case.get("tasks", []))
+    if not isinstance(tasks, list) or any(not isinstance(item, Mapping) for item in tasks):
+        raise CaseLifecycleError("tasks_invalid")
+    if any(item.get("task_id") == task_id for item in tasks):
+        raise CaseLifecycleError("task_duplicate")
+    dependencies = _strings(depends_on, "dependencies_invalid")
+    candidate = {"task_id": task_id, "case_id": case_id, "title": title, "assignee": assignee,
+                 "criterion": criterion, "priority": priority, "depends_on": dependencies, "status": "blocked"}
+    graph = _task_graph([*tasks, candidate])
+    by_id = {str(item["task_id"]): item for item in tasks}
+    candidate["status"] = "ready" if all(by_id[dependency].get("status") == "completed" for dependency in graph[task_id]) else "blocked"
+    result = deepcopy(dict(case))
+    result["tasks"] = [*tasks, candidate]
+    result["version"] = int(case.get("version", 0)) + 1
+    result["events"] = [*deepcopy(case.get("events", [])), _event("TaskCreated", correlation_id=correlation_id,
+                                                                    case_id=case_id, task_id=task_id,
+                                                                    status=candidate["status"])]
+    return result
+
+
+def record_finding(case: Mapping[str, Any], *, hypothesis_id: str, classification: str,
+                   explanation: str, evidence_refs: Sequence[str], correlation_id: str,
+                   actor_id: str) -> dict[str, Any]:
+    """Record a supported or discarded hypothesis; unsupported confirmation fails closed."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    hypothesis_id = _text(hypothesis_id, "hypothesis_id_required")
+    explanation = _text(explanation, "finding_explanation_required")
+    actor_id = _text(actor_id, "actor_id_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if classification not in {"confirmed", "discarded", "hypothesis", "unavailable"}:
+        raise CaseLifecycleError("finding_classification_invalid")
+    refs = _strings(evidence_refs, "evidence_refs_invalid")
+    if classification == "confirmed" and not refs:
+        raise CaseLifecycleError("confirmation_evidence_required")
+    hypotheses = deepcopy(case.get("hypotheses", []))
+    if not isinstance(hypotheses, list):
+        raise CaseLifecycleError("hypotheses_invalid")
+    selected = next((item for item in hypotheses if isinstance(item, Mapping) and item.get("id") == hypothesis_id), None)
+    if selected is None:
+        raise CaseLifecycleError("hypothesis_not_found")
+    selected.update({"classification": classification, "explanation": explanation, "evidence_refs": refs})
+    result = deepcopy(dict(case))
+    result["hypotheses"] = hypotheses
+    result["version"] = int(case.get("version", 0)) + 1
+    result["events"] = [*deepcopy(case.get("events", [])), _event("FindingRecorded", correlation_id=correlation_id,
+                                                                    actor_id=actor_id, case_id=case.get("case_id"),
+                                                                    hypothesis_id=hypothesis_id,
+                                                                    classification=classification, evidence_refs=refs)]
+    return result
+
+
+def transition_case(case: Mapping[str, Any], *, target_status: str, expected_version: int,
+                    actor_id: str, correlation_id: str, reason: str | None = None,
+                    evidence_refs: Sequence[str] = ()) -> dict[str, Any]:
+    """Apply one guarded transition; completion requires verification evidence."""
+    if not isinstance(case, Mapping):
+        raise CaseLifecycleError("case_required")
+    current = _text(case.get("status"), "case_status_required")
+    if target_status not in _ALLOWED.get(current, set()):
+        raise CaseLifecycleError("invalid_transition")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise CaseLifecycleError("case_version_invalid")
+    if case.get("version") != expected_version:
+        raise CaseLifecycleError("concurrent_update")
+    actor_id = _text(actor_id, "actor_id_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    refs = _strings(evidence_refs, "evidence_refs_invalid")
+    reason_text = reason.strip() if isinstance(reason, str) and reason.strip() else None
+    if target_status in {"blocked", "cancelled", "execution_failed"} and not reason_text:
+        raise CaseLifecycleError("transition_reason_required")
+    if target_status == "completed" and not refs:
+        raise CaseLifecycleError("missing_completion_evidence")
+    result = deepcopy(dict(case))
+    result["status"] = target_status
+    result["verified"] = target_status == "completed"
+    result["version"] = expected_version + 1
+    result["events"] = [*deepcopy(case.get("events", [])), _event("CaseTransitioned", correlation_id=correlation_id,
+                                                                    actor_id=actor_id, case_id=case.get("case_id"),
+                                                                    from_status=current, to_status=target_status,
+                                                                    reason=reason_text, evidence_refs=refs)]
+    return result
+
+
+__all__ = ["CaseLifecycleError", "open_case", "add_case_task", "record_finding", "transition_case"]
