@@ -1,7 +1,7 @@
 import pytest
 
-from team_amazon.diagnostic_review import (DiagnosticReviewError, prepare_review, resolve_contradiction,
-                                           resolve_hypothesis)
+from team_amazon.diagnostic_review import (DiagnosticReviewError, prepare_diagnostic_follow_up, prepare_review,
+                                           resolve_contradiction, resolve_hypothesis)
 
 
 CASE = {"case_id": "case-1", "context": {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}}
@@ -96,6 +96,39 @@ def test_contradiction_resolution_requires_known_fact_and_evidence():
     with pytest.raises(DiagnosticReviewError, match="selected_fact_not_in_conflict"):
         resolve_contradiction(current, field="status", selected_fact_id="fact-3", rationale="x",
                               evidence_refs=["ev-status"], expected_version=1, correlation_id="corr")
+
+
+def test_inconclusive_review_gets_idempotent_follow_up_without_resolution_claim():
+    current = review(facts=[])
+    planned = prepare_diagnostic_follow_up(current, follow_up_key="missing-facts", owner_id="operator-1",
+                                            next_action="Solicitar relatório do período", questions=["Qual fonte cobre o período?"],
+                                            expected_version=1, correlation_id="corr-follow-up")
+    assert planned["status"] == "waiting_data" and planned["version"] == 2
+    assert planned["follow_up"]["review_resolved"] is False
+    assert planned["events"][-1]["kind"] == "DiagnosticFollowUpPrepared"
+    repeated = prepare_diagnostic_follow_up(planned, follow_up_key="missing-facts", owner_id="other",
+                                             next_action="Other", questions=["Other"], expected_version=2,
+                                             correlation_id="corr-follow-up-2")
+    assert repeated["deduplicated_follow_up"] is True and repeated["version"] == 2
+
+
+def test_follow_up_requires_questions_current_version_and_unresolved_review():
+    current = review()
+    with pytest.raises(DiagnosticReviewError, match="follow_up_questions_required"):
+        prepare_diagnostic_follow_up(current, follow_up_key="x", owner_id="operator-1", next_action="Ask",
+                                     questions=[], expected_version=1, correlation_id="corr")
+    with pytest.raises(DiagnosticReviewError, match="concurrent_update"):
+        prepare_diagnostic_follow_up(current, follow_up_key="x", owner_id="operator-1", next_action="Ask",
+                                     questions=["Question"], expected_version=2, correlation_id="corr")
+    resolved = resolve_hypothesis(current, hypothesis_id="hyp-1", classification="discarded",
+                                  explanation="Sem suporte", evidence_refs=["ev-status"], expected_version=1,
+                                  correlation_id="corr-resolve")
+    resolved = resolve_hypothesis(resolved, hypothesis_id="hyp-2", classification="discarded",
+                                  explanation="Sem suporte", evidence_refs=["ev-status"], expected_version=2,
+                                  correlation_id="corr-resolve-2")
+    with pytest.raises(DiagnosticReviewError, match="review_already_resolved"):
+        prepare_diagnostic_follow_up(resolved, follow_up_key="x", owner_id="operator-1", next_action="Ask",
+                                     questions=["Question"], expected_version=3, correlation_id="corr")
 
 
 def test_invalid_context_or_duplicate_hypothesis_is_rejected():

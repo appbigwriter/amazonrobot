@@ -220,4 +220,41 @@ def resolve_contradiction(review: Mapping[str, Any], *, field: str, selected_fac
     return result
 
 
-__all__ = ["DiagnosticReviewError", "prepare_review", "resolve_hypothesis", "resolve_contradiction"]
+def prepare_diagnostic_follow_up(review: Mapping[str, Any], *, follow_up_key: str,
+                                 owner_id: str, next_action: str, questions: Sequence[str],
+                                 expected_version: int, correlation_id: str) -> dict[str, Any]:
+    """Prepare bounded questions for an unresolved review; never marks it resolved."""
+    if not isinstance(review, Mapping):
+        raise DiagnosticReviewError("review_required")
+    follow_up_key = _text(follow_up_key, "follow_up_key_required")
+    owner_id = _text(owner_id, "follow_up_owner_required")
+    next_action = _text(next_action, "follow_up_action_required")
+    correlation_id = _text(correlation_id, "correlation_id_required")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise DiagnosticReviewError("review_version_invalid")
+    if review.get("version") != expected_version:
+        raise DiagnosticReviewError("concurrent_update")
+    if review.get("status") in {"resolved", "confirmed"}:
+        raise DiagnosticReviewError("review_already_resolved")
+    questions = _refs(questions, "follow_up_questions_invalid")
+    if not questions:
+        raise DiagnosticReviewError("follow_up_questions_required")
+    result = deepcopy(dict(review))
+    existing = result.get("follow_up")
+    if isinstance(existing, Mapping) and existing.get("follow_up_key") == follow_up_key:
+        result["deduplicated_follow_up"] = True
+        return result
+    result["follow_up"] = {"follow_up_key": follow_up_key, "owner_id": owner_id, "next_action": next_action,
+                            "questions": questions, "status": "planned", "review_resolved": False}
+    result["version"] = expected_version + 1
+    result["deduplicated_follow_up"] = False
+    result["events"] = [*deepcopy(review.get("events", [])), _event("DiagnosticFollowUpPrepared",
+                                                                       correlation_id=correlation_id,
+                                                                       review_id=review.get("review_id"),
+                                                                       owner_id=owner_id, next_action=next_action,
+                                                                       questions=questions)]
+    return result
+
+
+__all__ = ["DiagnosticReviewError", "prepare_review", "resolve_hypothesis", "resolve_contradiction",
+           "prepare_diagnostic_follow_up"]
