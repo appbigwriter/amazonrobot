@@ -9,6 +9,7 @@ import { exposureStatusClass, exposureStatusLabel } from '../../app/ui/exposure'
 import { readinessStatusClass, readinessStatusLabel } from '../../app/ui/readiness';
 import { integrationConfigLabel, integrationSyncClass, integrationSyncLabel } from '../../app/ui/integration';
 import { requirementsStatusClass, requirementsStatusLabel } from '../../app/ui/requirements';
+import { proposalStatusClass, proposalStatusLabel } from '../../app/ui/proposal';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -115,6 +116,13 @@ describe('contratos de UI', () => {
     expect(requirementsStatusClass('unknown')).toBe('status-stale');
     expect(requirementsStatusLabel('forbidden')).toBe('Acesso não autorizado');
     expect(requirementsStatusClass('forbidden')).toBe('status-error');
+  });
+
+  it('normaliza estado da proposta sem exibir código cru', () => {
+    expect(proposalStatusLabel('changes_requested')).toBe('Ajustes solicitados');
+    expect(proposalStatusClass('changes_requested')).toBe('status-stale');
+    expect(proposalStatusLabel('unexpected')).toBe('Estado desconhecido');
+    expect(proposalStatusClass('approved')).toBe('status-ready');
   });
 
   it('nomeia exportação de relatório pelo escopo autorizado', () => {
