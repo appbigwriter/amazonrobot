@@ -386,9 +386,17 @@ class WorkerPlatform:
         """Return a prior approval only for an exact, context-bound command replay."""
         if not idempotency_key:
             return None
-        for evidence in self._db().list_evidences(context):
+        repository = self._db()
+        lookup = getattr(repository, 'get_evidence_by_idempotency', None)
+        candidates = ([lookup(context, source_type='operator:custom-proposal-approval',
+                               idempotency_key=idempotency_key)] if callable(lookup) else
+                      [e for e in repository.list_evidences(context)
+                       if e.get('source_type') == 'operator:custom-proposal-approval'
+                       and e.get('idempotency_key') == idempotency_key])
+        for evidence in candidates:
+            if not evidence:
+                continue
             if (evidence.get('source_type') != 'operator:custom-proposal-approval'
-                    or evidence.get('idempotency_key') != idempotency_key
                     or not isinstance(evidence.get('metadata'), Mapping)):
                 continue
             metadata = evidence['metadata']
