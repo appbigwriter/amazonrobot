@@ -24,6 +24,8 @@ execução em ambiente integrado.
    `draft` aninhado, warnings/lacunas e cópia local; publicação não está disponível.
 8. Cadastro de produto invalida a intenção idempotente ao trocar o escopo autorizado,
    evitando submeter ou confirmar campos de outra conta/marketplace.
+9. Conversa limpa a intenção pendente por escopo contextual antes de aceitar novas
+   perguntas, mantendo o mesmo UUID somente durante retry da pergunta atual.
 
 ## Evidência
 
