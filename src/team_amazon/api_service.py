@@ -760,10 +760,12 @@ class WorkerPlatform:
                     at=datetime.now(local_zone).strftime('%H:%M'))
             except NotificationPolicyError as exc:
                 raise DomainError('notification_policy_invalid', 'A política de notificação é inválida.') from exc
-            if policy.get('status') in {'suppressed', 'queued_digest'}:
-                return {**policy, 'configured': configured,
-                        'content': None if policy.get('status') == 'suppressed' else result.get('content'),
+            if policy.get('status') == 'suppressed':
+                return {**policy, 'configured': configured, 'content': None,
                         'external_mutation': 'not_executed'}
+            if policy.get('status') == 'queued_digest':
+                return {**result, 'reason': 'queued_digest', 'frequency': 'digest',
+                        'configured': configured, 'external_mutation': 'not_executed'}
         return {**result, 'configured': configured, 'external_mutation': 'not_executed'}
 
     def notification_delivery_history(self, context: Any, notification_id: str, *,

@@ -97,7 +97,9 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     digest = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
                          json={"context": SCOPE, "channel": "internal"})
     assert digest.status_code == 200, digest.text
-    assert digest.json()["status"] == "queued_digest"
+    assert digest.json()["status"] == "pending"
+    assert digest.json()["reason"] == "queued_digest"
+    assert digest.json()["frequency"] == "digest"
     assert digest.json()["content"]["title"] == "Review required"
     backend.preference_frequency = "immediate"
 
