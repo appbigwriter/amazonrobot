@@ -55,12 +55,20 @@ def test_limited_test_evaluation_keeps_underpowered_sample_inconclusive():
             response = client.post("/api/ads/limited-tests/ads-test-eval/evaluate", headers={"Authorization": "Bearer ads-eval-token"}, json={
                 "context": scope, "test_id": "ads-test-eval", "version": "v1", "design": "controlled",
                 "minimum_samples": 100, "sample_count": 5, "evidence_refs": [result_evidence["id"]],
-                "observed_effect": "positive", "decision_rules": [{"if": "positive", "then": "maintain"}]})
+                "observed_effect": "positive", "decision_rules": [{"if": "positive", "then": "maintain"}],
+                "idempotency_key": "ads-evaluation-once"})
             assert response.status_code == 200, response.text
             body = response.json()
             assert body["result"] == "inconclusive"
             assert "sample_size" in body["missing_data"]
             assert body["causal_claim"] is False and body["external_mutation"] is False
+            repeated = client.post("/api/ads/limited-tests/ads-test-eval/evaluate", headers={"Authorization": "Bearer ads-eval-token"}, json={
+                "context": scope, "test_id": "ads-test-eval", "version": "v1", "design": "controlled",
+                "minimum_samples": 100, "sample_count": 5, "evidence_refs": [result_evidence["id"]],
+                "observed_effect": "positive", "decision_rules": [{"if": "positive", "then": "maintain"}],
+                "idempotency_key": "ads-evaluation-once"})
+            assert repeated.status_code == 200, repeated.text
+            assert repeated.json()["evidence_id"] == body["evidence_id"]
     finally:
         with db:
             with db._scoped(scope) as cur:

@@ -33,6 +33,7 @@ class AdsAuditPlatform(WorkerPlatform):
                 "external_mutation": False}
 
     def evaluate_limited_test(self, _context, **kwargs):
+        self.evaluate_kwargs = kwargs
         return {"status": "ready", "test_id": kwargs["test_id"],
                 "evidence_id": "evidence-evaluate", "external_mutation": False}
 
@@ -68,8 +69,10 @@ def test_ads_limited_phase_audits_are_contextual_and_payload_minimal(monkeypatch
         "context": SCOPE, "test_id": "test-1", "version": "v1", "design": "observational",
         "minimum_samples": 10, "sample_count": 10, "evidence_refs": ["evidence-1"],
         "decision_rules": [{"metric": "orders", "operator": ">", "threshold": 0}],
+        "idempotency_key": "ads-evaluation-once",
     })
     assert evaluated.status_code == 200, evaluated.text
+    assert platform.evaluate_kwargs["idempotency_key"] == "ads-evaluation-once"
     actions = {event["action"] for event in backend.events}
     assert {"ads:limited-test-prepare", "ads:limited-test-monitor", "ads:limited-test-evaluate"}.issubset(actions)
     assert all("budget" not in event.get("metadata", {}) and "metrics" not in event.get("metadata", {})

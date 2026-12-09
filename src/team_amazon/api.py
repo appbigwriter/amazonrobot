@@ -400,6 +400,7 @@ class LimitedTestEvaluationPayload(BaseModel):
     observed_effect: Literal['positive', 'negative', 'neutral'] | None = None
     decision_rules: list[dict[str, Any]] = Field(min_length=1, max_length=20)
     deviation: bool = False
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class CustomReadinessPayload(BaseModel):
@@ -998,7 +999,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         result = store.evaluate_limited_test(body.context, test_id=body.test_id, version=body.version,
             design=body.design, minimum_samples=body.minimum_samples, sample_count=body.sample_count,
             evidence_refs=body.evidence_refs, observed_effect=body.observed_effect,
-            decision_rules=body.decision_rules, deviation=body.deviation, actor=actor)
+            decision_rules=body.decision_rules, deviation=body.deviation, actor=actor,
+            idempotency_key=body.idempotency_key)
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='ads:limited-test-evaluate',
                                  object_type='ads_test', object_id=body.test_id,
                                  result=result.get('status', 'recorded'),

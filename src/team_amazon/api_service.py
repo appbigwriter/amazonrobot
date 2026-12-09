@@ -229,7 +229,7 @@ class WorkerPlatform:
                               design: str, minimum_samples: int, sample_count: int,
                               evidence_refs: list[str], observed_effect: str | None,
                               decision_rules: list[Mapping[str, Any]], deviation: bool,
-                              actor: str) -> dict[str, Any]:
+                              actor: str, idempotency_key: str | None = None) -> dict[str, Any]:
         records = [e for e in self._db().list_evidences(context)
                    if e['source_type'] == 'operator:limited-test' and e['metadata'].get('test_id') == test_id]
         if not records:
@@ -246,7 +246,8 @@ class WorkerPlatform:
         except ExperimentError as exc:
             raise DomainError('experiment_evaluation_invalid', 'Avaliação do teste inválida.') from exc
         payload = {**evaluation, 'test_id': test_id, 'reviewed_by': actor, 'external_mutation': False}
-        evidence = self._record(context, 'operator:ads-evaluation', payload)
+        evidence = self._record(context, 'operator:ads-evaluation', payload,
+                                idempotency_key=idempotency_key)
         return {**payload, 'evidence_id': evidence['id']}
 
     def limited_test_history(self, context: Any, test_id: str, *, limit: int = 50,
