@@ -26,18 +26,19 @@ describe('cliente API da UI', () => {
     const calls: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       calls.push({ input, init });
-      if (String(input).endsWith('/diagnostics/run')) return new Response(JSON.stringify({ status: 'waiting_data', case_id: 'case-1', missing_data: ['source'] }), { status: 200 });
+      if (String(input).endsWith('/diagnostics/run')) return new Response(JSON.stringify({ status: 'waiting_data', case_id: 'case-1', missing_data: ['source'], evidence: [{ id: 'ev-diagnostic-1' }] }), { status: 200 });
       return new Response(JSON.stringify({ status: 'answered', message: 'Resposta persistida.' }), { status: 200 });
     });
     const client = new ApiClient('/api', fetcher);
     await client.login('AUTHORITY_TEST_ONLY').catch(() => undefined);
     const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
-    await client.diagnose(context, { productId: 'p1', objective: 'Investigar' });
+    const diagnosis = await client.diagnose(context, { productId: 'p1', objective: 'Investigar' });
     await client.conversation(context, 'Quais fontes?', 'command-1');
     const diagnosisBody = JSON.parse(String(calls.find((item) => String(item.input).endsWith('/diagnostics/run'))?.init?.body));
     const conversationBody = JSON.parse(String(calls.find((item) => String(item.input).endsWith('/conversation'))?.init?.body));
     expect(diagnosisBody.specialty).toBe('orchestrator');
     expect(diagnosisBody.payload.product_id).toBe('p1');
+    expect(diagnosis.evidenceIds).toEqual(['ev-diagnostic-1']);
     expect(conversationBody.message).toBe('Quais fontes?');
     expect(conversationBody.command_id).toBe('command-1');
   });

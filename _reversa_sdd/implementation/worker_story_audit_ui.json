@@ -283,7 +283,8 @@
         "app/web/src/CaseLifecyclePanel.tsx"
       ],
       "criteria_checked": [
-        "Diagnostic mapping plus server-backed case selection/detail with explicit loading/error/empty states exist locally."
+        "Diagnostic mapping plus server-backed case selection/detail with explicit loading/error/empty states exist locally.",
+        "Waiting-for-data is distinguished from success and persisted case/evidence/task identifiers are rendered when returned."
       ],
       "remaining": [
         "Timeline and browser verification remain."
@@ -302,7 +303,8 @@
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Diagnostic request/result mapping and missing-data display exist locally."
+        "Diagnostic request/result mapping and missing-data display exist locally.",
+        "Diagnostic retries reuse a stable command id and result status remains server-authoritative."
       ],
       "remaining": [
         "Case lifecycle persistence and close/reopen controls are not implemented."

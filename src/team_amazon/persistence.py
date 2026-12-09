@@ -17,6 +17,7 @@ import os
 import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 from uuid import UUID, uuid4
@@ -36,6 +37,33 @@ LOCK_TIMEOUT_MS = 5_000
 _NOTIFICATION_CHANNELS = ("internal", "email", "sms", "webhook")
 _NOTIFICATION_FREQUENCIES = ("immediate", "digest", "off")
 _NOTIFICATION_SEVERITIES = ("info", "notice", "warning", "critical")
+
+
+def _money(value: Any, code: str, *, allow_none: bool = False) -> Decimal | None:
+    if value is None and allow_none:
+        return None
+    if isinstance(value, bool):
+        raise DomainError(code, "Valor monetário inválido.")
+    try:
+        result = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        raise DomainError(code, "Valor monetário inválido.") from None
+    if not result.is_finite() or result < 0:
+        raise DomainError(code, "Valor monetário inválido.")
+    return result
+
+
+def _period_values(period_start: str, period_end: str) -> tuple[str, str]:
+    if not isinstance(period_start, str) or not isinstance(period_end, str):
+        raise DomainError("period_invalid", "Período deve usar datas ISO.")
+    try:
+        start = datetime.strptime(period_start, "%Y-%m-%d").date()
+        end = datetime.strptime(period_end, "%Y-%m-%d").date()
+    except ValueError:
+        raise DomainError("period_invalid", "Período deve usar datas ISO.") from None
+    if end < start:
+        raise DomainError("period_invalid", "Período final não pode preceder o inicial.")
+    return start.isoformat(), end.isoformat()
 
 
 def _migration_path() -> Path:
@@ -862,6 +890,128 @@ class PostgresPersistence:
             row = cur.execute(f"INSERT INTO {SCHEMA}.notification_preferences(operation_id,account_id,marketplace_id,recipient_id,channels,requested_channels,frequency,quiet_hours,pending_reasons,version,updated_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (operation_id,account_id,marketplace_id,recipient_id) DO UPDATE SET channels=EXCLUDED.channels,requested_channels=EXCLUDED.requested_channels,frequency=EXCLUDED.frequency,quiet_hours=EXCLUDED.quiet_hours,pending_reasons=EXCLUDED.pending_reasons,version=custom_amazonrobot.notification_preferences.version+1,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING operation_id,account_id,marketplace_id,recipient_id,channels,requested_channels,frequency,quiet_hours,pending_reasons,version,updated_by,updated_at", (operation_id, account_id, marketplace_id, recipient_id, Jsonb(effective), Jsonb(requested), frequency, Jsonb(dict(quiet_hours or {})), Jsonb(pending), current_version + 1, actor_id)).fetchone()
             assert row is not None
             return self._response(row)
+
+    def save_budget_envelope(self, context: Any, *, envelope_ref: str, period_start: str,
+                             period_end: str, currency: str, limit_amount: Any,
+                             observed_spend: Any = None, pending_estimate: Any = 0,
+                             safety_margin: Any = 0, policy_revision: str,
+                             actor_id: str, expected_version: int | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(envelope_ref, str) or not envelope_ref.strip() or not isinstance(policy_revision, str) or not policy_revision.strip() or not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("budget_envelope_invalid", "Envelope, política e ator são obrigatórios.")
+        period_start, period_end = _period_values(period_start, period_end)
+        currency = str(currency).upper().strip()
+        if len(currency) != 3 or not currency.isalpha():
+            raise DomainError("currency_invalid", "Moeda inválida.")
+        limit_value = _money(limit_amount, "limit_invalid")
+        spend_value = _money(observed_spend, "observed_spend_invalid", allow_none=True)
+        pending_value = _money(pending_estimate, "pending_estimate_invalid")
+        margin_value = _money(safety_margin, "safety_margin_invalid")
+        assert limit_value is not None and pending_value is not None and margin_value is not None
+        with self._scoped(context) as cur:
+            key = (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)
+            current = cur.execute(f"SELECT version FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s FOR UPDATE", key).fetchone()
+            current_version = int(current["version"]) if current else 0
+            if expected_version is not None and expected_version != current_version:
+                raise ConflictError()
+            row = cur.execute(f"INSERT INTO {SCHEMA}.budget_envelopes(operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,version,updated_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency) DO UPDATE SET limit_amount=EXCLUDED.limit_amount,observed_spend=EXCLUDED.observed_spend,pending_estimate=EXCLUDED.pending_estimate,safety_margin=EXCLUDED.safety_margin,policy_revision=EXCLUDED.policy_revision,version=custom_amazonrobot.budget_envelopes.version+1,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,version,updated_by,updated_at", (*key, limit_value, spend_value, pending_value, margin_value, policy_revision.strip(), current_version + 1, actor_id.strip())).fetchone()
+            assert row is not None
+            return self._response(row)
+
+    def get_budget_envelope(self, context: Any, *, envelope_ref: str, period_start: str,
+                            period_end: str, currency: str) -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        period_start, period_end = _period_values(period_start, period_end)
+        currency = str(currency).upper().strip()
+        with self._scoped(context) as cur:
+            key = (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)
+            row = cur.execute(f"SELECT operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,version,updated_by,updated_at FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s", key).fetchone()
+            if not row:
+                return None
+            reserved = cur.execute(f"SELECT COALESCE(sum(amount),0) AS reserved FROM {SCHEMA}.budget_reservations WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s AND status IN ('reserved','unknown')", key).fetchone()["reserved"]
+            result = self._response(row)
+            result["reserved"] = _json(reserved)
+            result["available_exposure"] = _json((row["limit_amount"] - (row["observed_spend"] or 0) - row["pending_estimate"] - reserved - row["safety_margin"]))
+            result["external_mutation"] = False
+            return result
+
+    def reserve_budget(self, context: Any, *, envelope_ref: str, period_start: str,
+                       period_end: str, currency: str, amount: Any,
+                       reservation_ref: str, idempotency_key: str,
+                       limit_amount: Any, policy_revision: str,
+                       actor_id: str, observed_spend: Any = None,
+                       pending_estimate: Any = 0, safety_margin: Any = 0,
+                       reservation_id: UUID | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(reservation_ref, str) or not reservation_ref.strip() or not isinstance(idempotency_key, str) or not idempotency_key.strip():
+            raise DomainError("reservation_identity_required", "Reserva precisa de referência e chave idempotente.")
+        if not isinstance(policy_revision, str) or not policy_revision.strip() or not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("budget_envelope_invalid", "Política e ator são obrigatórios.")
+        period_start, period_end = _period_values(period_start, period_end)
+        currency = str(currency).upper().strip()
+        if len(currency) != 3 or not currency.isalpha():
+            raise DomainError("currency_invalid", "Moeda inválida.")
+        amount_value = _money(amount, "reservation_amount_invalid")
+        limit_value = _money(limit_amount, "limit_invalid")
+        spend_value = _money(observed_spend, "observed_spend_invalid", allow_none=True)
+        pending_value = _money(pending_estimate, "pending_estimate_invalid")
+        margin_value = _money(safety_margin, "safety_margin_invalid")
+        assert amount_value is not None and limit_value is not None and pending_value is not None and margin_value is not None
+        if amount_value <= 0:
+            raise DomainError("reservation_amount_invalid", "Reserva deve ser positiva.")
+        reservation_id = reservation_id or uuid4()
+        with self._scoped(context) as cur:
+            prior = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,reservation_ref,amount,status,idempotency_key,external_reference,version,created_by,created_at,updated_at FROM {SCHEMA}.budget_reservations WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
+            if prior:
+                if tuple(prior[key] for key in ("account_id", "marketplace_id", "envelope_ref", "period_start", "period_end", "currency")) != (account_id, marketplace_id, envelope_ref, period_start, period_end, currency):
+                    raise DomainError("idempotency_scope_conflict", "Chave de reserva já pertence a outro contexto.")
+                return self._response(prior)
+            key = (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)
+            other_currency = cur.execute(f"SELECT currency FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency<>%s LIMIT 1", key).fetchone()
+            if other_currency:
+                raise DomainError("currency_mismatch", "Envelope possui moeda incompatível.")
+            cur.execute(f"INSERT INTO {SCHEMA}.budget_envelopes(operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,updated_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING", (*key, limit_value, spend_value, pending_value, margin_value, policy_revision.strip(), actor_id.strip()))
+            envelope = cur.execute(f"SELECT limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s FOR UPDATE", key).fetchone()
+            assert envelope is not None
+            if envelope["policy_revision"] != policy_revision.strip():
+                raise DomainError("policy_changed", "Política de orçamento mudou; recarregue o envelope.")
+            reserved = cur.execute(f"SELECT COALESCE(sum(amount),0) AS reserved FROM {SCHEMA}.budget_reservations WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s AND status IN ('reserved','unknown')", key).fetchone()["reserved"]
+            available = envelope["limit_amount"] - (envelope["observed_spend"] or 0) - envelope["pending_estimate"] - envelope["safety_margin"] - reserved
+            if amount_value > available:
+                raise DomainError("budget_exceeded", "Reserva excede o limite do envelope.")
+            row = cur.execute(f"INSERT INTO {SCHEMA}.budget_reservations(id,operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,reservation_ref,amount,status,idempotency_key,created_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'reserved',%s,%s) RETURNING id,operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,reservation_ref,amount,status,idempotency_key,external_reference,version,created_by,created_at,updated_at", (reservation_id, *key, reservation_ref.strip(), amount_value, idempotency_key, actor_id.strip())).fetchone()
+            assert row is not None
+            return self._response(row)
+
+    def list_budget_reservations(self, context: Any, *, envelope_ref: str, period_start: str,
+                                 period_end: str, currency: str) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        period_start, period_end = _period_values(period_start, period_end)
+        currency = str(currency).upper().strip()
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,reservation_ref,amount,status,idempotency_key,external_reference,version,created_by,created_at,updated_at FROM {SCHEMA}.budget_reservations WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s ORDER BY created_at,id", (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)).fetchall()
+            return [self._response(row) for row in rows]
+
+    def reconcile_budget_reservation(self, context: Any, reservation_id: UUID | str, *, outcome: str,
+                                     expected_version: int, external_reference: str | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        status_map = {"confirmed": "consumed", "unknown": "unknown", "failed": "released", "released": "released"}
+        if outcome not in status_map:
+            raise DomainError("invalid_budget_reconciliation", "Resultado de reserva inválido.")
+        with self._scoped(context) as cur:
+            columns = "id,operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,reservation_ref,amount,status,idempotency_key,external_reference,version,created_by,created_at,updated_at"
+            row = cur.execute(f"SELECT {columns} FROM {SCHEMA}.budget_reservations WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s FOR UPDATE", (str(reservation_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not row:
+                raise DomainError("reservation_not_found", "Reserva não encontrada no contexto autorizado.")
+            if row["version"] != expected_version:
+                raise ConflictError()
+            target = status_map[outcome]
+            if row["status"] == target and (external_reference is None or row["external_reference"] == external_reference):
+                return self._response(row)
+            updated = cur.execute(f"UPDATE {SCHEMA}.budget_reservations SET status=%s,external_reference=%s,version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING {columns}", (target, external_reference, str(reservation_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            if not updated:
+                raise ConflictError()
+            return self._response(updated)
 
     def get_checkpoint(self, context: Any, provider: str) -> dict[str, Any] | None:
         operation_id, account_id, marketplace_id = _context_values(context)
