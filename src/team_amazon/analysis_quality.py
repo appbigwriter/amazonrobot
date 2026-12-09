@@ -181,8 +181,12 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
     if not isinstance(confounders, list) or any(not isinstance(item, str) or not item.strip() for item in confounders):
         raise AnalysisQualityError("confounders_invalid")
     confounders = list(dict.fromkeys(item.strip() for item in confounders))
-    if direction is not None and (not isinstance(direction, str) or direction not in {"up", "down", "flat"}):
-        raise AnalysisQualityError("direction_invalid")
+    if direction is not None:
+        if not isinstance(direction, str):
+            raise AnalysisQualityError("direction_invalid")
+        direction = direction.strip()
+        if direction not in {"up", "down", "flat"}:
+            raise AnalysisQualityError("direction_invalid")
     refs = _refs(evidence_refs, "evidence_refs_invalid")
     for item in (baseline, current):
         refs.extend(_refs(item.get("evidence_refs"), "evidence_refs_invalid"))

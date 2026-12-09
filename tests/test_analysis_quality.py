@@ -155,6 +155,12 @@ def test_change_direction_mismatch_stays_inconclusive():
     assert result["reason"] == "direction_mismatch"
     assert result["observed_direction"] == "up" and result["expected_direction"] == "down"
     assert result["causal_claim"] is False
+    normalized = evaluate_change(
+        baseline={"value": 100, "currency": "BRL", "scope": "a"},
+        current={"value": 80, "currency": "BRL", "scope": "a"},
+        metric_ref="orders", confounders=[], evidence_refs=[], direction=" down ",
+    )
+    assert normalized["classification"] == "supported"
 
 
 def test_analysis_rejects_non_text_status_and_direction_without_type_error():
