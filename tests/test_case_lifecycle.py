@@ -148,6 +148,29 @@ def test_strict_evidence_flag_integrates_with_finding_and_case_transition():
                         actor_id="analyst-1", correlation_id="corr-transition", strict_evidence="yes")
 
 
+def test_strict_evidence_flag_integrates_with_task_completion_and_verification():
+    linked = link_case_evidence(case(), hypothesis_id="hyp-1",
+                                evidence={"evidence_id": "linked-task", "source_type": "text/csv",
+                                          "source_ref": "upload/task", "observed_at": "2026-12-09T10:00:00Z",
+                                          "status": "active"},
+                                correlation_id="corr-link", actor_id="operator-1")
+    planned = add_case_task(linked, task_id="task-a", title="A", assignee="ops", criterion="A",
+                            correlation_id="corr-task")
+    with pytest.raises(CaseLifecycleError, match="evidence_not_linked"):
+        update_case_task(planned, task_id="task-a", target_status="completed", expected_version=3,
+                         actor_id="ops", correlation_id="corr-done", evidence_refs=["unknown"],
+                         strict_evidence=True)
+    started = update_case_task(planned, task_id="task-a", target_status="in_progress", expected_version=3,
+                               actor_id="ops", correlation_id="corr-start")
+    completed = update_case_task(started, task_id="task-a", target_status="completed", expected_version=4,
+                                 actor_id="ops", correlation_id="corr-done", evidence_refs=["linked-task"],
+                                 strict_evidence=True)
+    verified = verify_case_task(completed, task_id="task-a", observed_status="confirmed", criterion_met=True,
+                                evidence_refs=["linked-task"], expected_version=5, actor_id="reviewer",
+                                correlation_id="corr-verify", strict_evidence=True)
+    assert verified["tasks"][0]["verified"] is True
+
+
 def test_auxiliary_case_mutations_support_optimistic_version_checks():
     current = case()
     with pytest.raises(CaseLifecycleError, match="concurrent_update"):

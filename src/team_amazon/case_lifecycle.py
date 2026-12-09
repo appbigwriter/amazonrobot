@@ -273,7 +273,8 @@ def add_case_task(case: Mapping[str, Any], *, task_id: str, title: str, assignee
 
 def update_case_task(case: Mapping[str, Any], *, task_id: str, target_status: str,
                      expected_version: int, actor_id: str, correlation_id: str,
-                     reason: str | None = None, evidence_refs: Sequence[str] = ()) -> dict[str, Any]:
+                     reason: str | None = None, evidence_refs: Sequence[str] = (),
+                     strict_evidence: bool = False) -> dict[str, Any]:
     """Transition a task and release dependents only after verified completion."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
@@ -290,6 +291,8 @@ def update_case_task(case: Mapping[str, Any], *, task_id: str, target_status: st
     if case.get("version") != expected_version:
         raise CaseLifecycleError("concurrent_update")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
+    if _strict_evidence_flag(strict_evidence):
+        validate_case_evidence_refs(case, refs)
     _ensure_usable_evidence(case, refs)
     tasks = deepcopy(case.get("tasks", []))
     if not isinstance(tasks, list) or any(not isinstance(item, Mapping) for item in tasks):
@@ -334,7 +337,8 @@ def update_case_task(case: Mapping[str, Any], *, task_id: str, target_status: st
 
 def verify_case_task(case: Mapping[str, Any], *, task_id: str, observed_status: str,
                      criterion_met: bool | None, evidence_refs: Sequence[str],
-                     expected_version: int, actor_id: str, correlation_id: str) -> dict[str, Any]:
+                     expected_version: int, actor_id: str, correlation_id: str,
+                     strict_evidence: bool = False) -> dict[str, Any]:
     """Record independent task readback; only confirmed criteria release dependents."""
     if not isinstance(case, Mapping):
         raise CaseLifecycleError("case_required")
@@ -353,6 +357,8 @@ def verify_case_task(case: Mapping[str, Any], *, task_id: str, observed_status: 
     if case.get("version") != expected_version:
         raise CaseLifecycleError("concurrent_update")
     refs = _strings(evidence_refs, "evidence_refs_invalid")
+    if _strict_evidence_flag(strict_evidence):
+        validate_case_evidence_refs(case, refs)
     _ensure_usable_evidence(case, refs)
     if observed_status in {"confirmed", "partial"} and not refs:
         raise CaseLifecycleError("verification_evidence_required")
