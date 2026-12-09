@@ -136,9 +136,13 @@ def compare(current: MetricResult, previous: MetricResult, currency: str, previo
     previous_scope = previous.inputs.get("scope")
     current_source = current.inputs.get("source")
     previous_source = previous.inputs.get("source")
-    for context_value in (current_scope, previous_scope, current_source, previous_source):
-        if context_value is not None and not isinstance(context_value, str):
-            raise ValueError("metric_context_invalid")
+    context_values = (current_scope, previous_scope, current_source, previous_source)
+    if any(context_value is not None and not isinstance(context_value, str) for context_value in context_values):
+        raise ValueError("metric_context_invalid")
+    current_scope = current_scope.strip() if isinstance(current_scope, str) else None
+    previous_scope = previous_scope.strip() if isinstance(previous_scope, str) else None
+    current_source = current_source.strip() if isinstance(current_source, str) else None
+    previous_source = previous_source.strip() if isinstance(previous_source, str) else None
     comparison_inputs: dict[str, object] = {
         "current": current.value, "previous": previous.value,
         "current_currency": currency, "previous_currency": previous_currency,

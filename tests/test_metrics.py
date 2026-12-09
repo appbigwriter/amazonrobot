@@ -171,3 +171,9 @@ def test_compare_preserves_source_provenance_without_blocking_source_change():
     assert result.value == Decimal("2")
     assert result.inputs["current_source"] == "new-report"
     assert result.inputs["previous_source"] == "old-report"
+    normalized = compare(
+        MetricResult("sales", 12, "calculated", "x", {"scope": " a ", "source": " new-report "}),
+        MetricResult("sales", 10, "calculated", "x", {"scope": "a", "source": "old-report"}),
+        "BRL", "BRL",
+    )
+    assert normalized.value == Decimal("2")
