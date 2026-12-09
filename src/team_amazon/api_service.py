@@ -118,6 +118,10 @@ class WorkerPlatform:
     def ads_exposure_history(self, context: Any, *, limit: int = 50,
                              cursor: str | None = None) -> dict[str, Any]:
         """Return safe, paginated exposure observations for one context."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise DomainError('invalid_limit', 'O limite deve estar entre 1 e 100.')
+        if cursor is not None and (not isinstance(cursor, str) or not cursor.strip()):
+            raise DomainError('cursor_invalid', 'Cursor inválido.')
         try:
             page = self._db().list_audit_page(context, limit=limit, cursor=cursor,
                                               object_type='ads_exposure')

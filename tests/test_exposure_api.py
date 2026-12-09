@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
 from team_amazon.api import create_app
@@ -93,3 +94,13 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
         assert duplicate.status_code == 400 and duplicate.json()["error"]["code"] == "duplicate_exposure_ref"
         foreign = client.post("/api/ads/exposure/preview", json={**body, "context": {**scope, "account_id": "foreign-account"}}, headers=headers)
         assert foreign.status_code == 403
+
+
+def test_ads_exposure_history_service_rejects_unbounded_or_blank_cursor():
+    platform = WorkerPlatform(AuditSink())
+    with pytest.raises(DomainError) as invalid_limit:
+        platform.ads_exposure_history(object(), limit=101)
+    assert invalid_limit.value.code == "invalid_limit"
+    with pytest.raises(DomainError) as invalid_cursor:
+        platform.ads_exposure_history(object(), cursor=" ")
+    assert invalid_cursor.value.code == "cursor_invalid"
