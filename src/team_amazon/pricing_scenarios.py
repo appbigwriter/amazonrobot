@@ -29,6 +29,19 @@ def _decimal(value: Any, code: str, *, allow_none: bool = False) -> Decimal | No
     return result
 
 
+def _signed_decimal(value: Any, code: str) -> Decimal:
+    """Parse a finite decimal that may be negative (e.g. contribution)."""
+    if isinstance(value, bool):
+        raise PricingScenarioError(code)
+    try:
+        result = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        raise PricingScenarioError(code) from None
+    if not result.is_finite():
+        raise PricingScenarioError(code)
+    return result
+
+
 def _text(value: Any, code: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise PricingScenarioError(code)
@@ -105,14 +118,34 @@ def propose_price_limit(scenarios: Mapping[str, Any], *, minimum_contribution: A
         return {"status": "pending", "reason": "scenarios_incomplete", "limit": None,
                 "external_mutation": "not_executed"}
     threshold = _decimal(minimum_contribution, "minimum_contribution_invalid")
-    eligible = [item for item in scenarios.get("scenarios", [])
-                if isinstance(item, Mapping) and item.get("contribution_after_ads") is not None
-                and Decimal(str(item["contribution_after_ads"])) >= threshold]
+    currency = scenarios.get("currency")
+    raw_items = scenarios.get("scenarios")
+    if not isinstance(currency, str) or not currency.strip() or not isinstance(raw_items, list) or not raw_items:
+        return {"status": "pending", "reason": "scenarios_invalid", "limit": None,
+                "external_mutation": "not_executed"}
+
+    eligible: list[Mapping[str, Any]] = []
+    for item in raw_items:
+        if not isinstance(item, Mapping):
+            return {"status": "pending", "reason": "scenarios_invalid", "limit": None,
+                    "external_mutation": "not_executed"}
+        try:
+            _text(item.get("id"), "scenario_id_required")
+            price = _decimal(item.get("price"), "scenario_price_invalid")
+            contribution = _signed_decimal(item.get("contribution_after_ads"), "contribution_invalid")
+        except PricingScenarioError:
+            return {"status": "pending", "reason": "scenarios_invalid", "limit": None,
+                    "external_mutation": "not_executed"}
+        if item.get("currency") != currency:
+            return {"status": "pending", "reason": "scenarios_currency_mismatch", "limit": None,
+                    "external_mutation": "not_executed"}
+        if contribution >= threshold and price is not None:
+            eligible.append(item)
     if not eligible:
         return {"status": "inconclusive", "reason": "no_scenario_meets_contribution", "limit": None,
                 "external_mutation": "not_executed"}
-    selected = min(eligible, key=lambda item: Decimal(str(item["price"])))
-    return {"status": "ready_for_review", "limit": {"price": selected["price"], "currency": scenarios.get("currency"),
+    selected = min(eligible, key=lambda item: _decimal(item["price"], "scenario_price_invalid"))
+    return {"status": "ready_for_review", "limit": {"price": selected["price"], "currency": currency,
                                                        "source_scenario": selected["id"], "minimum_contribution": format(threshold, "f")},
             "approver_ref": approver_ref, "approval_required": True, "external_mutation": "not_executed"}
 

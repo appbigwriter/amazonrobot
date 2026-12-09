@@ -49,6 +49,16 @@ def test_no_scenario_meets_threshold_is_inconclusive():
     assert result["status"] == "inconclusive" and result["limit"] is None
 
 
+@pytest.mark.parametrize("payload,reason", [
+    ({"status": "ready_for_review", "currency": "BRL", "scenarios": [{"id": "x", "price": "100", "contribution_after_ads": "oops", "currency": "BRL"}]}, "scenarios_invalid"),
+    ({"status": "ready_for_review", "currency": "BRL", "scenarios": [{"id": "x", "price": "100", "contribution_after_ads": "20", "currency": "USD"}]}, "scenarios_currency_mismatch"),
+    ({"status": "ready_for_review", "currency": "BRL", "scenarios": [None]}, "scenarios_invalid"),
+])
+def test_price_limit_fails_closed_for_invalid_review_payloads(payload, reason):
+    result = propose_price_limit(payload, minimum_contribution="10")
+    assert result == {"status": "pending", "reason": reason, "limit": None, "external_mutation": "not_executed"}
+
+
 @pytest.mark.parametrize("scenario,code", [
     ({"id": "x"}, "scenario_price_or_discount_required"),
     ({"id": "x", "price": "100", "discount_pct": "10"}, "scenario_price_discount_conflict"),
