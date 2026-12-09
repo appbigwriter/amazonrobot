@@ -77,6 +77,8 @@ describe('contratos de UI', () => {
     expect(notificationDeliveryClass('pending')).toBe('status-pending');
     expect(notificationDeliveryClass('failed')).toBe('status-error');
     expect(notificationDeliveryLabel('unexpected')).toBe('unexpected');
+    expect(notificationDeliveryLabel('suppressed')).toBe('Suprimida');
+    expect(notificationDeliveryClass('suppressed')).toBe('status-stale');
   });
 
   it('normaliza severidade desconhecida sem expor valor cru', () => {

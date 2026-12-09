@@ -443,4 +443,17 @@ describe('cliente API da UI', () => {
     const client = new ApiClient('/api', async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'inputs', 'price'], msg: 'valor inválido', type: 'value_error' }] }), { status: 422 }));
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject({ status: 422, message: 'valor inválido (body.inputs.price)' });
   });
+
+  it('prepara prévia de entrega sem disparar canal externo', async () => {
+    let request: Record<string, unknown> = {};
+    const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {
+      request = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      expect(String(input)).toContain('/notifications/n1/delivery-preview');
+      return new Response(JSON.stringify({ status: 'suppressed', reason: 'channel_not_configured', notification_id: 'n1', recipient_id: 'actor-1', channel: 'email', content: null }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const preview = await client.prepareNotificationDelivery(context, 'n1', 'email');
+    expect(preview).toMatchObject({ status: 'suppressed', reason: 'channel_not_configured', channel: 'email' });
+    expect(request).toMatchObject({ channel: 'email', context: { operation_id: 'op-1', account_id: 'a1', marketplace_id: 'br' } });
+  });
 });
