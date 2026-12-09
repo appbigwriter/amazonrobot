@@ -9,6 +9,7 @@ Fatia de UI para localizar relatórios persistidos no contexto autorizado sem co
 - contador de itens exibidos versus itens retornados pelo servidor;
 - comparação de metadados restrita aos itens atualmente visíveis;
 - exportação CSV limitada aos metadados atualmente exibidos.
+- filtros locais são limpos ao trocar o contexto autorizado, evitando ocultação silenciosa de relatórios da nova conta/marketplace.
 
 Itens sem cobertura reconhecida permanecem explicitamente como desconhecidos. Alterar um filtro limpa a seleção de comparação para evitar comparar um item oculto.
 

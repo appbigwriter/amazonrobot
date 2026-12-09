@@ -31,7 +31,7 @@ export function ReportHistoryPanel({ active, api, connected }: { active: Operati
     try { setItems(await api.reportHistory(active)); setStatus('idle'); }
     catch (error) { focusTargetRef.current = 'message'; setStatus(items.length ? 'stale' : 'error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o histórico de relatórios.'); }
   }
-  useEffect(() => { setCompareIds(null); setDownloadStatus('idle'); setComparison(null); setComparisonStatus('idle'); setComparisonDownloadStatus('idle'); setComparisonMessage(''); setForm({ reportId: '', from: '', to: '', metricRef: '', baseline: '', current: '', evidenceRefs: '' }); void load(); }, [active?.id, connected]);
+  useEffect(() => { setCompareIds(null); setDownloadStatus('idle'); setComparison(null); setComparisonStatus('idle'); setComparisonDownloadStatus('idle'); setComparisonMessage(''); setFilters({ coverage: 'all', query: '' }); setForm({ reportId: '', from: '', to: '', metricRef: '', baseline: '', current: '', evidenceRefs: '' }); void load(); }, [active?.id, connected]);
 
   const visibleItems = filterReportHistory(items, filters);
 
