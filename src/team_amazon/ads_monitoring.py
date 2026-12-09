@@ -66,6 +66,8 @@ def monitor_ads_budget(*, scope: Mapping[str, Any], currency: str, observed_spen
         reasons.append("spend_unknown")
     else:
         timestamp = _instant(observed_at, "observed_at")
+        if timestamp > now:
+            raise AdsMonitoringError("observed_at_future")
         if (now - timestamp).total_seconds() > tolerance_seconds:
             reasons.append("spend_stale")
     if spend is not None and spend + reserved_value >= limit_value:

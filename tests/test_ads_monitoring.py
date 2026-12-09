@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -39,6 +39,11 @@ def test_limit_and_policy_change_are_explicit():
     assert reached["status"] == "paused" and "budget_limit_reached" in reached["reasons"]
     changed = monitor(current_policy_revision="policy-v2")
     assert changed["status"] == "stale" and "policy_changed" in changed["reasons"]
+
+
+def test_future_spend_reading_is_rejected_fail_closed():
+    with pytest.raises(AdsMonitoringError, match="observed_at_future"):
+        monitor(observed_at=(NOW + timedelta(seconds=1)).isoformat(), now=NOW)
 
 
 def test_adjustment_requires_guardrail_and_authorization():
