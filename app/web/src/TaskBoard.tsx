@@ -6,7 +6,7 @@ import type { EvidenceRef, OperationContext } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 import { taskStatusClass, taskStatusLabel } from '../../ui/task';
 
-export function TaskBoard({ active, tasks, cases, evidence, api, connected, onReload }: { active: OperationContext | null; tasks: ApiTask[]; cases: Array<{ id: string; title: string; status: string }>; evidence: EvidenceRef[]; api: ApiClient; connected: boolean; onReload: () => void }) {
+export function TaskBoard({ active, tasks, cases, evidence, initialTaskId, api, connected, onReload }: { active: OperationContext | null; tasks: ApiTask[]; cases: Array<{ id: string; title: string; status: string }>; evidence: EvidenceRef[]; initialTaskId?: string; api: ApiClient; connected: boolean; onReload: () => void }) {
   const [busyTask, setBusyTask] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [selectedEvidence, setSelectedEvidence] = useState<Record<string, string[]>>({});
@@ -25,6 +25,7 @@ export function TaskBoard({ active, tasks, cases, evidence, api, connected, onRe
   const verifiedEvidence = useMemo(() => evidence.filter((item) => item.access === 'available' && item.verificationResult === 'passed'), [evidence]);
   useEffect(() => { if (message) messageRef.current?.focus(); }, [message]);
   useEffect(() => { requestRef.current += 1; setSelectedEvidence({}); setCaseId(cases[0]?.id ?? ''); setVerificationResult('passed'); setNote(''); setVerificationRefs([]); setMessage(''); setBusyTask(null); setVerificationBusy(false); if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [scopeKey, connected]);
+  useEffect(() => { if (!initialTaskId) return; const index = tasks.findIndex((task) => task.id === initialTaskId); if (index < 0) return; const timer = window.setTimeout(() => document.querySelectorAll<HTMLElement>('.task-card')[index]?.querySelector<HTMLElement>('button')?.focus(), 0); return () => window.clearTimeout(timer); }, [initialTaskId, tasks]);
 
   function failureText(failure: unknown, fallback: string) { if (!(failure instanceof ApiError)) return fallback; return failure.status === 409 ? 'A tarefa mudou no servidor. Atualize para carregar a versão mais recente.' : failure.message; }
   function toggle(values: string[], value: string) { return values.includes(value) ? values.filter((item) => item !== value) : [...values, value]; }

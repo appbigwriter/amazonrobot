@@ -36,13 +36,14 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Badges de caso e tarefa também refletem estados concluído, bloqueado, falha e aguardando informação, mantendo a distinção visual entre trabalho pendente e encerrado.
 - O rodapé do shell diferencia sessão conectada em consulta, parcial, stale, erro e acesso negado; não chama a sessão de “dados atualizados” sem consulta bem-sucedida.
 - Helpers de dashboard classificam sessão conectada sem retorno como “nenhum dado retornado” e marcam conexões como última observação tanto em `partial` quanto em `stale`, evitando frescor implícito no snapshot antigo.
+- Ações das filas agora carregam seleção profunda (`case_id`, `task_id`, `proposal_id` e revisão) na URL; a rota preserva query strings, o caso inicia no item solicitado, a tarefa recebe foco no cartão correspondente e a aprovação abre a revisão server-authoritative correspondente quando retornada.
 
 ## Evidências
 
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       71 passed (71)
+Tests       72 passed (72)
 
 npm run build
 tsc -b && vite build
