@@ -37,6 +37,25 @@ export function dashboardIntegrationEmptyState(stale: boolean): 'empty' | 'stale
   return stale ? 'stale' : 'empty';
 }
 
+/** Keeps a refresh visibly distinct from an old snapshot or a confirmed response. */
+export function dashboardIntegrationStatusKind(loading: boolean, stale: boolean): 'loading' | 'stale' | 'ready' {
+  if (loading) return 'loading';
+  return stale ? 'stale' : 'ready';
+}
+
+export function dashboardIntegrationStatusLabel(loading: boolean, stale: boolean): string {
+  const kind = dashboardIntegrationStatusKind(loading, stale);
+  if (kind === 'loading') return 'Atualizando…';
+  if (kind === 'stale') return 'Última observação';
+  return 'Estado retornado';
+}
+
+export function dashboardIntegrationStatusMessage(loading: boolean, stale: boolean): string | null {
+  if (loading) return 'Consulta em andamento; os detalhes abaixo são a última observação conhecida.';
+  if (stale) return 'A atualização desta conexão falhou; os detalhes abaixo são da última resposta conhecida.';
+  return null;
+}
+
 export function dashboardResponseState(hasContent: boolean, integrationsFailed: boolean): DataState {
   if (integrationsFailed) return 'partial';
   return hasContent ? 'ready' : 'empty';
