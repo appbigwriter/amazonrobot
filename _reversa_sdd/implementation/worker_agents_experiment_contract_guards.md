@@ -22,3 +22,6 @@ textuais antes de classificar resultado.
 
 `monitor_guardrails` normaliza `now` para UTC e rejeita tipos não datetime,
 evitando comparações de timestamps com fusos incompatíveis.
+
+`authorize_start` normaliza IDs/version da proposta antes do binding; aprovação
+e igualdade de versão continuam obrigatórias.

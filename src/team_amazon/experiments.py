@@ -112,14 +112,20 @@ def authorize_start(experiment: Mapping[str, Any], proposal: Mapping[str, Any]) 
     blockers: list[str] = []
     if experiment.get("status") != "ready":
         blockers.append("experiment_not_ready")
-    if proposal.get("id") != experiment.get("intervention_proposal_ref"):
+    proposal_id = proposal.get("id").strip() if isinstance(proposal.get("id"), str) else proposal.get("id")
+    expected_proposal_id = (experiment.get("intervention_proposal_ref").strip()
+                            if isinstance(experiment.get("intervention_proposal_ref"), str)
+                            else experiment.get("intervention_proposal_ref"))
+    proposal_version = proposal.get("version").strip() if isinstance(proposal.get("version"), str) else proposal.get("version")
+    experiment_version = experiment.get("version").strip() if isinstance(experiment.get("version"), str) else experiment.get("version")
+    if proposal_id != expected_proposal_id:
         blockers.append("intervention_proposal_mismatch")
-    if proposal.get("version") != experiment.get("version"):
+    if proposal_version != experiment_version:
         blockers.append("experiment_version_stale")
     if proposal.get("approved") is not True:
         blockers.append("approval_required")
     return {"status": "ready_to_execute" if not blockers else "blocked", "experiment_id": experiment.get("experiment_id"),
-            "version": experiment.get("version"), "blockers": blockers, "authorization_required": True,
+            "version": experiment_version, "blockers": blockers, "authorization_required": True,
             "external_mutation": "not_executed"}
 
 

@@ -37,6 +37,8 @@ def test_start_requires_matching_approved_proposal_and_version():
     blocked = authorize_start(plan, {"id": "prop-1", "version": "v2", "approved": True})
     assert "experiment_version_stale" in blocked["blockers"]
     assert blocked["external_mutation"] == "not_executed"
+    normalized = authorize_start(plan, {"id": " prop-1 ", "version": " v1 ", "approved": True})
+    assert normalized["status"] == "ready_to_execute"
 
 
 def test_guardrail_pauses_on_cost_capacity_or_stale_protection():
