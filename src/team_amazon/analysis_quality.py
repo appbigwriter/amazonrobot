@@ -86,6 +86,7 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
     scopes: set[str] = set()
     periods: set[str] = set()
     currencies: set[str] = set()
+    missing_currency = False
     source_refs: set[str] = set()
     observed_at: set[str] = set()
     observation_keys: set[tuple[str, str, str, str, str]] = set()
@@ -121,6 +122,8 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
             if not isinstance(currency, str) or len(currency.strip()) != 3 or not currency.strip().isupper():
                 raise AnalysisQualityError("currency_invalid")
             currencies.add(currency.strip())
+        else:
+            missing_currency = True
         refs.extend(_refs(item.get("evidence_refs"), "evidence_refs_invalid"))
         if all(isinstance(item.get(field), str) and item[field].strip()
                for field in ("metric_id", "scope", "period", "source_ref", "observed_at")):
@@ -136,6 +139,8 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
     if len(metric_ids) > 1:
         missing.append("incompatible_metric")
     if len(currencies) > 1:
+        missing.append("incompatible_currency")
+    if currencies and missing_currency:
         missing.append("incompatible_currency")
     if any(status in {"missing", "not_calculable"} for status in statuses):
         missing.append("incomplete_observation")

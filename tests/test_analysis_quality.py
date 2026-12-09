@@ -60,6 +60,9 @@ def test_quality_blocks_missing_stale_currency_or_scope_mixes():
     estimated = assess_series_quality([observation(status="estimated")])
     assert estimated["status"] == "inconclusive"
     assert "estimated_observation" in estimated["missing_data"]
+    currency_missing = assess_series_quality([observation(), observation(currency=None)])
+    assert currency_missing["status"] == "inconclusive"
+    assert "incompatible_currency" in currency_missing["missing_data"]
 
 
 def test_quality_blocks_period_mixes_and_available_without_value():
