@@ -55,6 +55,7 @@ export interface ReportPreviewResult { status: string; rowsCount: number; period
 export interface ReportImportResult { status: string; evidenceId: string | null; rowsCount: number; acceptedCount: number; duplicate: boolean; checksum: string | null; period: string | null; warnings: string[]; errorLine?: number; errorCode?: string; }
 export interface ProposalApprovalResult { status: string; proposalId: string; revision: number; }
 export interface ApprovalDecision { id: string; proposalId: string; revision: number; payloadHash: string; decision: string; actorId: string | null; reason: string | null; createdAt: string | null; }
+export interface DispatchCheckResult { status: string; externalExecution: boolean; approval: ApprovalDecision | null; }
 
 type Json = Record<string, unknown>;
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -231,6 +232,8 @@ export class ApiClient {
   async proposalApprovals(context: OperationContext, proposalId: string): Promise<ApprovalDecision[]> { const payload = record(await this.request<unknown>(`/proposals/${encodeURIComponent(proposalId)}/approvals${this.scope(context)}`)); return array(payload.items ?? payload.approvals ?? payload).map(normalizeApproval).filter((item): item is ApprovalDecision => Boolean(item)); }
 
   async revokeProposal(context: OperationContext, proposalId: string, revision: number, reason: string, idempotencyKey?: string): Promise<ApprovalDecision> { const payload = record(await this.request<unknown>(`/proposals/${encodeURIComponent(proposalId)}/revoke`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, revision_id: String(revision), reason, idempotency_key: idempotencyKey ?? crypto.randomUUID() }) })); const decision = normalizeApproval(payload); if (!decision) throw new ApiError('O serviço não retornou a revogação registrada.', 502, 'invalid_response'); return decision; }
+
+  async checkProposalDispatch(context: OperationContext, proposalId: string, revision: number, payloadValue: Record<string, unknown>): Promise<DispatchCheckResult> { const payload = record(await this.request<unknown>(`/proposals/${encodeURIComponent(proposalId)}/dispatch-check`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, revision_id: String(revision), payload: payloadValue }) })); return { status: stringValue(payload.status, 'unknown'), externalExecution: Boolean(payload.external_execution), approval: normalizeApproval(payload.approval) }; }
 
   async transitionTask(context: OperationContext, taskId: string, status: string, expectedVersion: number, evidenceIds: string[] = []): Promise<ApiTask> { const payload = record(await this.request<unknown>(`/tasks/${encodeURIComponent(taskId)}/transition`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, status, expected_version: expectedVersion, evidence_ids: evidenceIds }) })); const task = normalizeTask(payload.task ?? payload); if (!task) throw new ApiError('O serviço não retornou a tarefa atualizada.', 502, 'invalid_response'); return task; }
 

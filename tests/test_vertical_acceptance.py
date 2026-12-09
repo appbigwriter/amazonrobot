@@ -129,11 +129,18 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         assert audit_next.status_code == 200 and len(audit_next.json()['items']) == 1
         audit_wrong_filter = restarted.get('/api/audit', params={**scope, 'limit': 1, 'result': 'allowed', 'object_type': 'proposal', 'cursor': audit_page.json()['next_cursor']}, headers=operator)
         assert audit_wrong_filter.status_code == 400
+        audit_detail = restarted.get('/api/audit/' + audit_page.json()['items'][0]['id'], params=scope, headers=operator)
+        assert audit_detail.status_code == 200 and audit_detail.json()['references'] == []
+        hidden_reference = db.append_audit(scope, actor_id='test-user', actor_type='human', action='protected', object_type='case', object_id='case-unknown', result='recorded', metadata={'basis_refs': ['missing-evidence']})
+        denied_detail = restarted.get('/api/audit/' + hidden_reference['id'], params=scope, headers=operator)
+        assert denied_detail.status_code == 403
         report_body = {'context': scope, 'name': 'Acceptance report',
                        'csv_text': 'sku,date,sessions,page_views,orders\nTEST-SKU,2026-12-01,0,0,0\nIMPORTED-SKU,2026-12-01,,5,0\n'}
         report = restarted.post('/api/reports/import', json=report_body, headers=operator)
         assert report.status_code == 200
         assert restarted.post('/api/reports/import', json=report_body, headers=operator).json()['evidence_id'] == report.json()['evidence_id']
+        report_history = restarted.get('/api/reports/history', params=scope, headers=operator)
+        assert report_history.status_code == 200 and report_history.json()['items'][0]['rows_count'] == 2
         fresh = restarted.get('/api/dashboard', params=scope, headers=operator).json()
         sessions = next(metric for metric in fresh['metrics'] if metric['id'] == 'sessions')
         assert sessions['value'] == 0

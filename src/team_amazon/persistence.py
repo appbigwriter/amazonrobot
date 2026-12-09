@@ -500,6 +500,12 @@ class PostgresPersistence:
             rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,actor_id,actor_type,action,object_type,object_id,result,correlation_id,metadata,occurred_at FROM {SCHEMA}.audit_events WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND (%s::text IS NULL OR correlation_id=%s) ORDER BY occurred_at,id", (operation_id, account_id, marketplace_id, correlation_id, correlation_id)).fetchall()
             return [self._response(row) for row in rows]
 
+    def get_audit_event(self, context: Any, event_id: UUID | str) -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,actor_id,actor_type,action,object_type,object_id,result,correlation_id,metadata,occurred_at FROM {SCHEMA}.audit_events WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(event_id), operation_id, account_id, marketplace_id)).fetchone()
+            return self._response(row) if row else None
+
     def list_audit_page(self, context: Any, *, limit: int = 50, cursor: str | None = None, result: str | None = None, object_type: str | None = None, correlation_id: str | None = None) -> dict[str, Any]:
         """Return a stable, context-bound audit page with an opaque cursor."""
         operation_id, account_id, marketplace_id = _context_values(context)

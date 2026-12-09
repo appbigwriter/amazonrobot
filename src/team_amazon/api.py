@@ -28,6 +28,7 @@ from .report_import import ReportImportError
 from .interview_ai import InterviewAIError
 from .task_service import TaskService
 from .economics import EconomicInputs
+from .security import Redactor
 
 
 def _token_matches(candidate: str, provided: str) -> bool:
@@ -508,6 +509,26 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         return store.list_audit_page(context, limit=limit, cursor=cursor, result=result,
                                      object_type=object_type, correlation_id=correlation_id)
 
+    @application.get("/api/audit/{event_id}")
+    def audit_detail(event_id: str, operation_id: str, account_id: str, marketplace_id: str,
+                     currency: str = "USD", timezone: str = "UTC",
+                     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        event = store._db().get_audit_event(context, event_id)
+        if not event:
+            raise HTTPException(status_code=404, detail={"code": "audit_event_not_found"})
+        metadata = Redactor.value(event.get("metadata") or {})
+        refs = metadata.get("basis_refs") or metadata.get("evidence_refs") or []
+        if not isinstance(refs, list) or any(not isinstance(ref, str) for ref in refs):
+            raise HTTPException(status_code=403, detail={"code": "evidence_scope_denied"})
+        available = {item["id"] for item in store._db().list_evidences(context) if item.get("status") == "active"}
+        if any(ref not in available for ref in refs):
+            raise HTTPException(status_code=403, detail={"code": "evidence_scope_denied"})
+        event["metadata"] = metadata
+        event["references"] = [{"id": ref, "access": "available"} for ref in refs]
+        return event
+
     @application.post("/api/proposals/{proposal_id}/revoke")
     def revoke_proposal(proposal_id: str, body: ProposalRevocationPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, "approve", credentials)
@@ -560,6 +581,14 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def preview_report(body: ReportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         context_auth(body.context, None, 'read', credentials)
         return store.preview_report(body.context, body.csv_text)
+
+    @application.get('/api/reports/history')
+    def report_history(operation_id: str, account_id: str, marketplace_id: str,
+                       currency: str = "USD", timezone: str = "UTC",
+                       credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, 'read', credentials)
+        return store.report_history(context)
 
     @application.get('/api/integrations/status')
     def integration_status(operation_id: str, account_id: str, marketplace_id: str,

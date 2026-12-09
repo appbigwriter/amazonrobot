@@ -11,13 +11,15 @@ Incremento SPEC-20 usando `GET /api/proposals/{proposal_id}/approvals` e `POST /
 - Revogação só aparece para reviewer/admin quando a última decisão é aprovação da revisão atual.
 - Motivo mínimo de 10 caracteres e UUID idempotente estável durante retry.
 - Estados loading/empty/error/retry/saving e resposta de revogação explícita.
+- Revisão aprovada pode ser revalidada pelo endpoint de despacho; a UI informa
+  autorização atual e explicita que `external_execution=false`.
 
 ## Evidências
 
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       24 passed (24)
+Tests       25 passed (25)
 
 npm run build
 tsc -b && vite build

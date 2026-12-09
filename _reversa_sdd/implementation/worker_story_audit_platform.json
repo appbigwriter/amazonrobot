@@ -732,10 +732,12 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination"
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Audit detail returns permitted references only after context and active-evidence checks.",
+        "Missing evidence reference is denied without exposing event content."
       ],
       "remaining": [
         "Browser focus/announcement behavior and authorized correlation API are pending."

@@ -18,6 +18,8 @@
   submissão até recarregar o estado.
 - A página de aprovações consulta histórico persistido e permite revogação
   somente para reviewer/admin, revisão atual aprovada e motivo informado.
+- A autorização de despacho da revisão aprovada pode ser revalidada sem executar
+  ação externa; divergência permanece erro do servidor.
 
 ## Prévia de relatório
 
@@ -30,7 +32,7 @@
 ## Evidência
 
 - `npm run build`: sucesso.
-- `npm test -- --run`: 2 arquivos / 24 testes passando.
+- `npm test -- --run`: 2 arquivos / 25 testes passando.
 - Testes verificam proposta selecionada via cliente de aprovação, hash/contexto,
   preview, checksum, período objeto e duplicata.
 

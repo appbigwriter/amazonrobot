@@ -108,6 +108,18 @@ class WorkerPlatform:
         return self._db().list_approvals(context, proposal_id=proposal_id)
     def list_audit_page(self, context: Any, **filters: Any) -> dict[str, Any]:
         return self._db().list_audit_page(context, **filters)
+    def report_history(self, context: Any) -> dict[str, Any]:
+        reports = [item for item in self._db().list_evidences(context) if item.get('source_type') == 'manual:business_report']
+        reports.sort(key=lambda item: (str(item.get('collected_at', '')), str(item.get('id', ''))), reverse=True)
+        items = []
+        for report in reports:
+            metadata = report.get('metadata') or {}
+            rows = metadata.get('rows') or []
+            items.append({'evidence_id': report['id'], 'name': report['source_ref'], 'checksum': report['checksum'],
+                          'period': metadata.get('period'), 'rows_count': len(rows),
+                          'coverage': 'partial' if metadata.get('warnings') else 'complete',
+                          'warnings': list(metadata.get('warnings') or []), 'collected_at': report['collected_at']})
+        return {'items': items, 'coverage': 'complete'}
     def check_dispatch(self, context: Any, proposal_id: str, revision_id: str, *, payload: Mapping[str, Any]) -> dict[str, Any]:
         if not str(revision_id).isdigit() or int(revision_id) < 1:
             raise DomainError('invalid_revision', 'Revisão de proposta inválida.')

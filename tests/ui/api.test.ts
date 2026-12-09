@@ -240,6 +240,15 @@ describe('cliente API da UI', () => {
     expect(calls[1].body).toMatchObject({ revision_id: '2', reason: 'Evidência revogada', idempotency_key: 'revoke-uuid' });
   });
 
+  it('revalida despacho da revisão exata sem executar ação externa', async () => {
+    let body: Record<string, unknown> = {};
+    const client = new ApiClient('/api', async (_input: RequestInfo | URL, init?: RequestInit) => { body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>; return new Response(JSON.stringify({ status: 'allowed', external_execution: false, approval: { id: 'decision-1', proposal_id: 'proposal-1', revision: 2, payload_hash: 'a'.repeat(64), decision: 'approved' } }), { status: 200 }); });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'approve' as const };
+    const result = await client.checkProposalDispatch(context, 'proposal-1', 2, { title: 'Depois' });
+    expect(result).toMatchObject({ status: 'allowed', externalExecution: false, approval: { decision: 'approved', revision: 2 } });
+    expect(body).toMatchObject({ revision_id: '2', payload: { title: 'Depois' }, context: { operation_id: 'op-1' } });
+  });
+
   it('converte validação FastAPI 422 em mensagem legível com localização', async () => {
     const client = new ApiClient('/api', async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'inputs', 'price'], msg: 'valor inválido', type: 'value_error' }] }), { status: 422 }));
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject({ status: 422, message: 'valor inválido (body.inputs.price)' });
