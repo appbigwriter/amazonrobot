@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 151, 'pending_review': 41}
+Total: 192 stories. Contagem: {'partial': 154, 'pending_review': 38}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Total: 192 stories. Contagem: {'partial': 151, 'pending_review': 41}
 | S02 | US-39-02 | Solicitar troca sem confirmação otimista | partial |
 | S02 | US-03-02 | Conectar fonte e registrar cobertura | partial |
 | S02 | US-03-03 | Importar relatório com prévia | partial |
-| S02 | US-03-04 | Retomar sincronização e preservar completude | pending_review |
+| S02 | US-03-04 | Retomar sincronização e preservar completude | partial |
 | S02 | US-04-01 | Anexar e classificar evidência | partial |
 | S02 | US-04-02 | Validar fatos e resolver contradições | partial |
 | S03 | US-04-03 | Recuperar contexto com citações | partial |
@@ -119,7 +119,7 @@ Total: 192 stories. Contagem: {'partial': 151, 'pending_review': 41}
 | S13 | US-19-01 | Mostrar papéis e trabalho atual | partial |
 | S13 | US-19-02 | Gerir fila e dependências | partial |
 | S13 | US-23-03 | Responder perguntas com fontes | partial |
-| S13 | US-43-03 | Solicitar decisão versionada | pending_review |
+| S13 | US-43-03 | Solicitar decisão versionada | partial |
 | S13 | US-43-04 | Recuperar incerteza e validar teclado | partial |
 | S13 | US-22-03 | Configurar autonomia e limites | pending_review |
 | S13 | US-44-03 | Abrir correlação e referências autorizadas | partial |
@@ -128,7 +128,7 @@ Total: 192 stories. Contagem: {'partial': 151, 'pending_review': 41}
 | S14 | US-12-04 | Tratar atraso e falha parcial | partial |
 | S14 | US-14-03 | Validar fatos com comprovações | partial |
 | S14 | US-14-04 | Conectar plano, histórico e módulos | pending_review |
-| S14 | US-20-03 | Registrar decisão versionada | pending_review |
+| S14 | US-20-03 | Registrar decisão versionada | partial |
 | S14 | US-20-04 | Acompanhar decisão e revogação | pending_review |
 | S14 | US-21-01 | Consultar histórico de trabalho | partial |
 | S14 | US-21-02 | Emitir relatório operacional do MVP | partial |

@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 151,
-    "pending_review": 41
+    "partial": 154,
+    "pending_review": 38
   },
   "stories": [
     {
@@ -312,8 +312,12 @@
         "US-02-04",
         "US-10-01"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_sync_service.py::test_sync_resumes_failed_checkpoint_and_preserves_cursor_on_failure",
+        "tests/test_sync_service.py::test_sync_persists_before_advancing_and_deduplicates_page_skus",
+        "tests/test_sync_checkpoint.py::test_checkpoint_is_scoped_and_failure_preserves_cursor"
+      ],
       "remaining": [
         "Official Amazon access, cursor resume and real source coverage are pending."
       ]
@@ -3253,10 +3257,15 @@
         "US-46-01",
         "US-46-02"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "app/web/src/main.tsx",
+        "tests/ui/api.test.ts"
+      ],
       "remaining": [
-        "Review dialog is local/read-only; decision submission and revocation remain."
+        "Server-authoritative approval and revocation/browser acceptance remain."
       ]
     },
     {
@@ -6959,10 +6968,15 @@
         "US-09-03",
         "US-09-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/api.ts",
+        "app/ui/components.tsx",
+        "app/web/src/main.tsx",
+        "tests/ui/api.test.ts"
+      ],
       "remaining": [
-        "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
+        "Server response, audit/revocation and browser keyboard/recovery acceptance remain."
       ]
     },
     {
@@ -6991,10 +7005,12 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/ui/components.tsx",
-        "app/web/src/main.tsx"
+        "app/web/src/main.tsx",
+        "app/ui/domain.ts",
+        "tests/ui/domain.test.ts"
       ],
       "remaining": [
-        "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
+        "Server reconciliation and browser keyboard/recovery acceptance remain."
       ]
     },
     {
