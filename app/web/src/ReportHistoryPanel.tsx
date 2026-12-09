@@ -50,6 +50,8 @@ export function ReportHistoryPanel({ active, api, connected }: { active: Operati
     event.preventDefault();
     if (!active || !connected) return;
     const requestId = ++comparisonRequestRef.current;
+    comparisonExportRequestRef.current += 1;
+    comparisonExportKeyRef.current = undefined;
     setComparisonStatus('loading'); setComparisonMessage(''); setComparison(null);
     try {
       const baseline = JSON.parse(form.baseline) as Record<string, unknown>;
