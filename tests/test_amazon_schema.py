@@ -112,3 +112,26 @@ def test_invalid_product_type_fails_before_network():
     client = httpx.Client(transport=httpx.MockTransport(lambda request: pytest.fail("network call")))
     with pytest.raises(AmazonSchemaError, match="invalid_product_type"):
         get_product_type_definition(settings(), "  ", client=client)
+
+
+@pytest.mark.parametrize("kwargs,code", [
+    ({"locale": 1}, "invalid_locale"),
+    ({"locale": "   "}, "invalid_locale"),
+    ({"parentage_level": "p" * 101}, "invalid_parentage_level"),
+])
+def test_definition_rejects_invalid_query_parameters_before_network(kwargs, code):
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: pytest.fail("network call")))
+    with pytest.raises(AmazonSchemaError, match=code):
+        get_product_type_definition(settings(), "SHIRT", client=client, **kwargs)
+
+
+@pytest.mark.parametrize("marketplaces", [["market", 1], "market", ["other"]])
+def test_definition_rejects_malformed_or_foreign_marketplace_list(marketplaces):
+    def handle(request):
+        if request.url.host == "api.amazon.com":
+            return httpx.Response(200, json={"access_token": "token", "expires_in": 3600})
+        return httpx.Response(200, json={**definition(), "marketplaceIds": marketplaces})
+    client = httpx.Client(transport=httpx.MockTransport(handle))
+    with pytest.raises(AmazonSchemaError) as error:
+        get_product_type_definition(settings(), "SHIRT", client=client)
+    assert error.value.code in {"amazon_schema_invalid_definition", "amazon_schema_marketplace_mismatch"}

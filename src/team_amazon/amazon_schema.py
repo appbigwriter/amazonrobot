@@ -92,6 +92,10 @@ class AmazonSchemaClient:
                     parentage_level: str | None) -> tuple[dict[str, Any], str]:
         if not isinstance(product_type, str) or not product_type.strip() or len(product_type) > 200:
             raise AmazonSchemaError("amazon_schema_invalid_product_type")
+        for value, code in ((locale, "amazon_schema_invalid_locale"),
+                            (parentage_level, "amazon_schema_invalid_parentage_level")):
+            if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 100):
+                raise AmazonSchemaError(code)
         product_type = product_type.strip()
         params: dict[str, str] = {
             "sellerId": self.settings.seller_id,
@@ -137,7 +141,9 @@ class AmazonSchemaClient:
         if not isinstance(definition, dict):
             raise AmazonSchemaError("amazon_schema_invalid_definition")
         marketplaces = definition.get("marketplaceIds")
-        if not isinstance(marketplaces, list) or self.settings.marketplace_id not in marketplaces:
+        if not isinstance(marketplaces, list) or any(not isinstance(item, str) for item in marketplaces):
+            raise AmazonSchemaError("amazon_schema_invalid_definition")
+        if self.settings.marketplace_id not in marketplaces:
             raise AmazonSchemaError("amazon_schema_marketplace_mismatch")
         if definition.get("productType") not in (None, product_type):
             raise AmazonSchemaError("amazon_schema_product_type_mismatch")
