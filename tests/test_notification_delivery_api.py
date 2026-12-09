@@ -144,6 +144,12 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert quiet.json()["reason"] == "quiet_window"
     assert quiet.json()["content"] is None
 
+    backend.preference_quiet_hours = {"from": "not-a-time"}
+    invalid_policy = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
+                                 json={"context": SCOPE, "channel": "internal"})
+    assert invalid_policy.status_code == 400, invalid_policy.text
+    assert invalid_policy.json()["error"]["code"] == "notification_policy_invalid"
+
     listed = client.get("/api/notifications", headers=headers, params={**SCOPE, "unread": "true"})
     assert listed.status_code == 200, listed.text
     assert listed.json()["total"] == 1
