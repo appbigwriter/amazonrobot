@@ -111,6 +111,24 @@ def test_unsafe_schema_document_url_is_rejected_before_download():
     assert len(calls) == 2
 
 
+@pytest.mark.parametrize("verb", ["POST", "DELETE", 1])
+def test_unsafe_schema_document_method_is_rejected_before_download(verb):
+    calls = []
+
+    def handle(request):
+        calls.append(request)
+        if request.url.host == "api.amazon.com":
+            return httpx.Response(200, json={"access_token": "token", "expires_in": 3600})
+        return httpx.Response(200, json={
+            **definition(), "schema": {"link": {"resource": "https://schema.s3.amazonaws.com/product.json", "verb": verb}},
+        })
+
+    client = httpx.Client(transport=httpx.MockTransport(handle))
+    with pytest.raises(AmazonSchemaError, match="unsafe_document_method"):
+        get_product_type_definition(settings(), "SHIRT", client=client)
+    assert len(calls) == 2
+
+
 def test_invalid_product_type_fails_before_network():
     client = httpx.Client(transport=httpx.MockTransport(lambda request: pytest.fail("network call")))
     with pytest.raises(AmazonSchemaError, match="invalid_product_type"):

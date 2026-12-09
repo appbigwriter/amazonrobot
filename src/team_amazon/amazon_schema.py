@@ -160,6 +160,8 @@ class AmazonSchemaClient:
         link_data = link.get("link")
         if not isinstance(link_data, Mapping):
             raise AmazonSchemaError("amazon_schema_missing_document")
+        if "verb" in link_data and link_data.get("verb") != "GET":
+            raise AmazonSchemaError("amazon_schema_unsafe_document_method")
         schema_url = _schema_document_url(link_data.get("resource"))
         return definition, schema_url
 
