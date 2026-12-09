@@ -7,6 +7,7 @@
 - Resultado é anunciado como região viva e informa explicitamente que cobre apenas campos obrigatórios de nível superior, não validação completa nem publicação.
 - Consulta e retry descartam respostas antigas após trocar produto ou contexto autorizado.
 - Perda de conexão também limpa o resultado anterior, evitando misturar estado offline com requisitos persistidos.
+- Estados de loading/erro/resultado são condicionados à conexão, sem janela visual de dados antigos durante a desconexão.
 
 ## Evidências
 
