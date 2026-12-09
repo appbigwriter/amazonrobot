@@ -56,7 +56,7 @@ class MetricObservation:
         if not isinstance(self.metric_id, str) or not self.metric_id.strip():
             raise MetricQualityError("metric_id_required")
         metric_id = self.metric_id.strip()
-        if self.status not in QUALITY_STATUSES:
+        if not isinstance(self.status, str) or self.status not in QUALITY_STATUSES:
             raise MetricQualityError("metric_status_invalid")
         if not isinstance(self.scope, str) or not self.scope.strip():
             raise MetricQualityError("metric_scope_required")

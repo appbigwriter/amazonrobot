@@ -109,6 +109,17 @@ def test_change_direction_mismatch_stays_inconclusive():
     assert result["causal_claim"] is False
 
 
+def test_analysis_rejects_non_text_status_and_direction_without_type_error():
+    with pytest.raises(AnalysisQualityError, match="observation_status_invalid"):
+        assess_series_quality([observation(status=[])])
+    with pytest.raises(AnalysisQualityError, match="direction_invalid"):
+        evaluate_change(
+            baseline={"value": 1, "currency": "BRL", "scope": "a"},
+            current={"value": 2, "currency": "BRL", "scope": "a"},
+            metric_ref="sessions", confounders=[], evidence_refs=[], direction=[],
+        )
+
+
 def test_change_metric_identity_mismatch_stays_inconclusive():
     mismatch = evaluate_change(
         baseline={"metric_id": "sessions", "value": Decimal("100"), "currency": "BRL", "scope": "a"},

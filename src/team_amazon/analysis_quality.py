@@ -85,7 +85,7 @@ def assess_series_quality(observations: list[Mapping[str, Any]], *, require_comp
         if item.get("value") is not None:
             _finite_value(item["value"])
         status = item.get("status", "missing")
-        if status not in {"available", "missing", "stale", "partial", "estimated", "not_calculable"}:
+        if not isinstance(status, str) or status not in {"available", "missing", "stale", "partial", "estimated", "not_calculable"}:
             raise AnalysisQualityError("observation_status_invalid")
         statuses.append(status)
         if isinstance(item.get("scope"), str):
@@ -152,7 +152,7 @@ def evaluate_change(*, baseline: Mapping[str, Any], current: Mapping[str, Any], 
     if not isinstance(confounders, list) or any(not isinstance(item, str) or not item.strip() for item in confounders):
         raise AnalysisQualityError("confounders_invalid")
     confounders = list(dict.fromkeys(item.strip() for item in confounders))
-    if direction is not None and direction not in {"up", "down", "flat"}:
+    if direction is not None and (not isinstance(direction, str) or direction not in {"up", "down", "flat"}):
         raise AnalysisQualityError("direction_invalid")
     refs = _refs(evidence_refs, "evidence_refs_invalid")
     raw_metric_ids = [item.get("metric_id") for item in (baseline, current)

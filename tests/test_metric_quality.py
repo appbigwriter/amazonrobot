@@ -82,6 +82,11 @@ def test_observation_normalizes_identity_and_evidence_values():
     assert value.evidence_ids == ("ev-1",)
 
 
+def test_observation_rejects_non_text_status_without_type_error():
+    with pytest.raises(MetricQualityError, match="metric_status_invalid"):
+        MetricObservation("sales", 2, [], "account/mkt", "2026-12", "BRL", ())
+
+
 def test_compare_metric_rejects_invalid_observation_shapes():
     with pytest.raises(MetricQualityError, match="metric_observations_invalid"):
         compare_metric({"value": 1}, obs("sales", 2))
