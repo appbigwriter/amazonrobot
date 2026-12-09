@@ -960,12 +960,19 @@
       "spec": "SPEC-22",
       "title": "Habilitar expansão entre contextos",
       "sprint": "S22",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/ui/domain.ts",
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts",
+        "_reversa_sdd/implementation/worker_ui_context_confirmation.md"
+      ],
+      "criteria_checked": [
+        "Context options remain available for switching, but no option is treated as active before server confirmation and rejected changes preserve the previous context."
+      ],
       "remaining": [
-        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+        "Administrative multi-context enablement and browser verification remain."
       ]
     },
     {
