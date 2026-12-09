@@ -709,12 +709,18 @@
       "spec": "SPEC-19",
       "title": "Pausar sem perder ações em andamento",
       "sprint": "S15",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/web/src/PauseControlPanel.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "Pause state and request/confirm/resume controls use server version and reviewer/admin permission locally."
+      ],
       "remaining": [
-        "Only a read-only queue is present; reassignment, permissions and pause controls remain."
+        "Browser acceptance and full pause/recovery evidence remain."
       ]
     },
     {

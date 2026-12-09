@@ -547,7 +547,8 @@
       ],
       "criteria_tested": [
         "Persisted pause barrier blocks new prepare/send operations while allowing state inspection.",
-        "Resumption increments the fencing generation and does not claim external cancellation."
+        "Resumption increments the fencing generation; pre-pause prepared execution is rejected after resume.",
+        "No external cancellation is claimed."
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
@@ -828,7 +829,7 @@
       ],
       "criteria_tested": [
         "Stale execution attempts are rejected by the persisted pause barrier.",
-        "Context and optimistic version predicates prevent cross-context or stale state changes."
+        "Context, optimistic version and pause-generation predicates prevent cross-context or stale state changes."
       ],
       "remaining": [
         "Browser keyboard announcements and external in-flight reconciliation are pending."
