@@ -38,6 +38,8 @@ class MetricDictionary:
         self.definitions: dict[str, MetricDefinition] = {}
 
     def register(self, definition: MetricDefinition) -> MetricDefinition:
+        if not isinstance(self.definitions, dict):
+            raise ValueError("metric_dictionary_invalid")
         if not isinstance(definition, MetricDefinition):
             raise ValueError("metric_definition_invalid")
         fields = (definition.name, definition.numerator, definition.denominator,
@@ -56,6 +58,8 @@ class MetricDictionary:
         return definition
 
     def require_compatible(self, name: str, *, numerator: str, denominator: str, scope: str) -> MetricDefinition:
+        if not isinstance(self.definitions, dict):
+            raise ValueError("metric_dictionary_invalid")
         fields = (name, numerator, denominator, scope)
         if any(not isinstance(value, str) or not value.strip() for value in fields):
             raise ValueError("metric_definition_invalid")
