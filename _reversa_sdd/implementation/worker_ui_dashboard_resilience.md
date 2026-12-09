@@ -76,6 +76,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Quando um snapshot de integrações fica stale ou é negado pelo servidor, o aviso recebe foco após a resposta; a atualização não depende apenas de região viva.
 - O foco do aviso não é roubado durante `loading`; ele é aplicado somente após a resposta stale/403, preservando a leitura do resultado final da consulta.
 - Um 403 de integrações sem snapshot também move foco para o estado `forbidden`; vazio e loading continuam sem foco intrusivo.
+- Rótulo “Última observação” em métricas só é aplicado a valores originalmente `ready`; falha, falta de permissão e cobertura parcial continuam explícitas durante stale global.
 
 ## Evidências
 

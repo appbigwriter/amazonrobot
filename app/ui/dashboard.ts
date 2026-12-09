@@ -93,6 +93,10 @@ export function dashboardMetricState(metricState: DataState, snapshotStale: bool
   return snapshotStale && metricState === 'ready' ? 'stale' : metricState;
 }
 
+export function dashboardMetricIsStale(metricState: DataState, snapshotStale: boolean): boolean {
+  return snapshotStale && metricState === 'ready';
+}
+
 export function dashboardMetricAreaState(state: DataState): 'loading' | 'error' | 'forbidden' | 'partial' | 'stale' | 'empty' {
   if (state === 'loading' || state === 'error' || state === 'forbidden' || state === 'partial' || state === 'stale') return state;
   return 'empty';

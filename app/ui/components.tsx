@@ -7,7 +7,7 @@ import { ApiError } from './api';
 import { proposalStatusClass, proposalStatusLabel } from './proposal';
 import { contextNoticeLive, contextNoticeRole } from './context';
 import { formatDashboardTimestamp } from './dashboard';
-import { dashboardMetricState } from './dashboard';
+import { dashboardMetricIsStale, dashboardMetricState } from './dashboard';
 
 export function StateView({ state, children, onRetry, retryLabel, focusOnChange = false }: { state: 'loading' | 'empty' | 'error' | 'stale' | 'forbidden' | 'partial'; children?: ReactNode; onRetry?: () => void; retryLabel?: string; focusOnChange?: boolean }) {
   const stateRef = useRef<HTMLDivElement | null>(null);
@@ -59,15 +59,16 @@ export function MetricCard({ metric, stale = false, refreshing = false }: { metr
   const stateLabel: Record<string, string> = { ready: 'Disponível', stale: 'Atrasado', empty: 'Indisponível', error: 'Falha ao consultar', loading: 'Carregando…', forbidden: 'Sem permissão', partial: 'Parcial' };
   const displayState = refreshing ? 'loading' : dashboardMetricState(metric.state, stale);
   const stateClass = displayState === 'loading' ? 'status-pending' : `status-${displayState}`;
+  const snapshotStale = dashboardMetricIsStale(metric.state, stale);
   const qualifierId = useId();
-  const hasQualifiers = refreshing || stale || Boolean(metric.coverage || metric.note);
+  const hasQualifiers = refreshing || snapshotStale || Boolean(metric.coverage || metric.note);
   return <article className="metric-card" aria-label={metric.label} aria-describedby={hasQualifiers ? qualifierId : undefined}>
-    <div className="metric-heading"><span>{metric.label}</span><span className={`status-chip ${stateClass}`}>{refreshing ? 'Atualizando…' : stale ? 'Última observação' : stateLabel[metric.state] ?? 'Estado não reconhecido'}</span></div>
+    <div className="metric-heading"><span>{metric.label}</span><span className={`status-chip ${stateClass}`}>{refreshing ? 'Atualizando…' : snapshotStale ? 'Última observação' : stateLabel[metric.state] ?? 'Estado não reconhecido'}</span></div>
     <strong className="metric-value">{metricDisplay(metric)}</strong>
     <div className="metric-meta">{metric.unit} · {metric.period}</div>
     {hasQualifiers && <div id={qualifierId}>
       {refreshing && <p className="metric-note">Consulta em andamento; valor anterior mantido.</p>}
-      {!refreshing && stale && <p className="metric-note">Snapshot antigo; confirme antes de decidir.</p>}
+      {!refreshing && snapshotStale && <p className="metric-note">Snapshot antigo; confirme antes de decidir.</p>}
       {metric.coverage && <p className="metric-note">Cobertura: {metric.coverage}</p>}
       {metric.note && <p className="metric-note">{metric.note}</p>}
     </div>}
