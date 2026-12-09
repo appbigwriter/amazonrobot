@@ -1,6 +1,6 @@
 import pytest
 
-from team_amazon.account_health import AccountHealthError, assess_account_health, verify_resolution
+from team_amazon.account_health import AccountHealthError, assess_account_health, prepare_correction_plan, summarize_health, verify_resolution
 
 
 def facts(**overrides):
@@ -61,6 +61,40 @@ def test_submitted_document_is_verifying_until_later_state_confirms():
     assert resolved["status"] == "resolved"
     unresolved = verify_resolution({"status": "open"}, {"status": "open"}, evidence_refs=[], observed_at="2026-12-09T14:00:00Z")
     assert unresolved["status"] == "unresolved"
+
+
+def test_health_summary_keeps_missing_access_unknown_and_prioritizes_findings():
+    result = assess_account_health(facts(access=False, notices=None))
+    summary = summarize_health(result)
+    assert summary["classification"] == "unknown"
+    assert summary["health_claim"] is False
+    assert summary["missing_data"] == ["notices", "account_notices_access"] or set(summary["missing_data"]) == {"notices", "account_notices_access"}
+
+
+def test_health_summary_marks_observed_severity_without_claiming_business_success():
+    result = assess_account_health(facts())
+    summary = summarize_health(result)
+    assert summary["classification"] == "at_risk"
+    assert summary["counts"]["high"] == 1
+    assert summary["health_claim"] == "observed_only"
+    assert summary["prioritized_finding_ids"] == ["n-1"]
+
+
+def test_correction_plan_requires_resolution_criterion_and_never_sends():
+    finding = facts()["notices"][0]
+    plan = prepare_correction_plan([finding], case_ref="case-1", owner_id="operator-1")
+    assert plan["status"] == "ready"
+    assert plan["items"][0]["required_documents"] == ["doc-1"]
+    assert plan["authorization_required"] is True
+    assert plan["send_status"] == "not_sent" and plan["external_action"] == "none"
+
+
+def test_correction_plan_keeps_hypothesis_pending_confirmation():
+    finding = {"id": "n-2", "classification": "hypothesis", "severity": "normal", "required_documents": []}
+    plan = prepare_correction_plan([finding], case_ref="case-1", owner_id="operator-1", authorized=True)
+    assert plan["status"] == "waiting_data"
+    assert "confirmation:n-2" in plan["missing_data"]
+    assert plan["authorized"] is True
 
 
 @pytest.mark.parametrize("override,code", [

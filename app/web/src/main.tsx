@@ -18,6 +18,7 @@ import { AuditTimelinePanel } from './AuditTimelinePanel';
 import { ExecutionPanel } from './ExecutionPanel';
 import { ReadinessPanel } from './ReadinessPanel';
 import { PauseControlPanel } from './PauseControlPanel';
+import { NotificationsPanel } from './NotificationsPanel';
 
 type Route = { path: string; label: string; group: string };
 const routes: Route[] = [
@@ -124,7 +125,7 @@ function Page({ route, active, data, integrationStatus, state, api, connected, d
     '/personalizacao': <ReadinessPanel title="Recomendações de personalização" area="custom" active={active} products={data.products} api={api} connected={connected} />,
     '/oferta': <EconomicPanel active={active} products={data.products} api={api} connected={connected} onReload={onReload} />,
     '/configuracoes': <div className="stack"><Workspace title="Configurações e integrações" description="Credenciais não são exibidas; revogação impede novas ações." items={connected ? ['Sessão autenticada; acessos resolvidos com segurança'] : ['Nenhuma sessão autenticada']} /><IntegrationCardsStatus status={integrationStatus} connected={connected} /><PauseControlPanel active={active} api={api} connected={connected} /><AuditTimelinePanel active={active} api={api} connected={connected} /></div>,
-    '/notificacoes': <Workspace title="Notificações" description="Avisos só abrem após revalidar acesso atual." items={connected ? ['Notificações ainda não disponíveis'] : ['Sem conexão · nenhum aviso lido']} />,
+    '/notificacoes': <NotificationsPanel active={active} api={api} connected={connected} />,
     '/onboarding': <Workspace title="Onboarding e entrevista" description="Lacunas permanecem explícitas; concluir não confirma saúde." items={connected ? ['Operação autenticada; progresso pronto para ser salvo'] : ['Conecte uma chave de acesso para salvar progresso']} />,
   };
   const canApprove = Boolean(connected && active && selectedProposal?.canDecide && (active.permission === 'approve' || active.permission === 'admin') && selectedProposal?.status === 'draft');

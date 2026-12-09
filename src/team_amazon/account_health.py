@@ -18,6 +18,7 @@ class AccountHealthError(ValueError):
 
 CLASSIFICATIONS = {"confirmed", "hypothesis", "unavailable"}
 SEVERITIES = {"critical", "high", "normal"}
+_SEVERITY_ORDER = {"critical": 0, "high": 1, "normal": 2}
 
 
 def _text(value: Any, code: str) -> str:
@@ -171,4 +172,72 @@ def verify_resolution(before: Mapping[str, Any], after: Mapping[str, Any], *,
             "verification": "no confirming change observed", "send_status": "not_sent"}
 
 
-__all__ = ["AccountHealthError", "assess_account_health", "verify_resolution"]
+def summarize_health(result: Mapping[str, Any]) -> dict[str, Any]:
+    """Summarize observed risk without ever upgrading missing data to healthy.
+
+    This is intentionally a separate projection from ``assess_account_health``:
+    a dashboard can sort/count findings while retaining the original evidence
+    and its coverage limitations.
+    """
+    if not isinstance(result, Mapping):
+        raise AccountHealthError("health_result_required")
+    findings = result.get("findings", [])
+    if not isinstance(findings, list) or any(not isinstance(item, Mapping) for item in findings):
+        raise AccountHealthError("health_findings_invalid")
+    missing = _refs(result.get("missing_data"), "missing_data_invalid")
+    counts = {severity: 0 for severity in SEVERITIES}
+    for finding in findings:
+        severity = finding.get("severity", "normal")
+        if severity not in SEVERITIES:
+            raise AccountHealthError("notice_severity_invalid")
+        counts[severity] += 1
+    if result.get("status") == "waiting_data" or result.get("health_status") in {"unknown", None} or missing:
+        classification = "unknown"
+    elif counts["critical"] or counts["high"]:
+        classification = "at_risk"
+    else:
+        classification = "observed"
+    return {"classification": classification, "coverage": result.get("coverage", "unavailable"),
+            "counts": counts, "finding_count": len(findings),
+            "prioritized_finding_ids": [item.get("id") for item in sorted(
+                findings, key=lambda item: (_SEVERITY_ORDER[item.get("severity", "normal")], str(item.get("id", ""))))],
+            "missing_data": missing, "health_claim": False if classification == "unknown" else "observed_only"}
+
+
+def prepare_correction_plan(findings: list[Mapping[str, Any]], *, case_ref: str,
+                            owner_id: str, authorized: bool = False) -> dict[str, Any]:
+    """Prepare a local correction/escalation package; never submit it externally."""
+    if not isinstance(findings, list) or any(not isinstance(item, Mapping) for item in findings):
+        raise AccountHealthError("plan_findings_invalid")
+    case_ref = _text(case_ref, "case_ref_required")
+    owner_id = _text(owner_id, "owner_id_required")
+    items: list[dict[str, Any]] = []
+    missing: list[str] = []
+    for index, finding in enumerate(sorted(findings, key=lambda item: _SEVERITY_ORDER.get(item.get("severity", "normal"), 99))):
+        finding_id = _text(finding.get("id", f"finding-{index}"), "finding_id_required")
+        classification = finding.get("classification", "unavailable")
+        if classification not in CLASSIFICATIONS:
+            raise AccountHealthError("notice_classification_invalid")
+        documents = finding.get("required_documents", [])
+        if not isinstance(documents, list) or any(not isinstance(doc, str) or not doc.strip() for doc in documents):
+            raise AccountHealthError("required_documents_invalid")
+        action = finding.get("next_action")
+        completion = finding.get("completion")
+        if classification == "confirmed" and (not isinstance(action, str) or not action.strip()):
+            missing.append(f"next_action:{finding_id}")
+        if classification == "confirmed" and (not isinstance(completion, str) or not completion.strip()):
+            missing.append(f"completion:{finding_id}")
+        if classification != "confirmed":
+            missing.append(f"confirmation:{finding_id}")
+        items.append({"finding_id": finding_id, "severity": finding.get("severity", "normal"),
+                      "classification": classification, "owner_id": owner_id,
+                      "required_documents": list(documents), "next_action": action if isinstance(action, str) else None,
+                      "resolution_criterion": completion if isinstance(completion, str) else None,
+                      "status": "pending"})
+    return {"status": "ready" if not missing else "waiting_data", "case_ref": case_ref,
+            "owner_id": owner_id, "items": items, "missing_data": list(dict.fromkeys(missing)),
+            "authorization_required": True, "authorized": bool(authorized),
+            "send_status": "not_sent", "external_action": "none"}
+
+
+__all__ = ["AccountHealthError", "assess_account_health", "verify_resolution", "summarize_health", "prepare_correction_plan"]

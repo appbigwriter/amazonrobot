@@ -3,6 +3,7 @@ import { acceptContextResponse, canAdvanceWorkflow, comparisonAllowed, decisionC
 import { contexts } from '../../app/ui/fixtures';
 import { compareReports, reportHistoryCsv } from '../../app/ui/report';
 import { filterExecutions } from '../../app/ui/execution';
+import { attentionEvents } from '../../app/ui/notifications';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -62,5 +63,10 @@ describe('contratos de UI', () => {
     ];
     expect(filterExecutions(items, 'unknown').map((item) => item.id)).toEqual(['e2']);
     expect(filterExecutions(items, 'all')).toHaveLength(2);
+  });
+
+  it('deriva avisos somente de resultados de atenção da auditoria', () => {
+    const base = { actorId: null, actorType: 'system', action: 'x', objectType: 'execution', objectId: 'e1', correlationId: null, metadata: {}, occurredAt: null, references: [] };
+    expect(attentionEvents([{ ...base, id: 'a', result: 'unknown' }, { ...base, id: 'b', result: 'recorded' }, { ...base, id: 'c', result: 'failed' }]).map((item) => item.id)).toEqual(['a', 'c']);
   });
 });

@@ -1018,10 +1018,17 @@
       "spec": "SPEC-24",
       "title": "Receber avisos internos relevantes",
       "sprint": "S14",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/web/src/NotificationsPanel.tsx",
+        "app/ui/notifications.ts",
+        "app/ui/api.ts",
+        "tests/ui/domain.test.ts"
+      ],
+      "criteria_checked": [
+        "Operational attention events are read from the authorized audit timeline and shown with explicit non-notification disclosure."
+      ],
       "remaining": [
         "Notification data, grouping, preferences and delivery/access tracking are not implemented."
       ]
