@@ -102,6 +102,26 @@ def test_integration_status_marks_disallowed_endpoint_unconfigured(monkeypatch):
     assert response.json()["amazon"]["configured"] is False
 
 
+def test_integration_status_marks_unknown_marketplace_unconfigured(monkeypatch):
+    unknown_market = "unknown-market"
+    monkeypatch.setenv("AUTHORITY_READER_TOKEN", "integration-status-token")
+    monkeypatch.setenv("AUTHORITY_READER_OPERATIONS", SCOPE["operation_id"])
+    monkeypatch.setenv("AUTHORITY_READER_ACCOUNTS", SCOPE["account_id"])
+    monkeypatch.setenv("AUTHORITY_READER_MARKETPLACES", unknown_market)
+    monkeypatch.setenv("AMAZON_SP_API_CLIENT_ID", "id")
+    monkeypatch.setenv("AMAZON_SP_API_CLIENT_SECRET", "secret")
+    monkeypatch.setenv("AMAZON_SP_API_REFRESH_TOKEN", "refresh")
+    monkeypatch.setenv("AMAZON_SP_API_SELLER_ID", SCOPE["account_id"])
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", unknown_market)
+    backend = IntegrationBackend()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/status",
+                              params={**SCOPE, "marketplace_id": unknown_market},
+                              headers={"Authorization": "Bearer integration-status-token"})
+    assert response.status_code == 200, response.text
+    assert response.json()["amazon"]["configured"] is False
+
+
 def test_integration_status_redacts_arbitrary_checkpoint_error_code(monkeypatch):
     headers = _auth(monkeypatch)
     backend = IntegrationBackend(error_code="database password=secret")
