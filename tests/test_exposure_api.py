@@ -1,0 +1,37 @@
+"""Database-free HTTP contract for the server-side Ads exposure preview."""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from team_amazon.api import create_app
+from team_amazon.api_service import WorkerPlatform
+
+
+def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
+    scope = {"operation_id": "exposure-op", "account_id": "exposure-account", "marketplace_id": "A2Q3Y263D00KWC"}
+    monkeypatch.setenv("AUTHORITY_READER_TOKEN", "exposure-reader-token")
+    monkeypatch.setenv("AUTHORITY_READER_OPERATIONS", scope["operation_id"])
+    monkeypatch.setenv("AUTHORITY_READER_ACCOUNTS", scope["account_id"])
+    monkeypatch.setenv("AUTHORITY_READER_MARKETPLACES", scope["marketplace_id"])
+    body = {"context": scope, "period": {"from": "2026-12-01", "to": "2026-12-31"},
+            "limit": "100.00", "observed_spend": "20.00",
+            "pending_estimates": [{"ref": "estimate-1", "amount": "10.25", "kind": "forecast"}],
+            "reservations": [{"ref": "reserve-1", "amount": "5.00"}], "safety_margin": "10.00",
+            "calculated_at": "2026-12-09T12:00:00Z", "policy_revision": "policy-v1",
+            "current_policy_revision": "policy-v1", "native_limit_verified": True,
+            "spend_age_seconds": 301, "tolerance_seconds": 300}
+    headers = {"Authorization": "Bearer exposure-reader-token"}
+    with TestClient(create_app(WorkerPlatform())) as client:
+        response = client.post("/api/ads/exposure/preview", json=body, headers=headers)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["external_mutation"] is False
+        assert result["snapshot"]["available_exposure"] == "54.75"
+        assert result["freshness"]["status"] == "stale"
+        assert result["freshness"]["increase_blocked"] is True
+
+        duplicate = client.post("/api/ads/exposure/preview", json={**body, "reservations": [{"ref": "same", "amount": "1"}], "pending_estimates": [{"ref": "same", "amount": "1"}]}, headers=headers)
+        assert duplicate.status_code == 400 and duplicate.json()["error"]["code"] == "duplicate_exposure_ref"
+        foreign = client.post("/api/ads/exposure/preview", json={**body, "context": {**scope, "account_id": "foreign-account"}}, headers=headers)
+        assert foreign.status_code == 403
