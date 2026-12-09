@@ -50,6 +50,10 @@ def test_series_average_revalidates_public_values():
     series.values["2026-03"] = float("nan")
     with pytest.raises(ValueError, match="metric_value_invalid"):
         series.average()
+    series.values.pop("2026-03")
+    series.values[""] = Decimal("2")
+    with pytest.raises(ValueError, match="metric_period_invalid"):
+        series.average()
 
 
 def test_compare_blocks_different_metric_names():
