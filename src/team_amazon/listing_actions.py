@@ -168,6 +168,9 @@ def prepare_assisted_publication(proposal: Mapping[str, Any], *, context: Mappin
     correlation_id = _text(correlation_id, "correlation_id_required")
     if proposal.get("product_id") is None or proposal.get("marketplace_id") != context.get("marketplace_id"):
         raise ListingActionError("publication_context_mismatch")
+    for key in ("operation_id", "account_id"):
+        if key in proposal and proposal.get(key) != context.get(key):
+            raise ListingActionError("publication_context_mismatch")
     changes = proposal.get("changes")
     if not isinstance(changes, list) or not changes:
         raise ListingActionError("publication_changes_required")

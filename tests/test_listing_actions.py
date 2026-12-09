@@ -58,6 +58,21 @@ def test_assisted_publication_rejects_wrong_authorization_or_context():
                                      authorization_ref="auth-1", correlation_id="cmd-1")
 
 
+def test_assisted_publication_rejects_cross_account_or_operation_proposal():
+    current = proposal()
+    current.update({"operation_id": "op-owner", "account_id": "seller-owner"})
+    with pytest.raises(ListingActionError, match="publication_context_mismatch"):
+        prepare_assisted_publication(current,
+                                     context={"marketplace_id": "mkt-1", "operation_id": "op-other",
+                                              "account_id": "seller-owner"},
+                                     actor_id="operator-1", authorization_ref="auth-1", correlation_id="cmd-1")
+    with pytest.raises(ListingActionError, match="publication_context_mismatch"):
+        prepare_assisted_publication(current,
+                                     context={"marketplace_id": "mkt-1", "operation_id": "op-owner",
+                                              "account_id": "seller-other"},
+                                     actor_id="operator-1", authorization_ref="auth-1", correlation_id="cmd-1")
+
+
 def test_assisted_publication_rejects_changed_or_unapproved_proposal():
     changed = request_listing_changes(proposal(), expected_revision=1, reviewer_id="reviewer-1", reasons=["Fix"])
     with pytest.raises(ListingActionError, match="proposal_not_ready"):
