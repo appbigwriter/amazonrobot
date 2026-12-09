@@ -1258,13 +1258,16 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     @application.get("/api/products/{product_id}/custom/proposals/{proposal_id}/history")
     def custom_proposal_history(product_id: str, proposal_id: str, operation_id: str, account_id: str,
                                 marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                                cursor: int = Query(default=0, ge=0),
+                                limit: int = Query(default=50, ge=1, le=100),
                                 credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
         actor, _access = context_auth(context, None, "read", credentials)
-        result = store.custom_proposal_history(context, product_id, proposal_id)
+        result = store.custom_proposal_history(context, product_id, proposal_id, limit=limit, cursor=cursor)
         store._db().append_audit(context, actor_id=actor, actor_type='human', action='custom:proposal-history',
                                  object_type='custom_proposal', object_id=proposal_id, result='recorded',
-                                 metadata={'product_id': product_id, 'count': len(result['items'])})
+                                 metadata={'product_id': product_id, 'count': len(result['items']),
+                                           'cursor': cursor, 'limit': limit})
         return result
 
     @application.patch("/api/products/{product_id}")

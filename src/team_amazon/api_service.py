@@ -483,8 +483,13 @@ class WorkerPlatform:
         evidence = self._record(context, 'operator:custom-activation-check', result)
         return {**result, 'evidence_id': evidence['id']}
 
-    def custom_proposal_history(self, context: Any, product_id: str, proposal_id: str) -> dict[str, Any]:
+    def custom_proposal_history(self, context: Any, product_id: str, proposal_id: str, *,
+                                limit: int = 50, cursor: int = 0) -> dict[str, Any]:
         """Return a safe, context-bound timeline without exposing raw model payloads."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise DomainError('invalid_limit', 'O limite deve estar entre 1 e 100.')
+        if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
+            raise DomainError('cursor_invalid', 'Cursor inválido.')
         self.get_product(context, product_id)
         records = [e for e in self._db().list_evidences(context)
                    if e['source_type'] in {'operator:custom-proposal', 'operator:custom-proposal-revision',
@@ -505,7 +510,10 @@ class WorkerPlatform:
         if not items:
             raise DomainError('custom_proposal_not_found', 'Proposta Custom não encontrada no contexto autorizado.')
         items.sort(key=lambda item: (item['collected_at'], item['evidence_id']))
-        return {'proposal_id': proposal_id, 'product_id': product_id, 'items': items,
+        page = items[cursor:cursor + limit]
+        next_cursor = cursor + len(page) if cursor + len(page) < len(items) else None
+        return {'proposal_id': proposal_id, 'product_id': product_id, 'items': page,
+                'total': len(items), 'next_cursor': next_cursor,
                 'external_mutation': 'not_executed'}
 
     def get_budget_envelope(self, context: Any, *, envelope_ref: str, period_start: str,

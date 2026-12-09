@@ -244,6 +244,14 @@ def test_custom_readiness_proposal_approval_and_activation_are_scoped_and_fail_c
     history_body = history.json()
     assert history_body["external_mutation"] == "not_executed"
     assert [item["revision"] for item in history_body["items"][:3]] == [1, 2, 3]
+    assert history_body["total"] >= 4 and history_body["next_cursor"] is None
+    first_history_page = client.get("/api/products/product-1/custom/proposals/custom-proposal-1/history",
+                                    headers=operator, params={**SCOPE, "limit": 1})
+    assert first_history_page.status_code == 200, first_history_page.text
+    assert first_history_page.json()["next_cursor"] == 1
+    invalid_history_limit = client.get("/api/products/product-1/custom/proposals/custom-proposal-1/history",
+                                       headers=operator, params={**SCOPE, "limit": 101})
+    assert invalid_history_limit.status_code == 422
     assert {item["source_type"] for item in history_body["items"]} >= {
         "operator:custom-proposal", "operator:custom-proposal-revision",
         "operator:custom-proposal-approval", "operator:custom-activation-check"}
