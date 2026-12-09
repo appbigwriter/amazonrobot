@@ -15,12 +15,28 @@ class OnboardingError(ValueError):
 
 _SOURCES = {"provided", "observed", "imported", "assisted"}
 _REQUIRED = ("marketplace_id", "objective", "products", "sources")
+_CONTEXT_KEYS = ("operation_id", "account_id", "marketplace_id")
 
 
 def _text(value: Any, code: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise OnboardingError(code)
     return value.strip()
+
+
+def _validate_attached_context(session: Mapping[str, Any], incoming: Any, code: str) -> dict[str, Any]:
+    if incoming is None:
+        incoming = {}
+    if not isinstance(incoming, Mapping):
+        raise OnboardingError(f"{code}_invalid")
+    session_context = session.get("context", {})
+    if not isinstance(session_context, Mapping):
+        raise OnboardingError("context_required")
+    for key in _CONTEXT_KEYS:
+        value = incoming.get(key)
+        if value is not None and value != session_context.get(key):
+            raise OnboardingError(f"{code}_mismatch")
+    return deepcopy(dict(session_context))
 
 
 def create_onboarding_session(*, session_id: str, context: Mapping[str, Any], operation_name: str | None = None) -> dict[str, Any]:
@@ -67,11 +83,12 @@ def save_onboarding_answer(session: Mapping[str, Any], *, field: str, value: Any
 
 def add_onboarding_product(session: Mapping[str, Any], *, product: Mapping[str, Any], expected_revision: int) -> dict[str, Any]:
     """Attach a context-bound product identity without merging SKU globally."""
+    if not isinstance(session, Mapping):
+        raise OnboardingError("session_required")
     if not isinstance(product, Mapping):
         raise OnboardingError("product_required")
+    product_context = _validate_attached_context(session, product, "product_context")
     product_id = _text(product.get("product_id"), "product_id_required")
-    if product.get("account_id") not in {None, session.get("context", {}).get("account_id")}:
-        raise OnboardingError("product_context_mismatch")
     result = deepcopy(dict(session))
     if result.get("revision") != expected_revision:
         raise OnboardingError("session_revision_conflict")
@@ -79,7 +96,8 @@ def add_onboarding_product(session: Mapping[str, Any], *, product: Mapping[str, 
     if any(item.get("product_id") == product_id for item in products):
         return result
     products.append({"product_id": product_id, "asin": product.get("asin"), "sku": product.get("sku"),
-                     "source_ref": _text(product.get("source_ref"), "product_source_ref_required")})
+                     "source_ref": _text(product.get("source_ref"), "product_source_ref_required"),
+                     "context": product_context})
     result["products"] = products
     result["revision"] = expected_revision + 1
     result["missing_data"] = _missing(result)
@@ -98,6 +116,7 @@ def add_onboarding_source(session: Mapping[str, Any], *, source: Mapping[str, An
     if session.get("revision") != expected_revision:
         raise OnboardingError("session_revision_conflict")
     source_ref = _text(source.get("source_ref"), "source_ref_required")
+    source_context = _validate_attached_context(session, source.get("context", source), "source_context")
     mode = source.get("mode", source.get("source_type"))
     if mode not in _SOURCES:
         raise OnboardingError("source_type_invalid")
@@ -109,7 +128,8 @@ def add_onboarding_source(session: Mapping[str, Any], *, source: Mapping[str, An
         return deepcopy(dict(session))
     result = deepcopy(dict(session))
     sources.append({"source_ref": source_ref, "mode": mode, "label": source.get("label"),
-                    "scope": source.get("scope"), "status": source.get("status", "available")})
+                    "scope": source.get("scope"), "status": source.get("status", "available"),
+                    "context": source_context})
     result["sources"] = sources
     result["revision"] = expected_revision + 1
     result["missing_data"] = _missing(result)

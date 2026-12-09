@@ -56,8 +56,20 @@ def test_product_mapping_preserves_context_identity_and_source():
     current = session()
     result = add_onboarding_product(current, product={"product_id": "p-1", "asin": "B1", "sku": "S1", "source_ref": "import-1"}, expected_revision=1)
     assert result["products"][0]["sku"] == "S1" and result["products"][0]["source_ref"] == "import-1"
+    assert result["products"][0]["context"] == current["context"]
     with pytest.raises(OnboardingError, match="product_context_mismatch"):
         add_onboarding_product(current, product={"product_id": "p-2", "account_id": "other", "source_ref": "x"}, expected_revision=1)
+    with pytest.raises(OnboardingError, match="product_context_mismatch"):
+        add_onboarding_product(current, product={"product_id": "p-3", "marketplace_id": "other", "source_ref": "x"}, expected_revision=1)
+
+
+def test_source_mapping_rejects_foreign_context_and_preserves_scope():
+    current = session()
+    with pytest.raises(OnboardingError, match="source_context_mismatch"):
+        add_onboarding_source(current, source={"source_ref": "foreign", "mode": "imported",
+                                                "operation_id": "other"}, expected_revision=1)
+    mapped = add_onboarding_source(current, source={"source_ref": "same", "mode": "observed"}, expected_revision=1)
+    assert mapped["sources"][0]["context"] == current["context"]
 
 
 def test_diagnostic_waits_for_missing_data_and_access_with_assisted_alternative():
