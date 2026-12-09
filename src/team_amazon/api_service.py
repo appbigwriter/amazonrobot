@@ -420,6 +420,11 @@ class WorkerPlatform:
                           'collected_at': evidence['collected_at'],
                           'status': metadata.get('status') or adjustment.get('status') or stop.get('status'),
                           'version': metadata.get('version') or metadata.get('test_version'),
+                          'stop_status': stop.get('status'),
+                          'stop_triggered': [str(rule) for rule in stop.get('triggered', [])
+                                             if isinstance(rule, str)],
+                          'stop_missing_data': [str(item) for item in stop.get('missing_data', [])
+                                                if isinstance(item, str)],
                           'budget_source': metadata.get('budget_source'),
                           'budget_envelope_ref': budget.get('envelope_ref'),
                           'native_limit_verified': budget.get('native_limit_verified'),

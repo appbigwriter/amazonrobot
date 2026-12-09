@@ -17,6 +17,8 @@ class AdsHistoryBackend:
              "metadata": {"test_id": "test-1", "status": "eligible_for_review", "budget": {"amount": "50"}}},
             {"id": "ev-monitor", "source_type": "operator:ads-monitoring", "collected_at": "2026-12-09T10:01:00Z",
              "metadata": {"test_id": "test-1", "adjustment": {"status": "blocked"}, "metrics": {"acos": 99},
+                          "stop_evaluation": {"status": "triggered", "triggered": ["acos_gt_40"],
+                                               "missing_data": ["metric:stock"]},
                           "budget_source": "persisted_envelope", "budget_envelope": {"envelope_ref": "ads-daily", "native_limit_verified": False}}},
             {"id": "ev-evaluate", "source_type": "operator:ads-evaluation", "collected_at": "2026-12-09T10:02:00Z",
              "metadata": {"test_id": "test-1", "status": "inconclusive", "version": "v1",
@@ -48,11 +50,15 @@ def test_ads_history_is_contextual_and_excludes_raw_operational_payloads(monkeyp
     assert body["items"][1]["budget_source"] == "persisted_envelope"
     assert body["items"][1]["budget_envelope_ref"] == "ads-daily"
     assert body["items"][1]["native_limit_verified"] is False
+    assert body["items"][1]["stop_status"] == "triggered"
+    assert body["items"][1]["stop_triggered"] == ["acos_gt_40"]
+    assert body["items"][1]["stop_missing_data"] == ["metric:stock"]
     assert body["items"][2]["baseline_linked"] is True
     assert body["items"][2]["costs_linked"] is True
     assert body["items"][2]["cost_evidence_count"] == 1
     assert "budget" not in body["items"][0]
     assert "metrics" not in body["items"][1]
+    assert "stop_evaluation" not in body["items"][1]
     assert body["next_cursor"] is None
     assert any(event["action"] == "ads:limited-test-history" for event in backend.audit)
 
