@@ -164,9 +164,50 @@ def _history(raw: Any) -> tuple[list[dict[str, Any]], str, list[str]]:
     return events, "available" if not missing else "waiting_data", missing
 
 
+def _cases(raw: Any, context: Mapping[str, str]) -> tuple[list[dict[str, Any]], list[str]]:
+    if raw is None:
+        return [], ["cases"]
+    if not isinstance(raw, list):
+        raise ProductDossierError("cases_must_be_list")
+    result: list[dict[str, Any]] = []
+    missing: list[str] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, Mapping):
+            raise ProductDossierError("case_must_be_object")
+        case_id = item.get("case_id", item.get("id"))
+        if not isinstance(case_id, str) or not case_id.strip():
+            missing.append(f"case:{index}:case_id")
+        case_context = item.get("context")
+        if case_context is not None:
+            if not isinstance(case_context, Mapping) or any(case_context.get(key) != context[key] for key in _CONTEXT_KEYS):
+                missing.append(f"case:{index}:context")
+        owner = item.get("owner", item.get("assignee"))
+        next_action = item.get("next_action")
+        status = item.get("status")
+        if not isinstance(owner, str) or not owner.strip():
+            missing.append(f"case:{index}:owner")
+            owner = None
+        if not isinstance(next_action, str) or not next_action.strip():
+            missing.append(f"case:{index}:next_action")
+            next_action = None
+        if not isinstance(status, str) or not status.strip():
+            missing.append(f"case:{index}:status")
+            status = None
+        refs = item.get("evidence_refs", [])
+        if not isinstance(refs, list) or any(not isinstance(ref, str) or not ref.strip() for ref in refs):
+            raise ProductDossierError("case_evidence_refs_invalid")
+        result.append({"case_id": case_id.strip() if isinstance(case_id, str) else None,
+                       "owner": owner.strip() if isinstance(owner, str) else None,
+                       "next_action": next_action.strip() if isinstance(next_action, str) else None,
+                       "status": status.strip() if isinstance(status, str) else None,
+                       "evidence_refs": list(dict.fromkeys(ref.strip() for ref in refs))})
+    return result, missing
+
+
 def build_product_dossier(product: Mapping[str, Any], *, context: Mapping[str, Any],
                           plan: Mapping[str, Any] | None = None, history: list[Mapping[str, Any]] | None = None,
-                          modules: Mapping[str, Any] | None = None, access_allowed: bool = True) -> dict[str, Any]:
+                          modules: Mapping[str, Any] | None = None, cases: list[Mapping[str, Any]] | None = None,
+                          access_allowed: bool = True) -> dict[str, Any]:
     """Build an honest product projection scoped to one operation/account/marketplace."""
     if not isinstance(product, Mapping):
         raise ProductDossierError("product_required")
@@ -181,11 +222,12 @@ def build_product_dossier(product: Mapping[str, Any], *, context: Mapping[str, A
     offers, offer_missing = _offers(product, requested)
     plan_view, plan_missing = _plan(plan)
     history_view, history_state, history_missing = _history(history)
+    cases_view, cases_missing = _cases(cases, requested)
     supplied_modules = modules or {}
     if not isinstance(supplied_modules, Mapping):
         raise ProductDossierError("modules_must_be_object")
     module_views = {name: _module(name, supplied_modules.get(name)) for name in _MODULES}
-    missing = list(dict.fromkeys([*offer_missing, *plan_missing, *history_missing,
+    missing = list(dict.fromkeys([*offer_missing, *plan_missing, *history_missing, *cases_missing,
                                   *(ref for module in module_views.values() for ref in module["missing_data"])]))
     identifiers = {"product_id": product_id, "name": product.get("name"), "brand": product.get("brand"),
                    "asin": product.get("asin"), "sku": product.get("sku")}
@@ -193,6 +235,7 @@ def build_product_dossier(product: Mapping[str, Any], *, context: Mapping[str, A
             "context": requested, "identifiers": identifiers, "offers": offers,
             "plan": plan_view, "history": {"state": history_state, "version": 1,
                                              "events": history_view, "missing_data": history_missing},
+            "cases": cases_view,
             "modules": module_views, "missing_data": missing, "authorization_required": True,
             "external_mutation": "not_executed"}
 

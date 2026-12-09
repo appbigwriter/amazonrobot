@@ -87,3 +87,26 @@ def test_invalid_plan_and_module_are_rejected_instead_of_silently_downgraded():
         build_product_dossier(product(), context=CONTEXT, plan="unknown")
     with pytest.raises(ProductDossierError, match="module_state_invalid"):
         build_product_dossier(product(), context=CONTEXT, modules={"ads": {"state": "healthy"}})
+
+
+def test_dossier_links_case_owner_next_action_status_and_evidence_in_context():
+    result = build_product_dossier(
+        product(), context=CONTEXT, cases=[{"case_id": "case-1", "owner": "operator-1",
+                                            "next_action": "Revalidar readback", "status": "investigating",
+                                            "evidence_refs": ["ev-case"], "context": CONTEXT}],
+        modules=modules())
+    assert result["cases"][0]["owner"] == "operator-1"
+    assert result["cases"][0]["next_action"] == "Revalidar readback"
+    assert result["cases"][0]["evidence_refs"] == ["ev-case"]
+    assert "cases" not in result["missing_data"]
+
+
+def test_dossier_case_missing_plan_fields_or_foreign_context_stays_pending():
+    missing = build_product_dossier(product(), context=CONTEXT,
+                                    cases=[{"case_id": "case-1", "status": "investigating"}], modules=modules())
+    assert "case:0:owner" in missing["missing_data"] and "case:0:next_action" in missing["missing_data"]
+    foreign = build_product_dossier(product(), context=CONTEXT,
+                                    cases=[{"case_id": "case-2", "owner": "x", "next_action": "Review",
+                                            "status": "open", "context": {**CONTEXT, "account_id": "other"}}],
+                                    modules=modules())
+    assert "case:0:context" in foreign["missing_data"]
