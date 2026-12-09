@@ -43,6 +43,7 @@ from .offer_readiness import compare_logistics
 from .limited_test import LimitedTestError, prepare_limited_test
 from .ads_monitoring import AdsMonitoringError, assess_ads_adjustment, monitor_ads_budget
 from .ads_stop_rules import StopRuleError, evaluate_stop_rules
+from .ads_exposure_report import AdsExposureReportError, build_ads_exposure_report
 from .experiments import ExperimentError, evaluate_experiment
 from .custom_readiness import CustomReadinessError, assess_custom, build_custom_model
 from .custom_flow import CustomFlowError, assess_custom_flow
@@ -144,6 +145,30 @@ class WorkerPlatform:
         return {'snapshot': _serialize_exposure(snapshot), 'freshness': _serialize_exposure(freshness),
                 'source': budget_source, 'budget_envelope': budget_context, 'external_mutation': False,
                 'formula': snapshot['formula']}
+
+    def ads_exposure_report(self, context: Any, *, report_id: str, currency: str,
+                            period: Mapping[str, Any], campaigns: list[Mapping[str, Any]]) -> dict[str, Any]:
+        """Aggregate supplied Ads observations inside the authenticated context.
+
+        The report builder deliberately receives the server-derived scope rather than
+        trusting a client-provided context object. It performs no external mutation;
+        the HTTP boundary records only a redacted audit summary.
+        """
+        scope = {'operation_id': context.operation_id, 'account_id': context.account_id,
+                 'marketplace_id': context.marketplace_id}
+        context_currency = getattr(context, 'currency', None)
+        if context_currency and str(currency).upper() != str(context_currency).upper():
+            raise DomainError('ads_exposure_currency_mismatch',
+                              'A moeda do relatório não corresponde ao marketplace autenticado.')
+        try:
+            result = build_ads_exposure_report(report_id=report_id, context=scope,
+                                               currency=currency, period=period,
+                                               campaigns=campaigns)
+        except AdsExposureReportError as exc:
+            raise DomainError('ads_exposure_report_invalid',
+                              f'Relatório de exposição inválido: {exc.code}.') from exc
+        result['external_mutation'] = False
+        return _serialize_exposure(result)
 
     def ads_exposure_history(self, context: Any, *, limit: int = 50,
                              cursor: str | None = None) -> dict[str, Any]:

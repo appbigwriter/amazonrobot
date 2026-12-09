@@ -32,6 +32,7 @@ from .task_service import TaskService
 from .economics import EconomicInputs
 from .security import Redactor
 from .exposure import ExposureError
+from .ads_exposure_report import AdsExposureReportError
 
 
 def _token_matches(candidate: str, provided: str) -> bool:
@@ -356,6 +357,15 @@ class AdsExposurePayload(BaseModel):
     budget_envelope_ref: str | None = Field(default=None, min_length=1, max_length=200)
     budget_period_start: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
     budget_period_end: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
+
+
+class AdsExposureReportPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    report_id: str = Field(min_length=1, max_length=200)
+    currency: str = Field(min_length=3, max_length=3)
+    period: dict[str, Any]
+    campaigns: list[dict[str, Any]] = Field(min_length=1, max_length=500)
 
 
 class LimitedTestPayload(BaseModel):
@@ -753,6 +763,11 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     async def exposure_error(_request: Request, exc: ExposureError) -> JSONResponse:
         return JSONResponse(status_code=400, content={'error': {'code': exc.code, 'message': 'Envelope de exposição inválido.'}})
 
+    @application.exception_handler(AdsExposureReportError)
+    async def ads_exposure_report_error(_request: Request, exc: AdsExposureReportError) -> JSONResponse:
+        return JSONResponse(status_code=400, content={'error': {'code': exc.code,
+                            'message': 'Relatório de exposição inválido.'}})
+
     @application.get("/api/health")
     def health() -> dict[str, str]:
         if hasattr(store, '_db'):
@@ -954,6 +969,21 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                            'budget_envelope_ref': (result.get('budget_envelope') or {}).get('envelope_ref'),
                                            'spend_age_seconds': body.spend_age_seconds,
                                            'calculated_at': body.calculated_at})
+        return result
+
+    @application.post("/api/ads/exposure/report")
+    def ads_exposure_report(body: AdsExposureReportPayload,
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "read", credentials)
+        result = store.ads_exposure_report(body.context, report_id=body.report_id,
+                                           currency=body.currency, period=body.period,
+                                           campaigns=body.campaigns)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human',
+                                 action='ads:exposure-report', object_type='ads_exposure_report',
+                                 object_id=body.report_id, result=result['status'],
+                                 metadata={'campaign_count': len(result.get('campaigns', [])),
+                                           'coverage': result.get('coverage'),
+                                           'currency': result.get('currency')})
         return result
 
     @application.get("/api/ads/exposure/history")
