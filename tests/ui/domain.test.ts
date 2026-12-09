@@ -5,6 +5,7 @@ import { comparisonReportFilename, comparisonReportJson, compareReports, reportH
 import { executionNeedsReadback, executionStatusClass, filterExecutions } from '../../app/ui/execution';
 import { attentionEvents, groupNotifications, notificationDeliveryClass, notificationDeliveryLabel } from '../../app/ui/notifications';
 import { auditCoverageClass, auditCoverageLabel } from '../../app/ui/audit';
+import { exposureStatusClass, exposureStatusLabel } from '../../app/ui/exposure';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -76,6 +77,14 @@ describe('contratos de UI', () => {
     expect(auditCoverageClass('unknown')).toBe('status-empty');
     expect(auditCoverageLabel('partial')).toBe('Cobertura parcial');
     expect(auditCoverageClass('partial')).toBe('status-stale');
+  });
+
+  it('expõe estado de exposição e freshness sem fingir disponibilidade', () => {
+    expect(exposureStatusLabel('unknown', 'unknown')).toBe('Estado desconhecido');
+    expect(exposureStatusClass('unknown', 'unknown')).toBe('status-empty');
+    expect(exposureStatusLabel('estimated', 'current')).toBe('Estimativa');
+    expect(exposureStatusLabel('known', 'stale')).toBe('Desatualizada');
+    expect(exposureStatusClass('known', 'stale')).toBe('status-stale');
   });
 
   it('nomeia exportação de relatório pelo escopo autorizado', () => {
