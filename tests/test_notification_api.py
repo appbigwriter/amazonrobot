@@ -41,6 +41,10 @@ def test_notification_routes_use_authenticated_recipient_and_context():
             assert preferences.status_code == 200 and preferences.json()["version"] == 0
             saved = client.put("/api/notifications/preferences", json={"context": scope, "channels": {"internal": True, "email": True}, "frequency": "digest"}, headers=headers)
             assert saved.status_code == 200 and saved.json()["channels"]["email"] is False
+            stale_preferences = client.put("/api/notifications/preferences", json={
+                "context": scope, "channels": {"internal": True}, "frequency": "immediate",
+                "expected_version": 0}, headers=headers)
+            assert stale_preferences.status_code == 409, stale_preferences.text
             preview = client.post(f"/api/notifications/{notification['id']}/delivery-preview",
                                   json={"context": scope, "channel": "internal"}, headers=headers)
             assert preview.status_code == 200 and preview.json()["status"] == "pending"
