@@ -1,7 +1,7 @@
 import pytest
 
 from team_amazon.product_dossier import (ProductDossierError, append_history, build_product_dossier,
-                                         resolve_product_fact_conflict)
+                                         paginate_dossier_history, resolve_product_fact_conflict)
 
 
 CONTEXT = {"operation_id": "op-1", "account_id": "acct-1", "marketplace_id": "mkt-1"}
@@ -194,3 +194,24 @@ def test_dossier_history_rejects_malformed_evidence_or_context_before_version_ch
     malformed = {**current, "context": {"operation_id": "op-1", "account_id": "acct-1"}}
     with pytest.raises(ProductDossierError, match="marketplace_id_required"):
         append_history(malformed, {"event_id": "evt", "kind": "x"}, expected_version=1)
+
+
+def test_dossier_history_is_contextual_and_paginated():
+    current = build_product_dossier(product(), context=CONTEXT, history=[], modules={})
+    current = append_history(current, {"event_id": "evt-1", "kind": "fact_reviewed"}, expected_version=1)
+    current = append_history(current, {"event_id": "evt-2", "kind": "case_linked"}, expected_version=2)
+    first = paginate_dossier_history(current, cursor=0, limit=1)
+    assert first["total"] == 2 and first["next_cursor"] == 1 and first["items"][0]["sequence"] == 1
+    second = paginate_dossier_history(current, cursor=1, limit=1)
+    assert second["next_cursor"] is None and second["items"][0]["event_id"] == "evt-2"
+    assert second["version"] == 3 and second["external_mutation"] == "not_executed"
+
+
+def test_dossier_history_page_validates_cursor_limit_and_empty_history():
+    current = build_product_dossier(product(), context=CONTEXT, history=[], modules={})
+    with pytest.raises(ProductDossierError, match="history_cursor_invalid"):
+        paginate_dossier_history(current, cursor=-1)
+    with pytest.raises(ProductDossierError, match="history_limit_invalid"):
+        paginate_dossier_history(current, limit=101)
+    empty = paginate_dossier_history(current)
+    assert empty["missing_data"] == ["history_events"]

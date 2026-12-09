@@ -328,6 +328,34 @@ def append_history(dossier: Mapping[str, Any], event: Mapping[str, Any], *, expe
     return result
 
 
+def paginate_dossier_history(dossier: Mapping[str, Any], *, cursor: int = 0, limit: int = 25) -> dict[str, Any]:
+    """Project bounded history pages without implying missing events are empty success."""
+    if not isinstance(dossier, Mapping):
+        raise ProductDossierError("dossier_required")
+    _context(dossier.get("context"))
+    if isinstance(cursor, bool) or not isinstance(cursor, int) or cursor < 0:
+        raise ProductDossierError("history_cursor_invalid")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ProductDossierError("history_limit_invalid")
+    history = dossier.get("history")
+    if not isinstance(history, Mapping):
+        raise ProductDossierError("history_invalid")
+    events = history.get("events", [])
+    if not isinstance(events, list) or any(not isinstance(item, Mapping) for item in events):
+        raise ProductDossierError("history_events_invalid")
+    total = len(events)
+    items = []
+    for index, event in enumerate(events[cursor:cursor + limit], start=cursor + 1):
+        item = deepcopy(dict(event))
+        item["sequence"] = index
+        items.append(item)
+    return {"product_id": dossier.get("product_id"), "context": _context(dossier.get("context")),
+            "items": items, "cursor": cursor, "next_cursor": cursor + limit if cursor + limit < total else None,
+            "total": total, "version": dossier.get("version", history.get("version", 1)),
+            "coverage": "local_history", "missing_data": [] if total else ["history_events"],
+            "external_mutation": "not_executed"}
+
+
 def resolve_product_fact_conflict(dossier: Mapping[str, Any], *, attribute: str,
                                   selected_fact_index: int, rationale: str,
                                   evidence_refs: list[str], expected_version: int) -> dict[str, Any]:
@@ -375,4 +403,5 @@ def resolve_product_fact_conflict(dossier: Mapping[str, Any], *, attribute: str,
     return result
 
 
-__all__ = ["ProductDossierError", "build_product_dossier", "append_history", "resolve_product_fact_conflict"]
+__all__ = ["ProductDossierError", "build_product_dossier", "append_history", "paginate_dossier_history",
+           "resolve_product_fact_conflict"]
