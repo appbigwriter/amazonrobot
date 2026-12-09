@@ -89,7 +89,7 @@ class MetricSeries:
         self.values[period] = None if value is None else _finite_decimal(value)
 
     def average(self) -> Decimal | None:
-        available = [value for value in self.values.values() if value is not None]
+        available = [_finite_decimal(value) for value in self.values.values() if value is not None]
         return sum(available, Decimal(0)) / len(available) if available else None
 
 

@@ -44,6 +44,14 @@ def test_series_rejects_non_finite_values_without_mutating_state():
     assert series.values["2026-02"] == Decimal("4")
 
 
+def test_series_average_revalidates_public_values():
+    series = MetricSeries(values={"2026-01": "2", "2026-02": None})
+    assert series.average() == Decimal("2")
+    series.values["2026-03"] = float("nan")
+    with pytest.raises(ValueError, match="metric_value_invalid"):
+        series.average()
+
+
 def test_compare_blocks_different_metric_names():
     current = MetricResult("orders", Decimal("3"), "calculated", "x", {})
     previous = MetricResult("sessions", Decimal("10"), "calculated", "x", {})
