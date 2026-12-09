@@ -40,6 +40,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Ações repetidas das filas têm `aria-label` contextual com título/identificador e revisão, tornando os links profundos distinguíveis para teclado e leitor de tela.
 - Timestamps do snapshot e da última importação passam por formatação segura; valores inválidos são sinalizados como horário não reconhecido e nunca viram “Invalid Date”.
 - Cartões de métricas reutilizam a mesma formatação segura para o horário de atualização exibido na definição/origem.
+- O contêiner da visão operacional anuncia `aria-busy=true` durante consultas, mantendo o texto de atualização e a recuperação existentes.
 
 ## Evidências
 
