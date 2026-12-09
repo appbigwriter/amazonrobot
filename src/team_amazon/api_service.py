@@ -1561,7 +1561,11 @@ class WorkerPlatform:
         try:
             listing = reader.get_listing(product['sku'])
             _ensure_listing_identity(product, listing)
-            product_type = next((s.get('productType') for s in listing.get('summaries', []) if s.get('productType')), None)
+            product_type = next((summary.get('productType').strip()
+                                 for summary in listing.get('summaries', [])
+                                 if isinstance(summary, Mapping)
+                                 and isinstance(summary.get('productType'), str)
+                                 and summary.get('productType').strip()), None)
             if not product_type:
                 raise DomainError('product_type_missing', 'A Amazon não retornou o tipo de produto deste listing.')
             definition = get_product_type_definition(settings, product_type,

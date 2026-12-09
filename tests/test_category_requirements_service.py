@@ -2,8 +2,11 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 import team_amazon.api_service as service
 from team_amazon.api_service import WorkerPlatform
+from team_amazon.contracts import DomainError
 
 
 CONTEXT = SimpleNamespace(
@@ -35,6 +38,13 @@ class CategoryReader:
         pass
 
 
+class InvalidProductTypeReader(CategoryReader):
+    def get_listing(self, sku):
+        listing = super().get_listing(sku)
+        listing["summaries"][0]["productType"] = "   "
+        return listing
+
+
 def configure(monkeypatch):
     monkeypatch.setenv("AMAZON_SP_API_CLIENT_ID", "id")
     monkeypatch.setenv("AMAZON_SP_API_CLIENT_SECRET", "secret")
@@ -57,3 +67,15 @@ def test_category_requirements_treats_blank_text_as_missing_but_keeps_zero(monke
 
     assert result["missing_fields"] == ["brand"]
     assert result["required_fields"] == ["brand", "bullet_point", "count"]
+
+
+def test_category_requirements_rejects_blank_product_type_before_schema_lookup(monkeypatch):
+    configure(monkeypatch)
+    monkeypatch.setattr(service, "AmazonReadClient", InvalidProductTypeReader)
+    platform = WorkerPlatform(CategoryBackend())
+    platform.get_product = lambda _context, _product_id: {"id": "p-1", "sku": "SKU-1"}
+
+    with pytest.raises(DomainError) as error:
+        platform.category_requirements(CONTEXT, "p-1")
+
+    assert error.value.code == "product_type_missing"
