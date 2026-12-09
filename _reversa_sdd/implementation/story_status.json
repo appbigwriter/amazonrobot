@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 163,
-    "pending_review": 29
+    "partial": 164,
+    "pending_review": 28
   },
   "stories": [
     {
@@ -4128,10 +4128,15 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/NotificationsPanel.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts",
+        "_reversa_sdd/implementation/worker_ui_notification_preferences.md"
+      ],
       "remaining": [
-        "Notification data, grouping, preferences and delivery/access tracking are not implemented."
+        "External delivery, advanced quiet-hours UX and browser verification remain."
       ]
     },
     {
