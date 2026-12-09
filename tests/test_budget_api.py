@@ -35,8 +35,16 @@ def test_budget_routes_preserve_scope_idempotency_and_unknown_reservation():
             reservation = first.json()
             repeated = client.post("/api/budgets/ads-daily/reservations", json={**payload, "amount": "99", "reservation_ref": "changed"}, headers=headers)
             assert repeated.status_code == 201 and repeated.json()["id"] == reservation["id"]
+            economic = client.post("/api/budgets/ads-daily/economic-model", json={"context": scope,
+                "period_start": "2026-12-09", "period_end": "2026-12-09", "currency": "USD",
+                "expected_version": 1, "model_ref": "economics-api-v1", "status": "published",
+                "valid_until": "2026-12-31", "costs_considered": ["fees"], "gaps": [],
+                "source_refs": ["evidence-api"]}, headers=headers)
+            assert economic.status_code == 200, economic.text
+            assert economic.json()["investment_ready"] is True
             envelope = client.get("/api/budgets/ads-daily", params={**scope, "period_start": "2026-12-09", "period_end": "2026-12-09", "currency": "USD"}, headers=headers)
             assert envelope.status_code == 200 and envelope.json()["reserved"] == "20.100000"
+            assert envelope.json()["economic_status"] == "published" and envelope.json()["investment_ready"] is True
             reconciled = client.post(f"/api/budgets/reservations/{reservation['id']}/reconcile", json={"context": scope, "expected_version": 1, "outcome": "unknown"}, headers=headers)
             assert reconciled.status_code == 200 and reconciled.json()["status"] == "unknown" and reconciled.json()["external_mutation"] is False
             denied = client.get("/api/budgets/ads-daily", params={**scope, "account_id": "foreign-account", "period_start": "2026-12-09", "period_end": "2026-12-09", "currency": "USD"}, headers=headers)

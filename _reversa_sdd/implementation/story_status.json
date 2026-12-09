@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 165,
-    "pending_review": 27
+    "partial": 166,
+    "pending_review": 26
   },
   "stories": [
     {
@@ -3796,10 +3796,15 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/ui/domain.ts",
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts",
+        "_reversa_sdd/implementation/worker_ui_context_confirmation.md"
+      ],
       "remaining": [
-        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+        "Administrative multi-context enablement and browser verification remain."
       ]
     },
     {

@@ -358,6 +358,21 @@ class BudgetReconcilePayload(BaseModel):
     external_reference: str | None = Field(default=None, max_length=500)
 
 
+class BudgetEconomicModelPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    period_start: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    period_end: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    currency: str = Field(min_length=3, max_length=3)
+    expected_version: int = Field(ge=1)
+    model_ref: str = Field(min_length=1, max_length=300)
+    status: Literal['published', 'estimated', 'stale']
+    valid_until: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
+    costs_considered: list[str] = Field(default_factory=list, max_length=100)
+    gaps: list[str] = Field(default_factory=list, max_length=100)
+    source_refs: list[str] = Field(default_factory=list, max_length=100)
+
+
 class DiagnosticPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -676,6 +691,20 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         context_auth(context, None, "read", credentials)
         return store.get_budget_envelope(context, envelope_ref=envelope_ref, period_start=period_start,
                                          period_end=period_end, currency=currency)
+
+    @application.post("/api/budgets/{envelope_ref}/economic-model")
+    def link_budget_economic_model(envelope_ref: str, body: BudgetEconomicModelPayload,
+                                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.link_budget_economic_model(body.context, envelope_ref=envelope_ref,
+            period_start=body.period_start, period_end=body.period_end, currency=body.currency,
+            model_ref=body.model_ref, status=body.status, valid_until=body.valid_until,
+            costs_considered=body.costs_considered, gaps=body.gaps, source_refs=body.source_refs,
+            actor_id=actor, expected_version=body.expected_version)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='budget:economic_model',
+                                 object_type='budget_envelope', object_id=envelope_ref, result=body.status,
+                                 metadata={'model_ref': body.model_ref, 'investment_ready': result['investment_ready']})
+        return result
 
     @application.post("/api/budgets/{envelope_ref}/reservations", status_code=201)
     def reserve_budget(envelope_ref: str, body: BudgetReservationPayload,

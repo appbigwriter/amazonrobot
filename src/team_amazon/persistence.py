@@ -1093,13 +1093,55 @@ class PostgresPersistence:
         currency = str(currency).upper().strip()
         with self._scoped(context) as cur:
             key = (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)
-            row = cur.execute(f"SELECT operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,version,updated_by,updated_at FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s", key).fetchone()
+            row = cur.execute(f"SELECT operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,economic_model,economic_status,economic_valid_until,version,updated_by,updated_at FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s", key).fetchone()
             if not row:
                 return None
             reserved = cur.execute(f"SELECT COALESCE(sum(amount),0) AS reserved FROM {SCHEMA}.budget_reservations WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s AND status IN ('reserved','unknown')", key).fetchone()["reserved"]
             result = self._response(row)
             result["reserved"] = _json(reserved)
             result["available_exposure"] = _json((row["limit_amount"] - (row["observed_spend"] or 0) - row["pending_estimate"] - reserved - row["safety_margin"]))
+            valid_until = row["economic_valid_until"]
+            result["economic_current"] = bool(row["economic_status"] == "published" and valid_until is not None and valid_until >= datetime.now(timezone.utc).date())
+            result["investment_ready"] = bool(result["economic_current"] and not (row["economic_model"] or {}).get("gaps"))
+            result["external_mutation"] = False
+            return result
+
+    def link_budget_economic_model(self, context: Any, *, envelope_ref: str, period_start: str,
+                                   period_end: str, currency: str, model_ref: str,
+                                   status: str, valid_until: str | None,
+                                   costs_considered: list[str], gaps: list[str],
+                                   source_refs: list[str], actor_id: str,
+                                   expected_version: int) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(model_ref, str) or not model_ref.strip() or not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("economic_model_invalid", "Modelo e ator são obrigatórios.")
+        if status not in {"published", "estimated", "stale"}:
+            raise DomainError("economic_model_invalid", "Status econômico inválido.")
+        if not isinstance(expected_version, int) or isinstance(expected_version, bool) or expected_version < 1:
+            raise DomainError("economic_model_version_invalid", "Versão econômica inválida.")
+        if not all(isinstance(item, str) and item.strip() for values in (costs_considered, gaps, source_refs) for item in values):
+            raise DomainError("economic_model_invalid", "Custos, lacunas e fontes devem ser textos.")
+        valid_date = None
+        if valid_until is not None:
+            valid_date, _ = _period_values(valid_until, valid_until)
+        if status == "published" and (valid_date is None or not costs_considered or gaps):
+            raise DomainError("economic_model_incomplete", "Modelo publicado exige validade, custos e nenhuma lacuna.")
+        model = {"model_ref": model_ref.strip(), "costs_considered": list(dict.fromkeys(item.strip() for item in costs_considered)),
+                 "gaps": list(dict.fromkeys(item.strip() for item in gaps)), "source_refs": list(dict.fromkeys(item.strip() for item in source_refs))}
+        period_start, period_end = _period_values(period_start, period_end)
+        currency = str(currency).upper().strip()
+        columns = "operation_id,account_id,marketplace_id,envelope_ref,period_start,period_end,currency,limit_amount,observed_spend,pending_estimate,safety_margin,policy_revision,economic_model,economic_status,economic_valid_until,version,updated_by,updated_at"
+        with self._scoped(context) as cur:
+            key = (operation_id, account_id, marketplace_id, envelope_ref, period_start, period_end, currency)
+            row = cur.execute(f"UPDATE {SCHEMA}.budget_envelopes SET economic_model=%s,economic_status=%s,economic_valid_until=%s,version=version+1,updated_by=%s,updated_at=now() WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s AND version=%s RETURNING {columns}", (Jsonb(model), status, valid_date, actor_id.strip(), *key, expected_version)).fetchone()
+            if not row:
+                current = cur.execute(f"SELECT version FROM {SCHEMA}.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND envelope_ref=%s AND period_start=%s AND period_end=%s AND currency=%s", key).fetchone()
+                if not current:
+                    raise DomainError("budget_envelope_not_found", "Envelope de orçamento não encontrado.")
+                raise ConflictError("Envelope econômico foi alterado; recarregue antes de atualizar.")
+            result = self._response(row)
+            result["economic_current"] = bool(status == "published" and valid_date is not None and datetime.strptime(valid_date, "%Y-%m-%d").date() >= datetime.now(timezone.utc).date())
+            result["investment_ready"] = bool(result["economic_current"] and not model["gaps"])
             result["external_mutation"] = False
             return result
 

@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 165, 'pending_review': 27}
+Total: 192 stories. Contagem: {'partial': 166, 'pending_review': 26}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -195,6 +195,6 @@ Total: 192 stories. Contagem: {'partial': 165, 'pending_review': 27}
 | S21 | US-21-04 | Exportar escopo autorizado | partial |
 | S22 | US-24-03 | Configurar preferências e canais | partial |
 | S22 | US-24-04 | Acompanhar entrega e acesso | pending_review |
-| S22 | US-22-04 | Habilitar expansão entre contextos | pending_review |
+| S22 | US-22-04 | Habilitar expansão entre contextos | partial |
 | S22 | US-10-03 | Qualificar isolamento e resposta a incidentes | partial |
 | S22 | US-10-04 | Ensaiar restauração e liberar piloto | partial |

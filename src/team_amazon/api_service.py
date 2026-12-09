@@ -122,6 +122,8 @@ class WorkerPlatform:
         result = self._db().reconcile_budget_reservation(context, reservation_id, **kwargs)
         result['external_mutation'] = False
         return result
+    def link_budget_economic_model(self, context: Any, **kwargs: Any) -> dict[str, Any]:
+        return self._db().link_budget_economic_model(context, **kwargs)
     def get_product(self, context: Any, product_id: str) -> dict[str, Any]:
         row = self._db().get_product(context, product_id)
         if not row: raise DomainError("product_not_found", "Produto não encontrado no contexto atual.")

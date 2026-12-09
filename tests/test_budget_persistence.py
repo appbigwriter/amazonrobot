@@ -38,6 +38,16 @@ def test_budget_reservation_is_atomic_idempotent_and_unknown_is_retained():
             db.migrate()
             saved = db.save_budget_envelope(scope, **envelope)
             assert saved["version"] == 1
+            economic = db.link_budget_economic_model(scope, envelope_ref="ads-daily", period_start="2026-12-09",
+                period_end="2026-12-09", currency="USD", expected_version=1, model_ref="economics-v1",
+                status="published", valid_until="2026-12-31", costs_considered=["fees", "shipping"],
+                gaps=[], source_refs=["evidence-economics"], actor_id="finance-1")
+            assert economic["investment_ready"] is True and economic["version"] == 2
+            estimated = db.link_budget_economic_model(scope, envelope_ref="ads-daily", period_start="2026-12-09",
+                period_end="2026-12-09", currency="USD", expected_version=2, model_ref="economics-v2",
+                status="estimated", valid_until=None, costs_considered=["fees"], gaps=["returns"],
+                source_refs=["evidence-partial"], actor_id="finance-1")
+            assert estimated["investment_ready"] is False
             first = db.reserve_budget(scope, **envelope, amount="60", reservation_ref="campaign-a", idempotency_key="budget-once")
             repeated = db.reserve_budget(scope, **envelope, amount="99", reservation_ref="changed", idempotency_key="budget-once")
             assert repeated["id"] == first["id"]
