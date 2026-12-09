@@ -177,11 +177,14 @@ def calculate_margin(revenue: Decimal | int | float | None, costs: dict[str, Dec
         if missing:
             caveats.append("incomplete_costs")
         return MetricResult("margin", None, "unavailable", "revenue-costs",
-                            {"revenue": None, "costs": numeric_costs, "missing": missing}, tuple(caveats))
+                            {"revenue": None, "costs": numeric_costs, "missing": missing,
+                             "required_costs": required_costs}, tuple(caveats))
     numeric_revenue = _finite_decimal(revenue)
     if numeric_revenue < 0:
         raise ValueError("metric_value_invalid")
     result = numeric_revenue - sum(numeric_costs.values(), Decimal(0))
     caveats = ("incomplete_costs",) if missing else ()
-    return MetricResult("margin", result, "estimated" if missing else "calculated", "revenue-sum(costs)", {"revenue": numeric_revenue, "costs": numeric_costs, "missing": missing}, caveats)
+    return MetricResult("margin", result, "estimated" if missing else "calculated", "revenue-sum(costs)",
+                        {"revenue": numeric_revenue, "costs": numeric_costs, "missing": missing,
+                         "required_costs": required_costs}, caveats)
 

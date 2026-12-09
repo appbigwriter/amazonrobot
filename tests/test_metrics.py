@@ -84,7 +84,8 @@ def test_margin_rejects_invalid_costs_but_keeps_missing_cost_estimate():
         calculate_margin(100, {"cost": 20, " cost ": 30})
     unavailable = calculate_margin(None, {" cost ": 20}, required_costs=("cost", "shipping"))
     assert unavailable.status == "unavailable"
-    assert unavailable.inputs == {"revenue": None, "costs": {"cost": Decimal("20")}, "missing": ("shipping",)}
+    assert unavailable.inputs == {"revenue": None, "costs": {"cost": Decimal("20")},
+                                  "missing": ("shipping",), "required_costs": ("cost", "shipping")}
     with pytest.raises(ValueError, match="metric_value_invalid"):
         calculate_margin(None, {"cost": -1})
 
