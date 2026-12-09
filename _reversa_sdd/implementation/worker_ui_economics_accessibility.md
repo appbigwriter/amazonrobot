@@ -5,6 +5,7 @@
 - O resultado econômico recebe foco e é anunciado após consulta/cálculo; erros, forbidden e ausência de estimativa recebem foco em mensagem recuperável.
 - Status econômico é rotulado como estimativa, sem estimativa ou desconhecido; valores ausentes continuam “Indisponível” e não são convertidos em zero.
 - Troca de produto/contexto continua limpando todos os custos e mantendo a moeda contextual sem FX implícito.
+- Cargas e cálculos descartam respostas de produto/contexto anterior; resultados e mensagens server-side deixam de ser renderizados offline e o aviso recebe foco.
 
 ## Evidências
 
