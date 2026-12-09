@@ -20,6 +20,8 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   const detailRef = useRef<HTMLElement | null>(null);
   const originRef = useRef<HTMLButtonElement | null>(null);
   const messageRef = useRef<HTMLDivElement | null>(null);
+  const offlineRef = useRef<HTMLDivElement | null>(null);
+  const wasConnectedRef = useRef(connected);
   const loadRequestRef = useRef(0);
   const detailRequestRef = useRef(0);
 
@@ -47,6 +49,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
     loadRequestRef.current += 1; detailRequestRef.current += 1; setPage({ items: [], nextCursor: null, coverage: 'unknown' }); setSelected(null); setDetailStatus('idle'); setStatus('idle'); setResultFilter(''); setObjectType(''); setCorrelationId('');
     void load(true, { result: '', objectType: '', correlationId: '' });
   }, [active?.id, connected]);
+  useEffect(() => { if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [connected]);
 
   useEffect(() => {
     if (selected && detailStatus === 'idle') detailRef.current?.focus();
@@ -78,7 +81,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
 
   return <section className="panel" aria-busy={status === 'loading' || detailStatus === 'loading'}>
     <div className="panel-heading"><div><h2>Timeline de auditoria</h2><p className="muted">Eventos do contexto autorizado, com filtros server-side e cursor opaco.</p></div><span className={`status-chip ${auditCoverageClass(page.coverage)}`}>{auditCoverageLabel(page.coverage)}</span></div>
-    {!connected ? <StateView state="empty">Conecte uma chave de acesso para consultar a auditoria.</StateView> : <>
+    {!connected ? <div ref={offlineRef} tabIndex={-1}><StateView state="empty">Conecte uma chave de acesso para consultar a auditoria.</StateView></div> : <>
       <form className="filter-row" onSubmit={applyFilters}><label htmlFor="audit-result-filter">Resultado<input id="audit-result-filter" value={resultFilter} onChange={(event) => setResultFilter(event.target.value)} placeholder="recorded, failed…" /></label><label htmlFor="audit-object-filter">Tipo de objeto<input id="audit-object-filter" value={objectType} onChange={(event) => setObjectType(event.target.value)} placeholder="proposal, task…" /></label><label htmlFor="audit-correlation-filter">Correlação<input id="audit-correlation-filter" value={correlationId} onChange={(event) => setCorrelationId(event.target.value)} placeholder="ID da requisição" /></label><button className="button button-subtle" disabled={status === 'loading'}>Filtrar</button></form>
       {status === 'loading' && page.items.length === 0 && <StateView state="loading">Consultando eventos…</StateView>}
       {status === 'error' && <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => void load(true)}>{message}</StateView></div>}

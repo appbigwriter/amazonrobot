@@ -11,13 +11,14 @@ Fatia de recuperação/acessibilidade de SPEC-09, relacionada ao painel de audit
 - O detalhe de evento tem diálogo nomeado, foco ao abrir, retorno ao botão de origem e fechamento por Escape/Fechar.
 - Filtros possuem labels associados e ações continuam server-authoritative, usando cursor opaco e contexto ativo.
 - A timeline nunca transforma auditoria parcial em autorização, sucesso externo ou incidente resolvido.
+- Ao perder conexão, eventos, filtros e detalhes são ocultados pelo estado offline e o aviso recebe foco programático; nenhuma leitura anterior parece atual.
 
 ## Evidências
 
 ```text
 npm test -- --run
 Test Files  2 passed (2)
-Tests       42 passed (42)
+Tests       69 passed (69)
 
 npm run build
 tsc -b && vite build
