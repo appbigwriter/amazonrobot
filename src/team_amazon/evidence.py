@@ -106,6 +106,22 @@ class EvidenceStore:
                     "pending": ["fact_expired"], "purpose": purpose}
         return {"facts": facts, "citations": citations, "conflicts": conflicts, "pending": [], "purpose": purpose}
 
+    def retrieve_context_page(self, operation_id: str, subject: str, *, attribute: str | None = None,
+                              purpose: str = "", cursor: int = 0, limit: int = 25) -> dict:
+        """Return a bounded fact page while retaining scoped citations and pending reasons."""
+        if isinstance(cursor, bool) or not isinstance(cursor, int) or cursor < 0:
+            raise DomainError("evidence_cursor_invalid", "Cursor de evidência inválido.")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise DomainError("evidence_limit_invalid", "Limite de evidência inválido.")
+        result = self.retrieve_context(operation_id, subject, attribute=attribute, purpose=purpose)
+        facts = sorted(result["facts"], key=lambda item: (item.attribute, item.subject))
+        page = facts[cursor:cursor + limit]
+        page_refs = {ref for fact in page for ref in fact.provenance_ids}
+        citations = [citation for citation in result["citations"] if citation.id in page_refs]
+        return {**result, "facts": page, "citations": citations, "cursor": cursor,
+                "next_cursor": cursor + limit if cursor + limit < len(facts) else None,
+                "total_facts": len(facts), "coverage": "scoped_evidence"}
+
     def archive(self, evidence_id: str) -> Evidence:
         item = self.evidence[evidence_id]
         archived = replace(item, status="archived")

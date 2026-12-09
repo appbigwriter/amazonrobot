@@ -47,3 +47,30 @@ def test_external_content_is_stored_as_checksum_only_and_context_can_return_all_
     assert {fact.attribute for fact in result["facts"]} == {"brand", "color"}
     assert result["citations"][0].checksum
     assert "authorization" not in repr(result["citations"])
+
+
+def test_retrieve_context_page_is_scoped_sorted_and_cursored():
+    store = EvidenceStore()
+    store.attach("e1", "op", "application/json", "facts.json", b"{}")
+    for attribute, value in (("zeta", "z"), ("alpha", "a"), ("middle", "m")):
+        store.assert_fact(Fact("p1", attribute, value, ("e1",), status="observed"))
+    first = store.retrieve_context_page("op", "p1", cursor=0, limit=2, purpose="dossier")
+    assert [fact.attribute for fact in first["facts"]] == ["alpha", "middle"]
+    assert first["next_cursor"] == 2 and first["total_facts"] == 3
+    second = store.retrieve_context_page("op", "p1", cursor=2, limit=2)
+    assert [fact.attribute for fact in second["facts"]] == ["zeta"]
+    assert second["next_cursor"] is None and second["coverage"] == "scoped_evidence"
+
+
+def test_retrieve_context_page_keeps_scope_pending_and_validates_bounds():
+    store = EvidenceStore()
+    store.attach("e1", "op", "application/json", "facts.json", b"{}")
+    store.assert_fact(Fact("p1", "brand", "A", ("e1",), status="observed"))
+    pending = store.retrieve_context_page("other", "p1", cursor=0, limit=1)
+    assert pending["facts"] == [] and pending["pending"] == ["evidence_scope_or_retention"]
+    with pytest.raises(DomainError) as bad_cursor:
+        store.retrieve_context_page("op", "p1", cursor=-1)
+    assert bad_cursor.value.code == "evidence_cursor_invalid"
+    with pytest.raises(DomainError) as bad_limit:
+        store.retrieve_context_page("op", "p1", limit=101)
+    assert bad_limit.value.code == "evidence_limit_invalid"
