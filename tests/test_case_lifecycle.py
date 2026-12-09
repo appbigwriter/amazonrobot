@@ -422,6 +422,22 @@ def test_strict_recurrence_follow_up_revalidates_retention_state():
     assert planned["recurrences"][0]["follow_up"]["status"] == "planned"
 
 
+def test_strict_duplicate_recurrence_remains_idempotent_after_evidence_retention_change():
+    current = case(status="completed", version=1)
+    linked = link_case_evidence(current, hypothesis_id="hyp-1",
+                                evidence={"evidence_id": "duplicate-proof", "source_type": "text/csv",
+                                          "source_ref": "upload/duplicate", "observed_at": "2026-12-09T10:00:00Z",
+                                          "status": "active"}, correlation_id="corr-link", actor_id="operator-1")
+    recorded = record_case_recurrence(linked, recurrence_key="duplicate-strict", reason="Retorno",
+                                      evidence_refs=["duplicate-proof"], expected_version=2,
+                                      actor_id="operator-1", correlation_id="corr-record", strict_evidence=True)
+    archived = {**recorded, "evidence_links": [{**recorded["evidence_links"][0], "status": "archived"}]}
+    repeated = record_case_recurrence(archived, recurrence_key="duplicate-strict", reason="Retry",
+                                      evidence_refs=["duplicate-proof"], expected_version=3,
+                                      actor_id="operator-1", correlation_id="corr-retry", strict_evidence=True)
+    assert repeated["deduplicated_recurrence"] is True and repeated["version"] == 3
+
+
 def test_recurrence_follow_up_is_planned_idempotently_without_reopening_or_creating_task():
     current = case(status="completed", version=1)
     recorded = record_case_recurrence(current, recurrence_key="low-traffic", reason="Voltou",

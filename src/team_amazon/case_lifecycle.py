@@ -459,9 +459,7 @@ def record_case_recurrence(case: Mapping[str, Any], *, recurrence_key: str, reas
     refs = _strings(evidence_refs, "evidence_refs_invalid")
     if not refs:
         raise CaseLifecycleError("recurrence_evidence_required")
-    if _strict_evidence_flag(strict_evidence):
-        validate_case_evidence_refs(case, refs)
-    _ensure_usable_evidence(case, refs)
+    strict = _strict_evidence_flag(strict_evidence)
     recurrences = deepcopy(case.get("recurrences", []))
     if not isinstance(recurrences, list) or any(not isinstance(item, Mapping) for item in recurrences):
         raise CaseLifecycleError("recurrences_invalid")
@@ -471,6 +469,9 @@ def record_case_recurrence(case: Mapping[str, Any], *, recurrence_key: str, reas
         result["deduplicated_recurrence"] = True
         result["duplicate_recurrence_of"] = existing.get("recurrence_id")
         return result
+    if strict:
+        validate_case_evidence_refs(case, refs)
+    _ensure_usable_evidence(case, refs)
     recurrence_id = f"recurrence:{case.get('case_id')}:{recurrence_key}"
     recurrences.append({"recurrence_id": recurrence_id, "recurrence_key": recurrence_key,
                         "reason": reason, "evidence_refs": refs, "status": "open",
