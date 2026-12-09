@@ -1914,6 +1914,15 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                            and 0 < len(raw_error_code) <= 100
                            and all(char.isalnum() or char in '_:-' for char in raw_error_code)
                            else ('sync_failed' if raw_error_code else None))
+        raw_status = checkpoint.get('status') if checkpoint else None
+        sync_status = (raw_status if raw_status in {'partial', 'failed', 'completed'}
+                       else ('sync_failed' if checkpoint else 'not_started'))
+        raw_items_seen = checkpoint.get('items_seen') if checkpoint else 0
+        items_seen = (raw_items_seen if isinstance(raw_items_seen, int)
+                      and not isinstance(raw_items_seen, bool) and raw_items_seen >= 0 else 0)
+        raw_cursor = checkpoint.get('next_token') if checkpoint else None
+        has_more = (sync_status in {'partial', 'failed'}
+                    and isinstance(raw_cursor, str) and bool(raw_cursor.strip()))
         try:
             amazon_settings = AmazonSettings.from_env(os.environ)
             configured = (amazon_settings.seller_id == account_id
@@ -1922,9 +1931,9 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             configured = False
         result = {'amazon': {'configured': configured,
                     'mode': 'read_only', 'last_import_at': last_import,
-                    'sync_status': checkpoint['status'] if checkpoint else 'not_started',
-                    'has_more': bool(checkpoint and checkpoint.get('next_token')),
-                    'items_seen': checkpoint['items_seen'] if checkpoint else 0,
+                    'sync_status': sync_status,
+                    'has_more': has_more,
+                    'items_seen': items_seen,
                     'last_error_code': safe_error_code},
                 'openai': {'configured': bool(os.getenv('OPENAI_API_KEY'))},
                 'database': {'connected': store._db().health()}}

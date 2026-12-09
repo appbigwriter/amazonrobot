@@ -14,9 +14,10 @@ SCOPE = {
 
 
 class IntegrationBackend:
-    def __init__(self, *, error_code=None):
+    def __init__(self, *, error_code=None, checkpoint=None):
         self.audit = []
         self.error_code = error_code
+        self.checkpoint = checkpoint
 
     def list_evidences(self, _context):
         return [{"source_type": "amazon:listings-items", "collected_at": "2026-12-09T12:00:00Z"},
@@ -24,8 +25,8 @@ class IntegrationBackend:
 
     def get_checkpoint(self, _context, provider):
         assert provider == "amazon:listings"
-        return {"status": "partial", "next_token": "opaque-secret-cursor", "items_seen": 15,
-                "last_error_code": self.error_code}
+        return self.checkpoint or {"status": "partial", "next_token": "opaque-secret-cursor", "items_seen": 15,
+                                   "last_error_code": self.error_code}
 
     def health(self):
         return True
@@ -110,3 +111,19 @@ def test_integration_status_redacts_arbitrary_checkpoint_error_code(monkeypatch)
     body = response.json()
     assert body["amazon"]["last_error_code"] == "sync_failed"
     assert "secret" not in response.text
+
+
+def test_integration_status_fail_closes_malformed_checkpoint_progress(monkeypatch):
+    headers = _auth(monkeypatch)
+    backend = IntegrationBackend(checkpoint={
+        "status": "unexpected", "next_token": 123, "items_seen": -5,
+        "last_error_code": "checkpoint_corrupt",
+    })
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/status", params=SCOPE, headers=headers)
+    assert response.status_code == 200, response.text
+    amazon = response.json()["amazon"]
+    assert amazon["sync_status"] == "sync_failed"
+    assert amazon["has_more"] is False
+    assert amazon["items_seen"] == 0
+    assert amazon["last_error_code"] == "checkpoint_corrupt"
