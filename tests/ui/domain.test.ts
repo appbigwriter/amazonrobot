@@ -18,7 +18,7 @@ import { caseStatusClass, caseStatusLabel } from '../../app/ui/case';
 import { parseAppLocation, routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
 import { contextNoticeLive, contextNoticeRole, contextPermissionLabel } from '../../app/ui/context';
-import { dashboardCanRefresh, dashboardIntegrationAction, dashboardIntegrationEmptyState, dashboardIntegrationIsStale, dashboardIntegrationStatusKind, dashboardIntegrationStatusLabel, dashboardIntegrationStatusMessage, dashboardMetricAreaState, dashboardMetricEmptyMessage, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardQueueState, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
+import { dashboardCanRefresh, dashboardIntegrationAction, dashboardIntegrationEmptyState, dashboardIntegrationIsForbidden, dashboardIntegrationIsStale, dashboardIntegrationStatusKind, dashboardIntegrationStatusLabel, dashboardIntegrationStatusMessage, dashboardMetricAreaState, dashboardMetricEmptyMessage, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardQueueState, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
 
 describe('contratos de UI', () => {
   it('não transforma valor ausente em zero', () => {
@@ -41,6 +41,9 @@ describe('contratos de UI', () => {
     expect(dashboardIntegrationIsStale(true, false)).toBe(true);
     expect(dashboardIntegrationIsStale(false, false)).toBe(false);
     expect(dashboardIntegrationIsStale(true, true)).toBe(false);
+    expect(dashboardIntegrationIsStale(true, false, true)).toBe(false);
+    expect(dashboardIntegrationIsForbidden(true, true)).toBe(true);
+    expect(dashboardIntegrationIsForbidden(false, true)).toBe(false);
     expect(dashboardCanRefresh(true, 'ready')).toBe(true);
     expect(dashboardCanRefresh(true, 'loading')).toBe(false);
     expect(dashboardCanRefresh(false, 'ready')).toBe(false);
