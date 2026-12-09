@@ -82,6 +82,9 @@ def test_report_context_and_export_scope_are_independent_copies():
     result = report()
     result["context"]["account_id"] = "other"
     assert result["export_scope"]["account_id"] == "acct-1"
+    nested = report(context={"account_id": "acct-1", "product_ids": ["p-1"]})
+    nested["context"]["product_ids"].append("p-2")
+    assert nested["export_scope"]["product_ids"] == ["p-1"]
 
 
 def test_report_validates_metric_and_confounders_before_quality_gate():

@@ -17,5 +17,6 @@ O contrato não exige conta/marketplace para preservar compatibilidade com
 relatórios unitários; autorização e isolamento continuam responsabilidade do
 serviço.
 
-`context` e `export_scope` são cópias independentes no resultado, evitando
-aliasing mutável entre visualização e exportação.
+`context` e `export_scope` são cópias profundas independentes no resultado,
+evitando aliasing mutável entre visualização e exportação, inclusive em listas
+aninhadas.

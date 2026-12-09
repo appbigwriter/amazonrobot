@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from copy import deepcopy
 from typing import Any
 
 from .analysis_quality import AnalysisQualityError, assess_series_quality, evaluate_change
@@ -70,14 +71,14 @@ def build_comparison_report(*, report_id: str, context: Mapping[str, Any], perio
             raise ResultReportError(exc.code) from None
     refs = list(dict.fromkeys([*quality["evidence_refs"], *evidence_refs]))
     return {"status": "ready" if comparison.get("classification") == "supported" else "inconclusive",
-            "report_id": report_id, "context": dict(normalized_context), "period": dict(normalized_period),
+            "report_id": report_id, "context": deepcopy(normalized_context), "period": dict(normalized_period),
             "metric_ref": metric_ref, "quality": quality, "comparison": comparison,
             "evidence_refs": refs, "coverage": quality["coverage"],
             "observation_periods": list(quality["periods"]),
             "source_refs": list(quality["source_refs"]), "observed_at": list(quality["observed_at"]),
             "statuses": list(quality["statuses"]),
             "limitations": ["observed_difference_is_not_causal", *quality["missing_data"]],
-            "causal_claim": False, "export_scope": dict(normalized_context), "external_mutation": "not_executed"}
+            "causal_claim": False, "export_scope": deepcopy(normalized_context), "external_mutation": "not_executed"}
 
 
 __all__ = ["ResultReportError", "build_comparison_report"]
