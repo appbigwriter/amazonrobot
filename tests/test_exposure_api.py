@@ -8,6 +8,14 @@ from team_amazon.api import create_app
 from team_amazon.api_service import WorkerPlatform
 
 
+class AuditSink:
+    def __init__(self):
+        self.events = []
+
+    def append_audit(self, _context, **kwargs):
+        self.events.append(kwargs)
+
+
 def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
     scope = {"operation_id": "exposure-op", "account_id": "exposure-account", "marketplace_id": "A2Q3Y263D00KWC"}
     monkeypatch.setenv("AUTHORITY_READER_TOKEN", "exposure-reader-token")
@@ -22,7 +30,8 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
             "current_policy_revision": "policy-v1", "native_limit_verified": True,
             "spend_age_seconds": 301, "tolerance_seconds": 300}
     headers = {"Authorization": "Bearer exposure-reader-token"}
-    with TestClient(create_app(WorkerPlatform())) as client:
+    backend = AuditSink()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
         response = client.post("/api/ads/exposure/preview", json=body, headers=headers)
         assert response.status_code == 200, response.text
         result = response.json()
@@ -30,6 +39,8 @@ def test_ads_exposure_preview_is_scoped_decimal_safe_and_read_only(monkeypatch):
         assert result["snapshot"]["available_exposure"] == "54.75"
         assert result["freshness"]["status"] == "stale"
         assert result["freshness"]["increase_blocked"] is True
+        assert any(event["action"] == "ads:exposure-preview" and event["result"] == "stale"
+                   for event in backend.events)
 
         duplicate = client.post("/api/ads/exposure/preview", json={**body, "reservations": [{"ref": "same", "amount": "1"}], "pending_estimates": [{"ref": "same", "amount": "1"}]}, headers=headers)
         assert duplicate.status_code == 400 and duplicate.json()["error"]["code"] == "duplicate_exposure_ref"

@@ -896,8 +896,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     @application.post("/api/ads/exposure/preview")
     def ads_exposure_preview(body: AdsExposurePayload,
                              credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
-        context_auth(body.context, None, "read", credentials)
-        return store.ads_exposure_preview(
+        actor, _access = context_auth(body.context, None, "read", credentials)
+        result = store.ads_exposure_preview(
             body.context, period=body.period, limit=body.limit, observed_spend=body.observed_spend,
             pending_estimates=body.pending_estimates, reservations=body.reservations,
             safety_margin=body.safety_margin, calculated_at=body.calculated_at,
@@ -905,6 +905,12 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             native_limit_verified=body.native_limit_verified,
             current_policy_revision=body.current_policy_revision or body.policy_revision,
             spend_age_seconds=body.spend_age_seconds, tolerance_seconds=body.tolerance_seconds)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='ads:exposure-preview',
+                                 object_type='ads_exposure', object_id=body.context.operation_id,
+                                 result=result['freshness']['status'],
+                                 metadata={'policy_revision': body.policy_revision,
+                                           'increase_blocked': result['freshness'].get('increase_blocked', True)})
+        return result
 
     @application.post("/api/ads/limited-tests", status_code=201)
     def prepare_limited_test(body: LimitedTestPayload,
