@@ -22,6 +22,12 @@ def test_calculate_preserves_normalized_context_when_input_is_missing():
     assert result.inputs == {"numerator": None, "denominator": 2, "scope": "account", "source": "report"}
 
 
+def test_calculate_preserves_context_when_denominator_is_zero():
+    result = calculate("acos", 10, 0, scope=" account ", source=" report ")
+    assert result.status == "not_calculable"
+    assert result.inputs["scope"] == "account" and result.inputs["source"] == "report"
+
+
 def test_series_rejects_non_finite_values_without_mutating_state():
     series = MetricSeries()
     series.put("2026-01", 2)
