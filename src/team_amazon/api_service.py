@@ -1354,13 +1354,16 @@ class WorkerPlatform:
         try:
             products = []
             for item in page['items']:
-                if not item.get('sku') or any(s.get('marketplaceId') != settings.marketplace_id for s in item.get('summaries', [])):
+                summaries = item.get('summaries')
+                if (not item.get('sku') or not isinstance(summaries, list) or not summaries
+                        or any(s.get('marketplaceId') != settings.marketplace_id for s in summaries)):
                     raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
             existing = {p.get('sku'): p for p in self._db().list_products(context, include_archived=True)}
             for item in page['items']:
                 sku = item.get('sku')
-                summaries = item.get('summaries', [])
-                if not sku or any(s.get('marketplaceId') != settings.marketplace_id for s in summaries):
+                summaries = item.get('summaries')
+                if (not sku or not isinstance(summaries, list) or not summaries
+                        or any(s.get('marketplaceId') != settings.marketplace_id for s in summaries)):
                     raise DomainError('amazon_identity_mismatch', 'A resposta Amazon possui identidade incompatível.')
                 summary = summaries[0] if summaries else {}
                 name, asin = summary.get('itemName') or sku, summary.get('asin')

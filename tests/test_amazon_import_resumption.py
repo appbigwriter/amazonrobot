@@ -53,6 +53,11 @@ class AmazonProvider:
         pass
 
 
+class MissingSummaryProvider(AmazonProvider):
+    def search_listings(self, page_token=None):
+        return {"items": [{"sku": "SKU-1"}], "pagination": {}}
+
+
 def configure(monkeypatch):
     monkeypatch.setenv("AMAZON_SP_API_CLIENT_ID", "id")
     monkeypatch.setenv("AMAZON_SP_API_CLIENT_SECRET", "secret")
@@ -83,4 +88,14 @@ def test_import_page_evidence_idempotency_key_hashes_opaque_cursor(monkeypatch):
     assert repository.evidence is not None
     assert "opaque-page-2" not in repository.evidence["idempotency_key"]
     assert repository.evidence["idempotency_key"].startswith("amazon-import:")
+
+
+def test_import_rejects_listing_without_marketplace_summary(monkeypatch):
+    configure(monkeypatch)
+    monkeypatch.setattr(service, "AmazonReadClient", MissingSummaryProvider)
+    repository = ImportRepository()
+    with pytest.raises(DomainError, match="identidade incompatível"):
+        WorkerPlatform(repository).import_amazon(CONTEXT)
+    assert repository.checkpoint["status"] == "failed"
+    assert repository.checkpoint["last_error_code"] == "amazon_identity_mismatch"
 
