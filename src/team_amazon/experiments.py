@@ -198,7 +198,7 @@ def evaluate_experiment(experiment: Mapping[str, Any], *, sample_count: int, evi
     causal_claim = experiment.get("design") == "controlled" and not deviation and not missing
     return {"status": "evaluated", "result": result, "decision": decision,
             "experiment_id": experiment.get("experiment_id"), "version": experiment.get("version"),
-            "evidence_refs": refs, "sample_count": sample_count, "decision_rules": [dict(rule) for rule in rules],
+            "evidence_refs": refs, "sample_count": sample_count, "decision_rules": deepcopy(rules),
             "missing_data": missing, "causal_claim": causal_claim, "external_mutation": "not_executed"}
 
 

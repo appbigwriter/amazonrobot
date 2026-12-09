@@ -28,3 +28,6 @@ e igualdade de versão continuam obrigatórias.
 
 Drafts usam cópia profunda de `guardrails` e `decision_rules`, evitando que a
 mutação do payload original altere um plano já preparado.
+
+Avaliações também isolam profundamente `decision_rules` no snapshot do
+resultado.
