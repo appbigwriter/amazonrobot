@@ -13,6 +13,7 @@ export function ApprovalHistoryPanel({ active, proposal, api, connected, onReloa
   const [checkBusy, setCheckBusy] = useState(false);
   const [checkMessage, setCheckMessage] = useState('');
   const requestRef = useRef<{ key: string; id: string } | null>(null);
+  const actionRequestRef = useRef(0);
   const messageRef = useRef<HTMLDivElement | null>(null);
   const historyRef = useRef<HTMLOListElement | null>(null);
   const latest = items[items.length - 1];
@@ -21,7 +22,7 @@ export function ApprovalHistoryPanel({ active, proposal, api, connected, onReloa
 
   useEffect(() => {
     let cancelled = false;
-    setItems([]); setMessage(''); setReason(''); setStatus('idle'); requestRef.current = null;
+    actionRequestRef.current += 1; setItems([]); setMessage(''); setReason(''); setStatus('idle'); requestRef.current = null;
     setCheckMessage(''); setCheckBusy(false);
     if (!active || !proposal || !connected) return () => { cancelled = true; };
     setStatus('loading');
@@ -31,19 +32,21 @@ export function ApprovalHistoryPanel({ active, proposal, api, connected, onReloa
 
   async function revoke() {
     if (!active || !proposal || !canRevoke || reason.trim().length < 10) return;
+    const actionId = ++actionRequestRef.current;
     const key = `${active.id}\0${proposal.proposalId}\0${proposal.revision}\0${reason.trim()}`;
     if (!requestRef.current || requestRef.current.key !== key) requestRef.current = { key, id: crypto.randomUUID() };
     setStatus('saving'); setMessage('Registrando revogação…');
-    try { const decision = await api.revokeProposal(active, proposal.proposalId, proposal.revision, reason.trim(), requestRef.current.id); setItems((current) => [...current, decision]); requestRef.current = null; setReason(''); setStatus('idle'); setMessage('Revogação registrada pelo servidor; nenhuma publicação externa foi feita.'); onReload(); }
-    catch (error) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível registrar a revogação.'); }
+    try { const decision = await api.revokeProposal(active, proposal.proposalId, proposal.revision, reason.trim(), requestRef.current.id); if (actionId !== actionRequestRef.current) return; setItems((current) => [...current, decision]); requestRef.current = null; setReason(''); setStatus('idle'); setMessage('Revogação registrada pelo servidor; nenhuma publicação externa foi feita.'); onReload(); }
+    catch (error) { if (actionId !== actionRequestRef.current) return; setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível registrar a revogação.'); }
   }
 
   async function checkDispatch() {
     if (!active || !proposal || latest?.decision !== 'approved' || latest.revision !== proposal.revision) return;
+    const actionId = ++actionRequestRef.current;
     setCheckBusy(true); setCheckMessage('Revalidando a autorização da revisão…');
-    try { const result = await api.checkProposalDispatch(active, proposal.proposalId, proposal.revision, proposal.after); setCheckMessage(result.status === 'allowed' && !result.externalExecution ? 'A revisão continua autorizada para despacho; nenhuma ação externa foi executada.' : 'A revisão não está autorizada para despacho.'); }
-    catch (error) { setCheckMessage(error instanceof ApiError ? `Autorização não confirmada: ${error.message}` : 'Autorização não confirmada.'); }
-    finally { setCheckBusy(false); }
+    try { const result = await api.checkProposalDispatch(active, proposal.proposalId, proposal.revision, proposal.after); if (actionId !== actionRequestRef.current) return; setCheckMessage(result.status === 'allowed' && !result.externalExecution ? 'A revisão continua autorizada para despacho; nenhuma ação externa foi executada.' : 'A revisão não está autorizada para despacho.'); }
+    catch (error) { if (actionId !== actionRequestRef.current) return; setCheckMessage(error instanceof ApiError ? `Autorização não confirmada: ${error.message}` : 'Autorização não confirmada.'); }
+    finally { if (actionId === actionRequestRef.current) setCheckBusy(false); }
   }
 
   if (!proposal) return <section className="panel"><h2>Histórico de decisão</h2><StateView state="empty">Selecione uma proposta para consultar decisões persistidas.</StateView></section>;

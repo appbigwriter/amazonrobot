@@ -13,6 +13,7 @@ Incremento SPEC-20 usando `GET /api/proposals/{proposal_id}/approvals` e `POST /
 - Estados loading/empty/error/retry/saving e resposta de revogação explícita.
 - Revisão aprovada pode ser revalidada pelo endpoint de despacho; a UI informa
   autorização atual e explicita que `external_execution=false`.
+- Revogação e revalidação descartam respostas antigas após troca de proposta/contexto ou início de outra ação.
 
 ## Evidências
 
