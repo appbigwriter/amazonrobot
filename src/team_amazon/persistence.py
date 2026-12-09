@@ -415,6 +415,32 @@ class PostgresPersistence:
         return {"items": [self._response(row) for row in rows], "next_cursor": next_cursor,
                 "total": total, "has_partial": bool(partial)}
 
+    def list_evidences_metadata_page(self, context: Any, *, source_types: tuple[str, ...],
+                                     metadata_key: str, metadata_value: str,
+                                     limit: int = 50, cursor: int = 0) -> dict[str, Any]:
+        """Read a bounded evidence timeline filtered by one JSON metadata value."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not source_types or any(not isinstance(value, str) or not value.strip() for value in source_types):
+            raise DomainError("evidence_source_invalid", "Tipos de evidência inválidos.")
+        if not isinstance(metadata_key, str) or not metadata_key.strip() or not isinstance(metadata_value, str):
+            raise DomainError("evidence_filter_invalid", "Filtro de evidência inválido.")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise DomainError("invalid_limit", "O limite deve estar entre 1 e 100.")
+        if not isinstance(cursor, int) or isinstance(cursor, bool) or cursor < 0:
+            raise DomainError("cursor_invalid", "Cursor inválido.")
+        source_values = [value.strip() for value in source_types]
+        predicates = "operation_id=%s AND account_id=%s AND marketplace_id=%s AND source_type=ANY(%s) AND metadata->>%s=%s"
+        params = (operation_id, account_id, marketplace_id, source_values, metadata_key.strip(), metadata_value)
+        columns = "id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version"
+        with self._scoped(context) as cur:
+            total = cur.execute(f"SELECT count(*) AS total FROM {SCHEMA}.evidences WHERE {predicates}", params).fetchone()["total"]
+            rows = cur.execute(
+                f"SELECT {columns} FROM {SCHEMA}.evidences WHERE {predicates} ORDER BY collected_at,id OFFSET %s LIMIT %s",
+                (*params, cursor, limit)).fetchall()
+        next_cursor = cursor + len(rows) if cursor + len(rows) < total else None
+        return {"items": [self._response(row) for row in rows], "next_cursor": next_cursor,
+                "total": total}
+
     def get_evidence_by_idempotency(self, context: Any, *, source_type: str,
                                     idempotency_key: str) -> dict[str, Any] | None:
         """Resolve one internal command replay without widening list_evidences output."""
