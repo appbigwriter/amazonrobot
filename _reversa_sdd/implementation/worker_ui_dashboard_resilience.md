@@ -21,6 +21,7 @@ Melhoria de leitura parcial para SPEC-12: dashboard e status de integrações s�
 - Quando o dashboard fica `partial` por falha da consulta de integrações, o card preserva a última resposta conhecida, mas a identifica como `Última observação`; o estado retornado atual não é simulado.
 - No modo demonstração, o card de conexões informa que integrações não são consultadas, em vez de solicitar uma chave de acesso.
 - Métricas sem identificador retornado usam chave determinística por rótulo/período; o cliente não cria IDs aleatórios a cada refresh nem altera o valor server-authoritative.
+- O aviso de estado do dashboard recebe foco quando `partial`, `stale` ou `forbidden` surge após consulta; o foco opcional não altera outros usos de `StateView`.
 
 ## Evidências
 

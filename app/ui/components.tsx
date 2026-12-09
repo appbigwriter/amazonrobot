@@ -7,11 +7,12 @@ import { ApiError } from './api';
 import { proposalStatusClass, proposalStatusLabel } from './proposal';
 import { contextNoticeLive, contextNoticeRole } from './context';
 
-export function StateView({ state, children, onRetry }: { state: 'loading' | 'empty' | 'error' | 'stale' | 'forbidden' | 'partial'; children?: ReactNode; onRetry?: () => void }) {
+export function StateView({ state, children, onRetry, focusOnChange = false }: { state: 'loading' | 'empty' | 'error' | 'stale' | 'forbidden' | 'partial'; children?: ReactNode; onRetry?: () => void; focusOnChange?: boolean }) {
   const stateRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => { if (state === 'error') stateRef.current?.focus(); }, [state]);
+  const shouldFocus = state === 'error' || (focusOnChange && state !== 'loading' && state !== 'empty');
+  useEffect(() => { if (shouldFocus) stateRef.current?.focus(); }, [shouldFocus, state]);
   const messages = { loading: 'Carregando dados…', empty: 'Ainda não há dados para este contexto.', error: 'Não foi possível consultar este bloco.', stale: 'Dados desatualizados — confirme antes de decidir.', forbidden: 'Sem permissão para exibir este conteúdo.', partial: 'Dados parciais — algumas fontes ainda faltam.' };
-  return <div ref={stateRef} tabIndex={state === 'error' ? -1 : undefined} className={`state state-${state}`} role={state === 'error' ? 'alert' : 'status'}>
+  return <div ref={stateRef} tabIndex={shouldFocus ? -1 : undefined} className={`state state-${state}`} role={state === 'error' ? 'alert' : 'status'}>
     <span className="state-dot" aria-hidden="true" /> <span>{messages[state]}</span>
     {children}
     {onRetry && (state === 'error' || state === 'stale' || state === 'partial') && <button className="button button-subtle" onClick={onRetry}>{state === 'error' ? 'Tentar novamente' : 'Atualizar'}</button>}
