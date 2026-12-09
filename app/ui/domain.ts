@@ -1,6 +1,8 @@
 export type ContextKey = `${string}:${string}`;
 export type DataState = 'loading' | 'ready' | 'empty' | 'error' | 'stale' | 'forbidden' | 'partial';
 
+import type { ReactNode } from 'react';
+
 export interface OperationContext {
   id: string;
   accountId: string;
@@ -47,6 +49,7 @@ export interface EvidenceRef {
   excerpt?: string;
   caseId?: string;
   verificationResult?: string;
+  action?: ReactNode;
 }
 
 export interface ProposalRevision {

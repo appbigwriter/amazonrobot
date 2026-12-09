@@ -149,6 +149,24 @@ describe('cliente API da UI', () => {
     expect(calls[1].body).toMatchObject({ revision_id: '3', payload_hash: 'a'.repeat(64), reason: 'Inclua o atributo obrigatório antes da revisão.', idempotency_key: 'changes-uuid' });
   });
 
+  it('lista e anexa somente evidências persistidas na revisão e contexto', async () => {
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+      if (String(input).includes('/attachments?')) return new Response(JSON.stringify({ items: [{ evidence_id: 'ev-1', revision: 3, attached_by: 'reviewer' }] }), { status: 200 });
+      return new Response(JSON.stringify({ proposal_id: 'proposal-real', revision: 3, evidence_ids: ['ev-1'], attached_count: 1, external_mutation: false }), { status: 200 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const listed = await client.proposalEvidence(context, 'proposal-real', 3);
+    const attached = await client.attachProposalEvidence(context, 'proposal-real', 3, ['ev-1']);
+    expect(listed).toMatchObject([{ id: 'ev-1', access: 'unavailable' }]);
+    expect(attached).toMatchObject({ proposalId: 'proposal-real', revision: 3, evidenceIds: ['ev-1'], externalMutation: false });
+    expect(calls[0].url).toContain('/proposals/proposal-real/attachments?');
+    expect(calls[0].url).toContain('revision_id=3');
+    expect(calls[1].body).toMatchObject({ revision_id: 3, evidence_ids: ['ev-1'], context: { operation_id: 'op-1' } });
+  });
+
   it('transiciona tarefa por versão e registra verificação humana', async () => {
     const calls: Array<{ input: string; body: Record<string, unknown> }> = [];
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
