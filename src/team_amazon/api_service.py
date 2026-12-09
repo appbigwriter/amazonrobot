@@ -155,6 +155,15 @@ class WorkerPlatform:
                                         ttl_seconds=ttl_seconds, idempotency_key=idempotency_key)
     def get_export(self, context: Any, export_id: str) -> dict[str, Any] | None:
         return self._db().get_export(context, export_id)
+    def get_export_metadata(self, context: Any, export_id: str) -> dict[str, Any] | None:
+        export = self._db().get_export(context, export_id)
+        if not export:
+            return None
+        payload = export.get('payload') or {}
+        return {'id': export['id'], 'kind': export['kind'], 'checksum': export['checksum'],
+                'created_by': export['created_by'], 'created_at': export['created_at'],
+                'expires_at': export['expires_at'], 'schema': payload.get('schema'),
+                'item_count': len(payload.get('items') or []), 'coverage': payload.get('coverage', 'complete')}
     def run_diagnostic(self, scope: ContextScope, specialty: str, payload: Mapping[str, Any]) -> dict[str, Any]: return _diagnostic(scope, specialty, payload)
     def converse(self, scope: ContextScope, **kwargs: Any) -> dict[str, Any]:
         with self._generation_lock:

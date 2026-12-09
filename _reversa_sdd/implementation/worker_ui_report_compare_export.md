@@ -11,6 +11,7 @@ Extensão do histórico persistido de relatórios em `/relatorios`. A UI compara
 - Exportação CSV com `evidence_id`, nome, checksum, período, linhas, cobertura, avisos e coleta.
 - Mensagem explícita sobre limites: exportação não contém credenciais nem recria dados brutos.
 - Estado vazio, loading, erro/retry e ausência de conexão preservados.
+- Estado de download distingue preparação, sucesso informado ao operador e indisponibilidade do navegador; sucesso não é afirmado antes de preparar o link.
 
 ## Evidências
 
@@ -23,6 +24,8 @@ npm run build
 tsc -b && vite build
 ✓ built
 ```
+
+Validação posterior após o estado de download: `npm test -- --run` passou com 30 testes; `npm run build` passou novamente.
 
 ## Limites
 

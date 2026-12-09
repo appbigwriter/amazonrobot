@@ -685,7 +685,21 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         export = store.get_export(context, export_id)
         if not export:
             raise HTTPException(status_code=404, detail={"code": "export_not_found"})
-        return export
+        return JSONResponse(content=export, headers={
+            'Cache-Control': 'no-store, max-age=0',
+            'Content-Disposition': f'attachment; filename="team-amazon-{export["kind"]}-{export["id"]}.json"',
+        })
+
+    @application.get("/api/exports/{export_id}/metadata")
+    def export_metadata(export_id: str, operation_id: str, account_id: str, marketplace_id: str,
+                        currency: str = "USD", timezone: str = "UTC",
+                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        metadata = store.get_export_metadata(context, export_id)
+        if not metadata:
+            raise HTTPException(status_code=404, detail={"code": "export_not_found"})
+        return metadata
 
     @application.post("/api/diagnostics/run")
     def diagnostics(body: DiagnosticPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

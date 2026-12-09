@@ -138,6 +138,10 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         assert export_again.status_code == 201 and export_again.json()['id'] == execution_export.json()['id']
         exported = restarted.get('/api/exports/' + execution_export.json()['id'], params=scope, headers=operator)
         assert exported.status_code == 200 and exported.json()['payload']['schema'] == 'team_amazon.execution_export.v1'
+        assert exported.headers['cache-control'] == 'no-store, max-age=0'
+        assert 'attachment;' in exported.headers['content-disposition']
+        export_metadata = restarted.get('/api/exports/' + execution_export.json()['id'] + '/metadata', params=scope, headers=operator)
+        assert export_metadata.status_code == 200 and export_metadata.json()['item_count'] >= 1
         foreign_export = restarted.get('/api/exports/' + execution_export.json()['id'], params={**scope, 'account_id': 'foreign-seller'}, headers=operator)
         assert foreign_export.status_code == 403
         pending_execution = restarted.post('/api/executions/prepare', json={
