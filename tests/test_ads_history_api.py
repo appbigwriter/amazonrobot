@@ -19,7 +19,8 @@ class AdsHistoryBackend:
              "metadata": {"test_id": "test-1", "adjustment": {"status": "blocked"}, "metrics": {"acos": 99},
                           "budget_source": "persisted_envelope", "budget_envelope": {"envelope_ref": "ads-daily", "native_limit_verified": False}}},
             {"id": "ev-evaluate", "source_type": "operator:ads-evaluation", "collected_at": "2026-12-09T10:02:00Z",
-             "metadata": {"test_id": "test-1", "status": "inconclusive", "version": "v1"}},
+             "metadata": {"test_id": "test-1", "status": "inconclusive", "version": "v1",
+                          "baseline_linked": True, "costs_linked": True, "cost_evidence_refs": ["cost-1"]}},
         ]
 
     def list_evidences(self, _context):
@@ -47,6 +48,9 @@ def test_ads_history_is_contextual_and_excludes_raw_operational_payloads(monkeyp
     assert body["items"][1]["budget_source"] == "persisted_envelope"
     assert body["items"][1]["budget_envelope_ref"] == "ads-daily"
     assert body["items"][1]["native_limit_verified"] is False
+    assert body["items"][2]["baseline_linked"] is True
+    assert body["items"][2]["costs_linked"] is True
+    assert body["items"][2]["cost_evidence_count"] == 1
     assert "budget" not in body["items"][0]
     assert "metrics" not in body["items"][1]
     assert body["next_cursor"] is None
