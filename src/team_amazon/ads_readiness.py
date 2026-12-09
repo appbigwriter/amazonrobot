@@ -90,7 +90,8 @@ def assess_readiness(readiness: Mapping[str, Any], *, now: datetime | None = Non
 def prepare_campaign_plan(*, readiness: Mapping[str, Any], account_id: str, marketplace_id: str,
                           product_ids: list[str], objective: str, targeting: list[Mapping[str, Any]],
                           budget: Mapping[str, Any], evaluation: Mapping[str, Any],
-                          aggregate_limit: Any | None = None, existing_reserved: Any = 0) -> dict[str, Any]:
+                          aggregate_limit: Any | None = None, existing_reserved: Any = 0,
+                          exposure_snapshot: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Prepare a bounded plan; caller still needs human authorization/executor."""
     gate_result = assess_readiness(readiness)
     missing = list(gate_result["missing_data"])
@@ -125,6 +126,11 @@ def prepare_campaign_plan(*, readiness: Mapping[str, Any], account_id: str, mark
         limit = _decimal(aggregate_limit, "campaign_limit_invalid")
         if reserved + amount > limit:
             blockers.append("aggregate_budget_exceeded")
+    exposure_gate = None
+    if exposure_snapshot is not None:
+        exposure_gate = assess_exposure_gate(exposure_snapshot, amount=amount, currency=currency)
+        blockers.extend(exposure_gate["blockers"])
+        missing.extend(exposure_gate["missing_data"])
     status = "eligible_for_review" if gate_result["status"] == "eligible_for_review" and not blockers else (
         "not_recommended" if blockers else "pending")
     return {"status": status, "account_id": account_id, "marketplace_id": marketplace_id,
@@ -134,7 +140,42 @@ def prepare_campaign_plan(*, readiness: Mapping[str, Any], account_id: str, mark
             "evaluation": {"window": evaluation["window"], "attribution": evaluation["attribution"],
                            "stop_rules": list(evaluation["stop_rules"])},
             "readiness": gate_result, "blockers": list(dict.fromkeys(blockers)),
-            "missing_data": list(dict.fromkeys(missing)), "authorization_required": True,
+            "missing_data": list(dict.fromkeys(missing)), "exposure_gate": exposure_gate,
+            "authorization_required": True,
+            "external_mutation": "not_executed"}
+
+
+def assess_exposure_gate(snapshot: Mapping[str, Any], *, amount: Decimal | int | str,
+                         currency: str) -> dict[str, Any]:
+    """Use a previously observed envelope as a campaign gate, never as permission."""
+    if not isinstance(snapshot, Mapping):
+        raise AdsReadinessError("exposure_snapshot_required")
+    amount_value = _decimal(amount, "campaign_budget_amount_invalid")
+    if amount_value <= 0:
+        raise AdsReadinessError("campaign_budget_positive_required")
+    if not isinstance(currency, str) or not currency.strip():
+        raise AdsReadinessError("campaign_budget_currency_required")
+    blockers: list[str] = []
+    missing: list[str] = []
+    snapshot_currency = snapshot.get("currency")
+    if snapshot_currency != currency.upper():
+        blockers.append("exposure_currency_mismatch")
+    status = snapshot.get("status")
+    available = snapshot.get("available_exposure")
+    if status in {"exposure_unknown", "unknown"} or available is None:
+        missing.append("exposure_unknown")
+    elif status == "stale":
+        missing.append("exposure_stale")
+    else:
+        available_value = _decimal(available, "exposure_available_invalid")
+        if available_value < amount_value:
+            blockers.append("exposure_insufficient")
+    if snapshot.get("guaranteed") is not True:
+        missing.append("exposure_not_guaranteed")
+    return {"status": "not_recommended" if blockers else "pending" if missing else "pass",
+            "requested_amount": str(amount_value), "currency": currency.upper(),
+            "available_exposure": None if available is None else str(_decimal(available, "exposure_available_invalid")),
+            "blockers": list(dict.fromkeys(blockers)), "missing_data": list(dict.fromkeys(missing)),
             "external_mutation": "not_executed"}
 
 
@@ -172,4 +213,4 @@ def evaluate_delivery(metrics: Mapping[str, Any], *, acos_target_pct: Any | None
             "causal_claim": False, "external_mutation": "not_executed"}
 
 
-__all__ = ["AdsReadinessError", "assess_readiness", "evaluate_delivery", "prepare_campaign_plan"]
+__all__ = ["AdsReadinessError", "assess_readiness", "assess_exposure_gate", "evaluate_delivery", "prepare_campaign_plan"]

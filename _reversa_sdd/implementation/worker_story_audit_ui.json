@@ -202,7 +202,8 @@
         "tests/ui/api.test.ts"
       ],
       "criteria_checked": [
-        "Dashboard maps persisted metrics/queues and explicit states locally."
+        "Dashboard maps persisted metrics/queues and explicit states locally.",
+        "Partial/stale/forbidden notices remain visible alongside existing metrics and the returned snapshot timestamp is shown."
       ],
       "remaining": [
         "Server-backed acceptance and browser verification of dashboard update/partial failure remain."

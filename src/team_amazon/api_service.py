@@ -32,6 +32,7 @@ from .amazon_schema import get_product_type_definition
 from .economics import EconomicInputs, calculate_economics
 from .security import Redactor
 from .approval_service import ApprovalService
+from .exposure import assess_freshness, build_envelope_snapshot
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -42,6 +43,18 @@ def _ensure_listing_identity(product: Mapping[str, Any], listing: Mapping[str, A
     actual_asins = {s.get('asin') for s in listing.get('summaries', []) if s.get('asin')}
     if product.get('asin') and actual_asins and product['asin'] not in actual_asins:
         raise DomainError('asin_sku_mismatch', 'O ASIN cadastrado não corresponde ao SKU retornado pela Amazon. Revise o vínculo antes de continuar.')
+
+
+def _serialize_exposure(value: Any) -> Any:
+    """Keep Decimal money exact at the HTTP boundary."""
+    from decimal import Decimal
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, Mapping):
+        return {str(key): _serialize_exposure(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_serialize_exposure(item) for item in value]
+    return value
 
 
 class WorkerPlatform:
@@ -61,6 +74,29 @@ class WorkerPlatform:
         return [{**p, 'state': 'observed' if p.get('observed') else 'unknown',
                  'last_observed': (p.get('observed') or {}).get('observed_at')}
                 for p in self._db().list_products(context)]
+
+    def ads_exposure_preview(self, context: Any, *, period: Mapping[str, Any], limit: Any,
+                             observed_spend: Any, pending_estimates: list[Mapping[str, Any]],
+                             reservations: list[Mapping[str, Any]], safety_margin: Any,
+                             calculated_at: str, policy_revision: str,
+                             observed_spend_status: str, native_limit_verified: bool,
+                             current_policy_revision: str, spend_age_seconds: int | None,
+                             tolerance_seconds: int) -> dict[str, Any]:
+        scope = {'operation_id': context.operation_id, 'account_id': context.account_id,
+                 'marketplace_id': context.marketplace_id}
+        snapshot = build_envelope_snapshot(scope=scope, currency=context.currency, period=period,
+                                           limit=limit, observed_spend=observed_spend,
+                                           pending_estimates=pending_estimates, reservations=reservations,
+                                           safety_margin=safety_margin, calculated_at=calculated_at,
+                                           policy_revision=policy_revision,
+                                           observed_spend_status=observed_spend_status,
+                                           native_limit_verified=native_limit_verified)
+        freshness = assess_freshness(snapshot, current_policy_revision=current_policy_revision,
+                                     spend_age_seconds=spend_age_seconds,
+                                     tolerance_seconds=tolerance_seconds)
+        return {'snapshot': _serialize_exposure(snapshot), 'freshness': _serialize_exposure(freshness),
+                'source': 'operator_input', 'external_mutation': False,
+                'formula': snapshot['formula']}
     def get_product(self, context: Any, product_id: str) -> dict[str, Any]:
         row = self._db().get_product(context, product_id)
         if not row: raise DomainError("product_not_found", "Produto não encontrado no contexto atual.")

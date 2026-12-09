@@ -2,7 +2,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from team_amazon.ads_readiness import AdsReadinessError, assess_readiness, evaluate_delivery, prepare_campaign_plan
+from team_amazon.ads_readiness import AdsReadinessError, assess_exposure_gate, assess_readiness, evaluate_delivery, prepare_campaign_plan
+from team_amazon.exposure import build_envelope_snapshot
 
 
 NOW = datetime(2026, 12, 9, tzinfo=timezone.utc)
@@ -27,6 +28,17 @@ def plan_args(**overrides):
     }
     value.update(overrides)
     return value
+
+
+def exposure(**overrides):
+    value = {
+        "scope": {"account_id": "acct-1", "marketplace_id": "mkt-1"}, "currency": "BRL",
+        "period": {"from": "2026-12-01", "to": "2026-12-31"}, "limit": "500",
+        "observed_spend": "100", "pending_estimates": [], "reservations": [], "safety_margin": "0",
+        "calculated_at": "2026-12-09T12:00:00Z", "policy_revision": "policy-v1", "native_limit_verified": True,
+    }
+    value.update(overrides)
+    return build_envelope_snapshot(**value)
 
 
 def test_all_gates_evidenced_and_current_are_eligible_for_review():
@@ -57,6 +69,38 @@ def test_complete_campaign_plan_is_reviewable_with_policy_and_stop_rules():
     assert result["status"] == "eligible_for_review"
     assert result["budget"]["amount"] == "100"
     assert result["authorization_required"] is True
+
+
+def test_verified_exposure_gate_is_passed_but_campaign_still_requires_authorization():
+    gate = assess_exposure_gate(exposure(), amount="100", currency="BRL")
+    assert gate["status"] == "pass"
+    result = prepare_campaign_plan(**plan_args(exposure_snapshot=exposure()))
+    assert result["status"] == "eligible_for_review"
+    assert result["exposure_gate"]["external_mutation"] == "not_executed"
+
+
+def test_unknown_or_stale_exposure_keeps_campaign_pending_without_claiming_balance():
+    unknown = assess_exposure_gate(exposure(observed_spend=None, observed_spend_status="unknown"), amount="100", currency="BRL")
+    assert unknown["status"] == "pending" and "exposure_unknown" in unknown["missing_data"]
+    stale = {**exposure(), "status": "stale", "guaranteed": False, "available_exposure": "400"}
+    stale_gate = assess_exposure_gate(stale, amount="100", currency="BRL")
+    assert stale_gate["status"] == "pending" and "exposure_stale" in stale_gate["missing_data"]
+
+
+def test_exposure_currency_or_amount_blocks_before_campaign_review():
+    currency = assess_exposure_gate(exposure(), amount="100", currency="USD")
+    assert currency["status"] == "not_recommended"
+    assert "exposure_currency_mismatch" in currency["blockers"]
+    insufficient = assess_exposure_gate(exposure(), amount="401", currency="BRL")
+    assert insufficient["status"] == "not_recommended"
+    assert "exposure_insufficient" in insufficient["blockers"]
+
+
+def test_campaign_plan_preserves_exposure_blockers_and_does_not_mutate():
+    result = prepare_campaign_plan(**plan_args(exposure_snapshot=exposure(), budget={"amount": "401", "currency": "BRL", "period": "daily", "policy_ref": "policy-1"}))
+    assert result["status"] == "not_recommended"
+    assert "exposure_insufficient" in result["blockers"]
+    assert result["external_mutation"] == "not_executed"
 
 
 def test_incomplete_delivery_is_inconclusive_and_preserves_spend():

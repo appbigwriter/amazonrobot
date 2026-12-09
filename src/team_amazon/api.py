@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import uuid
 import secrets
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 
@@ -29,6 +30,7 @@ from .interview_ai import InterviewAIError
 from .task_service import TaskService
 from .economics import EconomicInputs
 from .security import Redactor
+from .exposure import ExposureError
 
 
 def _token_matches(candidate: str, provided: str) -> bool:
@@ -228,6 +230,24 @@ class NotificationReadPayload(BaseModel):
     expected_version: int | None = Field(default=None, ge=1)
 
 
+class AdsExposurePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    period: dict[str, Any]
+    limit: Decimal
+    observed_spend: Decimal | None = None
+    pending_estimates: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    reservations: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    safety_margin: Decimal = Decimal("0")
+    calculated_at: str = Field(min_length=1, max_length=80)
+    policy_revision: str = Field(min_length=1, max_length=200)
+    observed_spend_status: Literal['known', 'estimated', 'unknown'] = 'known'
+    native_limit_verified: bool = False
+    current_policy_revision: str | None = None
+    spend_age_seconds: int | None = Field(default=None, ge=0)
+    tolerance_seconds: int = Field(default=3600, ge=0, le=31_536_000)
+
+
 class DiagnosticPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -396,6 +416,10 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     async def report_error(_request: Request, exc: ReportImportError) -> JSONResponse:
         return JSONResponse(status_code=400, content={'error': {'code': exc.code, 'message': str(exc), 'line': exc.line}})
 
+    @application.exception_handler(ExposureError)
+    async def exposure_error(_request: Request, exc: ExposureError) -> JSONResponse:
+        return JSONResponse(status_code=400, content={'error': {'code': exc.code, 'message': 'Envelope de exposição inválido.'}})
+
     @application.get("/api/health")
     def health() -> dict[str, str]:
         if hasattr(store, '_db'):
@@ -510,6 +534,19 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  object_type='notification_preference', object_id=actor, result='recorded',
                                  metadata={'version': result['version'], 'pending_reasons': result['pending_reasons']})
         return result
+
+    @application.post("/api/ads/exposure/preview")
+    def ads_exposure_preview(body: AdsExposurePayload,
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "read", credentials)
+        return store.ads_exposure_preview(
+            body.context, period=body.period, limit=body.limit, observed_spend=body.observed_spend,
+            pending_estimates=body.pending_estimates, reservations=body.reservations,
+            safety_margin=body.safety_margin, calculated_at=body.calculated_at,
+            policy_revision=body.policy_revision, observed_spend_status=body.observed_spend_status,
+            native_limit_verified=body.native_limit_verified,
+            current_policy_revision=body.current_policy_revision or body.policy_revision,
+            spend_age_seconds=body.spend_age_seconds, tolerance_seconds=body.tolerance_seconds)
 
     @application.get("/api/products")
     def products(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
