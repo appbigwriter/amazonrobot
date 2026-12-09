@@ -48,6 +48,7 @@ from .custom_proposals import (CustomProposalError, approve_custom_proposal,
                                create_custom_proposal, prepare_custom_activation,
                                revise_custom_proposal)
 from .notifications import NotificationError, group_notifications, prepare_delivery
+from .notification_policy import NotificationPolicyError, evaluate_notification_policy
 
 
 def proposal_hash(payload: Mapping[str, Any]) -> str:
@@ -740,6 +741,23 @@ class WorkerPlatform:
                                       authorized=True, configured=configured)
         except NotificationError as exc:
             raise DomainError('notification_delivery_invalid', 'A preparação de entrega não é válida.') from exc
+        preference_frequency = preferences.get('frequency', 'immediate') if isinstance(preferences, Mapping) else 'immediate'
+        quiet_hours = preferences.get('quiet_hours') if isinstance(preferences, Mapping) else None
+        if preference_frequency == 'off' or quiet_hours:
+            quiet_window = None
+            if isinstance(quiet_hours, Mapping) and quiet_hours:
+                quiet_window = {'start': quiet_hours.get('start', quiet_hours.get('from')),
+                                'end': quiet_hours.get('end', quiet_hours.get('to'))}
+            try:
+                policy = evaluate_notification_policy(
+                    {'notification_id': notification_id, 'severity': item.get('severity', 'notice')},
+                    {'channel': channel, 'frequency': preference_frequency, 'quiet_window': quiet_window},
+                    at=datetime.now(timezone.utc).strftime('%H:%M'))
+            except NotificationPolicyError as exc:
+                raise DomainError('notification_policy_invalid', 'A política de notificação é inválida.') from exc
+            if policy.get('status') == 'suppressed':
+                return {**policy, 'configured': configured, 'content': None,
+                        'external_mutation': 'not_executed'}
         return {**result, 'configured': configured, 'external_mutation': 'not_executed'}
 
     def notification_delivery_history(self, context: Any, notification_id: str, *,

@@ -16,6 +16,7 @@ class NotificationBackend:
     def __init__(self) -> None:
         self.audit = []
         self.extra = None
+        self.preference_frequency = "immediate"
         self.item = {"id": "notification-1", "operation_id": SCOPE["operation_id"],
                      "account_id": SCOPE["account_id"], "marketplace_id": SCOPE["marketplace_id"],
                      "recipient_id": "operator", "event_id": "event-1", "event_type": "approval_pending",
@@ -48,7 +49,8 @@ class NotificationBackend:
         return {"items": items, "next_cursor": None, "total": len(items)}
 
     def get_notification_preferences(self, _context, *, recipient_id):
-        return {"recipient_id": recipient_id, "channels": {"internal": True, "email": False}, "version": 1}
+        return {"recipient_id": recipient_id, "channels": {"internal": True, "email": False},
+                "frequency": self.preference_frequency, "version": 1}
 
     def reconcile_notification_delivery(self, _context, notification_id, *, recipient_id,
                                         provider_status, expected_version=None):
@@ -118,6 +120,14 @@ def test_delivery_preview_rechecks_recipient_and_suppresses_unconfigured_externa
     assert email.json()["content"] is None
     assert any(item["action"] == "notification:delivery-preview" and item["result"] == "suppressed"
                for item in backend.audit)
+
+    backend.preference_frequency = "off"
+    disabled = client.post("/api/notifications/notification-1/delivery-preview", headers=headers,
+                           json={"context": SCOPE, "channel": "internal"})
+    assert disabled.status_code == 200, disabled.text
+    assert disabled.json()["status"] == "suppressed"
+    assert disabled.json()["reason"] == "preference_off"
+    assert disabled.json()["content"] is None
 
     listed = client.get("/api/notifications", headers=headers, params={**SCOPE, "unread": "true"})
     assert listed.status_code == 200, listed.text
