@@ -1,7 +1,8 @@
 import pytest
 
-from team_amazon.listing_actions import (ListingActionError, prepare_assisted_publication,
-                                         reject_listing_proposal, request_listing_changes)
+from team_amazon.listing_actions import (ListingActionError, approve_listing_proposal,
+                                         prepare_assisted_publication, reject_listing_proposal,
+                                         request_listing_changes)
 from team_amazon.listing_diff import prepare_listing_proposal
 
 
@@ -62,3 +63,41 @@ def test_assisted_publication_rejects_changed_or_unapproved_proposal():
     with pytest.raises(ListingActionError, match="proposal_not_ready"):
         prepare_assisted_publication(changed, context={"marketplace_id": "mkt-1"}, actor_id="operator-1",
                                      authorization_ref="auth-1", correlation_id="cmd-1")
+
+
+def test_approval_binds_handoff_to_material_payload_and_is_repeatable():
+    current = proposal()
+    approved = approve_listing_proposal(current, expected_revision=1, reviewer_id="reviewer-1",
+                                        authorization_ref="auth-approved")
+    assert approved["approval_status"] == "approved"
+    assert approved["approved_revision"] == 1
+    assert len(approved["approved_fingerprint"]) == 64
+    again = approve_listing_proposal(approved, expected_revision=1, reviewer_id="reviewer-1",
+                                     authorization_ref="auth-approved")
+    assert again == approved
+    handoff = prepare_assisted_publication(approved, context={"marketplace_id": "mkt-1"}, actor_id="operator-1",
+                                           authorization_ref="auth-approved", correlation_id="cmd-approved")
+    assert handoff["external_mutation"] == "not_executed"
+
+
+def test_material_change_after_approval_invalidates_authorization():
+    approved = approve_listing_proposal(proposal(), expected_revision=1, reviewer_id="reviewer-1",
+                                        authorization_ref="auth-approved")
+    tampered = dict(approved)
+    tampered["changes"] = [dict(approved["changes"][0], to="Outro título")]
+    with pytest.raises(ListingActionError, match="approval_invalidated"):
+        prepare_assisted_publication(tampered, context={"marketplace_id": "mkt-1"}, actor_id="operator-1",
+                                     authorization_ref="auth-approved", correlation_id="cmd-tampered")
+
+
+def test_approval_rejects_stale_revision_or_missing_evidence():
+    with pytest.raises(ListingActionError, match="proposal_revision_conflict"):
+        approve_listing_proposal(proposal(), expected_revision=2, reviewer_id="reviewer-1",
+                                 authorization_ref="auth-approved")
+    no_evidence = proposal()
+    no_evidence["status"] = "ready_for_review"
+    no_evidence["missing_data"] = []
+    no_evidence["changes"][0]["evidence_refs"] = []
+    with pytest.raises(ListingActionError, match="publication_evidence_required"):
+        approve_listing_proposal(no_evidence, expected_revision=1, reviewer_id="reviewer-1",
+                                 authorization_ref="auth-approved")
