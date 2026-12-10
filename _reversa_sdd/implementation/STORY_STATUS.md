@@ -2,15 +2,15 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'accepted': 19, 'partial': 173}
+Total: 192 stories. Contagem: {'accepted': 22, 'partial': 170}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
 | S00 | US-03-01 | Investigar viabilidade dos acessos críticos | partial |
 | S01 | US-01-01 | Estabelecer sessão e operação | accepted |
-| S01 | US-01-02 | Selecionar conta e marketplace | partial |
-| S01 | US-01-03 | Separar competências por papel | partial |
-| S01 | US-01-04 | Revogar acesso e revalidar trabalho | partial |
+| S01 | US-01-02 | Selecionar conta e marketplace | accepted |
+| S01 | US-01-03 | Separar competências por papel | accepted |
+| S01 | US-01-04 | Revogar acesso e revalidar trabalho | accepted |
 | S01 | US-02-01 | Separar produto, catálogo e oferta | partial |
 | S01 | US-02-02 | Relacionar investigação e decisão | partial |
 | S01 | US-02-03 | Versionar os quatro estados | partial |
