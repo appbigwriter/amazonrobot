@@ -160,6 +160,9 @@ def test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health(monkeypat
         caps = client.get("/api/integrations/capabilities", params=scope, headers=viewer).json()
         assert len(caps["items"]) >= 6
         assert any(c["id"] == "amazon:ads-api" and c["write_mode"] == "not_supported" for c in caps["items"])
+        catalog_pricing = next(c for c in caps["items"] if c["id"] == "amazon:catalog-pricing")
+        assert catalog_pricing["read_mode"] == "unavailable"
+        assert catalog_pricing["constraints"]["external_mutation"] is False
 
         ah = client.post("/api/account-health/assess", json={
             "context": scope, "observed_at": "2026-12-10T10:00:00Z", "access": False, "notices": [],
