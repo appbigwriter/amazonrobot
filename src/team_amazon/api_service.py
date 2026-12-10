@@ -1583,8 +1583,14 @@ class WorkerPlatform:
     def check_dispatch(self, context: Any, proposal_id: str, revision_id: str, *, payload: Mapping[str, Any]) -> dict[str, Any]:
         if not str(revision_id).isdigit() or int(revision_id) < 1:
             raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
+        # Dispatch-check is a real precondition gate, not merely an approval
+        # lookup.  A persisted pause barrier must prevent the operator from
+        # preparing a new external action while the operation is halted.
+        pause = self._db().get_pause(context)
+        if pause.get('status') != 'running':
+            raise DomainError('pause_barrier_active', 'Despacho retido pela barreira de pausa persistida.')
         approval = ApprovalService(self._db()).applicable_for_dispatch(context, proposal_id, revision=int(revision_id), payload=payload)
-        return {'status': 'allowed', 'approval': approval, 'external_execution': False}
+        return {'status': 'allowed', 'approval': approval, 'pause_generation': pause.get('generation', 0), 'external_execution': False}
     def prepare_execution(self, context: Any, *, proposal_id: str, revision_id: str, payload: Mapping[str, Any], idempotency_key: str, mode: str = 'assisted', autonomy_rule_id: str | None = None) -> dict[str, Any]:
         if not str(revision_id).isdigit() or int(revision_id) < 1:
             raise DomainError('invalid_revision', 'Revisão de proposta inválida.')

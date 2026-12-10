@@ -163,6 +163,10 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
             'context': scope, 'proposal_id': proposal['id'], 'revision_id': str(proposal['revision']),
             'payload': proposal['payload'], 'idempotency_key': 'vertical-execution-after-pause'}, headers=operator)
         assert blocked_prepare.status_code == 409
+        blocked_dispatch_while_paused = restarted.post('/api/proposals/' + proposal['id'] + '/dispatch-check',
+                                                        json={'context': scope, 'revision_id': str(proposal['revision']),
+                                                              'payload': proposal['payload']}, headers=operator)
+        assert blocked_dispatch_while_paused.status_code == 409
         blocked_send = restarted.post('/api/executions/' + pending['id'] + '/send', json={
             'context': scope, 'expected_version': pending['version'], 'idempotency_key': 'vertical-send-after-pause'}, headers=operator)
         assert blocked_send.status_code == 409
