@@ -390,10 +390,12 @@
         "app/ui/api.ts",
         "app/web/src/CaseLifecyclePanel.tsx",
     "tests/ui/api.test.ts",
-    "tests/test_case_lifecycle.py::test_close_and_reopen_preserve_resolution_and_require_recurrence_evidence"
+    "tests/test_case_lifecycle.py::test_close_and_reopen_preserve_resolution_and_require_recurrence_evidence",
+    "tests/test_task_http_integration.py::test_case_http_close_and_reopen_requires_persisted_evidence"
       ],
       "criteria_checked": [
-        "Completion is blocked without persisted verification and transition carries expected version."
+        "Completion is blocked without persisted verification and transition carries expected version.",
+    "HTTP close/reopen contract rejects missing recurrence evidence and accepts an uploaded evidence ID."
       ],
       "remaining": [
     "Reopening/timeline audit are implemented; browser verification remains."
