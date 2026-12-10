@@ -202,6 +202,45 @@ class AmazonReadClient:
             except ValueError:
                 raise AmazonReadError('amazon_sigv4_configuration_incomplete') from None
 
+    def request_json(self, method: str, path: str, *, params: Mapping[str, str] | None = None,
+                     payload: Mapping[str, Any] | None = None,
+                     allow_mutation: bool = False) -> dict[str, Any]:
+        """Call an allow-listed SP-API path with LWA and optional SigV4.
+
+        Mutating methods remain opt-in at the transport boundary; higher-level
+        services must still enforce approval and idempotency before calling it.
+        """
+        method = str(method).upper().strip()
+        if method not in {'GET', 'POST', 'PUT', 'PATCH', 'DELETE'}:
+            raise AmazonReadError('amazon_method_not_allowed')
+        if method != 'GET' and not allow_mutation:
+            raise AmazonReadError('amazon_mutation_not_allowed')
+        if not isinstance(path, str) or not path.startswith('/') or '://' in path:
+            raise AmazonReadError('amazon_path_not_allowed')
+        try:
+            request = self.client.build_request(
+                method, self.settings.endpoint + path,
+                headers={'x-amz-access-token': self._access_token(), 'user-agent': 'TeamAmazon/0.1',
+                         'accept': 'application/json'},
+                params=params or {}, json=dict(payload) if payload is not None else None,
+            )
+            _strip_sensitive_headers(request, keep_access_token=True)
+            self._sign_if_configured(request)
+            response = self.client.send(request, auth=None, follow_redirects=False)
+        except httpx.HTTPError:
+            raise AmazonReadError('amazon_request_connection_failed') from None
+        if response.status_code < 200 or response.status_code >= 300:
+            codes = {401: 'amazon_unauthorized', 403: 'amazon_access_denied', 404: 'amazon_not_found',
+                     409: 'amazon_conflict', 429: 'amazon_rate_limited'}
+            raise AmazonReadError(codes.get(response.status_code, 'amazon_request_failed'), response.status_code)
+        try:
+            body = response.json()
+        except ValueError:
+            raise AmazonReadError('amazon_invalid_json_response') from None
+        if not isinstance(body, dict):
+            raise AmazonReadError('amazon_invalid_json_response')
+        return body
+
     def get_listing(self, sku: str) -> dict:
         if not isinstance(sku, str) or not sku.strip() or len(sku) > 200:
             raise AmazonReadError('amazon_invalid_sku')

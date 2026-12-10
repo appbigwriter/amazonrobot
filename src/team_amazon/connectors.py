@@ -20,6 +20,7 @@ from typing import Any, Mapping
 from uuid import uuid4
 
 from .security import Redactor
+from .amazon_read import AmazonReadClient, AmazonReadError, AmazonSettings
 
 
 @dataclass(frozen=True)
@@ -281,6 +282,13 @@ class BaseAmazonExternalConnector:
     def __init__(self, vault: SecretVaultProvider | None = None) -> None:
         self.vault = vault or SecretVaultProvider()
 
+    def _sp_api(self) -> AmazonReadClient | None:
+        """Build the signed SP-API client when complete credentials exist."""
+        try:
+            return AmazonReadClient(AmazonSettings.from_env(self.vault.environ))
+        except AmazonReadError:
+            return None
+
     @staticmethod
     def _blocked(code: str, reason: str, *, extra: Mapping[str, Any] | None = None) -> dict[str, Any]:
         return {
@@ -302,11 +310,23 @@ class SpApiReportsClient(BaseAmazonExternalConnector):
         enabled = str(self.vault.environ.get("AMAZON_SP_API_REPORTS_ENABLED", "")).strip().lower() == "true"
         endpoint = str(self.vault.environ.get("AMAZON_SP_API_REPORTS_ENDPOINT", "")).strip()
         if not enabled or not endpoint:
-            return {
-                "items": [],
-                "next_token": None,
-                "blocked": self._blocked("reports_sync_disabled_or_unconfigured", "SP-API Reports sync exige opt-in e credenciais SP-API válidas."),
-            }
+            client = self._sp_api() if enabled else None
+            if client is None:
+                return {
+                    "items": [],
+                    "next_token": None,
+                    "blocked": self._blocked("reports_sync_disabled_or_unconfigured", "SP-API Reports sync exige opt-in e credenciais SP-API válidas."),
+                }
+            try:
+                data = client.request_json(
+                    "GET", "/reports/2021-06-30/reports",
+                    params={"marketplaceIds": marketplace_id, **({"nextToken": cursor} if cursor else {})},
+                )
+                return {"items": data.get("reports", data.get("items", [])),
+                        "next_token": data.get("nextToken"), "source": "amazon_sp_api_reports"}
+            except AmazonReadError as exc:
+                return {"items": [], "next_token": None,
+                        "blocked": self._blocked(exc.code, "SP-API Reports não respondeu.")}
         req = urllib.request.Request(
             f"{endpoint.rstrip('/')}?sellerId={account_id}&marketplaceId={marketplace_id}" + (f"&nextToken={cursor}" if cursor else ""),
             headers={"Accept": "application/json"},
@@ -328,7 +348,16 @@ class SpApiCatalogPricingClient(BaseAmazonExternalConnector):
             return self._blocked("pricing_connector_not_configured", "Conector SP-API Pricing/Catalog Search não habilitado neste ambiente.", extra={"asin": asin, "marketplace_id": marketplace_id})
         endpoint = str(self.vault.environ.get("AMAZON_SP_API_PRICING_ENDPOINT", "")).strip()
         if not endpoint:
-            return self._blocked("pricing_endpoint_missing", "Endpoint SP-API Pricing ausente.", extra={"asin": asin})
+            client = self._sp_api()
+            if client is None:
+                return self._blocked("pricing_endpoint_missing", "Endpoint SP-API Pricing ausente.", extra={"asin": asin})
+            try:
+                data = client.request_json("GET", f"/products/pricing/v0/items/{asin}",
+                                           params={"MarketplaceId": marketplace_id})
+                return {"status": "observed", "external_mutation": False, "payload": data,
+                        "source": "amazon_sp_api_pricing"}
+            except AmazonReadError as exc:
+                return self._blocked(exc.code, "SP-API Pricing não respondeu.", extra={"asin": asin})
         req = urllib.request.Request(f"{endpoint.rstrip('/')}?asin={asin}&marketplaceId={marketplace_id}", headers={"Accept": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=6) as resp:
@@ -349,7 +378,19 @@ class SpApiListingsWriteClient(BaseAmazonExternalConnector):
             return self._blocked("authorization_required", "Envio externo exige referência de aprovação vigente.", extra={"sku": sku})
         endpoint = str(self.vault.environ.get("AMAZON_SP_API_WRITE_ENDPOINT", "")).strip()
         if not endpoint:
-            return self._blocked("sp_api_write_endpoint_missing", "Endpoint SP-API write não configurado.", extra={"sku": sku})
+            client = self._sp_api()
+            if client is None:
+                return self._blocked("sp_api_write_endpoint_missing", "Endpoint SP-API write não configurado.", extra={"sku": sku})
+            try:
+                data = client.request_json(
+                    "PATCH", f"/listings/2021-08-01/items/{seller_id}/{sku}",
+                    params={"marketplaceIds": marketplace_id}, payload=payload, allow_mutation=True,
+                )
+                return {"status": "submitted", "external_mutation": True,
+                        "provider_reference": data.get("submissionId") or data.get("id"),
+                        "payload": data}
+            except AmazonReadError as exc:
+                return self._blocked(exc.code, "SP-API Listings write não respondeu.", extra={"sku": sku})
         req = urllib.request.Request(
             endpoint,
             data=json.dumps({"seller_id": seller_id, "marketplace_id": marketplace_id, "sku": sku, "payload": dict(payload)}).encode("utf-8"),

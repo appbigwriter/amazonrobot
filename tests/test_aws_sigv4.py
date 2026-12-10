@@ -1,6 +1,6 @@
 import httpx
 
-from team_amazon.amazon_read import AmazonReadClient, AmazonSettings
+from team_amazon.amazon_read import AmazonReadClient, AmazonReadError, AmazonSettings
 from team_amazon.aws_sigv4 import sign_request
 
 
@@ -33,4 +33,12 @@ def test_read_client_adds_sigv4_only_when_aws_credentials_are_configured():
     client.get_listing("sku")
     request = seen[-1]
     assert request.headers["authorization"].startswith("AWS4-HMAC-SHA256")
+
+
+def test_request_json_blocks_mutation_without_explicit_opt_in():
+    client = AmazonReadClient(AmazonSettings("id", "secret", "refresh", "seller", "market"),
+                              httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json={}))))
+    import pytest
+    with pytest.raises(AmazonReadError, match="amazon_mutation_not_allowed"):
+        client.request_json("PUT", "/listings/2021-08-01/items/seller/sku", payload={})
 
