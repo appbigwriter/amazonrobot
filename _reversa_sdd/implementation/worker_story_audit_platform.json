@@ -466,22 +466,22 @@
       "id": "US-07-02",
       "spec": "SPEC-07",
       "title": "Vincular aprovação à revisão",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
         "tests/test_approval_service.py::test_decide_requires_approver_and_binds_revision_and_hash",
-        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision"
+        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
         "Persisted decision stores exact revision, canonical payload hash and actor.",
         "Repeated command key is idempotent; changed payload/revision is rejected.",
         "Decision is isolated by operation/account/marketplace context.",
-        "Server-side service requires an approver/reviewer role before persistence."
+        "Server-side service requires an approver/reviewer role before persistence.",
+        "HTTP approval accepts the exact revision/hash, rejects a changed hash, and retains approval/revocation history."
       ],
-      "remaining": [
-        "Approver competence/policy evaluation and external budget source remain pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-07-03",

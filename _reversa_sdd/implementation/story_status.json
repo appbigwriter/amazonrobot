@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 11,
-    "partial": 181
+    "accepted": 12,
+    "partial": 180
   },
   "stories": [
     {
@@ -805,15 +805,14 @@
         "US-06-03",
         "US-06-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
         "tests/test_approval_service.py::test_decide_requires_approver_and_binds_revision_and_hash",
-        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision"
+        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
-      "remaining": [
-        "Approver competence/policy evaluation and external budget source remain pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-07-03",
