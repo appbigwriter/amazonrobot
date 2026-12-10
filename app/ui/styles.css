@@ -126,6 +126,9 @@ tr:focus-visible { outline: 3px solid #6ab8bd; outline-offset: -3px; }
 .evidence-card { padding: 18px; }
 .evidence-preview { margin-top: 10px; border: 1px solid #dce5ee; border-radius: 8px; overflow: hidden; background: #f7fafc; }
 .evidence-preview iframe { display: block; width: 100%; min-height: 260px; border: 0; }
+.evidence-preview img { display: block; max-width: 100%; max-height: 520px; margin: 0 auto; object-fit: contain; }
+.evidence-preview video { display: block; width: 100%; max-height: 520px; background: #111; }
+.evidence-preview audio { display: block; width: 100%; }
 .evidence-heading { display: flex; justify-content: space-between; gap: 8px; }
 .evidence-card h3 { margin: 12px 0 6px; }
 .dialog-backdrop { position: fixed; inset: 0; background: rgba(16, 36, 58, .46); display: grid; place-items: center; padding: 20px; z-index: 10; }
