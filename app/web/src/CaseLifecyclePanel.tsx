@@ -51,7 +51,7 @@ export function CaseLifecyclePanel({ active, cases, initialCaseId, api, connecte
     setStatus('saving'); setMessage('Validando transição no servidor…');
     const evidenceRefs = nextStatus === 'investigating' && selected.status === 'completed' ? reopenEvidenceRefs.split(',').map((value) => value.trim()).filter(Boolean) : [];
     if (nextStatus === 'investigating' && selected.status === 'completed' && evidenceRefs.length === 0) { setMessage('Reabertura exige ao menos uma evidência persistida.'); return; }
-    try { const updated = await api.transitionCase(active, selected.id, nextStatus, selected.version, nextStatus === 'completed' && selected.verified, evidenceRefs); setDetail(updated); setReopenEvidenceRefs(''); setStatus('idle'); setMessage(`Caso atualizado para ${caseStatusLabel(updated.status)}.`); onReload(); }
+    try { const updated = await api.transitionCase(active, selected.id, nextStatus, selected.version, nextStatus === 'completed' && selected.verified, evidenceRefs, nextStatus === 'completed' ? { owner_id: 'operator_ui', next_action: 'Revalidar indicadores e evidências do caso' } : undefined); setDetail(updated); setReopenEvidenceRefs(''); setStatus('idle'); setMessage(`Caso atualizado para ${caseStatusLabel(updated.status)}.`); onReload(); }
     catch (error) { setStatus('error'); setMessage(error instanceof ApiError && error.status === 409 ? 'O caso mudou no servidor. Atualize para consultar a versão mais recente.' : error instanceof ApiError ? error.message : 'Não foi possível atualizar o caso.'); }
   }
 

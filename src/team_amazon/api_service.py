@@ -2950,7 +2950,8 @@ class WorkerPlatform:
     def transition_case_lifecycle(self, context: Any, case_id: str, *, target_status: str, expected_version: int,
                                   actor_id: str, reason: str | None = None, resolution_summary: str | None = None,
                                   evidence_refs: list[str] | None = None, outcome_status: str = 'verified',
-                                  limitations: list[str] | None = None, learning: list[Mapping[str, Any]] | None = None) -> dict[str, Any]:
+                                  limitations: list[str] | None = None, learning: list[Mapping[str, Any]] | None = None,
+                                  follow_up: Mapping[str, Any] | None = None) -> dict[str, Any]:
         case = self.get_case(context, case_id)
         if not case:
             raise DomainError('case_not_found', 'Caso não encontrado.')
@@ -2975,7 +2976,7 @@ class WorkerPlatform:
                 consolidated = _consolidate_case_result(
                     case=transitioned, outcome_status=outcome_status,
                     outcome_summary=resolution_summary or 'Caso consolidado.',
-                    evidence_refs=refs, limitations=list(limitations or []), follow_up=None,
+                    evidence_refs=refs, limitations=list(limitations or []), follow_up=follow_up,
                     learning=list(learning or []), expected_version=transitioned['version'], correlation_id=corr,
                 )
             elif case['status'] in {'completed', 'cancelled'} and target_status == 'investigating':

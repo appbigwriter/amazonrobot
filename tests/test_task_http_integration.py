@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import base64
 from pathlib import Path
 from uuid import uuid4
 
@@ -55,6 +56,79 @@ def test_human_verification_and_task_completion_are_contextual_and_audited(monke
             assert completed.json()['status'] == 'completed'
             audit = next(e for e in db.list_audit(scope) if e['action'] == 'task:completed')
             assert audit['metadata']['evidence_ids'] == [verification_id]
+    finally:
+        with db._scoped(scope) as cursor:
+            for table in ('audit_events', 'idempotency_keys', 'approval_decisions', 'proposals', 'evidences', 'tasks', 'cases', 'products'):
+                cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))
+        db.close()
+
+
+@pytest.mark.integration
+def test_case_http_close_and_reopen_requires_persisted_evidence(monkeypatch):
+    """Exercise the public case lifecycle contract, including the reopen gate."""
+    dsn = dotenv_values(Path(__file__).parents[1] / '.env').get('DATABASE_URL')
+    if not dsn:
+        pytest.skip('DATABASE_URL not configured')
+    scope = {'operation_id': 'case-reopen-http-' + str(uuid4()), 'account_id': 'test-seller', 'marketplace_id': 'test-market'}
+    for key, value in {'DATABASE_URL': dsn, 'CONTROL_TOWER_PROJECT_ID': scope['operation_id'],
+                       'AMAZON_SP_API_SELLER_ID': scope['account_id'], 'AMAZON_MARKETPLACE_ID': scope['marketplace_id'],
+                       'AUTHORITY_OPERATOR_TOKEN': 'case-operator',
+                       'AUTHORITY_OPERATOR_OPERATIONS': scope['operation_id'],
+                       'AUTHORITY_OPERATOR_ACCOUNTS': scope['account_id'],
+                       'AUTHORITY_OPERATOR_MARKETPLACES': scope['marketplace_id']}.items():
+        monkeypatch.setenv(key, value)
+    headers = {'Authorization': 'Bearer case-operator'}
+    db = PostgresPersistence(dsn)
+    try:
+        with TestClient(create_app(WorkerPlatform(db))) as client:
+            created = client.post('/api/cases', json={
+                'context': scope, 'report': 'HTTP lifecycle fixture',
+                'hypothesis': 'Reabertura exige nova evidência',
+            }, headers=headers)
+            assert created.status_code == 201
+            case_id = created.json()['id']
+
+            uploaded = client.post('/api/evidences/upload', json={
+                'context': scope, 'filename': 'reopen-proof.txt', 'content_type': 'text/plain',
+                'content_base64': base64.b64encode(b'persisted reopen proof').decode('ascii'),
+                'classification': 'case-resolution', 'case_id': case_id,
+            }, headers=headers)
+            assert uploaded.status_code == 201
+            evidence_id = uploaded.json()['id']
+
+            version = 1
+            for target in ('investigating', 'prepared', 'executing', 'verification'):
+                response = client.post(f'/api/cases/{case_id}/transition', json={
+                    'context': scope, 'target_status': target, 'expected_version': version,
+                }, headers=headers)
+                assert response.status_code == 200, response.text
+                version += 1
+
+            closed = client.post(f'/api/cases/{case_id}/transition', json={
+                'context': scope, 'target_status': 'completed', 'expected_version': version,
+                'resolution_summary': 'Correção confirmada por evidência persistida.',
+                'evidence_refs': [evidence_id],
+                'outcome_status': 'confirmed',
+                'follow_up': {'owner_id': 'operator-1', 'next_action': 'Revalidar indicadores', 'next_review': '2026-12-17'},
+            }, headers=headers)
+            assert closed.status_code == 200, closed.text
+            assert closed.json()['case']['status'] == 'completed'
+            version += 1
+
+            rejected = client.post(f'/api/cases/{case_id}/transition', json={
+                'context': scope, 'target_status': 'investigating', 'expected_version': version,
+                'reason': 'Recorrência detectada', 'evidence_refs': [],
+            }, headers=headers)
+            assert rejected.status_code == 400
+            assert rejected.json()['error']['code'] == 'reopen_evidence_required'
+
+            reopened = client.post(f'/api/cases/{case_id}/transition', json={
+                'context': scope, 'target_status': 'investigating', 'expected_version': version,
+                'reason': 'Recorrência detectada após nova leitura', 'evidence_refs': [evidence_id],
+            }, headers=headers)
+            assert reopened.status_code == 200, reopened.text
+            assert reopened.json()['case']['status'] == 'investigating'
+            assert reopened.json()['lifecycle']['events'][-1]['kind'] == 'CaseReopened'
     finally:
         with db._scoped(scope) as cursor:
             for table in ('audit_events', 'idempotency_keys', 'approval_decisions', 'proposals', 'evidences', 'tasks', 'cases', 'products'):

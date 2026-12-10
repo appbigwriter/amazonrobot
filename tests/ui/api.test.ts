@@ -317,7 +317,7 @@ describe('cliente API da UI', () => {
     const updated = await client.transitionCase(context, current.id, 'completed', current.version, true, ['ev-reopen']);
     expect(current).toMatchObject({ id: 'case-1', title: 'Baixa visibilidade', version: 2, verified: false });
     expect(updated).toMatchObject({ status: 'completed', version: 3, verified: true });
-    expect(calls[1].body).toMatchObject({ status: 'completed', expected_version: 2, evidence: true, evidence_refs: ['ev-reopen'], context: { operation_id: 'op-1' } });
+    expect(calls[1].body).toMatchObject({ target_status: 'completed', expected_version: 2, evidence_refs: ['ev-reopen'], context: { operation_id: 'op-1' } });
   });
 
   it('consulta histórico de aprovação e envia revogação com motivo/idempotência', async () => {

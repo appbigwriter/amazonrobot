@@ -933,6 +933,7 @@ class CaseTransitionPayload(BaseModel):
     outcome_status: str = "verified"
     limitations: list[str] = Field(default_factory=list, max_length=20)
     learning: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
+    follow_up: dict[str, Any] | None = None
 
 
 class ExperimentDraftPayload(BaseModel):
@@ -3252,7 +3253,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             body.context, case_id, target_status=body.target_status, expected_version=body.expected_version,
             actor_id=actor, reason=body.reason, resolution_summary=body.resolution_summary,
             evidence_refs=body.evidence_refs, outcome_status=body.outcome_status,
-            limitations=body.limitations, learning=body.learning,
+            limitations=body.limitations, learning=body.learning, follow_up=body.follow_up,
         )
         store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="case:transition",
                                  object_type="case", object_id=case_id, result=res["case"]["status"])
