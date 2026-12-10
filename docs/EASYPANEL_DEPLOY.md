@@ -4,7 +4,7 @@ Este serviço é separado do projeto Supabase. As variáveis do Team Amazon não
 
 ## Compose recomendado
 
-No Easypanel, use o arquivo [`compose.easypanel.yml`](../compose.easypanel.yml). Ele não depende de um `.env` no checkout: todas as variáveis vêm da aba **Environment / Env Variables**. Para execução local com arquivo `.env`, use [`compose.team-amazon.yml`](../compose.team-amazon.yml).
+No Easypanel, o arquivo padrão [`docker-compose.yml`](../docker-compose.yml) já está na raiz do repositório para painéis que procuram exatamente esse nome. Ele é equivalente à variante explícita [`compose.easypanel.yml`](../compose.easypanel.yml). Se a tela permitir informar o nome do arquivo, use `docker-compose.yml`; se oferecer seleção customizada, use `compose.easypanel.yml`. Nenhum deles depende de um `.env` no checkout: todas as variáveis vêm da aba **Environment / Env Variables**. Para execução local com arquivo `.env`, use [`compose.team-amazon.yml`](../compose.team-amazon.yml).
 
 O Compose de Easypanel cria dois serviços:
 
@@ -17,7 +17,7 @@ Se o Easypanel representar API e worker como serviços separados, replique as me
 
 1. Crie ou abra o projeto do **Team Amazon** no Easypanel.
 2. Adicione o repositório `https://github.com/appbigwriter/amazonrobot.git`.
-3. Selecione implantação por Docker Compose e informe `compose.easypanel.yml`.
+3. Selecione implantação por Docker Compose. Deixe `docker-compose.yml` quando o painel exigir o nome padrão; use `compose.easypanel.yml` somente quando houver um campo de arquivo customizado.
 4. Na aba **Environment / Env Variables**, cadastre as variáveis do ambiente. Não cole segredos no YAML nem no repositório.
 5. Configure no mínimo `DATABASE_URL`, `CONTROL_TOWER_SCHEMA_NAME=custom_amazonrobot`, `CONTROL_TOWER_PROJECT_ID`, credenciais SP-API/LWA, seller, marketplace e tokens `AUTHORITY_*`.
 6. Para liberar Listings Write de forma controlada, adicione também:
