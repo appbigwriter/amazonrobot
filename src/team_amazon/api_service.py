@@ -197,6 +197,11 @@ class WorkerPlatform:
             'AMAZON_SP_API_AWS_REGION',
         ))
 
+    @staticmethod
+    def _llm_runtime_env() -> dict[str, str]:
+        """Resolve the optional LLM key/model without bypassing the secret provider."""
+        return SecretVaultProvider().resolved_environment(('OPENAI_API_KEY', 'OPENAI_MODEL'))
+
     def list_products(self, context: Any) -> list[dict[str, Any]]:
         return [{**p, 'state': 'observed' if p.get('observed') else 'unknown',
                  'last_observed': (p.get('observed') or {}).get('observed_at')}
@@ -1720,8 +1725,9 @@ class WorkerPlatform:
                  'case': [{'report': c['report'][:1000], 'status': c['status']} for c in snapshot['cases'][-5:]],
                  'evidence': [{'ref': e['id'], 'source': e['source_type'], 'observed_at': e['observed_at']}
                               for e in snapshot['evidences'][-20:]]}
-        advice = advise_operation(facts, kwargs['message'], api_key=os.getenv('OPENAI_API_KEY', ''),
-                                  model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'))
+        llm_env = self._llm_runtime_env()
+        advice = advise_operation(facts, kwargs['message'], api_key=llm_env.get('OPENAI_API_KEY', ''),
+                                  model=llm_env.get('OPENAI_MODEL', 'gpt-4.1-mini'))
         memory_entries: list[dict[str, Any]] = [{'summary': c.get('report', ''), 'status': c.get('status', '')} for c in snapshot['cases'][-10:]]
         if hasattr(self._db(), 'list_knowledge_rules'):
             for r in self._db().list_knowledge_rules(scope):
@@ -2217,8 +2223,9 @@ class WorkerPlatform:
                 attributes = listing.get('attributes', attributes)
             finally:
                 client.close()
-        result = generate_listing({**product, 'attributes': attributes}, api_key=os.getenv('OPENAI_API_KEY', ''),
-                                  model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'),
+        llm_env = self._llm_runtime_env()
+        result = generate_listing({**product, 'attributes': attributes}, api_key=llm_env.get('OPENAI_API_KEY', ''),
+                                  model=llm_env.get('OPENAI_MODEL', 'gpt-4.1-mini'),
                                   language=_listing_language(context))
         result['request_key'] = key
         case = self.create_case(context, report='Preparar listing: ' + product['name'], hypothesis='Rascunho editorial exige revisão de categoria e fatos.',
@@ -2465,7 +2472,8 @@ class WorkerPlatform:
         llm_requested = bool(raw_payload.get('use_llm')) or str(
             os.getenv('TEAM_AMAZON_AGENT_LLM_ENABLED', '')
         ).strip().lower() == 'true'
-        if llm_requested and os.getenv('OPENAI_API_KEY', '').strip():
+        llm_env = self._llm_runtime_env()
+        if llm_requested and llm_env.get('OPENAI_API_KEY', '').strip():
             try:
                 # Pass only the documented fact surface to the provider. Job
                 # controls (use_llm/tool_calls) and arbitrary keys never enter
@@ -2486,7 +2494,7 @@ class WorkerPlatform:
                 })
                 advice = advise_operation(llm_facts,
                                           str(raw_payload.get('objective') or f'Analisar {specialty}'),
-                                          api_key=os.getenv('OPENAI_API_KEY', ''), model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'))
+                                          api_key=llm_env.get('OPENAI_API_KEY', ''), model=llm_env.get('OPENAI_MODEL', 'gpt-4.1-mini'))
                 llm_usage = dict(advice.get('usage') or {})
                 # Provider usage is not a price. Only estimate a monetary cost
                 # when the operator configured both model rates explicitly;

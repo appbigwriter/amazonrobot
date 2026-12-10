@@ -31,6 +31,7 @@
 - **Verificação mais recente:** `python -m pytest -q -m "not integration"` — 773 passed, 37 deselected; `npm test -- --run` — 78 passed; `npm run build` — concluído.
 - **Liveness do worker:** heartbeat verificável e healthcheck dedicado (`python -m team_amazon.worker --healthcheck`) substituem a checagem superficial de existência do processo nos três Compose; cobertura adicionada em `tests/test_worker_contexts.py`.
 - **Contexto efetivo do LLM em jobs:** quando opt-in, `advise_operation` recebe fatos autorizados do payload, contexto e observações read-only do gateway; controles arbitrários são filtrados. Cobertura em `tests/test_agent_external_tools.py`.
+- **Segredos do LLM:** conversa, geração de listing e jobs de agentes resolvem `OPENAI_API_KEY`/`OPENAI_MODEL` via `SecretVaultProvider`, alinhando o LLM ao mesmo cofre dos conectores Amazon.
 - As stories continuam marcadas como `partial`/`pending_review` quando ainda dependem de credenciais externas, validação humana ou ensaio de produção; a implementação local não é confundida com autorização real da Amazon.
 
 ---

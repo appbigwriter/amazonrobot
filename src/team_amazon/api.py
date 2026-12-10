@@ -2578,7 +2578,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                     'has_more': has_more,
                     'items_seen': items_seen,
                     'last_error_code': safe_error_code},
-                'openai': {'configured': bool(os.getenv('OPENAI_API_KEY'))},
+                'openai': {'configured': bool(SecretVaultProvider().resolve('OPENAI_API_KEY'))},
                 'database': {'connected': store._db().health()}}
         store._db().append_audit(
             context,
