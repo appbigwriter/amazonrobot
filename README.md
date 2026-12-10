@@ -47,6 +47,14 @@ docker run --env-file .env -p 8000:8000 team-amazon
 
 Use domínio HTTPS no servidor. O container precisa alcançar o endereço de banco definido em `DATABASE_URL`.
 
+Para operação contínua com processamento de jobs fora da thread HTTP, use o compose de produção local:
+
+```sh
+docker compose -f compose.team-amazon.yml up -d --build
+```
+
+Ele cria serviços separados para a API e para o worker persistente (`team_amazon.worker`). O worker descobre contextos ativos em `operation_contexts`, reivindica jobs com `FOR UPDATE SKIP LOCKED` e respeita a barreira global de pausa.
+
 ## Verificação e acompanhamento
 
 Instale as dependências de desenvolvimento para executar os testes:
