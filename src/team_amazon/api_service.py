@@ -2339,7 +2339,10 @@ class WorkerPlatform:
         cost_status = 'unknown'
         llm_usage: dict[str, Any] = {}
         llm_error: str | None = None
-        if raw_payload.get('use_llm') and os.getenv('OPENAI_API_KEY', '').strip():
+        llm_requested = bool(raw_payload.get('use_llm')) or str(
+            os.getenv('TEAM_AMAZON_AGENT_LLM_ENABLED', '')
+        ).strip().lower() == 'true'
+        if llm_requested and os.getenv('OPENAI_API_KEY', '').strip():
             try:
                 advice = advise_operation({'product': [], 'evidence': [], 'tool_context': tool_ctx, 'marketplace_id': scope.marketplace_id},
                                           str(raw_payload.get('objective') or f'Analisar {specialty}'),

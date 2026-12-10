@@ -32,6 +32,7 @@ As credenciais permanecem no backend. `.env` é ignorado pelo Git e pelo Docker.
 - `AUTHORITY_*_TOKEN`: tokens de acesso por papel, nunca incluídos no bundle do navegador.
 - `OPENAI_API_KEY`: geração de rascunhos editoriais.
 - `OPENAI_MODEL`: opcional; geração de listing usa `gpt-4.1-mini` por padrão.
+- `TEAM_AMAZON_AGENT_LLM_ENABLED`: opcional (`true`); habilita enriquecimento LLM nos jobs do worker. Sem essa flag, jobs continuam determinísticos e sem custo externo.
 
 O acesso direto pelo PostgreSQL não exige expor tabelas a usuários anônimos da Data API.
 
