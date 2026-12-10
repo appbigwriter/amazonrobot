@@ -2,9 +2,10 @@ import { defineConfig } from 'vitest/config';
 import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
+  root: fileURLToPath(new URL('../..', import.meta.url)),
   test: {
-    include: ['../../tests/ui/**/*.test.ts'],
-    environment: 'node',
+    include: ['tests/ui/**/*.test.ts', 'tests/ui/**/*.test.tsx'],
+    environment: 'jsdom',
   },
   resolve: {
     alias: {

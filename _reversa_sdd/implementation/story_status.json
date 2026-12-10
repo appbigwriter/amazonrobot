@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 27,
-    "partial": 165
+    "accepted": 28,
+    "partial": 164
   },
   "stories": [
     {
@@ -660,16 +660,15 @@
         "US-04-03",
         "US-04-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
         "tests/test_persistence.py::test_task_persistence_rejects_unknown_and_cyclic_dependencies",
         "tests/test_task_http_integration.py::test_task_http_creation_is_idempotent",
-        "tests/test_task_http_integration.py::test_task_http_lists_persisted_dependency_graph"
+        "tests/test_task_http_integration.py::test_task_http_lists_persisted_dependency_graph",
+        "tests/ui/task_board.test.tsx"
       ],
-      "remaining": [
-        "Batch DAG acceptance is covered in persistence; browser-level dependency visualization remains pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-06-03",
