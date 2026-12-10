@@ -97,10 +97,11 @@ export function DataTable({ rows, onSelect }: { rows: ProductRow[]; onSelect?: (
 }
 
 const evidenceDownloadContext = createContext<((evidenceId: string) => Promise<EvidenceDownloadResult>) | null>(null);
+const contextRefreshContext = createContext<(() => void) | null>(null);
 
-export function EvidenceDownloadProvider({ api, active, enabled, children }: { api: ApiClient; active: OperationContext | null; enabled: boolean; children: ReactNode }) {
+export function EvidenceDownloadProvider({ api, active, enabled, refresh, children }: { api: ApiClient; active: OperationContext | null; enabled: boolean; refresh?: () => void; children: ReactNode }) {
   const download = enabled && active ? (evidenceId: string) => api.downloadEvidence(active, evidenceId) : null;
-  return <evidenceDownloadContext.Provider value={download}>{children}</evidenceDownloadContext.Provider>;
+  return <contextRefreshContext.Provider value={refresh ?? null}><evidenceDownloadContext.Provider value={download}>{children}</evidenceDownloadContext.Provider></contextRefreshContext.Provider>;
 }
 
 export function EvidenceViewer({ item, onDownload }: { item: EvidenceRef; onDownload?: () => Promise<EvidenceDownloadResult> }) {
@@ -132,6 +133,7 @@ export function VersionComparator({ revision: inputRevision, onClose, canApprove
   const [evidenceStatus, setEvidenceStatus] = useState<'idle' | 'loading' | 'saving' | 'error'>('idle');
   const [evidenceMessage, setEvidenceMessage] = useState('');
   const [selectedEvidenceIds, setSelectedEvidenceIds] = useState<string[]>([]);
+  const refreshContext = useContext(contextRefreshContext);
   const approvalMessageRef = useRef<HTMLParagraphElement | null>(null);
   const evidenceMessageRef = useRef<HTMLParagraphElement | null>(null);
   const attachableEvidence = evidenceCatalog.filter((item) => item.access === 'available' && !attachedEvidence.some((attached) => attached.id === item.id));
@@ -143,6 +145,7 @@ export function VersionComparator({ revision: inputRevision, onClose, canApprove
   useEffect(() => { const requestId = ++evidenceRequestRef.current; decisionRequestRef.current += 1; let cancelled = false; setAttachedEvidence(inputRevision.evidence); setSelectedEvidenceIds([]); setEvidenceMessage(''); if (!onLoadEvidence) return () => { cancelled = true; }; setEvidenceStatus('loading'); void onLoadEvidence(inputRevision).then((value) => { if (!cancelled && requestId === evidenceRequestRef.current) { setAttachedEvidence(value.length ? value : inputRevision.evidence); setEvidenceStatus('idle'); } }).catch((error) => { if (!cancelled && requestId === evidenceRequestRef.current) { setEvidenceStatus('error'); setEvidenceMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar os anexos da revisão.'); } }); return () => { cancelled = true; }; }, [inputRevision.proposalId, inputRevision.revision]);
   useEffect(() => { if (approvalMessage) approvalMessageRef.current?.focus(); }, [approvalMessage]);
   useEffect(() => { if (evidenceMessage) evidenceMessageRef.current?.focus(); }, [evidenceMessage]);
+  useEffect(() => { if (refreshContext) refreshContext(); }, [inputRevision.proposalId, inputRevision.revision]);
   async function decide(action: 'approved' | 'rejected' | 'changes_requested') { if (!canApprove || approvalState === 'loading' || revision.status !== 'draft') return; const reason = decisionReason.trim(); if (action !== 'approved' && reason.length < 10) { setApprovalState('error'); setApprovalMessage('Informe um motivo com pelo menos 10 caracteres para rejeitar ou solicitar ajustes.'); return; } if (action === 'approved' && !onApprove) return; if (action === 'rejected' && !onReject) return; if (action === 'changes_requested' && !onRequestChanges) return; const requestId = ++decisionRequestRef.current; const key = `${revision.proposalId}\0${revision.revision}\0${action}\0${reason}`; if (!decisionKeyRef.current || decisionKeyRef.current.key !== key) decisionKeyRef.current = { key, id: crypto.randomUUID() }; setDecisionAction(action); setApprovalState('loading'); setApprovalMessage('Validando competência e registrando decisão…'); try { if (action === 'approved') await onApprove!(revision); else if (action === 'rejected') await onReject!(revision, reason, decisionKeyRef.current.id); else await onRequestChanges!(revision, reason, decisionKeyRef.current.id); if (requestId !== decisionRequestRef.current) return; setApprovalState(action); setApprovalMessage(action === 'approved' ? 'Decisão aprovada e registrada. Nenhuma publicação externa foi feita.' : action === 'rejected' ? 'Rejeição registrada. Nenhuma publicação externa foi feita.' : 'Solicitação de ajustes registrada. Nenhuma publicação externa foi feita.'); decisionKeyRef.current = null; } catch (error) { if (requestId !== decisionRequestRef.current) return; const retryable = error instanceof ApiError && error.retryable; setApprovalState(decisionFailureState(retryable)); setApprovalMessage(retryable ? 'Não foi possível confirmar o resultado. A decisão permanece desconhecida; recarregue o estado antes de tentar novamente.' : error instanceof Error ? error.message : 'Não foi possível registrar a decisão.'); } }
   const canSubmit = decisionCanSubmit(canApprove, revision.status, approvalState === 'changes_requested' ? 'approved' : approvalState === 'rejected' ? 'approved' : approvalState);
   const canDecisionAction = canApprove && revision.status === 'draft' && approvalState !== 'loading' && approvalState !== 'unknown' && approvalState !== 'approved' && approvalState !== 'rejected' && approvalState !== 'changes_requested';
