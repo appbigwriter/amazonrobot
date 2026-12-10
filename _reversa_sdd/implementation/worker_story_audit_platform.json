@@ -556,10 +556,11 @@
       "criteria_tested": [
         "Persisted execution transitions sent_assisted → unknown → confirmed without re-send.",
         "External reference and verification are retained in the execution history.",
-        "Execution reads remain context-scoped."
+        "Execution reads remain context-scoped.",
+        "In-flight endpoint exposes sent/unknown/partial actions and clears them only after explicit reconciliation."
       ],
       "remaining": [
-        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+        "Connector-specific external dispatch remains separately gated; execution state and timeout reconciliation are persisted."
       ]
     },
     {
@@ -575,10 +576,11 @@
       "criteria_tested": [
         "Persisted pause barrier blocks new prepare/send operations while allowing state inspection.",
         "Resumption increments the fencing generation; pre-pause prepared execution is rejected after resume.",
-        "No external cancellation is claimed."
+        "No external cancellation is claimed.",
+        "In-flight execution state is queryable after restart and remains scoped to the operation."
       ],
       "remaining": [
-        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+        "Connector-specific external cancellation remains intentionally unclaimed."
       ]
     },
     {

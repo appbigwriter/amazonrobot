@@ -2408,6 +2408,15 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         context_auth(context, None, "read", credentials)
         return {"items": store.list_executions(context, proposal_id=proposal_id)}
 
+    @application.get("/api/executions/in-flight")
+    def in_flight_executions(operation_id: str, account_id: str, marketplace_id: str, proposal_id: str | None = None,
+                             currency: str = "USD", timezone: str = "UTC",
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        items = store.list_in_flight_executions(context, proposal_id=proposal_id)
+        return {"items": items, "count": len(items), "action_in_flight": bool(items), "external_mutation": False}
+
     @application.post("/api/executions/{execution_id}/send")
     def send_execution(execution_id: str, body: ExecutionSendPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, "prepare", credentials)

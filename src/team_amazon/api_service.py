@@ -1598,6 +1598,8 @@ class WorkerPlatform:
         return self._db().prepare_execution(context, proposal_id=proposal_id, revision=int(revision_id), payload=payload, idempotency_key=idempotency_key, mode=mode, **extra)
     def list_executions(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
         return self._db().list_executions(context, proposal_id=proposal_id)
+    def list_in_flight_executions(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
+        return self._db().list_in_flight_executions(context, proposal_id=proposal_id)
     def prepare_publication_attempt(self, context: Any, *, proposal_id: str, revision_id: str,
                                     payload: Mapping[str, Any], idempotency_key: str,
                                     actor_id: str) -> dict[str, Any]:

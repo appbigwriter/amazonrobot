@@ -124,6 +124,9 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         sent_execution = restarted.post('/api/executions/' + execution['id'] + '/send', json={
             'context': scope, 'expected_version': execution['version'], 'idempotency_key': 'vertical-send'}, headers=operator)
         assert sent_execution.status_code == 200 and sent_execution.json()['status'] == 'sent_assisted'
+        in_flight = restarted.get('/api/executions/in-flight', params=scope, headers=operator)
+        assert in_flight.status_code == 200 and in_flight.json()['action_in_flight'] is True
+        assert [item['id'] for item in in_flight.json()['items']] == [execution['id']]
         reconciled_unknown = restarted.post('/api/executions/' + execution['id'] + '/reconcile', json={
             'context': scope, 'expected_version': sent_execution.json()['version'], 'outcome': 'unknown',
             'verification': {'source': 'vertical-fixture'}}, headers=operator)
@@ -132,6 +135,7 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
             'context': scope, 'expected_version': reconciled_unknown.json()['version'], 'outcome': 'confirmed',
             'external_reference': 'vertical-fixture-ref', 'verification': {'applied': True}}, headers=operator)
         assert reconciled.status_code == 200 and reconciled.json()['status'] == 'confirmed'
+        assert restarted.get('/api/executions/in-flight', params=scope, headers=operator).json()['items'] == []
         listed_executions = restarted.get('/api/executions', params=scope, headers=operator)
         assert listed_executions.status_code == 200 and listed_executions.json()['items'][0]['status'] == 'confirmed'
         execution_export = restarted.post('/api/exports/executions', json={'context': scope, 'ttl_seconds': 300,

@@ -1192,6 +1192,24 @@ class PostgresPersistence:
             rows = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE {where} ORDER BY created_at,id", params).fetchall()
             return [self._response(row) for row in rows]
 
+    def list_in_flight_executions(self, context: Any, *, proposal_id: UUID | str | None = None) -> list[dict[str, Any]]:
+        """Return sent actions whose provider outcome still needs readback.
+
+        This is deliberately derived from persisted execution state so a
+        restarted worker/dashboard cannot lose an action that may already have
+        reached Amazon.  Unknown/partial states remain visible until an
+        explicit reconciliation closes them; no retry is implied by this read.
+        """
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            params: list[Any] = [operation_id, account_id, marketplace_id]
+            where = "operation_id=%s AND account_id=%s AND marketplace_id=%s AND status IN ('sent_assisted','unknown','partial')"
+            if proposal_id is not None:
+                where += " AND proposal_id=%s"
+                params.append(str(proposal_id))
+            rows = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE {where} ORDER BY sent_at NULLS LAST,created_at,id", params).fetchall()
+            return [self._response(row) for row in rows]
+
     def send_execution(self, context: Any, execution_id: UUID | str, *, expected_version: int, idempotency_key: str) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         if not idempotency_key or len(idempotency_key) > 200:
