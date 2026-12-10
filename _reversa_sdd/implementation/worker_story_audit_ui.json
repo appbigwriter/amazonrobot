@@ -484,12 +484,20 @@
       "spec": "SPEC-15",
       "title": "Comparar e submeter versão",
       "sprint": "S18",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "src/team_amazon/api_service.py",
+        "app/web/src/ExecutionPanel.tsx",
+        "tests/test_conceptual_alignment_api.py",
+        "tests/ui/api.test.ts"
+      ],
+      "criteria_checked": [
+        "A listing publication attempt can be prepared, sent in assisted mode or explicitly escalated to controlled external execution.",
+        "External execution requires an admin approval reference and remains auditable."
+      ],
       "remaining": [
-        "Version submission/publication/confirmation are intentionally unavailable."
+        "Production SP-API credentials and real Amazon approval/reconciliation remain required."
       ]
     },
     {
@@ -497,12 +505,19 @@
       "spec": "SPEC-15",
       "title": "Acompanhar publicação e confirmação",
       "sprint": "S18",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "src/team_amazon/api_service.py",
+        "app/web/src/ExecutionPanel.tsx",
+        "tests/test_conceptual_alignment_api.py"
+      ],
+      "criteria_checked": [
+        "Publication status and reconciliation are exposed in the UI and API.",
+        "Unknown or partial outcomes do not become success automatically."
+      ],
       "remaining": [
-        "Version submission/publication/confirmation are intentionally unavailable."
+        "Confirmation still depends on Amazon readback and human acceptance of the external result."
       ]
     },
     {

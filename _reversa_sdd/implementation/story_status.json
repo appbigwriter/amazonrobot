@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 169,
-    "pending_review": 23
+    "partial": 171,
+    "pending_review": 21
   },
   "stories": [
     {
@@ -2341,10 +2341,15 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "src/team_amazon/api_service.py",
+        "app/web/src/ExecutionPanel.tsx",
+        "tests/test_conceptual_alignment_api.py",
+        "tests/ui/api.test.ts"
+      ],
       "remaining": [
-        "Version submission/publication/confirmation are intentionally unavailable."
+        "Production SP-API credentials and real Amazon approval/reconciliation remain required."
       ]
     },
     {
@@ -2402,10 +2407,14 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "src/team_amazon/api_service.py",
+        "app/web/src/ExecutionPanel.tsx",
+        "tests/test_conceptual_alignment_api.py"
+      ],
       "remaining": [
-        "Version submission/publication/confirmation are intentionally unavailable."
+        "Confirmation still depends on Amazon readback and human acceptance of the external result."
       ]
     },
     {

@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 169, 'pending_review': 23}
+Total: 192 stories. Contagem: {'partial': 171, 'pending_review': 21}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -164,8 +164,8 @@ Total: 192 stories. Contagem: {'partial': 169, 'pending_review': 23}
 | S17 | US-15-02 | Preparar ativos e variações | partial |
 | S18 | US-18-03 | Comparar preço e logística | pending_review |
 | S18 | US-18-04 | Preparar mudança comercial controlada | pending_review |
-| S18 | US-15-03 | Comparar e submeter versão | pending_review |
-| S18 | US-15-04 | Acompanhar publicação e confirmação | pending_review |
+| S18 | US-15-03 | Comparar e submeter versão | partial |
+| S18 | US-15-04 | Acompanhar publicação e confirmação | partial |
 | S18 | US-31-01 | Avaliar necessidade e elegibilidade | partial |
 | S18 | US-31-02 | Desenhar opções e restrições | partial |
 | S18 | US-31-03 | Validar economia e atendimento | partial |
