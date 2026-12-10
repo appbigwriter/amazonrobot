@@ -39,6 +39,7 @@ As credenciais permanecem no backend. `.env` é ignorado pelo Git e pelo Docker.
   Configure também `AMAZON_SP_API_REPORT_TYPE` (por exemplo, `GET_MERCHANT_LISTINGS_ALL_DATA`); sem um tipo a Amazon pode rejeitar a listagem com HTTP 400.
 - `AMAZON_SP_API_CATALOG_PRICING_ENABLED=true`: opt-in para o worker consultar Catalog e Product Pricing dos ASINs persistidos; `TEAM_AMAZON_CATALOG_PRICING_SYNC_INTERVAL_SECONDS` controla o intervalo (mínimo 120 s, padrão 1.800 s) e `TEAM_AMAZON_CATALOG_PRICING_MAX_ITEMS` limita ASINs por contexto. A mesma leitura pode ser disparada manualmente por `POST /api/catalog-pricing/sync`.
   As flags individuais `AMAZON_SP_API_CATALOG_ENABLED` e `AMAZON_SP_API_PRICING_ENABLED`, quando presentes, podem restringir cada fonte; quando ausentes, a flag combinada habilita ambas.
+- `python scripts/verify_amazon_integrations.py`: sondagem redigida, somente leitura, dos conectores configurados. Para um diagnóstico pontual sem editar o `.env`, acrescente `--enable-catalog`, `--enable-pricing`, `--enable-reports` e `--report-type GET_MERCHANT_LISTINGS_ALL_DATA`; essas opções não habilitam nenhuma escrita externa.
 - O worker grava heartbeat em `TEAM_AMAZON_WORKER_HEARTBEAT_PATH` (padrão `/tmp/team-amazon-worker.heartbeat`); o Compose valida a atividade com `python -m team_amazon.worker --healthcheck`.
 
 O acesso direto pelo PostgreSQL não exige expor tabelas a usuários anônimos da Data API.

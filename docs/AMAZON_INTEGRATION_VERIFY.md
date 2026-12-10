@@ -11,6 +11,21 @@ credenciais ou payloads, execute:
 python scripts/verify_amazon_integrations.py
 ```
 
+Para testar Catalog, Pricing e Reports sem alterar o `.env`, use os opt-ins
+somente no processo da sondagem:
+
+```powershell
+python scripts/verify_amazon_integrations.py `
+  --enable-catalog `
+  --enable-pricing `
+  --enable-reports `
+  --report-type GET_MERCHANT_LISTINGS_ALL_DATA `
+  --pretty
+```
+
+Essas opções são exclusivamente de leitura; não habilitam publicação, preço,
+Ads ou qualquer outra mutação externa.
+
 No contexto Amazon configurado, com o tipo de relatório explicitamente
 definido, foi executada uma rodada real:
 
@@ -22,11 +37,17 @@ definido, foi executada uma rodada real:
 | Reports | `waiting_data` | nenhum relatório concluído disponível |
 | Amazon Ads | `failed` | `ads_credentials_missing` |
 
-Última execução local do comando: Listings Items `verified` (15 itens);
-Catalog `catalog_connector_not_configured`; Pricing
-`pricing_connector_not_configured`; Reports `amazon_request_failed` (HTTP 400,
-sem tipo de relatório configurado); Ads `ads_credentials_missing`. Nenhuma
-mutação externa foi executada.
+Execução padrão mais recente: Listings Items `verified` (15 itens); Catalog
+`catalog_connector_not_configured`; Pricing `pricing_connector_not_configured`;
+Reports `amazon_request_failed` (HTTP 400, sem tipo de relatório configurado);
+Ads `ads_credentials_missing`.
+
+Execução mais recente com os opt-ins locais acima: Listings Items `verified`
+(15 itens); Catalog `verified` (1 ASIN); Pricing `amazon_access_denied` (HTTP
+403); Reports `waiting_data` (nenhum relatório concluído); Ads
+`ads_credentials_missing`. O resultado confirma que Catalog está autorizado
+para leitura, enquanto Pricing ainda exige a permissão correspondente na conta
+Amazon. Nenhuma mutação externa foi executada em nenhuma das rodadas.
 
 Cada chamada HTTP foi autorizada pelo contexto, auditada e, quando o backend
 PostgreSQL está disponível, persiste uma evidência redigida com `evidence_id`.

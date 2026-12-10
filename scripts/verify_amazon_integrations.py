@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import argparse
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -26,8 +27,50 @@ PROVIDERS = (
 )
 
 
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Executa sondagens read-only e redigidas das integrações Amazon."
+    )
+    parser.add_argument(
+        "--enable-catalog",
+        action="store_true",
+        help="habilita Catalog somente neste processo (não altera o .env)",
+    )
+    parser.add_argument(
+        "--enable-pricing",
+        action="store_true",
+        help="habilita Pricing somente neste processo (não altera o .env)",
+    )
+    parser.add_argument(
+        "--enable-reports",
+        action="store_true",
+        help="habilita Reports somente neste processo (não altera o .env)",
+    )
+    parser.add_argument(
+        "--report-type",
+        help="tipo de relatório SP-API para a sondagem de Reports",
+    )
+    parser.add_argument(
+        "--pretty",
+        action="store_true",
+        help="formata o JSON de saída para leitura humana",
+    )
+    return parser.parse_args()
+
+
 def main() -> int:
+    args = _parse_args()
     load_dotenv(ROOT / ".env")
+    # These are explicit, process-local read-only opt-ins. They intentionally
+    # never persist values back to .env or enable any write capability.
+    if args.enable_catalog:
+        os.environ["AMAZON_SP_API_CATALOG_ENABLED"] = "true"
+    if args.enable_pricing:
+        os.environ["AMAZON_SP_API_PRICING_ENABLED"] = "true"
+    if args.enable_reports:
+        os.environ["AMAZON_SP_API_REPORTS_ENABLED"] = "true"
+    if args.report_type:
+        os.environ["AMAZON_SP_API_REPORT_TYPE"] = args.report_type.strip()
     dsn = os.getenv("DATABASE_URL", "").strip()
     scope = {
         "operation_id": os.getenv("CONTROL_TOWER_PROJECT_ID", "").strip(),
@@ -56,7 +99,7 @@ def main() -> int:
                 "items_seen": result.get("items_seen", 0),
                 "external_mutation": False,
             })
-        print(json.dumps({"scope": "configured_context", "results": results}))
+        print(json.dumps({"scope": "configured_context", "results": results}, indent=2 if args.pretty else None))
         return 0 if all(item["status"] in {"verified", "waiting_data", "blocked", "failed"} for item in results) else 1
     finally:
         db.close()
