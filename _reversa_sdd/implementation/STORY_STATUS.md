@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'accepted': 2, 'partial': 190}
+Total: 192 stories. Contagem: {'accepted': 6, 'partial': 186}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -48,10 +48,10 @@ Total: 192 stories. Contagem: {'accepted': 2, 'partial': 190}
 | S05 | US-06-02 | Distribuir tarefas e dependências | partial |
 | S05 | US-06-03 | Exigir transições e verificação | partial |
 | S05 | US-06-04 | Priorizar e tratar recorrência | partial |
-| S05 | US-37-01 | Registrar fontes e contexto | partial |
-| S05 | US-37-02 | Validar aplicabilidade e contradições | partial |
-| S05 | US-37-03 | Recuperar conhecimento com evidência | partial |
-| S05 | US-37-04 | Atualizar e reavaliar dependências | partial |
+| S05 | US-37-01 | Registrar fontes e contexto | accepted |
+| S05 | US-37-02 | Validar aplicabilidade e contradições | accepted |
+| S05 | US-37-03 | Recuperar conhecimento com evidência | accepted |
+| S05 | US-37-04 | Atualizar e reavaliar dependências | accepted |
 | S05 | US-42-01 | Exibir origem e revisão exatas | partial |
 | S06 | US-42-02 | Apresentar conteúdo com segurança | partial |
 | S06 | US-48-01 | Renderizar quadro e cartões contextualizados | partial |
