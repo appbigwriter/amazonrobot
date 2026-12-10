@@ -371,21 +371,69 @@ class PostgresPersistence:
         return {"status": "partial" if conflicts else "completed", "items": archived, "conflicts": conflicts,
                 "requested": len(items), "external_mutation": False, "idempotency_key": idempotency_key}
 
-    def create_case(self, context: Any, *, report: str, hypothesis: str, idempotency_key: str | None = None, case_id: UUID | None = None) -> dict[str, Any]:
+    def _normalize_case_scope(self, cur: Any, *, scope: Mapping[str, Any] | None,
+                              evidence_refs: list[str] | None, operation_id: str,
+                              account_id: str, marketplace_id: str) -> tuple[dict[str, Any], list[str]]:
+        raw_scope = dict(scope or {})
+        raw_products = raw_scope.get("product_ids") or raw_scope.get("products") or []
+        if not isinstance(raw_products, (list, tuple)):
+            raise DomainError("case_scope_invalid", "product_ids do caso deve ser uma lista.")
+        product_ids = list(dict.fromkeys(str(value).strip() for value in raw_products if str(value).strip()))
+        if product_ids:
+            rows = cur.execute(
+                f"SELECT id FROM {SCHEMA}.products WHERE id=ANY(%s) AND operation_id=%s AND account_id=%s AND marketplace_id=%s",
+                (product_ids, operation_id, account_id, marketplace_id),
+            ).fetchall()
+            if len(rows) != len(product_ids):
+                raise DomainError("case_product_scope_denied", "Um produto do escopo não pertence ao contexto autorizado.")
+        period = raw_scope.get("period")
+        normalized_period: dict[str, str] | None = None
+        if period is not None:
+            if not isinstance(period, Mapping):
+                raise DomainError("case_period_invalid", "O período do caso deve conter início e fim.")
+            start = period.get("from", period.get("start"))
+            end = period.get("to", period.get("end"))
+            if start is None or end is None:
+                raise DomainError("case_period_invalid", "O período do caso deve conter início e fim.")
+            start_value, end_value = _period_values(str(start), str(end))
+            normalized_period = {"from": start_value, "to": end_value}
+        clean_evidence = list(dict.fromkeys(str(value).strip() for value in (evidence_refs or []) if str(value).strip()))
+        if clean_evidence:
+            rows = cur.execute(
+                f"SELECT id FROM {SCHEMA}.evidences WHERE id=ANY(%s) AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND status='active'",
+                (clean_evidence, operation_id, account_id, marketplace_id),
+            ).fetchall()
+            if len(rows) != len(clean_evidence):
+                raise DomainError("case_evidence_scope_denied", "Uma evidência do caso não pertence ao contexto ou está inativa.")
+        normalized_scope = {"product_ids": product_ids}
+        if normalized_period is not None:
+            normalized_scope["period"] = normalized_period
+        return normalized_scope, clean_evidence
+
+    def create_case(self, context: Any, *, report: str, hypothesis: str,
+                    scope: Mapping[str, Any] | None = None, evidence_refs: list[str] | None = None,
+                    idempotency_key: str | None = None, case_id: UUID | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         case_id = case_id or uuid4()
-        response = {"id": str(case_id), "operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id, "report": report, "hypothesis": hypothesis, "status": "detected", "verified": False, "version": 1}
         with self._scoped(context) as cur:
+            normalized_scope, clean_evidence = self._normalize_case_scope(
+                cur, scope=scope, evidence_refs=evidence_refs,
+                operation_id=operation_id, account_id=account_id, marketplace_id=marketplace_id,
+            )
+            response = {"id": str(case_id), "operation_id": operation_id, "account_id": account_id,
+                        "marketplace_id": marketplace_id, "report": report, "hypothesis": hypothesis,
+                        "scope": normalized_scope, "evidence_refs": clean_evidence,
+                        "status": "detected", "verified": False, "version": 1}
             existing = self._claim_idempotency(cur, operation_id, account_id, marketplace_id, idempotency_key, "case", case_id, response)
             if existing:
                 return existing
-            cur.execute(f"INSERT INTO {SCHEMA}.cases(id,operation_id,account_id,marketplace_id,report,hypothesis,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s)", (case_id, operation_id, account_id, marketplace_id, report, hypothesis, idempotency_key))
+            cur.execute(f"INSERT INTO {SCHEMA}.cases(id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", (case_id, operation_id, account_id, marketplace_id, report, hypothesis, Jsonb(normalized_scope), Jsonb(clean_evidence), idempotency_key))
             return response
 
     def update_case(self, context: Any, case_id: UUID | str, *, expected_version: int, status: str, verified: bool | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         with self._scoped(context) as cur:
-            row = cur.execute(f"UPDATE {SCHEMA}.cases SET status=%s,verified=COALESCE(%s,verified),version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,operation_id,account_id,marketplace_id,report,hypothesis,status,verified,version,created_at,updated_at", (status, verified, str(case_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            row = cur.execute(f"UPDATE {SCHEMA}.cases SET status=%s,verified=COALESCE(%s,verified),version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,status,verified,version,created_at,updated_at", (status, verified, str(case_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
             if not row:
                 raise ConflictError()
             return self._response(row)
@@ -393,13 +441,13 @@ class PostgresPersistence:
     def get_case(self, context: Any, case_id: UUID | str) -> dict[str, Any] | None:
         operation_id, account_id, marketplace_id = _context_values(context)
         with self._scoped(context) as cur:
-            row = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(case_id), operation_id, account_id, marketplace_id)).fetchone()
+            row = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(case_id), operation_id, account_id, marketplace_id)).fetchone()
             return self._response(row) if row else None
 
     def list_cases(self, context: Any) -> list[dict[str, Any]]:
         operation_id, account_id, marketplace_id = _context_values(context)
         with self._scoped(context) as cur:
-            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id", (operation_id, account_id, marketplace_id)).fetchall()
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id", (operation_id, account_id, marketplace_id)).fetchall()
             return [self._response(row) for row in rows]
 
     def create_task(self, context: Any, *, case_id: UUID | str, title: str, assignee: str, criterion: str, priority: int = 0, depends_on: list[str] | None = None, idempotency_key: str | None = None, task_id: UUID | None = None) -> dict[str, Any]:
@@ -1987,7 +2035,7 @@ class PostgresPersistence:
             scope = (operation_id, account_id, marketplace_id)
             queries = [
                 f"SELECT id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,archived,version,created_at,updated_at FROM {SCHEMA}.products WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND NOT archived ORDER BY created_at,id",
-                f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id",
+                f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id",
                 f"SELECT id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,status,priority,depends_on,version,created_at,updated_at FROM {SCHEMA}.tasks WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id",
                 f"SELECT id,case_id,operation_id,account_id,marketplace_id,offer_ref,revision,payload,status,created_at FROM {SCHEMA}.proposals WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id",
                 f"SELECT id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version FROM {SCHEMA}.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY collected_at,id",

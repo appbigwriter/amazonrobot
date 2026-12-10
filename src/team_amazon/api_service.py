@@ -1280,7 +1280,10 @@ class WorkerPlatform:
         return {"status": "partial" if conflicts else "completed", "items": archived, "conflicts": conflicts,
                 "requested": len(items), "external_mutation": False, "idempotency_key": idempotency_key}
     def list_cases(self, context: Any) -> list[dict[str, Any]]: return self._db().list_cases(context)  # type: ignore[attr-defined]
-    def create_case(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_case(context, report=kwargs["report"], hypothesis=kwargs["hypothesis"], idempotency_key=kwargs.get("idempotency_key"))
+    def create_case(self, context: Any, **kwargs: Any) -> dict[str, Any]:
+        return self._db().create_case(context, report=kwargs["report"], hypothesis=kwargs["hypothesis"],
+                                      scope=kwargs.get("scope"), evidence_refs=kwargs.get("evidence_refs"),
+                                      idempotency_key=kwargs.get("idempotency_key"))
     def get_case(self, context: Any, case_id: str) -> dict[str, Any]: return self._db().get_case(context, case_id)  # type: ignore[attr-defined]
     def transition_case(self, context: Any, case_id: str, status: str, evidence: bool = False, expected_version: int = 1) -> dict[str, Any]:
         case = self.get_case(context, case_id)

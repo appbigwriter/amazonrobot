@@ -40,7 +40,7 @@ export interface OperationalData {
   generatedAt: string | null;
 }
 
-export interface ApiCase { id: string; title: string; status: string; hypothesis?: string; report?: string; nextAction?: string; version: number; verified: boolean; }
+export interface ApiCase { id: string; title: string; status: string; hypothesis?: string; report?: string; nextAction?: string; scope?: Record<string, unknown>; evidenceRefs?: string[]; version: number; verified: boolean; }
 export interface ApiTask { id: string; title: string; status: string; assignee?: string; criterion?: string; caseId?: string; priority: number; dependsOn: string[]; version: number; }
 export interface VerificationResult { status: string; evidenceId: string | null; result: string; verificationKind: string; }
 export interface DiagnosticResult { status: string; caseId?: string; facts: string[]; hypotheses: string[]; missingData: string[]; proposals: ProposalRevision[]; tasks: ApiTask[]; evidenceIds: string[]; message?: string; }
@@ -590,8 +590,8 @@ export class ApiClient {
     return `${this.scope(context)}&currency=${encodeURIComponent(context.currency)}&timezone=${encodeURIComponent(context.timezone)}`;
   }
 
-  async createCase(context: OperationContext, input: { report: string; hypothesis: string }): Promise<ApiCase> {
-    const payload = await this.request<unknown>('/cases', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), report: input.report, hypothesis: input.hypothesis }) });
+  async createCase(context: OperationContext, input: { report: string; hypothesis: string; productIds?: string[]; period?: { from: string; to: string }; evidenceIds?: string[]; idempotencyKey?: string }): Promise<ApiCase> {
+    const payload = await this.request<unknown>('/cases', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), report: input.report, hypothesis: input.hypothesis, product_ids: input.productIds ?? [], period: input.period ?? null, evidence_ids: input.evidenceIds ?? [], idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) });
     const item = normalizeCase(payload);
     if (!item) throw new ApiError('O serviço não retornou o caso criado.', 502, 'invalid_response');
     return item;

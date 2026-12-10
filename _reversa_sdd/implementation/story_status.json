@@ -627,10 +627,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
-        "tests/test_task_http_integration.py::test_human_verification_and_task_completion_are_contextual_and_audited"
+        "tests/test_task_http_integration.py::test_human_verification_and_task_completion_are_contextual_and_audited",
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
       ],
       "remaining": [
-        "Case object still lacks the full product/period/evidence scope contract from the original spec."
+        "Browser case-scope editing and full case timeline acceptance remain pending."
       ]
     },
     {

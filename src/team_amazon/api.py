@@ -138,6 +138,10 @@ class CasePayload(BaseModel):
     context: ContextPayload
     report: str = Field(min_length=1)
     hypothesis: str = Field(min_length=1)
+    product_ids: tuple[str, ...] = ()
+    period: dict[str, str] | None = None
+    evidence_ids: tuple[str, ...] = ()
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class CaseTransitionPayload(BaseModel):
@@ -1997,7 +2001,9 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     @application.post("/api/cases", status_code=201)
     def create_case(body: CasePayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context_auth(body.context, None, "prepare", credentials)
-        return store.create_case(body.context, report=body.report, hypothesis=body.hypothesis)
+        return store.create_case(body.context, report=body.report, hypothesis=body.hypothesis,
+                                 scope={"product_ids": list(body.product_ids), "period": body.period},
+                                 evidence_refs=list(body.evidence_ids), idempotency_key=body.idempotency_key)
 
     @application.get("/api/cases/{case_id}")
     def case(case_id: str, operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
