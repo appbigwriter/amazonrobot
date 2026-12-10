@@ -77,6 +77,16 @@ def build_capabilities_matrix(
         str(environ.get("AMAZON_SP_API_AWS_ACCESS_KEY", environ.get("AWS_ACCESS_KEY_ID", ""))).strip()
         and str(environ.get("AMAZON_SP_API_AWS_SECRET_KEY", environ.get("AWS_SECRET_ACCESS_KEY", ""))).strip()
     )
+    sp_api_required = (
+        "AMAZON_SP_API_CLIENT_ID",
+        "AMAZON_SP_API_CLIENT_SECRET",
+        "AMAZON_SP_API_REFRESH_TOKEN",
+        "AMAZON_SP_API_SELLER_ID",
+        "AMAZON_MARKETPLACE_ID",
+    )
+    sp_api_credentials_missing = any(not str(environ.get(key, "")).strip() for key in sp_api_required)
+    seller_context_matches = str(environ.get("AMAZON_SP_API_SELLER_ID", "")).strip() == str(account_id).strip()
+    marketplace_context_matches = str(environ.get("AMAZON_MARKETPLACE_ID", "")).strip() == str(marketplace_id).strip()
     write_configured = listings_read_configured and write_policy_enabled and write_signing_configured
     ads_configured = all(
         bool(str(environ.get(key, "")).strip())
@@ -85,6 +95,19 @@ def build_capabilities_matrix(
     webhook_configured = bool(str(environ.get("TEAM_AMAZON_WEBHOOK_URL", "")).strip())
     smtp_configured = bool(str(environ.get("TEAM_AMAZON_SMTP_HOST", "")).strip())
     notify_configured = webhook_configured or smtp_configured
+
+    listings_write_blockers: list[str] = []
+    if not write_policy_enabled:
+        listings_write_blockers.extend(["sp_api_write_disabled_by_policy", "external_write_not_supported"])
+    else:
+        if sp_api_credentials_missing:
+            listings_write_blockers.append("sp_api_credentials_missing")
+        if not seller_context_matches or not marketplace_context_matches:
+            listings_write_blockers.append("sp_api_context_mismatch")
+        if not write_signing_configured:
+            listings_write_blockers.append("aws_sigv4_keys_missing")
+        if not listings_write_blockers:
+            listings_write_blockers.extend(["approval_reference_required", "human_reconciliation_required"])
 
     extras = [
         {
@@ -99,9 +122,8 @@ def build_capabilities_matrix(
             "verification_mode": "approval_and_reconciliation" if write_configured else "policy_blocked",
             "validated_at": None,
             "evidence_id": None,
-            "limitations": (["approval_reference_required", "human_reconciliation_required"]
-                            if write_configured else
-                            (["sp_api_write_disabled_by_policy", "external_write_not_supported"] if not write_policy_enabled else ["aws_sigv4_keys_missing"])),
+            "limitations": listings_write_blockers,
+            "blockers": [] if write_configured else listings_write_blockers,
             "constraints": {"external_mutation": write_configured, "requires_execute_external": True},
             "alternative": "assisted_publication_workflow",
             "configured": write_configured,

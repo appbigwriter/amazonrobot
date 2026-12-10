@@ -96,6 +96,36 @@ def test_capabilities_exposes_controlled_listings_write_gate(monkeypatch):
     assert write_capability["verification_mode"] == "approval_and_reconciliation"
     assert write_capability["constraints"] == {"external_mutation": True, "requires_execute_external": True}
     assert "approval_reference_required" in write_capability["limitations"]
+    assert write_capability["blockers"] == []
+
+
+def test_capabilities_explains_each_listings_write_blocker(monkeypatch):
+    headers = _auth(monkeypatch)
+    _amazon_env(monkeypatch)
+    monkeypatch.setenv("AMAZON_SP_API_WRITE_ENABLED", "true")
+    backend = CapabilitiesBackend()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/capabilities", params=SCOPE, headers=headers)
+    assert response.status_code == 200, response.text
+    write_capability = next(item for item in response.json()["items"] if item["id"] == "amazon:listings-write")
+    assert write_capability["write_mode"] == "credentials_missing"
+    assert write_capability["blockers"] == ["aws_sigv4_keys_missing"]
+    assert write_capability["limitations"] == ["aws_sigv4_keys_missing"]
+
+
+def test_capabilities_reports_sp_api_and_context_blockers(monkeypatch):
+    headers = _auth(monkeypatch)
+    monkeypatch.setenv("AMAZON_SP_API_WRITE_ENABLED", "true")
+    monkeypatch.setenv("AMAZON_SP_API_AWS_ACCESS_KEY", "akid")
+    monkeypatch.setenv("AMAZON_SP_API_AWS_SECRET_KEY", "secret-key")
+    monkeypatch.setenv("AMAZON_SP_API_SELLER_ID", "other-seller")
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", SCOPE["marketplace_id"])
+    backend = CapabilitiesBackend()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/capabilities", params=SCOPE, headers=headers)
+    assert response.status_code == 200, response.text
+    write_capability = next(item for item in response.json()["items"] if item["id"] == "amazon:listings-write")
+    assert write_capability["blockers"] == ["sp_api_context_mismatch"]
 
 
 def test_capabilities_denies_foreign_context_before_audit(monkeypatch):

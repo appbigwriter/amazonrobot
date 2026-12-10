@@ -16,6 +16,7 @@
 ## 2.1 Desbloqueio controlado do Listings Write (`GAP-14`)
 - O padrão é bloqueado. Para habilitar a capacidade, provisionar no cofre as chaves de assinatura AWS usadas pelo SP-API (`AMAZON_SP_API_AWS_ACCESS_KEY`, `AMAZON_SP_API_AWS_SECRET_KEY` e, quando aplicável, `AMAZON_SP_API_AWS_SESSION_TOKEN`) e definir `AMAZON_SP_API_WRITE_ENABLED=true`.
 - Confirmar `seller_id`, marketplace e credenciais LWA válidos no mesmo contexto. O endpoint `GET /api/integrations/capabilities` deve retornar `amazon:listings-write.write_mode=controlled`.
+- O mesmo endpoint expõe `blockers`/`write_blockers` sem revelar valores secretos. Os códigos esperados são `sp_api_write_disabled_by_policy`, `sp_api_credentials_missing`, `sp_api_context_mismatch` e `aws_sigv4_keys_missing`; resolver todos antes de solicitar a aprovação.
 - Cada envio ainda exige permissão `execute`, `execute_external=true`, SKU, payload `productType/patches` e `authorized_reference` de aprovação. O sistema grava o envio como `awaiting_confirmation`; concluir com leitura SP-API e `POST /api/publications/{attempt_id}/reconcile`.
 
 ## 2.2 Ledger de custo do LLM
