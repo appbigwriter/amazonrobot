@@ -1598,13 +1598,15 @@
       "accepted": false,
       "evidence_paths": [
         "app/ui/components.tsx",
-        "tests/ui/domain.test.ts"
+    "tests/ui/domain.test.ts",
+    "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
       "criteria_checked": [
-        "Evidence access states and safe excerpt rendering exist locally."
+    "Evidence access states and safe excerpt rendering exist locally.",
+    "The browser flow uploads an evidence file, previews the authorized context and completes a server-authorized download."
       ],
       "remaining": [
-      "Authorized download is implemented in the server/API and TaskBoard; native browser download and screen-reader acceptance remain."
+    "Human screen-reader acceptance remains."
       ]
     },
     {
@@ -1617,13 +1619,16 @@
       "evidence_paths": [
         "app/ui/api.ts",
         "app/web/src/ExecutionPanel.tsx",
-        "tests/ui/api.test.ts"
+    "tests/ui/api.test.ts",
+    "app/web/src/TaskBoard.tsx",
+    "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
       "criteria_checked": [
-        "Authorized execution export uses context scope, server checksum and expiry; client does not invent payload."
+    "Authorized execution export uses context scope, server checksum and expiry; client does not invent payload.",
+    "Native browser download is enabled in the E2E flow and the downloaded artifact is verified on disk."
       ],
       "remaining": [
-        "Browser accessibility and native download verification remain."
+    "Human screen-reader acceptance remains."
       ]
     },
     {
@@ -1635,13 +1640,15 @@
       "accepted": false,
       "evidence_paths": [
         "app/ui/components.tsx",
-        "tests/ui/domain.test.ts"
+    "tests/ui/domain.test.ts",
+    "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
       "criteria_checked": [
-        "Evidence access states and safe excerpt rendering exist locally."
+    "Evidence access states and safe excerpt rendering exist locally.",
+    "The browser flow verifies a successful download and keeps independent UI blocks usable after the operation."
       ],
       "remaining": [
-      "Authorized download is implemented in the server/API and TaskBoard; native browser download and screen-reader acceptance remain."
+    "Human screen-reader acceptance remains."
       ]
     },
     {

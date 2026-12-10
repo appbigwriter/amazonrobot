@@ -287,6 +287,18 @@ class InMemoryE2EDB:
         scope = self._scope(context)
         return [e for e in self.evidences if self._scope(e) == scope]
 
+    def download_evidence(self, context: Any, evidence_id: str) -> tuple[bytes, str, str, str]:
+        item = next((e for e in self.list_evidences(context) if e["id"] == str(evidence_id)), None)
+        if not item:
+            raise DomainError("evidence_not_found", "Evidência não encontrada no contexto autorizado.")
+        metadata = item.get("metadata", {})
+        if item.get("status") == "quarantined" or metadata.get("quarantined") is True:
+            raise DomainError("evidence_quarantined", "Evidência em quarentena não pode ser baixada.")
+        content = metadata.get("content_base64")
+        if not isinstance(content, str) or not content:
+            raise DomainError("evidence_content_not_found", "Evidência não possui arquivo anexado para download.")
+        return base64.b64decode(content), str(metadata.get("content_type", "application/octet-stream")), str(metadata.get("filename", item.get("source_ref", "evidence.bin"))), item["checksum"]
+
     def create_proposal(self, context: Any, *, case_id: str, offer_ref: str, revision: int,
                         payload: Mapping[str, Any], idempotency_key: str | None = None) -> dict[str, Any]:
         op, acc, mkt = self._scope(context)
@@ -925,6 +937,8 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
         assert login_probe.status_code == 200, f"Login probe failed: {login_probe.status_code} {login_probe.text}"
 
         with tempfile.TemporaryDirectory() as user_dir:
+            evidence_path = Path(user_dir) / "e2e-evidence.txt"
+            evidence_path.write_text("Evidence downloaded through the authorized browser flow.\n", encoding="utf-8")
             chrome_env = {k: v for k, v in os.environ.items() if k.lower() not in {"http_proxy", "https_proxy", "all_proxy"}}
             chrome = subprocess.Popen(
                 [str(CHROME_PATH), "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
@@ -947,6 +961,7 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
 
                 async def scenario() -> None:
                     async with _CDP(ws_url) as cdp:
+                        await cdp.call("Page.setDownloadBehavior", {"behavior": "allow", "downloadPath": user_dir})
                         await cdp.wait_for("document.querySelector('.connection-panel button') !== null")
 
                         # 1. Keyboard popover accessibility: open, verify focus on #authority-token, Escape closes & restores focus
@@ -1073,6 +1088,13 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         # 7. Human verification, task creation/reassignment & evidence download on /equipe (US-06 / US-13 / US-19)
                         await cdp.eval("Array.from(document.querySelectorAll('.nav-link')).find(a => a.textContent.includes('Equipe e tarefas')).click()")
                         await cdp.wait_for("document.body.innerText.includes('Parecer humano')")
+                        await cdp.wait_for("document.querySelector('input[type=file]') !== null")
+                        document = await cdp.call("DOM.getDocument")
+                        file_node = await cdp.call("DOM.querySelector", {"nodeId": document["root"]["nodeId"], "selector": "input[type=file]"})
+                        await cdp.call("DOM.setFileInputFiles", {"nodeId": file_node["nodeId"], "files": [str(evidence_path)]})
+                        await cdp.wait_for("document.body.innerText.includes('armazenada com SHA-256')")
+                        await cdp.eval("Array.from(document.querySelectorAll('button')).filter(b => b.textContent.includes('Baixar arquivo')).at(-1).click()")
+                        await cdp.wait_for("document.body.innerText.includes('Download autorizado concluído')")
                         await cdp.eval("""(() => {
                             const form = Array.from(document.querySelectorAll('form')).find(f => f.textContent.includes('Registrar parecer'));
                             const textarea = form.querySelector('textarea');
@@ -1161,6 +1183,7 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         assert cdp.errors == [], f"Uncaught browser JS errors: {cdp.errors}"
 
                 asyncio.run(scenario())
+                assert any(path.name.startswith("e2e-evidence") and path.suffix == ".txt" for path in Path(user_dir).iterdir()), "authorized browser download was not written"
             finally:
                 chrome.terminate()
                 chrome.wait(timeout=5)
