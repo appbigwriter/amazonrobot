@@ -7039,10 +7039,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/ui/components.tsx",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
       "remaining": [
-        "Authorized download is not implemented; browser accessibility remains."
+        "Human screen-reader acceptance remains."
       ]
     },
     {
@@ -7072,10 +7073,12 @@
       "evidence": [
         "app/ui/api.ts",
         "app/web/src/ExecutionPanel.tsx",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "app/web/src/TaskBoard.tsx",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
       "remaining": [
-        "Browser accessibility and native download verification remain."
+        "Human screen-reader acceptance remains."
       ]
     },
     {
@@ -7104,10 +7107,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/ui/components.tsx",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
       "remaining": [
-        "Authorized download is not implemented; browser accessibility remains."
+        "Human screen-reader acceptance remains."
       ]
     },
     {
