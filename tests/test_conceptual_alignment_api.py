@@ -128,6 +128,11 @@ def test_points_1_to_7_alignment_unit_and_api(monkeypatch):
             "subject": "Alerta", "body": "Bearer secret-xyz", "quiet_hours_active": True,
         }, headers=operator)
         assert notif.status_code == 200 and notif.json()["status"] == "suppressed"
+        external_review = client.post("/api/notifications/dispatch", json={
+            "context": scope, "channel": "webhook", "recipient": "ops",
+            "subject": "Alerta", "body": "Alerta sem envio", "execute_external": False,
+        }, headers=operator)
+        assert external_review.status_code == 200 and external_review.json()["status"] == "eligible_for_review"
 
         # AV signature quarantine check in upload_evidence
         eicar_b64 = base64.b64encode(b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*").decode()

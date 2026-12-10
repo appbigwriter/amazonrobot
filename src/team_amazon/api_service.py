@@ -3156,7 +3156,18 @@ class WorkerPlatform:
                 'observed_at': observed_at.isoformat(), 'external_mutation': False}
 
     def dispatch_notification_channel(self, context: Any, *, channel: str, recipient: str, subject: str, body: str,
-                                      quiet_hours_active: bool = False) -> dict[str, Any]:
+                                      quiet_hours_active: bool = False, execute_external: bool = False,
+                                      authorization_ref: str | None = None) -> dict[str, Any]:
+        if quiet_hours_active:
+            return NotificationDispatcher(SecretVaultProvider()).dispatch(
+                channel=channel, recipient=recipient, subject=subject, body=body, quiet_hours_active=True,
+            )
+        if channel in {"email", "webhook"} and not execute_external:
+            return {"status": "eligible_for_review", "reason": "external_authorization_required",
+                    "channel": channel, "external_mutation": False}
+        if channel in {"email", "webhook"} and not authorization_ref:
+            return {"status": "blocked", "reason": "authorization_reference_required",
+                    "channel": channel, "external_mutation": False}
         return NotificationDispatcher(SecretVaultProvider()).dispatch(
             channel=channel, recipient=recipient, subject=subject, body=body, quiet_hours_active=quiet_hours_active,
         )

@@ -1033,6 +1033,8 @@ class NotificationDispatchPayload(BaseModel):
     subject: str = Field(min_length=1, max_length=200)
     body: str = Field(min_length=1, max_length=4000)
     quiet_hours_active: StrictBool = False
+    execute_external: StrictBool = False
+    authorization_ref: str | None = Field(default=None, max_length=300)
 
 
 class RulesRetrievePayload(BaseModel):
@@ -3236,10 +3238,12 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     @application.post("/api/notifications/dispatch")
     def dispatch_notification_route(body: NotificationDispatchPayload,
                                     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
-        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        external = body.channel in {"email", "webhook"}
+        actor, _access = context_auth(body.context, None, "execute" if external and body.execute_external else "prepare", credentials)
         res = store.dispatch_notification_channel(
             body.context, channel=body.channel, recipient=body.recipient,
             subject=body.subject, body=body.body, quiet_hours_active=body.quiet_hours_active,
+            execute_external=body.execute_external, authorization_ref=body.authorization_ref,
         )
         store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="notification:dispatch",
                                  object_type="notification_channel", object_id=body.channel, result=res["status"])
