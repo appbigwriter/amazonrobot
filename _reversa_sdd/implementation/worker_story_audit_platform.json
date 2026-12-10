@@ -187,6 +187,7 @@
         "docs/AMAZON_REPORTS_VERIFICATION.md",
         "docs/AMAZON_IMPORT_PREVIEW.md",
         "docs/AMAZON_INTEGRATION_VERIFY.md",
+      "scripts/verify_amazon_integrations.py (default and explicit read-only opt-in runs: Listings 15; Catalog 1; Pricing 403; Reports waiting_data)",
         "tests/test_worker_contexts.py::test_worker_reports_invalid_persisted_asin_without_calling_amazon"
       ],
       "criteria_tested": [
@@ -207,6 +208,7 @@
         "docs/AMAZON_READ_VERIFICATION.md",
         "docs/AMAZON_CATALOG_PRICING_VERIFICATION.md",
         "docs/AMAZON_REPORTS_VERIFICATION.md",
+      "scripts/verify_amazon_integrations.py --enable-catalog --enable-pricing --enable-reports --report-type GET_MERCHANT_LISTINGS_ALL_DATA",
         "tests/test_worker_contexts.py::test_worker_reports_invalid_persisted_asin_without_calling_amazon"
       ],
       "criteria_tested": [
@@ -223,7 +225,8 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::DomainTests::test_import_preview_rejects_duplicate_and_preserves_provenance"
+        "tests/test_platform_runtime.py::DomainTests::test_import_preview_rejects_duplicate_and_preserves_provenance",
+        "scripts/verify_amazon_integrations.py (Reports read-only probe reached waiting_data with configured report type)"
       ],
       "criteria_tested": [
         "At least one positive/negative local invariant is executable."
@@ -242,6 +245,7 @@
         "tests/test_sync_service.py::test_sync_resumes_failed_checkpoint_and_preserves_cursor_on_failure",
         "tests/test_sync_service.py::test_sync_persists_before_advancing_and_deduplicates_page_skus",
         "tests/test_sync_checkpoint.py::test_checkpoint_is_scoped_and_failure_preserves_cursor"
+      ,"scripts/verify_amazon_integrations.py (Listings/Catalog read-only source probe)"
       ],
       "criteria_tested": [
         "Retomada usa o cursor persistido.",
