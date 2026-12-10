@@ -184,9 +184,13 @@ class AgentWorkerDaemon:
 
     def sync_catalog_pricing_if_due(self, contexts: list[Any], *, force: bool = False) -> list[dict[str, Any]]:
         """Run opt-in, bounded Catalog/Pricing reads for persisted products."""
-        enabled = os.getenv("AMAZON_SP_API_CATALOG_PRICING_ENABLED", "").strip().lower() == "true"
+        combined = os.getenv("AMAZON_SP_API_CATALOG_PRICING_ENABLED", "").strip().lower() == "true"
+        catalog_raw = os.getenv("AMAZON_SP_API_CATALOG_ENABLED", "").strip()
+        pricing_raw = os.getenv("AMAZON_SP_API_PRICING_ENABLED", "").strip()
+        catalog_enabled = catalog_raw.lower() == "true" if catalog_raw else combined
+        pricing_enabled = pricing_raw.lower() == "true" if pricing_raw else combined
         now = time.monotonic()
-        if not enabled or (not force and now - self._last_catalog_pricing_sync < self.catalog_pricing_sync_interval_seconds):
+        if not (catalog_enabled or pricing_enabled) or (not force and now - self._last_catalog_pricing_sync < self.catalog_pricing_sync_interval_seconds):
             return []
         self._last_catalog_pricing_sync = now
         try:
@@ -208,7 +212,7 @@ class AgentWorkerDaemon:
                                         "error_code": "asin_invalid", "external_mutation": False})
                         continue
                     result = self.platform.sync_catalog_pricing(
-                        context, asin=asin, include_catalog=True, include_pricing=True)
+                        context, asin=asin, include_catalog=catalog_enabled, include_pricing=pricing_enabled)
                     results.append({"context": context.operation_id if hasattr(context, "operation_id") else str(context),
                                     "asin": asin, **dict(result)})
             except Exception as exc:

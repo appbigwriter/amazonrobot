@@ -115,6 +115,26 @@ def test_worker_runs_catalog_pricing_sync_bounded_and_opt_in(monkeypatch):
     assert results == [{"context": "op-catalog", "status": "observed", "asin": "B000123456", "external_mutation": False}]
 
 
+def test_worker_honors_catalog_only_opt_in_without_forcing_pricing(monkeypatch):
+    class CatalogOnlyPlatform:
+        def list_products(self, _context):
+            return [{"asin": "B000123456"}]
+
+        def sync_catalog_pricing(self, _context, *, asin, include_catalog, include_pricing):
+            assert asin == "B000123456"
+            assert include_catalog is True and include_pricing is False
+            return {"status": "observed", "asin": asin, "external_mutation": False}
+
+    context = WorkerContext("op-catalog-only", "seller-catalog", "ATVPDKIKX0DER")
+    daemon = AgentWorkerDaemon(CatalogOnlyPlatform(), catalog_pricing_sync_interval_seconds=120)
+    monkeypatch.setenv("AMAZON_SP_API_CATALOG_ENABLED", "true")
+    monkeypatch.delenv("AMAZON_SP_API_PRICING_ENABLED", raising=False)
+    monkeypatch.delenv("AMAZON_SP_API_CATALOG_PRICING_ENABLED", raising=False)
+    assert daemon.sync_catalog_pricing_if_due([context], force=True) == [{
+        "context": "op-catalog-only", "status": "observed", "asin": "B000123456", "external_mutation": False,
+    }]
+
+
 def test_worker_reports_invalid_persisted_asin_without_calling_amazon(monkeypatch):
     class InvalidAsinPlatform:
         def list_products(self, _context):
