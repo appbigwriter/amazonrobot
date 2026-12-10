@@ -2069,6 +2069,20 @@ class PostgresPersistence:
                       AND candidate.marketplace_id=%s
                       AND (candidate.status='queued' OR
                            (candidate.status='running' AND candidate.updated_at < now() - (%s * interval '1 second')))
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM jsonb_array_elements_text(
+                              CASE WHEN jsonb_typeof(candidate.payload->'depends_on') = 'array'
+                                   THEN candidate.payload->'depends_on' ELSE '[]'::jsonb END
+                          ) AS dependency(task_id)
+                          WHERE NOT EXISTS (
+                              SELECT 1
+                              FROM {SCHEMA}.agent_jobs AS dependency_job
+                              WHERE dependency_job.case_id = candidate.case_id
+                                AND dependency_job.payload->>'orchestrator_task_id' = dependency.task_id
+                                AND dependency_job.status = 'completed'
+                          )
+                      )
                     ORDER BY candidate.created_at, candidate.id
                     FOR UPDATE SKIP LOCKED LIMIT 1
                 )

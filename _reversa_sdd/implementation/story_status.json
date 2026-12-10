@@ -4374,8 +4374,10 @@
       "evidence": [
         "app/orchestrator/core.py",
         "src/team_amazon/api_service.py",
+        "src/team_amazon/persistence.py",
         "tests/test_orchestrator.py",
-        "tests/test_orchestrator_dispatch.py"
+        "tests/test_orchestrator_dispatch.py",
+        "tests/test_persistence.py::test_agent_queue_claim_waits_for_orchestrator_dependencies"
       ],
       "remaining": [
         "remote specialist dispatch"
@@ -4412,8 +4414,10 @@
       "evidence": [
         "app/orchestrator/core.py",
         "src/team_amazon/api_service.py",
+        "src/team_amazon/persistence.py",
         "tests/test_orchestrator.py",
-        "tests/test_orchestrator_dispatch.py"
+        "tests/test_orchestrator_dispatch.py",
+        "tests/test_persistence.py::test_agent_queue_claim_waits_for_orchestrator_dependencies"
       ],
       "remaining": [
         "remote specialist dispatch"
@@ -4450,8 +4454,10 @@
       "evidence": [
         "app/orchestrator/core.py",
         "src/team_amazon/api_service.py",
+        "src/team_amazon/persistence.py",
         "tests/test_orchestrator.py",
-        "tests/test_orchestrator_dispatch.py"
+        "tests/test_orchestrator_dispatch.py",
+        "tests/test_persistence.py::test_agent_queue_claim_waits_for_orchestrator_dependencies"
       ],
       "remaining": [
         "remote specialist dispatch"
@@ -4488,8 +4494,10 @@
       "evidence": [
         "app/orchestrator/core.py",
         "src/team_amazon/api_service.py",
+        "src/team_amazon/persistence.py",
         "tests/test_orchestrator.py",
-        "tests/test_orchestrator_dispatch.py"
+        "tests/test_orchestrator_dispatch.py",
+        "tests/test_persistence.py::test_agent_queue_claim_waits_for_orchestrator_dependencies"
       ],
       "remaining": [
         "remote specialist dispatch"

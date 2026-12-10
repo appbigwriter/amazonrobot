@@ -225,6 +225,42 @@ def test_postgres_connection_timeouts_and_reconnect_after_closed_connection():
 
 
 @pytest.mark.integration
+def test_agent_queue_claim_waits_for_orchestrator_dependencies():
+    dsn = _dsn()
+    if not dsn:
+        pytest.skip("DATABASE_URL is not configured")
+    context = {"operation_id": f"queue-dependency-{uuid4()}", "account_id": "queue-account", "marketplace_id": "queue-marketplace"}
+    case_id = str(uuid4())
+    persistence = PostgresPersistence(dsn)
+    try:
+        with persistence:
+            persistence.migrate()
+            first = persistence.enqueue_agent_job(
+                context, specialty="health", payload={"orchestrator_task_id": "task-1"},
+                case_id=case_id,
+                idempotency_key="queue-task-1",
+            )
+            second = persistence.enqueue_agent_job(
+                context, specialty="catalog", payload={"orchestrator_task_id": "task-2", "depends_on": ["task-1"]},
+                case_id=case_id,
+                idempotency_key="queue-task-2",
+            )
+            claimed = persistence.claim_next_agent_job(context)
+            assert claimed["id"] == first["id"]
+            completed = persistence.update_agent_job(
+                context, first["id"], expected_version=claimed["version"], status="completed", completed=True,
+            )
+            assert completed["status"] == "completed"
+            next_claim = persistence.claim_next_agent_job(context)
+            assert next_claim["id"] == second["id"]
+    finally:
+        with PostgresPersistence(dsn) as cleanup:
+            with cleanup._scoped(context) as cur:
+                cur.execute("DELETE FROM custom_amazonrobot.agent_jobs WHERE operation_id=%s", (context["operation_id"],))
+        persistence.close()
+
+
+@pytest.mark.integration
 def test_postgres_connection_replaces_a_broken_connection_without_retrying_work():
     dsn = _dsn()
     if not dsn:
