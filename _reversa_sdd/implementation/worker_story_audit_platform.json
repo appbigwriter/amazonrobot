@@ -157,18 +157,20 @@
       "id": "US-02-04",
       "spec": "SPEC-02",
       "title": "Preservar integridade e arquivamento",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict",
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_api.py::test_products_crud_is_context_scoped_and_requires_role",
+        "tests/test_evidence_contracts.py::test_evidence_lifecycle_records_attach_archive_discard_once_and_is_scoped"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Archived products leave active queues while retained history remains context-scoped.",
+        "Cross-operation evidence links are rejected without exposing content.",
+        "Archive/discard lifecycle is idempotent and preserves audit references."
       ],
-      "remaining": [
-        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
-      ]
+      "remaining": []
     },
     {
       "id": "US-03-01",
