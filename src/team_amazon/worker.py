@@ -32,15 +32,23 @@ class WorkerContext:
 class AgentWorkerDaemon:
     """Poll-and-execute worker for persisted ``agent_jobs``."""
 
-    def __init__(self, platform: WorkerPlatform, *, poll_interval_seconds: float = 5.0) -> None:
+    def __init__(self, platform: WorkerPlatform, *, poll_interval_seconds: float = 5.0,
+                 report_sync_interval_seconds: float | None = None) -> None:
         self.platform = platform
         self.poll_interval_seconds = max(0.5, float(poll_interval_seconds))
+        configured_sync = report_sync_interval_seconds if report_sync_interval_seconds is not None else float(
+            os.getenv("TEAM_AMAZON_REPORT_SYNC_INTERVAL_SECONDS", "900") or "900"
+        )
+        self.report_sync_interval_seconds = max(30.0, configured_sync)
+        self._last_report_sync = 0.0
+        self.last_sync_results: list[dict[str, Any]] = []
         self._stop = False
 
     def stop(self) -> None:
         self._stop = True
 
     def run_once(self, contexts: list[Any]) -> list[dict[str, Any]]:
+        self.sync_reports_if_due(contexts)
         processed: list[dict[str, Any]] = []
         for context in contexts:
             # Claim atomically in the database so multiple worker processes
@@ -60,6 +68,28 @@ class AgentWorkerDaemon:
                 )
                 processed.append(result)
         return processed
+
+    def sync_reports_if_due(self, contexts: list[Any], *, force: bool = False) -> list[dict[str, Any]]:
+        """Run opted-in Reports sync without allowing provider failure to kill jobs."""
+        enabled = os.getenv("AMAZON_SP_API_REPORTS_ENABLED", "").strip().lower() == "true"
+        now = time.monotonic()
+        if not enabled or (not force and now - self._last_report_sync < self.report_sync_interval_seconds):
+            return []
+        self._last_report_sync = now
+        results: list[dict[str, Any]] = []
+        for context in contexts:
+            try:
+                result = self.platform.run_checkpoint_sync(context, provider="amazon_sp_api_reports")
+                results.append({"context": context.operation_id if hasattr(context, "operation_id") else str(context), **dict(result)})
+            except Exception as exc:
+                results.append({
+                    "context": context.operation_id if hasattr(context, "operation_id") else str(context),
+                    "status": "failed",
+                    "error_code": str(getattr(exc, "code", "reports_sync_failed")),
+                    "external_mutation": False,
+                })
+        self.last_sync_results = results
+        return results
 
     def run_forever(self, contexts: list[Any]) -> None:
         while not self._stop:
@@ -110,7 +140,8 @@ def main() -> int:
         signal.signal(signal.SIGTERM, lambda *_: daemon.stop())
         if args.once:
             items = daemon.run_once(contexts)
-            print(json.dumps({"status": "ok", "processed": len(items), "jobs": items}, default=str))
+            print(json.dumps({"status": "ok", "processed": len(items), "jobs": items,
+                              "report_sync": daemon.last_sync_results}, default=str))
             return 0
         daemon.run_forever(contexts)
         return 0
