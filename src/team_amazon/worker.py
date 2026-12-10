@@ -142,18 +142,29 @@ class AgentWorkerDaemon:
     def sync_reports_if_due(self, contexts: list[Any], *, force: bool = False) -> list[dict[str, Any]]:
         """Run opted-in Reports sync without allowing provider failure to kill jobs."""
         enabled = os.getenv("AMAZON_SP_API_REPORTS_ENABLED", "").strip().lower() == "true"
+        report_type = os.getenv("AMAZON_SP_API_REPORT_TYPE", "").strip()
         now = time.monotonic()
         if not enabled or (not force and now - self._last_report_sync < self.report_sync_interval_seconds):
             return []
         self._last_report_sync = now
         results: list[dict[str, Any]] = []
         for context in contexts:
+            context_id = context.operation_id if hasattr(context, "operation_id") else str(context)
+            if not report_type:
+                results.append({
+                    "context": context_id,
+                    "status": "blocked",
+                    "error_code": "report_type_required",
+                    "required_env": "AMAZON_SP_API_REPORT_TYPE",
+                    "external_mutation": False,
+                })
+                continue
             try:
                 result = self.platform.run_checkpoint_sync(context, provider="amazon_sp_api_reports")
-                results.append({"context": context.operation_id if hasattr(context, "operation_id") else str(context), **dict(result)})
+                results.append({"context": context_id, **dict(result)})
             except Exception as exc:
                 results.append({
-                    "context": context.operation_id if hasattr(context, "operation_id") else str(context),
+                    "context": context_id,
                     "status": "failed",
                     "error_code": str(getattr(exc, "code", "reports_sync_failed")),
                     "external_mutation": False,

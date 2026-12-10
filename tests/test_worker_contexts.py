@@ -63,9 +63,23 @@ def test_worker_runs_reports_sync_only_when_explicitly_enabled(monkeypatch):
     context = WorkerContext("op-sync", "seller-sync", "ATVPDKIKX0DER")
     daemon = AgentWorkerDaemon(SyncPlatform(), report_sync_interval_seconds=30)
     monkeypatch.setenv("AMAZON_SP_API_REPORTS_ENABLED", "true")
+    monkeypatch.setenv("AMAZON_SP_API_REPORT_TYPE", "GET_MERCHANT_LISTINGS_ALL_DATA")
     results = daemon.sync_reports_if_due([context], force=True)
     assert results[0]["status"] == "completed"
     assert daemon.last_sync_results[0]["items_seen"] == 2
+
+
+def test_worker_blocks_reports_sync_without_report_type(monkeypatch):
+    context = WorkerContext("op-sync-missing-type", "seller-sync", "ATVPDKIKX0DER")
+    daemon = AgentWorkerDaemon(SyncPlatform(), report_sync_interval_seconds=30)
+    monkeypatch.setenv("AMAZON_SP_API_REPORTS_ENABLED", "true")
+    monkeypatch.delenv("AMAZON_SP_API_REPORT_TYPE", raising=False)
+    results = daemon.sync_reports_if_due([context], force=True)
+    assert results == [{
+        "context": "op-sync-missing-type", "status": "blocked",
+        "error_code": "report_type_required", "required_env": "AMAZON_SP_API_REPORT_TYPE",
+        "external_mutation": False,
+    }]
 
 
 def test_worker_skips_reports_sync_when_opt_in_is_missing(monkeypatch):
