@@ -103,6 +103,23 @@ def test_worker_runs_catalog_pricing_sync_bounded_and_opt_in(monkeypatch):
     assert results == [{"context": "op-catalog", "status": "observed", "asin": "B000123456", "external_mutation": False}]
 
 
+def test_worker_reports_invalid_persisted_asin_without_calling_amazon(monkeypatch):
+    class InvalidAsinPlatform:
+        def list_products(self, _context):
+            return [{"asin": "B004RLS"}]
+
+        def sync_catalog_pricing(self, *args, **kwargs):
+            raise AssertionError("invalid ASIN must not reach the connector")
+
+    context = WorkerContext("op-catalog-invalid", "seller-catalog", "ATVPDKIKX0DER")
+    daemon = AgentWorkerDaemon(InvalidAsinPlatform(), catalog_pricing_sync_interval_seconds=120)
+    monkeypatch.setenv("AMAZON_SP_API_CATALOG_PRICING_ENABLED", "true")
+    assert daemon.sync_catalog_pricing_if_due([context], force=True) == [{
+        "context": "op-catalog-invalid", "asin": "B004RLS", "status": "blocked",
+        "error_code": "asin_invalid", "external_mutation": False,
+    }]
+
+
 def test_worker_skips_catalog_pricing_without_opt_in(monkeypatch):
     context = WorkerContext("op-catalog-off", "seller-catalog", "ATVPDKIKX0DER")
     daemon = AgentWorkerDaemon(CatalogPricingSyncPlatform(), catalog_pricing_sync_interval_seconds=120)

@@ -31,6 +31,20 @@ class WorkerContext:
     timezone: str = "UTC"
 
 
+def _usable_asin(value: object) -> str | None:
+    """Return a normalized ASIN only when it is safe for Catalog/Pricing reads.
+
+    The Amazon Catalog and Pricing endpoints require an ASIN-shaped identifier.
+    Persisted products can be incomplete while onboarding is still in progress;
+    those rows must be reported as data-quality blockers rather than triggering
+    outbound requests with a truncated or placeholder identifier.
+    """
+    asin = str(value or "").strip().upper()
+    if not (10 <= len(asin) <= 20) or not asin.isalnum():
+        return None
+    return asin
+
+
 class AgentWorkerDaemon:
     """Poll-and-execute worker for persisted ``agent_jobs``."""
 
@@ -183,10 +197,16 @@ class AgentWorkerDaemon:
         for context in contexts:
             try:
                 products = self.platform.list_products(context)
-                asins = list(dict.fromkeys(str(item.get("asin")).strip().upper()
-                                           for item in products
-                                           if isinstance(item, dict) and item.get("asin")))[:max_items]
-                for asin in asins:
+                candidates = list(dict.fromkeys(str(item.get("asin")).strip().upper()
+                                                for item in products
+                                                if isinstance(item, dict) and item.get("asin")))[:max_items]
+                for raw_asin in candidates:
+                    asin = _usable_asin(raw_asin)
+                    if asin is None:
+                        results.append({"context": context.operation_id if hasattr(context, "operation_id") else str(context),
+                                        "asin": raw_asin, "status": "blocked",
+                                        "error_code": "asin_invalid", "external_mutation": False})
+                        continue
                     result = self.platform.sync_catalog_pricing(
                         context, asin=asin, include_catalog=True, include_pricing=True)
                     results.append({"context": context.operation_id if hasattr(context, "operation_id") else str(context),
