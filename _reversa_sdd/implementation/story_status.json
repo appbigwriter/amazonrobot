@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 2,
-    "partial": 190
+    "accepted": 6,
+    "partial": 186
   },
   "stories": [
     {
@@ -6370,14 +6370,15 @@
         "US-06-03",
         "US-06-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
-        "app/agents/specialists.py",
+        "src/team_amazon/persistence.py",
+        "src/team_amazon/api.py",
+        "tests/test_knowledge_rules_persistence.py",
+        "tests/test_knowledge_rules_api.py",
         "tests/agents/test_spec_acceptance_audit.py"
       ],
-      "remaining": [
-        "persistent/authenticated source index"
-      ]
+      "remaining": []
     },
     {
       "id": "US-37-02",
@@ -6402,14 +6403,15 @@
         "US-06-03",
         "US-06-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
-        "app/agents/specialists.py",
+        "src/team_amazon/persistence.py",
+        "src/team_amazon/api.py",
+        "tests/test_knowledge_rules_persistence.py",
+        "tests/test_knowledge_rules_api.py",
         "tests/agents/test_spec_acceptance_audit.py"
       ],
-      "remaining": [
-        "persistent/authenticated source index"
-      ]
+      "remaining": []
     },
     {
       "id": "US-37-03",
@@ -6434,14 +6436,15 @@
         "US-06-03",
         "US-06-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
-        "app/agents/specialists.py",
+        "src/team_amazon/persistence.py",
+        "src/team_amazon/api.py",
+        "tests/test_knowledge_rules_persistence.py",
+        "tests/test_knowledge_rules_api.py",
         "tests/agents/test_spec_acceptance_audit.py"
       ],
-      "remaining": [
-        "persistent/authenticated source index"
-      ]
+      "remaining": []
     },
     {
       "id": "US-37-04",
@@ -6466,14 +6469,15 @@
         "US-06-03",
         "US-06-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
-        "app/agents/specialists.py",
+        "src/team_amazon/persistence.py",
+        "src/team_amazon/api.py",
+        "tests/test_knowledge_rules_persistence.py",
+        "tests/test_knowledge_rules_api.py",
         "tests/agents/test_spec_acceptance_audit.py"
       ],
-      "remaining": [
-        "persistent/authenticated source index"
-      ]
+      "remaining": []
     },
     {
       "id": "US-38-01",
