@@ -44,7 +44,7 @@ def test_custom_proposal_prepare_revision_approval_history_roundtrip():
     product_id = None
     try:
         with db:
-            assert db.migrate() in ([], ["001_custom_amazonrobot.sql"])
+            assert set(db.migrate()).issubset({"001_custom_amazonrobot.sql", "002_onboarding_sessions.sql", "003_runtime_governance.sql"})
             product = db.create_product(scope, name="Custom proposal product", sku="CUSTOM-PROPOSAL-" + str(uuid4()))
             product_id = product["id"]
             costs = db.create_evidence(

@@ -16,6 +16,8 @@ export function CaseLifecyclePanel({ active, cases, initialCaseId, api, connecte
   const [message, setMessage] = useState('');
   const [timeline, setTimeline] = useState<AuditEvent[]>([]);
   const [timelineStatus, setTimelineStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [newReport, setNewReport] = useState('');
+  const [newHypothesis, setNewHypothesis] = useState('');
   const messageRef = useRef<HTMLDivElement | null>(null);
   const detailRef = useRef<HTMLDivElement | null>(null);
   const scopeKey = active ? contextKey(active) : '';
@@ -27,6 +29,21 @@ export function CaseLifecyclePanel({ active, cases, initialCaseId, api, connecte
   useEffect(() => { let cancelled = false; setTimeline([]); if (!active || !connected || !caseId) return () => { cancelled = true; }; setTimelineStatus('loading'); void api.auditPage(active, { limit: 50, objectType: 'case' }).then((page) => { if (!cancelled) { setTimeline(page.items.filter((item) => item.objectId === caseId)); setTimelineStatus('idle'); } }).catch(() => { if (!cancelled) setTimelineStatus('error'); }); return () => { cancelled = true; }; }, [scopeKey, caseId, connected, api]);
   useEffect(() => { if (status === 'error' || (status === 'idle' && message)) messageRef.current?.focus(); else if (status === 'idle' && selected) detailRef.current?.focus(); }, [status, message, selected]);
 
+  async function createCase(event: React.FormEvent) {
+    event.preventDefault();
+    if (!active || !canOperate || !newReport.trim() || !newHypothesis.trim()) return;
+    setStatus('saving'); setMessage('Criando caso manual…');
+    try {
+      const created = await api.createCase(active, { report: newReport.trim(), hypothesis: newHypothesis.trim() });
+      setNewReport(''); setNewHypothesis(''); setCaseId(created.id); setDetail(created); setStatus('idle');
+      setMessage(`Caso ${created.id} criado.`);
+      onReload();
+    } catch (error) {
+      setStatus('error');
+      setMessage(error instanceof ApiError ? error.message : 'Não foi possível criar o caso.');
+    }
+  }
+
   async function transition(nextStatus: string) {
     if (!active || !selected || !canOperate) return;
     if (nextStatus === 'completed' && !selected.verified) { setMessage('O caso só pode ser concluído após verificação humana aprovada persistida.'); return; }
@@ -37,13 +54,16 @@ export function CaseLifecyclePanel({ active, cases, initialCaseId, api, connecte
 
   return <section className="panel" aria-busy={status === 'loading' || status === 'saving' || timelineStatus === 'loading'}>
     <div className="panel-heading"><div><h2>Ciclo de vida dos casos</h2><p className="muted">Transições usam a versão persistida e não alteram a Amazon.</p></div><button className="button button-subtle" onClick={onReload} disabled={!connected || status === 'saving'}>Atualizar</button></div>
-    {!connected ? <StateView state="empty">Conecte uma chave de acesso para consultar casos.</StateView> : cases.length === 0 ? <StateView state="empty">Nenhum caso persistido neste contexto.</StateView> : <>
-      <label>Caso<select value={caseId} onChange={(event) => setCaseId(event.target.value)} disabled={status === 'saving'}>{cases.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
-      {status === 'loading' && <StateView state="loading">Consultando versão atual…</StateView>}
-      {status === 'error' && <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => { if (active && caseId) { setStatus('loading'); void api.caseDetail(active, caseId).then((value) => { setDetail(value); setStatus('idle'); setMessage(''); }).catch((error) => { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o caso.'); }); } }}>{message}</StateView></div>}
-      {selected && status !== 'loading' && <div ref={detailRef} tabIndex={-1} className="case-detail" aria-live="polite"><div className="panel-heading"><div><h3>{selected.title}</h3><p className="muted">Versão {selected.version} · {caseStatusLabel(selected.status)}{selected.verified ? ' · verificado' : ''}</p></div><span className={`status-chip ${caseStatusClass(selected.status)}`}>{selected.verified ? 'Evidência aprovada' : 'Verificação pendente'}</span></div><p className={selected.status === 'blocked' ? 'error-text' : 'muted'}>{casePlanLabel(selected.status, selected.nextAction)}</p>{selected.report && <p><strong>Relato:</strong> {selected.report}</p>}{selected.hypothesis && <p><strong>Hipótese:</strong> {selected.hypothesis}</p>}<div className="button-row">{(transitions[selected.status] ?? []).map((nextStatus) => <button key={nextStatus} className={nextStatus === 'completed' ? 'button button-primary' : 'button button-subtle'} disabled={!canOperate || status === 'saving'} onClick={() => void transition(nextStatus)}>{caseStatusLabel(nextStatus)}</button>)}</div><div className="case-timeline"><h3>Timeline auditada</h3>{timelineStatus === 'error' ? <p className="muted">Timeline indisponível; o detalhe do caso continua consultável.</p> : timelineStatus === 'loading' ? <StateView state="loading">Consultando eventos do caso…</StateView> : timeline.length === 0 ? <StateView state="empty">Nenhum evento de auditoria retornado para este caso.</StateView> : <ol className="audit-timeline">{timeline.map((event) => <li key={event.id}><strong>{event.action}</strong><span className={`status-chip ${auditResultClass(event.result)}`}>{auditResultLabel(event.result)} · {event.occurredAt ?? 'data não informada'}</span><small>{event.actorId ?? 'ator não informado'}</small></li>)}</ol>}</div></div>}
+    {!connected ? <StateView state="empty">Conecte uma chave de acesso para consultar casos.</StateView> : <>
+      {cases.length === 0 ? <StateView state="empty">Nenhum caso persistido neste contexto.</StateView> : <>
+        <label>Caso<select value={caseId} onChange={(event) => setCaseId(event.target.value)} disabled={status === 'saving'}>{cases.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+        {status === 'loading' && <StateView state="loading">Consultando versão atual…</StateView>}
+        {status === 'error' && <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => { if (active && caseId) { setStatus('loading'); void api.caseDetail(active, caseId).then((value) => { setDetail(value); setStatus('idle'); setMessage(''); }).catch((error) => { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o caso.'); }); } }}>{message}</StateView></div>}
+        {selected && status !== 'loading' && <div ref={detailRef} tabIndex={-1} className="case-detail" aria-live="polite"><div className="panel-heading"><div><h3>{selected.title}</h3><p className="muted">Versão {selected.version} · {caseStatusLabel(selected.status)}{selected.verified ? ' · verificado' : ''}</p></div><span className={`status-chip ${caseStatusClass(selected.status)}`}>{selected.verified ? 'Evidência aprovada' : 'Verificação pendente'}</span></div><p className={selected.status === 'blocked' ? 'error-text' : 'muted'}>{casePlanLabel(selected.status, selected.nextAction)}</p>{selected.report && <p><strong>Relato:</strong> {selected.report}</p>}{selected.hypothesis && <p><strong>Hipótese:</strong> {selected.hypothesis}</p>}<div className="button-row">{(transitions[selected.status] ?? []).map((nextStatus) => <button key={nextStatus} className={nextStatus === 'completed' ? 'button button-primary' : 'button button-subtle'} disabled={!canOperate || status === 'saving'} onClick={() => void transition(nextStatus)}>{caseStatusLabel(nextStatus)}</button>)}</div><div className="case-timeline"><h3>Timeline auditada</h3>{timelineStatus === 'error' ? <p className="muted">Timeline indisponível; o detalhe do caso continua consultável.</p> : timelineStatus === 'loading' ? <StateView state="loading">Consultando eventos do caso…</StateView> : timeline.length === 0 ? <StateView state="empty">Nenhum evento de auditoria retornado para este caso.</StateView> : <ol className="audit-timeline">{timeline.map((event) => <li key={event.id}><strong>{event.action}</strong><span className={`status-chip ${auditResultClass(event.result)}`}>{auditResultLabel(event.result)} · {event.occurredAt ?? 'data não informada'}</span><small>{event.actorId ?? 'ator não informado'}</small></li>)}</ol>}</div></div>}
+      </>}
+      {canOperate && <form className="form-grid" style={{ marginTop: 16 }} onSubmit={(event) => void createCase(event)}><h3>Abrir caso manual</h3><div className="two-column"><label>Relato / sintoma<input value={newReport} onChange={(e) => setNewReport(e.target.value)} placeholder="Descreva o problema observado" required disabled={status === 'saving'} /></label><label>Hipótese inicial<input value={newHypothesis} onChange={(e) => setNewHypothesis(e.target.value)} placeholder="Hipótese a investigar" required disabled={status === 'saving'} /></label></div><button className="button button-primary" disabled={status === 'saving' || !newReport.trim() || !newHypothesis.trim()}>Abrir caso</button></form>}
     </>}
     {message && status !== 'error' && <div ref={messageRef} tabIndex={-1}><p className="connection-notice" role="status">{message}</p></div>}
-    {!canOperate && connected && cases.length > 0 && <p className="muted">Somente operador/admin pode solicitar transições; o servidor revalida a permissão.</p>}
+    {!canOperate && connected && cases.length > 0 && <p className="muted">Somente operador/admin pode criar ou solicitar transições; o servidor revalida a permissão.</p>}
   </section>;
 }

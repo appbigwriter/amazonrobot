@@ -38,7 +38,7 @@ def test_custom_readiness_history_roundtrip_is_scoped_and_bounded():
     now = datetime.now(timezone.utc)
     try:
         with db:
-            assert db.migrate() in ([], ["001_custom_amazonrobot.sql"])
+            assert set(db.migrate()).issubset({"001_custom_amazonrobot.sql", "002_onboarding_sessions.sql", "003_runtime_governance.sql"})
             product = db.create_product(scope, name="Custom history product", sku="CUSTOM-HISTORY-" + str(uuid4()))
             evidence = db.create_evidence(
                 scope, source_type="manual:eligibility", source_ref="eligibility-check",

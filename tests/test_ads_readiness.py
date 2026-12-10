@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -10,9 +10,10 @@ NOW = datetime(2026, 12, 9, tzinfo=timezone.utc)
 
 
 def readiness(**overrides):
+    valid_until = (datetime.now(timezone.utc) + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     value = {
         name: {"status": "pass", "evidence_refs": [f"ev-{name}"], "checked_at": "2026-12-09T10:00:00Z",
-               "valid_until": "2026-12-10T10:00:00Z", "source_version": f"{name}-v1"}
+               "valid_until": valid_until, "source_version": f"{name}-v1"}
         for name in ("catalog", "offer", "eligibility", "capacity", "finance")
     }
     value.update(overrides)

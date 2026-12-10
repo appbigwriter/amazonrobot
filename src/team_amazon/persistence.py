@@ -1853,6 +1853,240 @@ class PostgresPersistence:
                 raise ConflictError("A sessão de onboarding mudou no servidor; atualize antes de continuar.")
             return self._response(row)
 
+    def enqueue_agent_job(self, context: Any, *, specialty: str, payload: Mapping[str, Any],
+                          case_id: UUID | str | None = None, task_id: UUID | str | None = None,
+                          agent_version: str = "v1", currency: str = "USD",
+                          idempotency_key: str | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        job_id = uuid4()
+        safe_payload = _json(payload)
+        response = {
+            "id": str(job_id), "operation_id": operation_id, "account_id": account_id,
+            "marketplace_id": marketplace_id, "case_id": str(case_id) if case_id else None,
+            "task_id": str(task_id) if task_id else None, "specialty": specialty,
+            "agent_version": agent_version, "payload": safe_payload, "status": "queued",
+            "steps": 0, "cost": None, "currency": currency, "cost_status": "unknown",
+            "usage_event_id": None, "result": {}, "error": None, "version": 1,
+        }
+        with self._scoped(context) as cur:
+            existing = self._claim_idempotency(cur, operation_id, account_id, marketplace_id, idempotency_key, "agent_job", job_id, response)
+            if existing:
+                return existing
+            row = cur.execute(
+                f"INSERT INTO {SCHEMA}.agent_jobs(id,operation_id,account_id,marketplace_id,case_id,task_id,specialty,agent_version,payload,currency,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,operation_id,account_id,marketplace_id,case_id,task_id,specialty,agent_version,payload,status,steps,cost,currency,cost_status,usage_event_id,result,error,version,created_at,started_at,completed_at,updated_at",
+                (job_id, operation_id, account_id, marketplace_id, str(case_id) if case_id else None, str(task_id) if task_id else None, specialty, agent_version, Jsonb(safe_payload), currency, idempotency_key),
+            ).fetchone()
+            return self._response(row)
+
+    def get_agent_job(self, context: Any, job_id: UUID | str) -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,case_id,task_id,specialty,agent_version,payload,status,steps,cost,currency,cost_status,usage_event_id,result,error,version,created_at,started_at,completed_at,updated_at FROM {SCHEMA}.agent_jobs WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s",
+                (str(job_id), operation_id, account_id, marketplace_id),
+            ).fetchone()
+            return self._response(row) if row else None
+
+    def list_agent_jobs(self, context: Any, *, status: str | None = None, case_id: UUID | str | None = None) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,case_id,task_id,specialty,agent_version,payload,status,steps,cost,currency,cost_status,usage_event_id,result,error,version,created_at,started_at,completed_at,updated_at FROM {SCHEMA}.agent_jobs WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND (%s::text IS NULL OR status=%s) AND (%s::text IS NULL OR case_id=%s::uuid) ORDER BY created_at DESC,id",
+                (operation_id, account_id, marketplace_id, status, status, str(case_id) if case_id else None, str(case_id) if case_id else None),
+            ).fetchall()
+            return [self._response(row) for row in rows]
+
+    def update_agent_job(self, context: Any, job_id: UUID | str, *, expected_version: int, status: str,
+                         steps: int | None = None, cost: Decimal | None = None, cost_status: str | None = None,
+                         usage_event_id: UUID | str | None = None, result: Mapping[str, Any] | None = None,
+                         error: Mapping[str, Any] | None = None, started: bool = False, completed: bool = False) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""UPDATE {SCHEMA}.agent_jobs
+                SET status=%s, steps=COALESCE(%s,steps), cost=COALESCE(%s,cost), cost_status=COALESCE(%s,cost_status),
+                    usage_event_id=COALESCE(%s,usage_event_id), result=COALESCE(%s,result), error=%s,
+                    started_at=CASE WHEN %s AND started_at IS NULL THEN now() ELSE started_at END,
+                    completed_at=CASE WHEN %s THEN now() ELSE completed_at END,
+                    version=version+1, updated_at=now()
+                WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s
+                RETURNING id,operation_id,account_id,marketplace_id,case_id,task_id,specialty,agent_version,payload,status,steps,cost,currency,cost_status,usage_event_id,result,error,version,created_at,started_at,completed_at,updated_at""",
+                (
+                    status, steps, cost, cost_status,
+                    str(usage_event_id) if usage_event_id else None,
+                    Jsonb(_json(result)) if result is not None else None,
+                    Jsonb(_json(error)) if error is not None else None,
+                    started, completed, str(job_id), operation_id, account_id, marketplace_id, expected_version,
+                ),
+            ).fetchone()
+            if not row:
+                raise ConflictError("O job de agente mudou no servidor.")
+            return self._response(row)
+
+    def create_access_grant(self, context: Any, *, user_id: str, display_name: str, role: str,
+                            token_hash: str, created_by: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        grant_id = uuid4()
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.access_grants(id,operation_id,account_id,marketplace_id,user_id,display_name,role,token_hash,active,permissions_version,created_by)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,true,1,%s)
+                ON CONFLICT (operation_id,account_id,marketplace_id,user_id) DO UPDATE
+                SET display_name=EXCLUDED.display_name, role=EXCLUDED.role, token_hash=EXCLUDED.token_hash,
+                    active=true, permissions_version=custom_amazonrobot.access_grants.permissions_version+1,
+                    revoked_by=NULL, revoked_at=NULL, version=custom_amazonrobot.access_grants.version+1, updated_at=now()
+                RETURNING id,operation_id,account_id,marketplace_id,user_id,display_name,role,active,permissions_version,created_by,revoked_by,revoked_at,version,created_at,updated_at""",
+                (grant_id, operation_id, account_id, marketplace_id, user_id, display_name, role, token_hash, created_by),
+            ).fetchone()
+            return self._response(row)
+
+    def list_access_grants(self, context: Any) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,user_id,display_name,role,active,permissions_version,created_by,revoked_by,revoked_at,version,created_at,updated_at FROM {SCHEMA}.access_grants WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,user_id",
+                (operation_id, account_id, marketplace_id),
+            ).fetchall()
+            return [self._response(row) for row in rows]
+
+    def find_access_grant_by_token_hash(self, context: Any, token_hash: str) -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,user_id,display_name,role,active,permissions_version,version FROM {SCHEMA}.access_grants WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND token_hash=%s",
+                (operation_id, account_id, marketplace_id, token_hash),
+            ).fetchone()
+            return self._response(row) if row else None
+
+    def revoke_access_grant(self, context: Any, grant_id: UUID | str, *, expected_version: int, revoked_by: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"UPDATE {SCHEMA}.access_grants SET active=false, permissions_version=permissions_version+1, revoked_by=%s, revoked_at=now(), version=version+1, updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,operation_id,account_id,marketplace_id,user_id,display_name,role,active,permissions_version,created_by,revoked_by,revoked_at,version,created_at,updated_at",
+                (revoked_by, str(grant_id), operation_id, account_id, marketplace_id, expected_version),
+            ).fetchone()
+            if not row:
+                raise ConflictError("Concessão não encontrada ou versão desatualizada.")
+            return self._response(row)
+
+    def configure_autonomy_rule(self, context: Any, *, rule_ref: str, action_class: str,
+                                min_amount: Decimal, max_amount: Decimal, currency: str,
+                                created_by: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        rule_id = uuid4()
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.autonomy_rules(id,operation_id,account_id,marketplace_id,rule_ref,action_class,min_amount,max_amount,currency,status,revision,created_by)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'active',1,%s)
+                ON CONFLICT (operation_id,account_id,marketplace_id,rule_ref) DO UPDATE
+                SET action_class=EXCLUDED.action_class, min_amount=EXCLUDED.min_amount, max_amount=EXCLUDED.max_amount,
+                    currency=EXCLUDED.currency, status='active', revision=custom_amazonrobot.autonomy_rules.revision+1,
+                    version=custom_amazonrobot.autonomy_rules.version+1, updated_at=now()
+                RETURNING id,operation_id,account_id,marketplace_id,rule_ref,action_class,min_amount,max_amount,currency,status,revision,created_by,version,created_at,updated_at""",
+                (rule_id, operation_id, account_id, marketplace_id, rule_ref, action_class, min_amount, max_amount, currency, created_by),
+            ).fetchone()
+            return self._response(row)
+
+    def list_autonomy_rules(self, context: Any) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,rule_ref,action_class,min_amount,max_amount,currency,status,revision,created_by,version,created_at,updated_at FROM {SCHEMA}.autonomy_rules WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,rule_ref",
+                (operation_id, account_id, marketplace_id),
+            ).fetchall()
+            return [self._response(row) for row in rows]
+
+    def revoke_autonomy_rule(self, context: Any, rule_ref: str, *, expected_version: int) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"UPDATE {SCHEMA}.autonomy_rules SET status='revoked', revision=revision+1, version=version+1, updated_at=now() WHERE rule_ref=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,operation_id,account_id,marketplace_id,rule_ref,action_class,min_amount,max_amount,currency,status,revision,created_by,version,created_at,updated_at",
+                (rule_ref, operation_id, account_id, marketplace_id, expected_version),
+            ).fetchone()
+            if not row:
+                raise ConflictError("Regra de autonomia não encontrada ou versão desatualizada.")
+            return self._response(row)
+
+    def record_ops_incident(self, context: Any, *, incident: Mapping[str, Any], created_by: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        row_id = uuid4()
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.ops_incidents(id,operation_id,account_id,marketplace_id,incident_id,severity,source,route,status,summary,evidence_refs,missing_data,escalation_required,observed_at,created_by)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (operation_id,account_id,marketplace_id,incident_id) DO UPDATE
+                SET severity=EXCLUDED.severity, source=EXCLUDED.source, route=EXCLUDED.route, status=EXCLUDED.status,
+                    summary=EXCLUDED.summary, evidence_refs=EXCLUDED.evidence_refs, missing_data=EXCLUDED.missing_data,
+                    escalation_required=EXCLUDED.escalation_required
+                RETURNING id,operation_id,account_id,marketplace_id,incident_id,severity,source,route,status,summary,evidence_refs,missing_data,escalation_required,observed_at,created_by,created_at""",
+                (
+                    row_id, operation_id, account_id, marketplace_id, incident["incident_id"], incident["severity"],
+                    incident["source"], incident["route"], incident["status"], incident["summary"],
+                    Jsonb(incident.get("evidence_refs", [])), Jsonb(incident.get("missing_data", [])),
+                    bool(incident.get("escalation_required")), incident["observed_at"], created_by,
+                ),
+            ).fetchone()
+            return self._response(row)
+
+    def list_ops_incidents(self, context: Any) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,incident_id,severity,source,route,status,summary,evidence_refs,missing_data,escalation_required,observed_at,created_by,created_at FROM {SCHEMA}.ops_incidents WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at DESC",
+                (operation_id, account_id, marketplace_id),
+            ).fetchall()
+            return [self._response(row) for row in rows]
+
+    def record_restore_gate(self, context: Any, *, backup_ref: str, backup_status: str, restore_status: str,
+                            external_state_known: bool, gate: Mapping[str, Any], evaluated_by: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        row_id = uuid4()
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.ops_restore_gates(id,operation_id,account_id,marketplace_id,backup_ref,backup_status,restore_status,external_state_known,audit_preserved,gate_status,blockers,evaluated_by)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                RETURNING id,operation_id,account_id,marketplace_id,backup_ref,backup_status,restore_status,external_state_known,audit_preserved,gate_status,blockers,evaluated_by,created_at""",
+                (
+                    row_id, operation_id, account_id, marketplace_id, backup_ref, backup_status, restore_status,
+                    external_state_known, bool(gate.get("audit_preserved")), gate["status"],
+                    Jsonb(gate.get("blockers", [])), evaluated_by,
+                ),
+            ).fetchone()
+            return self._response(row)
+
+    def list_restore_gates(self, context: Any) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,backup_ref,backup_status,restore_status,external_state_known,audit_preserved,gate_status,blockers,evaluated_by,created_at FROM {SCHEMA}.ops_restore_gates WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at DESC",
+                (operation_id, account_id, marketplace_id),
+            ).fetchall()
+            return [self._response(row) for row in rows]
+
+    def sweep_retention(self, context: Any, *, dry_run: bool = True) -> dict[str, Any]:
+        """Count or redact expired export payloads without deleting audit history or active evidence."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            expired = cur.execute(
+                f"SELECT count(*) AS cnt FROM {SCHEMA}.export_jobs WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND expires_at IS NOT NULL AND expires_at < now()",
+                (operation_id, account_id, marketplace_id),
+            ).fetchone()
+            expired_count = int(expired["cnt"] if expired else 0)
+            purged = 0
+            if not dry_run and expired_count > 0:
+                res = cur.execute(
+                    f"DELETE FROM {SCHEMA}.export_jobs WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND expires_at IS NOT NULL AND expires_at < now()",
+                    (operation_id, account_id, marketplace_id),
+                )
+                purged = res.rowcount or 0
+            return {
+                "dry_run": dry_run,
+                "expired_exports_found": expired_count,
+                "expired_exports_removed": purged,
+                "audit_events_preserved": True,
+                "active_evidences_preserved": True,
+            }
+
 
 def _cli() -> int:
     parser = argparse.ArgumentParser(description="Team Amazon persistence utilities")

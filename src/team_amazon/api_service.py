@@ -9,9 +9,12 @@ from __future__ import annotations
 from typing import Any, Mapping
 from uuid import uuid4, uuid5, NAMESPACE_URL
 import os
+import base64
 import hashlib
 import json
+import secrets
 import threading
+from pathlib import Path
 from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -19,9 +22,16 @@ from zoneinfo import ZoneInfo
 from app.agents import (AccountHealthAgent, AdsAgent, CatalogAgent, ContentAgent,
                         CustomAgent, ExperimentsAgent, FinanceAgent, IntelligenceAgent,
                         LogisticsAgent, MarketAgent, ProgramsAgent, RulesAgent)
-from app.contracts import ContextScope
+from app.agents.runtime import AgentRegistry, SessionExecutor
+from app.contracts import AgentSpec, ContextScope, Limits
 
 from .contracts import ConflictError, DomainError
+from .account_health import AccountHealthError, assess_account_health as _assess_account_health
+from .connectors import assess_ops_posture, build_capabilities_matrix
+from .evidence import EvidenceStore
+from .execution import AutonomyPolicy, AutonomyRule
+from .incident_operations import IncidentOperationsError, assess_restore_gate as _assess_restore_gate, triage_incident as _triage_incident
+from .programs_support import ProgramSupportError, assess_program as _assess_program, prepare_support_dossier as _prepare_support_dossier
 from .onboarding_flow import (OnboardingError, add_onboarding_product as _flow_add_product,
                               add_onboarding_source as _flow_add_source, create_onboarding_session,
                               next_onboarding_questions, prepare_diagnostic as _flow_prepare_diagnostic,
@@ -1130,6 +1140,16 @@ class WorkerPlatform:
         return self._db().update_case(context, case_id, expected_version=expected_version, status=status, verified=status == 'completed')
     def list_tasks(self, context: Any, case_id: str | None = None) -> list[dict[str, Any]]: return self._db().list_tasks(context, case_id=case_id)  # type: ignore[attr-defined]
     def create_task(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_task(context, case_id=kwargs["case_id"], title=kwargs["title"], assignee=kwargs["assignee"], criterion=kwargs["criterion"], priority=kwargs.get("priority", 0), depends_on=list(kwargs.get("depends_on", ())), idempotency_key=kwargs.get("idempotency_key"))
+    def reassign_task(self, context: Any, task_id: str, *, assignee: str, expected_version: int) -> dict[str, Any]:
+        if not isinstance(assignee, str) or not assignee.strip():
+            raise DomainError("assignee_required", "Informe o novo responsável pela tarefa.")
+        tasks = self._db().list_tasks(context)
+        existing = next((t for t in tasks if str(t.get("id")) == str(task_id)), None)
+        if not existing:
+            raise DomainError("task_not_found", "Tarefa não encontrada no contexto autorizado.")
+        if existing.get("status") == "completed":
+            raise DomainError("task_completed", "Tarefa concluída não pode ser reatribuída.")
+        return self._db().update_task(context, task_id, expected_version=expected_version, assignee=assignee.strip())
     def list_proposals(self, context: Any) -> list[dict[str, Any]]: return self._db().list_proposals(context)  # type: ignore[attr-defined]
 
     def list_knowledge_rules(self, context: Any, *, rule_ref: str | None = None,
@@ -1530,9 +1550,13 @@ class WorkerPlatform:
         products = [{**p, 'state': 'observed' if p.get('observed') else 'unknown',
                      'last_observed': (p.get('observed') or {}).get('observed_at')} for p in snapshot['products']]
         cases, tasks = snapshot['cases'], snapshot['tasks']
-        evidence = [{**e, 'source': e['source_type'], 'title': e['source_ref'], 'revision': str(e['version']),
-                     'access': 'available', 'excerpt': json.dumps(e.get('metadata', {}), ensure_ascii=False)[:3000]}
-                    for e in snapshot['evidences']]
+        evidence = []
+        for e in snapshot['evidences']:
+            meta = {k: v for k, v in (e.get('metadata') or {}).items() if k != 'content_base64'}
+            access = 'quarantined' if e.get('status') == 'quarantined' else 'available'
+            evidence.append({**e, 'metadata': meta, 'source': e['source_type'], 'title': e['source_ref'],
+                             'revision': str(e['version']), 'access': access,
+                             'excerpt': json.dumps(meta, ensure_ascii=False)[:3000]})
         now = datetime.now(timezone.utc).isoformat()
         metrics = [{'id': key, 'label': label, 'value': value, 'unit': 'registros', 'state': 'ready',
                     'period': 'Estado atual', 'updated_at': now, 'source': 'PostgreSQL Team Amazon',
@@ -1587,6 +1611,67 @@ class WorkerPlatform:
         return {'status': 'imported', 'evidence_id': evidence['id'], 'rows_count': len(rows), 'accepted_count': len(rows), 'duplicate': False,
                 'period': parsed['period'], 'warnings': parsed['warnings'], 'checksum': parsed['checksum']}
 
+    def upload_evidence(self, context: Any, *, filename: str, content_type: str, content_base64: str,
+                        classification: str = 'document', source_ref: str | None = None,
+                        case_id: str | None = None, actor_id: str,
+                        idempotency_key: str | None = None) -> dict[str, Any]:
+        allowed = EvidenceStore.ALLOWED_TYPES | {'text/plain'}
+        if content_type not in allowed:
+            raise DomainError('evidence_rejected', 'Tipo de arquivo não permitido para evidência.')
+        clean_name = Path(filename or '').name.strip()
+        if not clean_name or clean_name in {'.', '..'} or any(ord(ch) < 32 for ch in clean_name):
+            raise DomainError('evidence_rejected', 'Nome de arquivo inválido.')
+        try:
+            raw = base64.b64decode(content_base64, validate=True)
+        except Exception:
+            raise DomainError('evidence_rejected', 'Conteúdo base64 inválido.') from None
+        if not raw or len(raw) > 512 * 1024:
+            raise DomainError('evidence_rejected', 'O anexo deve ter entre 1 byte e 512 KB.')
+        if case_id is not None:
+            case = self.get_case(context, case_id)
+            if not case:
+                raise DomainError('parent_context_denied', 'Caso não pertence ao contexto autorizado.')
+        checksum = hashlib.sha256(raw).hexdigest()
+        canonical_b64 = base64.b64encode(raw).decode('ascii')
+        now = datetime.now(timezone.utc)
+        metadata: dict[str, Any] = {
+            'filename': clean_name,
+            'content_type': content_type,
+            'size_bytes': len(raw),
+            'uploaded_by': actor_id,
+            'content_base64': canonical_b64,
+        }
+        if case_id is not None:
+            metadata['case_id'] = case_id
+        ev = self._db().create_evidence(
+            context,
+            source_type=f'upload:{content_type}',
+            source_ref=source_ref or clean_name,
+            checksum=checksum,
+            classification=classification,
+            observed_at=now,
+            collected_at=now,
+            metadata=metadata,
+            idempotency_key=idempotency_key,
+        )
+        safe_meta = {k: v for k, v in (ev.get('metadata') or {}).items() if k != 'content_base64'}
+        return {**ev, 'metadata': safe_meta, 'size_bytes': len(raw), 'content_type': content_type, 'filename': clean_name}
+
+    def download_evidence(self, context: Any, evidence_id: str) -> tuple[bytes, str, str, str]:
+        item = next((e for e in self._db().list_evidences(context) if str(e.get('id')) == str(evidence_id)), None)
+        if not item:
+            raise DomainError('evidence_not_found', 'Evidência não encontrada no contexto autorizado.')
+        if item.get('status') == 'quarantined':
+            raise DomainError('evidence_quarantined', 'Evidência em quarentena não pode ser baixada.')
+        meta = item.get('metadata') or {}
+        b64 = meta.get('content_base64')
+        if not isinstance(b64, str) or not b64:
+            raise DomainError('evidence_content_not_found', 'Evidência não possui arquivo anexado para download.')
+        raw = base64.b64decode(b64)
+        content_type = str(meta.get('content_type') or 'application/octet-stream')
+        filename = Path(str(meta.get('filename') or item.get('source_ref') or f'{evidence_id}.bin')).name
+        return raw, content_type, filename, str(item.get('checksum') or '')
+
     def _record(self, context: Any, source: str, payload: Mapping[str, Any],
                 *, idempotency_key: str | None = None) -> dict:
         now = datetime.now(timezone.utc)
@@ -1621,6 +1706,12 @@ class WorkerPlatform:
                 facts.append(f"O relatório importado informa {sum(r['sessions'] for r in rows)} sessões para este SKU no período informado.")
         missing.extend((['Impressões e termos de busca por período.'] if rows else ['Relatório de sessões/impressões por período.'])
                        + ['Histórico de preço, estoque e entrega.'])
+        if hasattr(self._db(), 'list_knowledge_rules'):
+            for rule in self.list_knowledge_rules(context, latest_only=True):
+                if rule.get('status') in {'reviewed', 'draft'}:
+                    facts.append(f"Regra {rule['rule_ref']} ({rule['source_kind']}, {rule['status']}): {rule['summary']}")
+                elif rule.get('status') in {'stale', 'conflicting'}:
+                    missing.append(f"Revalidar regra {rule['rule_ref']} ({rule['status']}).")
         hypotheses.append('Baixa exposição pode depender de demanda, relevância e competitividade; o snapshot não prova causalidade.')
         case = self.create_case(context, report=objective or 'Investigar visibilidade do produto',
             hypothesis='; '.join(hypotheses), idempotency_key='diagnostic:' + command_id)
@@ -1890,6 +1981,253 @@ class WorkerPlatform:
         self._db().create_proposal(context, case_id=case['id'], offer_ref=product_id, revision=1, payload=result,
                                   idempotency_key='listing-draft:' + key)
         return result
+
+    # --- GAP-05: Persistent Agent Jobs + Automatic Usage Ledger ---
+    def list_agent_jobs(self, context: Any, *, status: str | None = None, case_id: str | None = None) -> list[dict[str, Any]]:
+        if not hasattr(self._db(), 'list_agent_jobs'):
+            return []
+        return self._db().list_agent_jobs(context, status=status, case_id=case_id)
+
+    def enqueue_agent_job(self, context: Any, *, specialty: str, payload: Mapping[str, Any],
+                          case_id: str | None = None, task_id: str | None = None,
+                          agent_version: str = 'v1', idempotency_key: str | None = None) -> dict[str, Any]:
+        clean = specialty.strip().lower()
+        if clean not in _agents():
+            raise DomainError('specialty_not_found', 'Especialidade de agente não registrada.')
+        currency = getattr(context, 'currency', None) or (context.get('currency') if isinstance(context, Mapping) else None) or 'USD'
+        if currency not in {'USD', 'BRL'}:
+            currency = 'USD'
+        return self._db().enqueue_agent_job(
+            context, specialty=clean, payload=payload, case_id=case_id, task_id=task_id,
+            agent_version=agent_version, currency=currency, idempotency_key=idempotency_key,
+        )
+
+    def run_agent_job(self, context: Any, job_id: str, *, expected_version: int, actor_id: str) -> dict[str, Any]:
+        job = self._db().get_agent_job(context, job_id)
+        if not job:
+            raise DomainError('agent_job_not_found', 'Job de agente não encontrado.')
+        if int(job['version']) != expected_version:
+            raise ConflictError('O job de agente mudou no servidor.')
+        if job['status'] in {'completed', 'cancelled'}:
+            raise DomainError('agent_job_terminal', 'Jobs finalizados ou cancelados não podem ser reexecutados.')
+        pause = self._db().get_pause(context)
+        if pause.get('status') != 'running':
+            return self._db().update_agent_job(
+                context, job_id, expected_version=expected_version, status='paused',
+                error={'code': 'pause_barrier_active', 'message': 'Execução bloqueada por barreira de pausa ativa.'},
+            )
+        specialty = str(job['specialty']).lower()
+        agent = _agents().get(specialty)
+        if not agent:
+            raise DomainError('specialty_not_found', 'Especialidade de agente não registrada.')
+        running = self._db().update_agent_job(
+            context, job_id, expected_version=expected_version, status='running', started=True,
+        )
+        scope = ContextScope(
+            account_id=str(getattr(context, 'account_id', '') or context['account_id']),
+            marketplace_id=str(getattr(context, 'marketplace_id', '') or context['marketplace_id']),
+            operation_id=str(getattr(context, 'operation_id', '') or context['operation_id']),
+        )
+        registry = AgentRegistry()
+        registry.register(AgentSpec(specialty=specialty, version=str(job.get('agent_version') or 'v1'),
+                                    output_fields=('status', 'findings', 'missing_data')))
+        executor = SessionExecutor(registry)
+        run = executor.start(str(job.get('task_id') or job['id']), specialty, scope, limits=Limits(max_steps=4))
+        payload = {**dict(job.get('payload') or {}), 'scope': scope.to_dict()}
+        result = executor.execute(run.run_id, lambda _r: agent.analyze(payload))
+        usage = self.record_usage(
+            context,
+            task_id=str(job.get('task_id') or job['id']),
+            agent_id=f"{specialty}@{run.agent.version}",
+            units=Decimal(str(run.steps)),
+            currency=str(job.get('currency') or 'USD'),
+            cost=None,
+            cost_status='unknown',
+            period=datetime.now(timezone.utc).strftime('%Y-%m'),
+            metadata={'job_id': job['id'], 'actor_id': actor_id, 'cost_domain': 'ai'},
+            idempotency_key=f"agent-job-usage:{job['id']}:v{running['version']}",
+        )
+        return self._db().update_agent_job(
+            context, job_id, expected_version=int(running['version']), status=result.status,
+            steps=run.steps, cost=None, cost_status='unknown', usage_event_id=usage['id'],
+            result=result.to_dict(), error=({'errors': result.errors} if result.errors else None),
+            completed=True,
+        )
+
+    def cancel_agent_job(self, context: Any, job_id: str, *, expected_version: int) -> dict[str, Any]:
+        job = self._db().get_agent_job(context, job_id)
+        if not job:
+            raise DomainError('agent_job_not_found', 'Job de agente não encontrado.')
+        if job['status'] in {'completed', 'cancelled'}:
+            raise DomainError('agent_job_terminal', 'Job já finalizado.')
+        return self._db().update_agent_job(
+            context, job_id, expected_version=expected_version, status='cancelled', completed=True,
+        )
+
+    # --- GAP-06: Dynamic DB Access Grants & Persistent Autonomy Rules ---
+    def list_access_grants(self, context: Any) -> list[dict[str, Any]]:
+        if not hasattr(self._db(), 'list_access_grants'):
+            return []
+        return self._db().list_access_grants(context)
+
+    def create_access_grant(self, context: Any, *, user_id: str, display_name: str, role: str,
+                            created_by: str, opaque_token: str | None = None) -> dict[str, Any]:
+        clean_user = user_id.strip()
+        if not clean_user:
+            raise DomainError('user_id_required', 'O identificador do usuário é obrigatório.')
+        token = (opaque_token or '').strip() or f"ta_{secrets.token_urlsafe(24)}"
+        token_hash = hashlib.sha256(token.encode('utf-8')).hexdigest()
+        grant = self._db().create_access_grant(
+            context, user_id=clean_user, display_name=display_name.strip() or clean_user,
+            role=role, token_hash=token_hash, created_by=created_by,
+        )
+        return {**grant, 'issued_token_once': token}
+
+    def revoke_access_grant(self, context: Any, grant_id: str, *, expected_version: int, revoked_by: str) -> dict[str, Any]:
+        return self._db().revoke_access_grant(context, grant_id, expected_version=expected_version, revoked_by=revoked_by)
+
+    def list_autonomy_rules(self, context: Any) -> list[dict[str, Any]]:
+        if not hasattr(self._db(), 'list_autonomy_rules'):
+            return []
+        return self._db().list_autonomy_rules(context)
+
+    def configure_autonomy_rule(self, context: Any, *, rule_ref: str, action_class: str,
+                                min_amount: Decimal, max_amount: Decimal, currency: str,
+                                created_by: str) -> dict[str, Any]:
+        if max_amount < min_amount:
+            raise DomainError('autonomy_range_invalid', 'O limite máximo deve ser maior ou igual ao mínimo.')
+        return self._db().configure_autonomy_rule(
+            context, rule_ref=rule_ref.strip(), action_class=action_class.strip(),
+            min_amount=min_amount, max_amount=max_amount, currency=currency.upper(), created_by=created_by,
+        )
+
+    def simulate_autonomy_rule(self, context: Any, *, rule_ref: str, action_class: str, amount: Decimal) -> dict[str, Any]:
+        rules = self.list_autonomy_rules(context)
+        row = next((r for r in rules if r['rule_ref'] == rule_ref), None)
+        if not row:
+            return {'status': 'review', 'rule_ref': rule_ref, 'reason': 'rule_not_found', 'external_mutation': False}
+        policy = AutonomyPolicy()
+        scope_id = str(getattr(context, 'operation_id', '') or context['operation_id'])
+        policy.configure(AutonomyRule(
+            rule_id=row['rule_ref'],
+            action_class=row['action_class'],
+            scope_ids=frozenset({scope_id}),
+            min_amount=float(row['min_amount']),
+            max_amount=float(row['max_amount']),
+            status=row['status'],
+            revision=int(row['revision']),
+        ))
+        return {**policy.simulate(rule_ref, action_class=action_class, scope_id=scope_id, amount=float(amount)), 'external_mutation': False}
+
+    def revoke_autonomy_rule(self, context: Any, rule_ref: str, *, expected_version: int) -> dict[str, Any]:
+        return self._db().revoke_autonomy_rule(context, rule_ref, expected_version=expected_version)
+
+    # --- GAP-12: Operational Posture, Incident Triage, Restore Gate & Retention Sweep ---
+    def get_ops_posture(self, context: Any) -> dict[str, Any]:
+        return assess_ops_posture(os.environ)
+
+    def triage_and_record_incident(self, context: Any, *, event: Mapping[str, Any], access_allowed: bool, actor_id: str) -> dict[str, Any]:
+        ctx_dict = {
+            'operation_id': str(getattr(context, 'operation_id', '') or context['operation_id']),
+            'account_id': str(getattr(context, 'account_id', '') or context['account_id']),
+            'marketplace_id': str(getattr(context, 'marketplace_id', '') or context['marketplace_id']),
+        }
+        try:
+            triaged = _triage_incident(event, context=ctx_dict, access_allowed=access_allowed)
+        except IncidentOperationsError as exc:
+            raise DomainError(exc.code, 'Dados de incidente inválidos.') from exc
+        if access_allowed and hasattr(self._db(), 'record_ops_incident'):
+            saved = self._db().record_ops_incident(context, incident=triaged, created_by=actor_id)
+            return {**triaged, 'persisted_id': saved.get('id')}
+        return triaged
+
+    def list_ops_incidents(self, context: Any) -> list[dict[str, Any]]:
+        if not hasattr(self._db(), 'list_ops_incidents'):
+            return []
+        return self._db().list_ops_incidents(context)
+
+    def evaluate_restore_gate(self, context: Any, *, backup_ref: str, backup_status: str,
+                              restore_status: str, external_state_known: bool,
+                              audit_preserved: bool, actor_id: str) -> dict[str, Any]:
+        try:
+            gate = _assess_restore_gate(
+                backup={'status': backup_status, 'ref': backup_ref},
+                restore={'status': restore_status, 'audit_preserved': audit_preserved},
+                external_state_known=external_state_known,
+            )
+        except IncidentOperationsError as exc:
+            raise DomainError(exc.code, 'Parâmetros de restauração inválidos.') from exc
+        if hasattr(self._db(), 'record_restore_gate'):
+            saved = self._db().record_restore_gate(
+                context, backup_ref=backup_ref, backup_status=backup_status, restore_status=restore_status,
+                external_state_known=external_state_known, gate=gate, evaluated_by=actor_id,
+            )
+            return {**gate, 'persisted_id': saved.get('id'), 'backup_ref': backup_ref}
+        return {**gate, 'backup_ref': backup_ref}
+
+    def list_restore_gates(self, context: Any) -> list[dict[str, Any]]:
+        if not hasattr(self._db(), 'list_restore_gates'):
+            return []
+        return self._db().list_restore_gates(context)
+
+    def sweep_retention(self, context: Any, *, dry_run: bool = True) -> dict[str, Any]:
+        if hasattr(self._db(), 'sweep_retention'):
+            return {**self._db().sweep_retention(context, dry_run=dry_run), 'external_mutation': False}
+        return {'dry_run': dry_run, 'expired_exports_found': 0, 'expired_exports_removed': 0,
+                'audit_events_preserved': True, 'active_evidences_preserved': True, 'external_mutation': False}
+
+    # --- GAP-14 / GAP-15: Read-Only Account Health (SPEC-27) & Programs/Support (SPEC-38) ---
+    def assess_account_health(self, context: Any, *, facts: Mapping[str, Any]) -> dict[str, Any]:
+        scoped = {
+            **dict(facts),
+            'account_id': str(getattr(context, 'account_id', '') or context['account_id']),
+            'marketplace_id': str(getattr(context, 'marketplace_id', '') or context['marketplace_id']),
+        }
+        try:
+            result = _assess_account_health(scoped)
+        except AccountHealthError as exc:
+            raise DomainError(exc.code, 'Dados de saúde da conta inválidos.') from exc
+        ev = self._record(context, 'operator:account-health', result)
+        return {**result, 'evidence_id': ev['id'], 'external_mutation': 'not_executed'}
+
+    def assess_program_and_support(self, context: Any, *, assessment_id: str, program: str, need: str,
+                                   availability: str, eligibility: str, evidence_refs: list[str],
+                                   economics_ref: str | None = None, requirements: list[str] | None = None,
+                                   support_recipient: str | None = None, support_channel: str | None = None,
+                                   support_body: str | None = None) -> dict[str, Any]:
+        account_id = str(getattr(context, 'account_id', '') or context['account_id'])
+        marketplace_id = str(getattr(context, 'marketplace_id', '') or context['marketplace_id'])
+        try:
+            assessment = _assess_program(
+                assessment_id=assessment_id, account_id=account_id, marketplace_id=marketplace_id,
+                program=program, need=need, availability=availability, eligibility=eligibility,
+                evidence_refs=evidence_refs, economics_ref=economics_ref, requirements=requirements,
+                local_marketplace_id=marketplace_id,
+            )
+            support_dossier = None
+            if support_body and support_recipient and support_channel and evidence_refs:
+                support_dossier = _prepare_support_dossier(
+                    case_id=assessment_id, account_id=account_id, marketplace_id=marketplace_id,
+                    recipient=support_recipient, channel=support_channel, body=support_body,
+                    evidence_refs=evidence_refs,
+                )
+        except ProgramSupportError as exc:
+            raise DomainError(exc.code, 'Parâmetros de programa ou suporte inválidos.') from exc
+        ev = self._record(context, 'operator:program-support', {'assessment': assessment, 'support_dossier': support_dossier})
+        return {'assessment': assessment, 'support_dossier': support_dossier, 'evidence_id': ev['id'], 'external_mutation': 'not_executed'}
+
+    def integration_capabilities_matrix(self, context: Any) -> dict[str, Any]:
+        account_id = str(getattr(context, 'account_id', '') or context['account_id'])
+        marketplace_id = str(getattr(context, 'marketplace_id', '') or context['marketplace_id'])
+        try:
+            marketplace_defaults(marketplace_id)
+            amazon_settings = AmazonSettings.from_env(os.environ)
+            configured = (amazon_settings.seller_id == account_id
+                          and amazon_settings.marketplace_id == marketplace_id)
+        except (AmazonReadError, UnknownMarketplace):
+            configured = False
+        items = build_capabilities_matrix(account_id, marketplace_id, os.environ, listings_read_configured=configured)
+        return {'items': items, 'coverage': 'configured' if configured else 'unavailable', 'external_mutation': False}
 
 
 def _agents() -> dict[str, Any]:

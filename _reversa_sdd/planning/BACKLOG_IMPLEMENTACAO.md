@@ -1,0 +1,65 @@
+# Team Amazon — Report de Lacunas e Backlog Priorizado de Implementação
+
+**Data:** 10 de dezembro de 2026  
+**Base auditada:** [story_status.json](../implementation/story_status.json), [FASE_0_PILOTO.md](FASE_0_PILOTO.md), `src/team_amazon/api.py`, `app/ui/api.ts` e `app/web/src/`.
+
+---
+
+## 1. Report Executivo: O que ainda falta implementar
+
+Após a consolidação da Fase 0, da vertical da Fase 1 e da implementação dos itens **GAP-01 a GAP-04** (P0 local) e **GAP-07 a GAP-11** (P1 rotas órfãs na UI) — conectando os **38 endpoints** do backend em [api.py](../../src/team_amazon/api.py) com [api.ts](../../app/ui/api.ts) e painéis em `app/web/src/` — as lacunas restantes do projeto concentram-se em **4 frentes objetivas**:
+
+### 1.1 Cobertura concluída localmente nesta entrega (P0, P1 e governança local P2/P3)
+- **Regras de conhecimento (`SPEC-37` — MVP):** [KnowledgeRulesPanel.tsx](../../app/web/src/KnowledgeRulesPanel.tsx) conectado em `/configuracoes` + integração automática em `diagnose_product` ([api_service.py](../../src/team_amazon/api_service.py)).
+- **Matriz de capacidades & Gate de piloto (`SPEC-03`/`SPEC-10` — MVP):** `/api/integrations/capabilities` e `/api/pilot/qualify` integrados em [IntegrationStatusPanel.tsx](../../app/web/src/IntegrationStatusPanel.tsx).
+- **Casos manuais, criação/reatribuição de tarefas e revisão de propostas (`SPEC-02`/`SPEC-06`/`SPEC-19`/`SPEC-48`):** `POST /api/cases`, `POST /api/tasks`, `POST /api/tasks/{task_id}/reassign` e `POST /api/proposals/{proposal_id}/revision` integrados em [CaseLifecyclePanel.tsx](../../app/web/src/CaseLifecyclePanel.tsx), [TaskBoard.tsx](../../app/web/src/TaskBoard.tsx) e [main.tsx](../../app/web/src/main.tsx).
+- **Upload e download autorizado de evidências (`SPEC-04`/`SPEC-42`/`US-47-02`):** `POST /api/evidences/upload` e `GET /api/evidences/{evidence_id}/download` (com checksum SHA-256 e bloqueio fail-closed para quarentena) no backend e UI em `/equipe`.
+- **Fila persistente de agentes e ledger de uso IA (`GAP-05` — `SPEC-25`/`SPEC-26`):** tabela RLS `custom_amazonrobot.agent_jobs` ([003_runtime_governance.sql](../../src/team_amazon/migrations/003_runtime_governance.sql)), execução controlada via `SessionExecutor` respeitando `PauseBarrier`, gravação automática em `usage_events` e painel em [UsagePanel.tsx](../../app/web/src/UsagePanel.tsx).
+- **Gestão dinâmica de acessos e autonomia persistente (`GAP-06` — `SPEC-01`/`SPEC-07`/`SPEC-22`):** tabelas RLS `access_grants` (token hash SHA-256 + revogação imediata) e `autonomy_rules`, endpoints `/api/access/grants*` e `/api/autonomy/rules*`, autenticação híbrida em `AuthorityStore` ([api.py](../../src/team_amazon/api.py)) e UI em [AccessGovernancePanel.tsx](../../app/web/src/AccessGovernancePanel.tsx).
+- **Rotas P1 de UI conectadas (`SPEC-15`..`SPEC-18`, `SPEC-24`, `SPEC-46`):** Publicação assistida ([ExecutionPanel.tsx](../../app/web/src/ExecutionPanel.tsx)), Oferta/Cenários/Mudança Comercial ([EconomicPanel.tsx](../../app/web/src/EconomicPanel.tsx)), Personalização Custom ([CustomPanel.tsx](../../app/web/src/CustomPanel.tsx)), Orçamentos/Testes Limitados/Ads ([GrowthCampaignsPanel.tsx](../../app/web/src/GrowthCampaignsPanel.tsx)), Histórico de entrega ([NotificationsPanel.tsx](../../app/web/src/NotificationsPanel.tsx)) e atalhos do dossiê ([ConnectedActions.tsx](../../app/web/src/ConnectedActions.tsx)).
+- **Operação, incidentes, backup/restore, acessibilidade e contratos externos (`GAP-12..15` — local):** tabelas `ops_incidents` e `ops_restore_gates`, sweep de retenção (`export_jobs`), [ops_backup_restore.ps1](../../scripts/ops_backup_restore.ps1), [OPERACAO_SEGURANCA_RUNBOOK.md](../../docs/OPERACAO_SEGURANCA_RUNBOOK.md), [A11Y_NVDA_VOICEOVER_CHECKLIST.md](../../docs/A11Y_NVDA_VOICEOVER_CHECKLIST.md), auditoria ARIA automatizada em [test_browser_e2e.py](../../tests/test_browser_e2e.py), matriz expandida em [connectors.py](../../src/team_amazon/connectors.py) e endpoints/UI de Saúde da Conta (`SPEC-27`) e Programas/Suporte (`SPEC-38`) em [AccountHealthPanel.tsx](../../app/web/src/AccountHealthPanel.tsx).
+
+### 1.2 O que permanece dependente de Infraestrutura / Validação Humana / Credenciais Externas
+- **Provedor LLM real & Worker assíncrono em daemon dedicado (`GAP-05` runtime distribuído):** execução atual roda sob demanda na chamada HTTP `/run` com especialistas locais determinísticos.
+- **Infraestrutura de produção (`GAP-12` ops):** provisionamento real de Secret Manager (Vault/KMS), terminação TLS em proxy reverso e ensaio real com `pg_dump`/`pg_restore` em janela de homologação.
+- **Leitor de tela humano (`GAP-13`):** execução manual assinada com NVDA/VoiceOver conforme checklist.
+- **Credenciais e permissões externas reais (`GAP-14`/`GAP-15`):** papéis de escrita SP-API, tokens Amazon Ads API, SMTP/Webhook em produção e canal Seller Central Support.
+
+---
+
+## 2. Backlog Priorizado por Importância
+
+### Prioridade P0 — Crítico para fechar o MVP (Fase 0/1) ponta a ponta
+
+| ID | Entrega | Stories impactadas | Escopo técnico | Status |
+|---|---|---|---|---|
+| **GAP-01** | **Regras de Conhecimento na UI e no Diagnóstico** | `US-37-01..04`, `US-13-01..02` | Conectar `/api/rules`, `/revision`, `/retire` em `api.ts` + painel em `/configuracoes`; consultar regras vigentes/conflitantes dentro de `diagnose_product`. | **Implementado** (`KnowledgeRulesPanel.tsx`, `api_service.py`, `test_mvp_gaps_api.py`, Chrome E2E) |
+| **GAP-02** | **Matriz de Capacidades e Gate do Piloto na UI** | `US-03-01`, `US-10-01..02`, `US-22-01` | Conectar `GET /api/integrations/capabilities` e `POST /api/pilot/qualify` em `IntegrationStatusPanel.tsx` / `/configuracoes`. | **Implementado** (`IntegrationStatusPanel.tsx`, `api.test.ts`, Chrome E2E) |
+| **GAP-03** | **Abertura de Casos/Tarefas, Reatribuição e Revisão de Propostas** | `US-06-01..02`, `US-19-01..02`, `US-02-03`, `US-43-01..02`, `US-48-01..03` | Expor criação de caso/tarefa com `depends_on` em `/equipe`, endpoint/ação de reatribuição de tarefa, e submissão de nova revisão (`POST /api/proposals/{id}/revision`) após `changes_requested`. | **Implementado** (`CaseLifecyclePanel.tsx`, `TaskBoard.tsx`, `main.tsx`, `api.py`, `test_mvp_gaps_api.py`) |
+| **GAP-04** | **Upload e Download Autorizado de Evidências** | `US-04-01..04`, `US-42-02..04`, `US-47-02` | Criar `POST /api/evidences/upload` (MIME/tamanho/checksum) e `GET /api/evidences/{id}/download` (fail-closed para `quarantined` e outro contexto) + UI em `/equipe` e `/aprovacoes`. | **Implementado** (`api.py`, `api_service.py`, `TaskBoard.tsx`, `test_mvp_gaps_api.py`) |
+| **GAP-05** | **Fila Persistente de Agentes e Ledger Automático de Uso IA** | `US-25-01..04`, `US-26-01..04`, `US-10-02` | Criar tabela/fila de jobs de agentes no PostgreSQL, executor assíncrono controlado com `ToolGateway` e registro automático em `usage_events`. | **Implementado localmente** (`003_runtime_governance.sql`, `api_service.py`, `UsagePanel.tsx`, `test_runtime_governance_api.py`; falta worker daemon dedicado/LLM real) |
+| **GAP-06** | **Gestão Dinâmica de Usuários, Papéis e Autonomia Persistente** | `US-01-03..04`, `US-07-01..04`, `US-22-02..04` | Substituir/complementar `AUTHORITY_*_TOKEN` por tabela contextual de usuários, papéis e regras persistentes de autonomia com revogação imediata. | **Implementado** (`access_grants`, `autonomy_rules`, `AccessGovernancePanel.tsx`, `test_runtime_governance_api.py`, PG RLS) |
+
+### Prioridade P1 — Fechamento de Fluxos Locais e Rotas Órfãs na UI
+
+| ID | Entrega | Stories impactadas | Escopo técnico | Status |
+|---|---|---|---|---|
+| **GAP-07** | **Fluxo de Publicação Assistida na UI** | `US-15-04`, `US-08-02..04` | Conectar `/api/publications/prepare`, `GET /api/publications`, `/send`, `/reconcile` em `api.ts` e `ExecutionPanel.tsx`. | **Implementado** (`ExecutionPanel.tsx`, `api.ts`, `api.test.ts`) |
+| **GAP-08** | **Oferta, Capacidade, Cenários e Mudança Comercial na UI** | `US-18-01..04`, `US-32-01..04`, `US-33-01..04` | Conectar `/offer-readiness`, `/pricing-scenarios` e `/commercial-change` no `EconomicPanel.tsx` (`/oferta`). | **Implementado** (`EconomicPanel.tsx`, `api.ts`, `api.test.ts`) |
+| **GAP-09** | **Personalização / Amazon Custom completo na UI** | `US-17-01..04` *(fecha últimas `pending_review`)* | Criar `CustomPanel.tsx` conectando `/custom/readiness`, `/history`, `/proposals`, `/revision`, `/approve` e `/activation-check` em `/personalizacao`. | **Implementado** (`CustomPanel.tsx`, `main.tsx`, `api.test.ts`, Chrome E2E) |
+| **GAP-10** | **Crescimento: Orçamentos, Testes Limitados e Monitoramento na UI** | `US-16-01..04`, `US-34-01..04`, `US-46-01..04` | Conectar `/api/budgets/*`, `/api/ads/limited-tests/*` e `/api/ads/exposure/report` em `/crescimento`. | **Implementado** (`GrowthCampaignsPanel.tsx`, `main.tsx`, `api.test.ts`) |
+| **GAP-11** | **Histórico de Entrega de Notificações e Links no Dossiê** | `US-24-01..02`, `US-14-04` | Conectar `/api/notifications/{id}/delivery-history` em `NotificationsPanel.tsx` e adicionar navegação direta dos módulos do dossiê para `/diagnosticos`, `/listings`, `/oferta`. | **Implementado** (`NotificationsPanel.tsx`, `ConnectedActions.tsx`, `api.test.ts`) |
+
+### Prioridade P2 — Operação, Hardening e Acessibilidade Manual
+
+| ID | Entrega | Stories impactadas | Escopo técnico | Status |
+|---|---|---|---|---|
+| **GAP-12** | **Secret Manager, Política de Retenção e Ensaio de Restore** | `US-10-01..04`, `US-04-04` | Integrar cofre de segredos em produção, rotina formal de expurgo/retenção e teste documentado de backup/restore no schema `custom_amazonrobot`. | **Base local implementada** (`ops_backup_restore.ps1`, runbook, endpoints `/api/ops/*`, `OperationsPosturePanel.tsx`; falta cofre Vault/TLS de prod) |
+| **GAP-13** | **Auditoria Manual com Leitor de Tela (NVDA/VoiceOver)** | `US-39-04`, `US-40-04`, `US-44-04` | Execução de checklist manual com leitor de tela real complementando a suíte Chrome CDP. | **Checklist + Auditoria ARIA automatizada prontos** (`A11Y_NVDA_VOICEOVER_CHECKLIST.md`, `test_browser_e2e.py`; falta assinatura humana NVDA/VoiceOver) |
+
+### Prioridade P3 — Conectores Externos Reais (Bloqueados por Autorização/API)
+
+| ID | Entrega | Stories impactadas | Escopo técnico | Status |
+|---|---|---|---|---|
+| **GAP-14** | **Conectores Amazon SP-API (Escrita, Direitos de Categoria, Relatórios Automáticos)** | `US-03-02..04`, `US-15-03`, `US-28-*`, `US-30-*` | Sincronização automática de relatórios de tráfego/sessões e submissão controlada de listings/ofertas após liberação de escrita. | **Contratos/matriz prontos (`connectors.py`); escrita externa bloqueada por política/credenciais** |
+| **GAP-15** | **Amazon Ads API, Suporte Seller Central e Canais Externos** | `US-16-*`, `US-24-03/04`, `US-27-*`, `US-34-*`, `US-36-*`, `US-38-*` | Execução de campanhas Ads, coleta contínua de atribuição/gasto, envio de tickets de suporte e disparo e-mail/webhook/SMS. | **Contratos locais/UI (`AccountHealthPanel.tsx`, `connectors.py`) prontos; canais externos aguardam credenciais** |

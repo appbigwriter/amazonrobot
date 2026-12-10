@@ -38,7 +38,7 @@ def test_postgres_contextual_roundtrip_and_idempotency():
     persistence = PostgresPersistence(dsn)
     try:
         with persistence:
-            assert persistence.migrate() in ([], ["001_custom_amazonrobot.sql"])
+            assert set(persistence.migrate()).issubset({"001_custom_amazonrobot.sql", "002_onboarding_sessions.sql", "003_runtime_governance.sql"})
             assert persistence.migrate() == []
             with persistence.conn.cursor() as cur:
                 rows = cur.execute("SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname='custom_amazonrobot'").fetchall()

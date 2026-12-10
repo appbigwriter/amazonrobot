@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
-import type { ApiExecution } from '../../ui/api';
+import type { ApiExecution, PublicationAttempt } from '../../ui/api';
 import { contextKey } from '../../ui/domain';
 import type { OperationContext, ProposalRevision } from '../../ui/domain';
 import { StateView } from '../../ui/components';
@@ -19,6 +19,10 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
   const [outcome, setOutcome] = useState<'confirmed' | 'partial' | 'unknown' | 'failed'>('unknown');
   const [externalReference, setExternalReference] = useState('');
   const [exportState, setExportState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [pubItems, setPubItems] = useState<PublicationAttempt[]>([]);
+  const [pubBusy, setPubBusy] = useState(false);
+  const [pubOutcome, setPubOutcome] = useState<'confirmed' | 'partial' | 'unknown' | 'failed'>('unknown');
+  const [pubExtRef, setPubExtRef] = useState('');
   const requestRef = useRef<{ prepare?: { key: string; id: string }; send?: { key: string; id: string } }>({});
   const exportKeyRef = useRef<string | undefined>(undefined);
   const loadRequestRef = useRef(0);
@@ -34,10 +38,10 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
     const requestId = ++loadRequestRef.current;
     if (!active || !proposal || !connected) return;
     setStatus('loading'); setMessage('');
-    try { const value = await api.executions(active, proposal.proposalId); if (requestId !== loadRequestRef.current) return; setItems(value); setSelectedId(value.find((item) => item.id === selectedId)?.id ?? value[value.length - 1]?.id ?? ''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); setMessage(''); }
+    try { const [value, pubs] = await Promise.all([api.executions(active, proposal.proposalId), api.publications(active, proposal.proposalId).catch(() => [])]); if (requestId !== loadRequestRef.current) return; setItems(value); setPubItems(pubs); setSelectedId(value.find((item) => item.id === selectedId)?.id ?? value[value.length - 1]?.id ?? ''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); setMessage(''); }
     catch (error) { if (requestId !== loadRequestRef.current) return; if (items.length > 0) { setStatus('idle'); setHistoryStale(true); setMessage(error instanceof ApiError ? `A leitura mais recente falhou: ${error.message}. O histórico exibido pode estar desatualizado.` : 'A leitura mais recente falhou. O histórico exibido pode estar desatualizado.'); } else { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar execuções.'); } }
   }
-  useEffect(() => { loadRequestRef.current += 1; exportRequestRef.current += 1; exportKeyRef.current = undefined; setItems([]); setSelectedId(''); setStatusFilter('all'); setMessage(''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); requestRef.current = {}; void reloadHistory(); }, [scopeKey, connected, proposal?.proposalId, api]);
+  useEffect(() => { loadRequestRef.current += 1; exportRequestRef.current += 1; exportKeyRef.current = undefined; setItems([]); setPubItems([]); setSelectedId(''); setStatusFilter('all'); setMessage(''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); requestRef.current = {}; void reloadHistory(); }, [scopeKey, connected, proposal?.proposalId, api]);
 
   async function prepare() {
     if (!active || !proposal || !canOperate || proposal.status !== 'approved') return;
@@ -84,6 +88,40 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
     } catch (error) { if (requestId !== exportRequestRef.current) return; setExportState('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar o snapshot de execução.'); }
   }
 
+  const pubCurrent = pubItems[pubItems.length - 1] ?? null;
+  async function preparePublication() {
+    if (!active || !proposal || !canOperate || proposal.status !== 'approved') return;
+    setPubBusy(true); setMessage('Preparando publicação assistida…');
+    try {
+      const attempt = await api.preparePublication(active, proposal.proposalId, proposal.revision, proposal.after);
+      setPubItems((c) => [...c.filter((i) => i.id !== attempt.id), attempt]);
+      setMessage('Publicação assistida preparada; nenhuma mutação na SP-API foi enviada.');
+    } catch (error) { setMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar publicação assistida.'); }
+    finally { setPubBusy(false); }
+  }
+  async function sendPublication() {
+    if (!active || !pubCurrent || !canOperate) return;
+    setPubBusy(true); setMessage('Registrando envio assistido de publicação…');
+    try {
+      const attempt = await api.sendPublication(active, pubCurrent.id, pubCurrent.version);
+      setPubItems((c) => c.map((i) => i.id === attempt.id ? attempt : i));
+      setMessage('Envio assistido de publicação registrado; aguardando reconciliação.');
+      onReload();
+    } catch (error) { setMessage(error instanceof ApiError ? error.message : 'Não foi possível enviar publicação assistida.'); }
+    finally { setPubBusy(false); }
+  }
+  async function reconcilePublication() {
+    if (!active || !pubCurrent || !canOperate) return;
+    setPubBusy(true); setMessage('Reconciliando publicação assistida…');
+    try {
+      const attempt = await api.reconcilePublication(active, pubCurrent.id, pubCurrent.version, pubOutcome, pubExtRef.trim() || undefined, { source: 'operator_ui' });
+      setPubItems((c) => c.map((i) => i.id === attempt.id ? attempt : i));
+      setMessage(`Publicação reconciliada: ${attempt.status}.`);
+      onReload();
+    } catch (error) { setMessage(error instanceof ApiError ? error.message : 'Não foi possível reconciliar publicação.'); }
+    finally { setPubBusy(false); }
+  }
+
   if (!proposal) return <section className="panel"><h2>Execução assistida</h2><StateView state="empty">Selecione uma proposta aprovada para consultar execuções.</StateView></section>;
   const currentStatusClass = executionStatusClass(current?.status, historyStale);
   return <section className="panel" aria-busy={status === 'loading' || status === 'saving'}>
@@ -94,6 +132,18 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
     {status !== 'loading' && status !== 'error' && items.length > 0 && <div className="execution-history"><div className="filter-row"><label>Filtrar status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Todos</option>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><span className="muted">{visibleItems.length} de {items.length} registro(s)</span><button className="button button-subtle" onClick={() => void exportHistory()} disabled={exportState === 'loading' || !connected}>{exportState === 'loading' ? 'Preparando snapshot…' : 'Exportar execuções'}</button></div><ol>{visibleItems.map((item) => <li key={item.id}><button className="link-button" aria-current={current?.id === item.id ? 'true' : undefined} onClick={() => setSelectedId(item.id)}><strong>{labels[item.status] ?? item.status}</strong><span>v{item.version} · {item.createdAt ?? 'data não informada'}</span></button></li>)}</ol></div>}
     {status !== 'loading' && status !== 'error' && !current && <><StateView state="empty">Nenhuma execução preparada para esta proposta.</StateView><button className="button button-primary" onClick={() => void prepare()} disabled={!canOperate || proposal.status !== 'approved' || status === 'saving'}>Preparar execução assistida</button></>}
     {current && <div className="execution-detail"><p><strong>Status:</strong> {labels[current.status] ?? current.status} · versão {current.version} · modo {current.mode}</p><p className="muted">Payload hash: {current.payloadHash} · criada em {current.createdAt ?? 'data não informada'}</p>{current.sentAt && <p className="muted">Enviada em: {current.sentAt} · confirmada em: {current.confirmedAt ?? 'ainda não confirmada'}</p>}{current.externalReference && <p className="muted">Referência externa: {current.externalReference}</p>}{['unknown', 'partial'].includes(current.status) && <div className="state state-stale" role="status">Resultado inconclusivo: consulte o sistema externo e reconcilie com evidência operacional. Isso não confirma publicação.</div>}{current.status === 'failed' && <div className="state state-error" role="status">A execução foi registrada como falha; nenhuma nova tentativa é automática.</div>}{current.status === 'confirmed' && <div className="state state-pending" role="status">Confirmação registrada no serviço; a UI não declara sucesso além do retorno persistido.</div>}{Object.keys(current.verification).length > 0 && <pre className="dossier-json">{JSON.stringify(current.verification, null, 2)}</pre>}<div className="button-row">{current.status === 'prepared' && <button className="button button-primary" onClick={() => void send()} disabled={!canOperate || status === 'saving'}>{status === 'saving' ? 'Enviando…' : requestRef.current.send ? 'Tentar envio novamente' : 'Enviar assistido'}</button>}{executionNeedsReadback(current.status) && <><label>Resultado<select value={outcome} onChange={(event) => setOutcome(event.target.value as typeof outcome)} disabled={!canOperate || status === 'saving' || reconcileBlocked}><option value="unknown">Desconhecido</option><option value="confirmed">Confirmado</option><option value="partial">Parcial</option><option value="failed">Falhou</option></select></label><label>Referência externa (opcional)<input value={externalReference} onChange={(event) => setExternalReference(event.target.value)} disabled={!canOperate || status === 'saving' || reconcileBlocked} /></label><button className="button button-subtle" onClick={() => void reconcile()} disabled={!canOperate || status === 'saving' || reconcileBlocked}>{reconcileBlocked ? 'Atualize antes de reconciliar' : 'Reconciliar'}</button></>}</div></div>}
+    <div className="panel" style={{ marginTop: 16 }}>
+      <div className="panel-heading"><div><h3>Publicação assistida</h3><p className="muted">Ciclo dedicado de preparo, envio assistido e reconciliação de publicação de listing sem escrita automática na Amazon.</p></div><span className="status-chip status-empty">{pubCurrent ? pubCurrent.status : 'Nenhuma tentativa'}</span></div>
+      <div className="button-row">
+        {!pubCurrent && <button type="button" className="button button-primary" disabled={!canOperate || proposal.status !== 'approved' || pubBusy} onClick={() => void preparePublication()}>Preparar publicação assistida</button>}
+        {pubCurrent && pubCurrent.status === 'prepared' && <button type="button" className="button button-primary" disabled={!canOperate || pubBusy} onClick={() => void sendPublication()}>Enviar publicação assistida</button>}
+        {pubCurrent && ['sent_assisted', 'unknown', 'partial'].includes(pubCurrent.status) && <>
+          <label>Retorno publicação<select value={pubOutcome} onChange={(e) => setPubOutcome(e.target.value as typeof pubOutcome)}><option value="unknown">Desconhecido</option><option value="confirmed">Confirmado</option><option value="partial">Parcial</option><option value="failed">Falhou</option></select></label>
+          <label>Ref externa<input value={pubExtRef} onChange={(e) => setPubExtRef(e.target.value)} /></label>
+          <button type="button" className="button button-subtle" disabled={!canOperate || pubBusy} onClick={() => void reconcilePublication()}>Reconciliar publicação</button>
+        </>}
+      </div>
+    </div>
     {message && <p className="connection-notice" role={status === 'error' ? 'alert' : 'status'}>{message}</p>}{!canOperate && connected && <p className="muted">Somente operador/admin pode preparar, enviar ou reconciliar; o servidor revalida a permissão.</p>}
   </section>;
 }

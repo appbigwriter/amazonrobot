@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 189, 'pending_review': 3}
+Total: 192 stories. Contagem: {'partial': 192, 'pending_review': 0}
 Recorte de ondas (ver [FASE_0_PILOTO.md](../planning/FASE_0_PILOTO.md)): MVP Fase 0/1 = 140, Congeladas Fases 2-4 = 52.
 
 | Sprint | Onda | Story | Título | Aceite |
@@ -72,9 +72,9 @@ Recorte de ondas (ver [FASE_0_PILOTO.md](../planning/FASE_0_PILOTO.md)): MVP Fas
 | S21 | Fases 2-4 (congelada) | US-16-03 | Acompanhar gasto e ajustes | partial |
 | S21 | Fases 2-4 (congelada) | US-16-04 | Relacionar experimento e decisão | partial |
 | S19 | Fases 2-4 (congelada) | US-17-01 | Avaliar necessidade e condições locais | partial |
-| S19 | Fases 2-4 (congelada) | US-17-02 | Configurar modelo de personalização | pending_review |
-| S19 | Fases 2-4 (congelada) | US-17-03 | Validar operação e economia | pending_review |
-| S19 | Fases 2-4 (congelada) | US-17-04 | Testar e verificar implantação | pending_review |
+| S19 | Fases 2-4 (congelada) | US-17-02 | Configurar modelo de personalização | partial |
+| S19 | Fases 2-4 (congelada) | US-17-03 | Validar operação e economia | partial |
+| S19 | Fases 2-4 (congelada) | US-17-04 | Testar e verificar implantação | partial |
 | S16 | Fases 2-4 (congelada) | US-18-01 | Consultar oferta e capacidade | partial |
 | S17 | Fases 2-4 (congelada) | US-18-02 | Compor modelo de custos | partial |
 | S18 | Fases 2-4 (congelada) | US-18-03 | Comparar preço e logística | partial |

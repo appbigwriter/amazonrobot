@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 189,
-    "pending_review": 3
+    "partial": 192,
+    "pending_review": 0
   },
   "stories": [
     {
@@ -2773,12 +2773,14 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/web/src/ReadinessPanel.tsx",
+        "app/web/src/CustomPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "tests/test_browser_e2e.py"
       ],
       "remaining": [
-        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+        "Local readiness, history, proposals, approval and activation-check UI/API are wired; live Amazon Custom enrollment stays disabled/external."
       ],
       "delivery_wave": "fase_2_4_frozen"
     },
@@ -2817,10 +2819,16 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/CustomPanel.tsx",
+        "app/web/src/main.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts",
+        "tests/test_browser_e2e.py"
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+        "Local Custom proposal configuration and revisioning are wired; external Seller Central / Amazon Custom publishing remains non-executed."
       ],
       "delivery_wave": "fase_2_4_frozen"
     },
@@ -2859,10 +2867,14 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/CustomPanel.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts"
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+        "Local operational/cost validation gates and approval are wired; live SLA/production handoff validation depends on external operation."
       ],
       "delivery_wave": "fase_2_4_frozen"
     },
@@ -2901,10 +2913,15 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/CustomPanel.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts",
+        "tests/test_browser_e2e.py"
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+        "Local activation-check gate and history are wired; real Amazon Custom buyer-to-production deployment stays external."
       ],
       "delivery_wave": "fase_2_4_frozen"
     },

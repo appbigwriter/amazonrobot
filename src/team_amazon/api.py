@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator, field_validator
@@ -27,6 +27,8 @@ from .amazon_read import AmazonReadError, AmazonSettings
 from .listing_ai import ListingAIError
 from .recommendations import recommend_ads, recommend_custom
 from .marketplace import marketplace_defaults, UnknownMarketplace
+from .context import AccessContext, AuthorizationService, Principal
+from .contracts import AuthorizationError, DomainError
 from .report_import import ReportImportError
 from .interview_ai import InterviewAIError
 from .task_service import TaskService
@@ -136,6 +138,25 @@ class TaskPayload(BaseModel):
     criterion: str = Field(min_length=1)
     priority: int = 0
     depends_on: tuple[str, ...] = ()
+
+
+class TaskReassignPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    assignee: str = Field(min_length=1, max_length=120)
+    expected_version: int = Field(ge=1)
+
+
+class EvidenceUploadPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    filename: str = Field(min_length=1, max_length=255)
+    content_type: str = Field(min_length=3, max_length=120)
+    content_base64: str = Field(min_length=1, max_length=800_000)
+    classification: str = Field(default="document", min_length=1, max_length=80)
+    source_ref: str | None = Field(default=None, max_length=200)
+    case_id: str | None = Field(default=None, max_length=100)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class ProposalPayload(BaseModel):
@@ -703,6 +724,115 @@ class PricingScenariosPayload(BaseModel):
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
+class AgentJobPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    specialty: str = Field(min_length=1, max_length=60)
+    payload: dict[str, Any] = Field(default_factory=dict)
+    case_id: str | None = None
+    task_id: str | None = None
+    agent_version: str = Field(default="v1", min_length=1, max_length=32)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class AgentJobVersionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int = Field(ge=1)
+
+
+class AccessGrantPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    user_id: str = Field(min_length=1, max_length=120)
+    display_name: str = Field(min_length=1, max_length=200)
+    role: Literal["reader", "viewer", "operator", "reviewer", "publisher", "approver", "admin"]
+    opaque_token: str | None = Field(default=None, min_length=8, max_length=256)
+
+
+class AccessGrantRevokePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int = Field(ge=1)
+
+
+class AutonomyRulePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    rule_ref: str = Field(min_length=1, max_length=160)
+    action_class: str = Field(min_length=1, max_length=120)
+    min_amount: Decimal = Field(default=Decimal("0"), ge=0)
+    max_amount: Decimal = Field(default=Decimal("0"), ge=0)
+    currency: str = Field(default="USD", min_length=3, max_length=3)
+
+
+class AutonomyRuleSimulatePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    action_class: str = Field(min_length=1, max_length=120)
+    amount: Decimal = Field(ge=0)
+
+
+class AutonomyRuleRevokePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int = Field(ge=1)
+
+
+class IncidentTriagePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    incident_id: str = Field(min_length=1, max_length=120)
+    observed_at: str = Field(min_length=1, max_length=80)
+    severity: Literal["critical", "high", "normal", "low"] = "normal"
+    source: Literal["application", "queue", "storage", "connector", "account", "unknown"] = "unknown"
+    summary: str = Field(min_length=1, max_length=2000)
+    evidence_refs: list[str] = Field(default_factory=list, max_length=50)
+    next_action: str | None = Field(default=None, max_length=200)
+
+
+class RestoreGatePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    backup_ref: str = Field(min_length=1, max_length=200)
+    backup_status: str = Field(min_length=1, max_length=60)
+    restore_status: str = Field(min_length=1, max_length=60)
+    external_state_known: StrictBool = False
+    audit_preserved: StrictBool = True
+
+
+class RetentionSweepPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    dry_run: StrictBool = True
+
+
+class AccountHealthPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    observed_at: str = Field(min_length=1, max_length=80)
+    access: StrictBool = False
+    notices: list[dict[str, Any]] | None = None
+    rules: list[dict[str, Any]] = Field(default_factory=list)
+    documents: dict[str, str] = Field(default_factory=dict)
+
+
+class ProgramSupportPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    assessment_id: str = Field(min_length=1, max_length=120)
+    program: str = Field(min_length=1, max_length=120)
+    need: str = Field(min_length=1, max_length=300)
+    availability: Literal["available", "unavailable", "unknown"] = "unknown"
+    eligibility: Literal["confirmed", "pending", "not_eligible", "unknown"] = "unknown"
+    evidence_refs: list[str] = Field(default_factory=list, max_length=50)
+    economics_ref: str | None = Field(default=None, max_length=200)
+    requirements: list[str] = Field(default_factory=list, max_length=50)
+    support_recipient: str | None = Field(default=None, max_length=200)
+    support_channel: str | None = Field(default=None, max_length=80)
+    support_body: str | None = Field(default=None, max_length=4000)
+
+
 class AuthorityStore:
     """Resolve opaque server-side authority tokens and grants from env."""
 
@@ -737,9 +867,22 @@ class AuthorityStore:
                     service.register(principal)
         return service
 
-    def authenticate(self, token: str, context: ContextPayload, action: str) -> tuple[str, AccessContext, AuthorizationService]:
+    def authenticate(self, token: str, context: ContextPayload, action: str, *, repo: Any | None = None) -> tuple[str, AccessContext, AuthorizationService]:
         service = self.load()
         actor = next((user_id for user_id, principal in service.principals.items() if _token_matches(getattr(principal, "_token", ''), token)), None)
+        if not actor and repo is not None and hasattr(repo, "find_access_grant_by_token_hash"):
+            token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+            grant = repo.find_access_grant_by_token_hash(context, token_hash)
+            if grant:
+                if not grant.get("active"):
+                    raise AuthorizationError("grant_revoked")
+                role = str(grant["role"])
+                actor = str(grant["user_id"])
+                service.register(Principal(actor, {role}, True, {context.operation_id}, {context.account_id}, {context.marketplace_id}))
+                service._permission_versions[actor] = int(grant.get("permissions_version", 1))
+                access = AccessContext(context.operation_id, context.account_id, context.marketplace_id, actor, int(grant.get("permissions_version", 1)), context.currency, context.timezone)
+                service.require(actor, action, access)
+                return actor, access, service
         if not actor:
             raise AuthorizationError("invalid_token")
         principal = service.principals[actor]
@@ -768,7 +911,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         except UnknownMarketplace:
             context.currency = os.getenv('AMAZON_CURRENCY', 'XXX')
             context.timezone = os.getenv('AMAZON_TIMEZONE', 'UTC')
-        actor, access, _service = authorities.authenticate(credentials.credentials, context, action)
+        actor, access, _service = authorities.authenticate(credentials.credentials, context, action, repo=store._db() if hasattr(store, '_db') else None)
         if action != 'read' and hasattr(store, '_db'):
             store._db().append_audit(access, actor_id=actor, actor_type='human', action='authorize:' + action,
                 object_type='authorization', object_id='context', result='allowed')
@@ -781,7 +924,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     async def domain_error(_request: Request, exc: DomainError) -> JSONResponse:
         code = getattr(exc, "code", "domain_error")
         status_code = 409 if code in {"conflict", "dependency_cycle", "duplicate_sku", "pause_barrier_active", "fencing_stale", "custom_activation_correlation_conflict", "idempotency_conflict"} else 400
-        if code in {"evidence_scope_denied", "parent_context_denied", "task_context_conflict"}:
+        if code in {"evidence_scope_denied", "evidence_quarantined", "parent_context_denied", "task_context_conflict"}:
             status_code = 403
         if code == "export_expired":
             status_code = 410
@@ -847,14 +990,23 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             raise HTTPException(status_code=400, detail={"code": "token_required"})
         service = authorities.load()
         actor = next((user_id for user_id, principal in service.principals.items() if _token_matches(getattr(principal, "_token", ''), token)), None)
-        if not actor:
-            raise HTTPException(status_code=401, detail={"code": "invalid_token"})
-        principal = service.principals[actor]
-        role = next(iter(principal.roles), "viewer")
-        permission = {"reader": "read", "approver": "approve", "operator": "operate", "admin": "admin"}.get(role, "read")
         operation_id = os.getenv("CONTROL_TOWER_PROJECT_ID", "")
         account_id = os.getenv("AMAZON_SP_API_SELLER_ID", "")
         marketplace_id = os.getenv("AMAZON_MARKETPLACE_ID", "")
+        permission = None
+        if not actor and hasattr(store, "_db") and hasattr(store._db(), "find_access_grant_by_token_hash") and operation_id and account_id and marketplace_id:
+            token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+            grant = store._db().find_access_grant_by_token_hash(query_context(operation_id, account_id, marketplace_id), token_hash)
+            if grant and grant.get("active"):
+                actor = str(grant["user_id"])
+                role = str(grant["role"])
+                permission = {"reader": "read", "viewer": "read", "approver": "approve", "reviewer": "approve", "operator": "operate", "publisher": "operate", "admin": "admin"}.get(role, "read")
+        if not actor:
+            raise HTTPException(status_code=401, detail={"code": "invalid_token"})
+        if permission is None:
+            principal = service.principals[actor]
+            role = next(iter(principal.roles), "viewer")
+            permission = {"reader": "read", "approver": "approve", "operator": "operate", "admin": "admin"}.get(role, "read")
         try:
             metadata = marketplace_defaults(marketplace_id)
             market_name, currency, zone = metadata.name, metadata.currency, metadata.timezone
@@ -1521,6 +1673,56 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                 object_type='task', object_id=task_id, result='recorded', metadata={'evidence_ids': body.evidence_ids, 'version': task['version']})
         return task
 
+    @application.post('/api/tasks/{task_id}/reassign')
+    def reassign_task(task_id: str, body: TaskReassignPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, 'prepare', credentials)
+        task = store.reassign_task(body.context, task_id, assignee=body.assignee, expected_version=body.expected_version)
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type='human', action='task:reassign',
+            object_type='task', object_id=task_id, result='recorded',
+            metadata={'assignee': task['assignee'], 'version': task['version']},
+        )
+        return task
+
+    @application.post('/api/evidences/upload', status_code=201)
+    def upload_evidence(body: EvidenceUploadPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, 'prepare', credentials)
+        result = store.upload_evidence(
+            body.context, filename=body.filename, content_type=body.content_type,
+            content_base64=body.content_base64, classification=body.classification,
+            source_ref=body.source_ref, case_id=body.case_id, actor_id=actor,
+            idempotency_key=body.idempotency_key,
+        )
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type='human', action='evidence:upload',
+            object_type='evidence', object_id=result['id'], result='recorded',
+            metadata={'filename': result['filename'], 'content_type': result['content_type'], 'checksum': result['checksum']},
+        )
+        return result
+
+    @application.get('/api/evidences/{evidence_id}/download')
+    def download_evidence(evidence_id: str, operation_id: str, account_id: str, marketplace_id: str,
+                          currency: str = "USD", timezone: str = "UTC",
+                          credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> Response:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, _access = context_auth(context, None, 'read', credentials)
+        raw, content_type, filename, checksum = store.download_evidence(context, evidence_id)
+        store._db().append_audit(
+            context, actor_id=actor, actor_type='human', action='evidence:download',
+            object_type='evidence', object_id=evidence_id, result='allowed',
+            metadata={'filename': filename, 'checksum': checksum},
+        )
+        return Response(
+            content=raw,
+            media_type=content_type,
+            headers={
+                'Content-Disposition': f'attachment; filename="{filename}"',
+                'X-Content-Type-Options': 'nosniff',
+                'Cache-Control': 'no-store, max-age=0',
+                'ETag': checksum,
+            },
+        )
+
     @application.post('/api/cases/{case_id}/verification')
     def verify_case(case_id: str, body: VerificationPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         actor, _access = context_auth(body.context, None, 'approve', credentials)
@@ -2099,41 +2301,9 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         context = query_context(operation_id, account_id, marketplace_id)
         actor, _access = context_auth(context, None, 'read', credentials)
-        try:
-            marketplace_defaults(marketplace_id)
-            amazon_settings = AmazonSettings.from_env(os.environ)
-            configured = (amazon_settings.seller_id == account_id
-                          and amazon_settings.marketplace_id == marketplace_id)
-        except (AmazonReadError, UnknownMarketplace):
-            configured = False
-        capability = {
-            'id': 'amazon:listings-read',
-            'provider': 'amazon_sp_api',
-            'object_type': 'listings',
-            'scope': {'account_id': account_id, 'marketplace_id': marketplace_id},
-            'source': 'amazon_sp_api',
-            'requirements': ['seller_id', 'marketplace_id', 'credentials'],
-            'read_mode': 'read_only' if configured else 'unavailable',
-            'write_mode': 'not_supported',
-            'verification_mode': 'configuration_only',
-            'validated_at': None,
-            'evidence_id': None,
-            'limitations': [
-                'external_connection_not_tested',
-                'external_write_not_supported',
-            ],
-            'constraints': {
-                'page_size': 20, 'max_pages_per_call': 20,
-                'external_mutation': False,
-            },
-            'alternative': 'assisted_import',
-            'configured': configured,
-        }
-        result = {
-            'items': [capability],
-            'coverage': 'configured' if configured else 'unavailable',
-            'external_mutation': False,
-        }
+        result = store.integration_capabilities_matrix(context)
+        capability = result['items'][0]
+        configured = bool(capability['configured'])
         store._db().append_audit(
             context,
             actor_id=actor,
@@ -2150,6 +2320,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                 'limitations': capability['limitations'],
                 'configured': configured,
                 'coverage': result['coverage'],
+                'capability_count': len(result['items']),
             },
         )
         return result
@@ -2296,6 +2467,227 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                 'required_count': len(result.get('required_fields', [])),
                 'missing_count': len(result.get('missing_fields', [])),
             },
+        )
+        return result
+
+    @application.get("/api/agents/jobs")
+    def list_agent_jobs(operation_id: str, account_id: str, marketplace_id: str,
+                        status: str | None = None, case_id: str | None = None,
+                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_agent_jobs(context, status=status, case_id=case_id), "external_mutation": False}
+
+    @application.post("/api/agents/jobs", status_code=201)
+    def enqueue_agent_job(body: AgentJobPayload,
+                          credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        job = store.enqueue_agent_job(
+            body.context, specialty=body.specialty, payload=body.payload,
+            case_id=body.case_id, task_id=body.task_id, agent_version=body.agent_version,
+            idempotency_key=body.idempotency_key,
+        )
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="agent_job:enqueue",
+            object_type="agent_job", object_id=job["id"], result="recorded",
+            metadata={"specialty": job["specialty"], "status": job["status"]},
+        )
+        return job
+
+    @application.post("/api/agents/jobs/{job_id}/run")
+    def run_agent_job(job_id: str, body: AgentJobVersionPayload,
+                      credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        job = store.run_agent_job(body.context, job_id, expected_version=body.expected_version, actor_id=actor)
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="agent_job:run",
+            object_type="agent_job", object_id=job_id, result=job["status"],
+            metadata={"usage_event_id": job.get("usage_event_id"), "steps": job.get("steps"), "external_mutation": False},
+        )
+        return job
+
+    @application.post("/api/agents/jobs/{job_id}/cancel")
+    def cancel_agent_job(job_id: str, body: AgentJobVersionPayload,
+                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        job = store.cancel_agent_job(body.context, job_id, expected_version=body.expected_version)
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="agent_job:cancel",
+            object_type="agent_job", object_id=job_id, result="recorded", metadata={"version": job["version"]},
+        )
+        return job
+
+    @application.get("/api/access/grants")
+    def list_access_grants(operation_id: str, account_id: str, marketplace_id: str,
+                           credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_access_grants(context), "external_mutation": False}
+
+    @application.post("/api/access/grants", status_code=201)
+    def create_access_grant(body: AccessGrantPayload,
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "manage_access", credentials)
+        grant = store.create_access_grant(
+            body.context, user_id=body.user_id, display_name=body.display_name,
+            role=body.role, created_by=actor, opaque_token=body.opaque_token,
+        )
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="access_grant:create",
+            object_type="access_grant", object_id=grant["id"], result="recorded",
+            metadata={"user_id": grant["user_id"], "role": grant["role"], "permissions_version": grant["permissions_version"]},
+        )
+        return grant
+
+    @application.post("/api/access/grants/{grant_id}/revoke")
+    def revoke_access_grant(grant_id: str, body: AccessGrantRevokePayload,
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "manage_access", credentials)
+        grant = store.revoke_access_grant(body.context, grant_id, expected_version=body.expected_version, revoked_by=actor)
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="access_grant:revoke",
+            object_type="access_grant", object_id=grant_id, result="recorded",
+            metadata={"user_id": grant["user_id"], "permissions_version": grant["permissions_version"]},
+        )
+        return grant
+
+    @application.get("/api/autonomy/rules")
+    def list_autonomy_rules(operation_id: str, account_id: str, marketplace_id: str,
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_autonomy_rules(context), "external_mutation": False}
+
+    @application.post("/api/autonomy/rules", status_code=201)
+    def configure_autonomy_rule(body: AutonomyRulePayload,
+                                credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "manage_access", credentials)
+        rule = store.configure_autonomy_rule(
+            body.context, rule_ref=body.rule_ref, action_class=body.action_class,
+            min_amount=body.min_amount, max_amount=body.max_amount, currency=body.currency, created_by=actor,
+        )
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="autonomy_rule:configure",
+            object_type="autonomy_rule", object_id=rule["rule_ref"], result="recorded",
+            metadata={"revision": rule["revision"], "status": rule["status"]},
+        )
+        return rule
+
+    @application.post("/api/autonomy/rules/{rule_ref}/simulate")
+    def simulate_autonomy_rule(rule_ref: str, body: AutonomyRuleSimulatePayload,
+                               credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "read", credentials)
+        return store.simulate_autonomy_rule(body.context, rule_ref=rule_ref, action_class=body.action_class, amount=body.amount)
+
+    @application.post("/api/autonomy/rules/{rule_ref}/revoke")
+    def revoke_autonomy_rule(rule_ref: str, body: AutonomyRuleRevokePayload,
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "manage_access", credentials)
+        rule = store.revoke_autonomy_rule(body.context, rule_ref, expected_version=body.expected_version)
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="autonomy_rule:revoke",
+            object_type="autonomy_rule", object_id=rule_ref, result="recorded",
+            metadata={"revision": rule["revision"]},
+        )
+        return rule
+
+    @application.get("/api/ops/posture")
+    def ops_posture(operation_id: str, account_id: str, marketplace_id: str,
+                    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return store.get_ops_posture(context)
+
+    @application.get("/api/ops/incidents")
+    def ops_incidents(operation_id: str, account_id: str, marketplace_id: str,
+                      credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_ops_incidents(context), "restore_gates": store.list_restore_gates(context) if hasattr(store._db(), "list_restore_gates") else []}
+
+    @application.post("/api/ops/incidents/triage", status_code=201)
+    def ops_incident_triage(body: IncidentTriagePayload,
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.triage_and_record_incident(
+            body.context,
+            event={
+                "incident_id": body.incident_id, "observed_at": body.observed_at,
+                "severity": body.severity, "source": body.source, "summary": body.summary,
+                "evidence_refs": body.evidence_refs, "next_action": body.next_action,
+            },
+            access_allowed=True, actor_id=actor,
+        )
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="ops:incident-triage",
+            object_type="ops_incident", object_id=body.incident_id, result=result["status"],
+            metadata={"route": result["route"], "escalation_required": result["escalation_required"]},
+        )
+        return result
+
+    @application.post("/api/ops/restore-gate")
+    def ops_restore_gate(body: RestoreGatePayload,
+                         credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "approve", credentials)
+        result = store.evaluate_restore_gate(
+            body.context, backup_ref=body.backup_ref, backup_status=body.backup_status,
+            restore_status=body.restore_status, external_state_known=body.external_state_known,
+            audit_preserved=body.audit_preserved, actor_id=actor,
+        )
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="ops:restore-gate",
+            object_type="ops_restore_gate", object_id=body.backup_ref, result=result["status"],
+            metadata={"blockers": result["blockers"]},
+        )
+        return result
+
+    @application.post("/api/ops/retention/sweep")
+    def ops_retention_sweep(body: RetentionSweepPayload,
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "manage_access", credentials)
+        result = store.sweep_retention(body.context, dry_run=body.dry_run)
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="ops:retention-sweep",
+            object_type="retention", object_id=body.context.operation_id, result="recorded",
+            metadata={"dry_run": body.dry_run, "expired_exports_found": result["expired_exports_found"]},
+        )
+        return result
+
+    @application.post("/api/account-health/assess")
+    def assess_account_health_route(body: AccountHealthPayload,
+                                    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.assess_account_health(
+            body.context,
+            facts={
+                "observed_at": body.observed_at, "access": body.access,
+                "notices": body.notices, "rules": body.rules, "documents": body.documents,
+            },
+        )
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="account_health:assess",
+            object_type="account_health", object_id=body.context.account_id, result=result.get("status", "recorded"),
+            metadata={"evidence_id": result.get("evidence_id")},
+        )
+        return result
+
+    @application.post("/api/programs/support/assess")
+    def assess_program_support_route(body: ProgramSupportPayload,
+                                     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.assess_program_and_support(
+            body.context,
+            assessment_id=body.assessment_id, program=body.program, need=body.need,
+            availability=body.availability, eligibility=body.eligibility,
+            evidence_refs=body.evidence_refs, economics_ref=body.economics_ref,
+            requirements=body.requirements, support_recipient=body.support_recipient,
+            support_channel=body.support_channel, support_body=body.support_body,
+        )
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="program_support:assess",
+            object_type="program_support", object_id=body.assessment_id,
+            result=result["assessment"]["recommendation"],
+            metadata={"evidence_id": result.get("evidence_id"), "external_mutation": "not_executed"},
         )
         return result
 

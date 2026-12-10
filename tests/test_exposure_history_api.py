@@ -43,7 +43,7 @@ def test_ads_exposure_history_roundtrip_is_scoped_and_redacted():
             "spend_age_seconds": 301, "tolerance_seconds": 300}
     try:
         with db:
-            assert db.migrate() in ([], ["001_custom_amazonrobot.sql"])
+            assert set(db.migrate()).issubset({"001_custom_amazonrobot.sql", "002_onboarding_sessions.sql", "003_runtime_governance.sql"})
         with TestClient(create_app(WorkerPlatform(db))) as client:
             headers = {"Authorization": f"Bearer {token}"}
             preview = client.post("/api/ads/exposure/preview", json=body, headers=headers)

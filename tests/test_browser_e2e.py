@@ -42,6 +42,14 @@ class InMemoryE2EDB:
         self.proposal_evidence: list[dict[str, Any]] = []
         self.approvals: list[dict[str, Any]] = []
         self.executions: list[dict[str, Any]] = []
+        self.publications: list[dict[str, Any]] = []
+        self.rules: list[dict[str, Any]] = []
+        self.agent_jobs: list[dict[str, Any]] = []
+        self.usage_events: list[dict[str, Any]] = []
+        self.access_grants: list[dict[str, Any]] = []
+        self.autonomy_rules: list[dict[str, Any]] = []
+        self.ops_incidents: list[dict[str, Any]] = []
+        self.ops_restore_gates: list[dict[str, Any]] = []
         self.audits: list[dict[str, Any]] = []
         self.onboarding: dict[tuple[str, str, str, str], dict[str, Any]] = {}
         self.pause_barriers: dict[tuple[str, str, str], dict[str, Any]] = {}
@@ -174,17 +182,43 @@ class InMemoryE2EDB:
                 created.append(row)
             return created
 
+    def create_task(self, context: Any, *, case_id: str, title: str, assignee: str, criterion: str,
+                    priority: int = 0, depends_on: list[str] | tuple[str, ...] = (),
+                    idempotency_key: str | None = None) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            now = datetime.now(timezone.utc).isoformat()
+            row = {
+                "id": str(uuid4()), "case_id": str(case_id), "operation_id": op, "account_id": acc,
+                "marketplace_id": mkt, "title": title, "assignee": assignee,
+                "criterion": criterion, "status": "todo", "priority": priority,
+                "depends_on": list(depends_on), "version": 1, "created_at": now, "updated_at": now,
+            }
+            self.tasks.append(row)
+            return dict(row)
+
     def list_tasks(self, context: Any, *, case_id: str | None = None) -> list[dict[str, Any]]:
         scope = self._scope(context)
         return [t for t in self.tasks if self._scope(t) == scope and (case_id is None or t["case_id"] == str(case_id))]
 
-    def update_task(self, context: Any, task_id: str, *, expected_version: int, status: str) -> dict[str, Any]:
+    def update_task(
+        self,
+        context: Any,
+        task_id: str,
+        *,
+        expected_version: int,
+        status: str | None = None,
+        assignee: str | None = None,
+    ) -> dict[str, Any]:
         scope = self._scope(context)
         with self._lock:
             task = next((t for t in self.tasks if self._scope(t) == scope and t["id"] == str(task_id)), None)
             if not task or task["version"] != expected_version:
                 raise ConflictError()
-            task["status"] = status
+            if status is not None:
+                task["status"] = status
+            if assignee is not None:
+                task["assignee"] = assignee
             task["version"] += 1
             task["updated_at"] = datetime.now(timezone.utc).isoformat()
             return dict(task)
@@ -236,6 +270,126 @@ class InMemoryE2EDB:
         scope = self._scope(context)
         return [p for p in self.proposals if self._scope(p) == scope]
 
+    def create_proposal_revision(self, context: Any, proposal_id: str, *, expected_revision: int,
+                                 payload: Mapping[str, Any], idempotency_key: str | None = None) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            existing = next((p for p in self.proposals if p["id"] == str(proposal_id) and p["revision"] == expected_revision and self._scope(p) == (op, acc, mkt)), None)
+            if not existing:
+                raise ConflictError("Revisão esperada não encontrada.")
+            row = {
+                "id": str(proposal_id), "case_id": existing["case_id"], "operation_id": op, "account_id": acc,
+                "marketplace_id": mkt, "offer_ref": existing["offer_ref"], "revision": expected_revision + 1,
+                "supersedes_id": str(proposal_id),
+                "payload": json.loads(json.dumps(payload, default=str)), "status": "draft",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            self.proposals.append(row)
+            return row
+
+    def list_knowledge_rules(self, context: Any, *, rule_ref: str | None = None,
+                             status: str | None = None, latest_only: bool = True) -> list[dict[str, Any]]:
+        scope = self._scope(context)
+        items = [r for r in self.rules if self._scope(r) == scope]
+        if rule_ref:
+            items = [r for r in items if r["rule_ref"] == rule_ref]
+        if latest_only:
+            latest: dict[str, dict[str, Any]] = {}
+            for item in items:
+                prev = latest.get(item["rule_ref"])
+                if prev is None or item["revision"] > prev["revision"]:
+                    latest[item["rule_ref"]] = item
+            items = list(latest.values())
+        if status:
+            items = [r for r in items if r["status"] == status]
+        return items
+
+    def create_knowledge_rule(self, context: Any, **kwargs: Any) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            row = {
+                "id": str(uuid4()), "operation_id": op, "account_id": acc, "marketplace_id": mkt,
+                "rule_ref": kwargs["rule_ref"], "revision": 1, "supersedes_id": None,
+                "source_ref": kwargs.get("source_ref"), "source_kind": kwargs["source_kind"],
+                "consulted_at": kwargs["consulted_at"].isoformat() if hasattr(kwargs["consulted_at"], "isoformat") else str(kwargs["consulted_at"]),
+                "scope": dict(kwargs.get("scope") or {}), "status": kwargs["status"],
+                "summary": kwargs["summary"], "support_refs": list(kwargs.get("support_refs") or []),
+                "affected_decisions": list(kwargs.get("affected_decisions") or []),
+                "reassessment_required": False, "created_by": kwargs.get("actor_id", "op"), "version": 1,
+            }
+            self.rules.append(row)
+            return dict(row)
+
+    def create_knowledge_rule_revision(self, context: Any, rule_id: str, **kwargs: Any) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            prev = next((r for r in self.rules if r["id"] == str(rule_id) and self._scope(r) == (op, acc, mkt)), None)
+            if not prev or prev["revision"] != kwargs["expected_revision"]:
+                raise ConflictError("Conflito de revisão na regra.")
+            row = {
+                **prev, "id": str(uuid4()), "revision": prev["revision"] + 1, "supersedes_id": prev["id"],
+                "source_ref": kwargs.get("source_ref"), "source_kind": kwargs["source_kind"],
+                "consulted_at": kwargs["consulted_at"].isoformat() if hasattr(kwargs["consulted_at"], "isoformat") else str(kwargs["consulted_at"]),
+                "scope": dict(kwargs.get("scope") or {}), "status": kwargs["status"],
+                "summary": kwargs["summary"], "support_refs": list(kwargs.get("support_refs") or []),
+                "affected_decisions": list(kwargs.get("affected_decisions") or []),
+                "reassessment_required": bool(kwargs.get("affected_decisions")),
+            }
+            self.rules.append(row)
+            return dict(row)
+
+    def retire_knowledge_rule(self, context: Any, rule_id: str, **kwargs: Any) -> dict[str, Any]:
+        return self.create_knowledge_rule_revision(
+            context, rule_id, expected_revision=kwargs["expected_revision"], source_ref=None,
+            source_kind="business", consulted_at=datetime.now(timezone.utc), scope={}, status="retired",
+            summary="Aposentada", support_refs=[], affected_decisions=[],
+        )
+
+    def prepare_publication_attempt(self, context: Any, *, proposal_id: str, revision: int, payload: Mapping[str, Any],
+                                    idempotency_key: str, actor_id: str) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            now = datetime.now(timezone.utc).isoformat()
+            row = {
+                "id": str(uuid4()), "proposal_id": str(proposal_id), "operation_id": op,
+                "account_id": acc, "marketplace_id": mkt, "revision": revision,
+                "payload": json.loads(json.dumps(payload, default=str)),
+                "payload_hash": canonical_payload_hash(payload), "status": "prepared",
+                "external_reference": None, "verification": {}, "version": 1,
+                "created_at": now, "updated_at": now,
+            }
+            self.publications.append(row)
+            return dict(row)
+
+    def list_publication_attempts(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
+        scope = self._scope(context)
+        return [p for p in self.publications if self._scope(p) == scope and (proposal_id is None or p["proposal_id"] == str(proposal_id))]
+
+    def send_publication_attempt(self, context: Any, attempt_id: str, *, expected_version: int, idempotency_key: str) -> dict[str, Any]:
+        scope = self._scope(context)
+        with self._lock:
+            row = next((p for p in self.publications if self._scope(p) == scope and p["id"] == str(attempt_id)), None)
+            if not row or row["version"] != expected_version:
+                raise ConflictError()
+            row["status"] = "sent_assisted"
+            row["version"] += 1
+            row["updated_at"] = datetime.now(timezone.utc).isoformat()
+            return dict(row)
+
+    def reconcile_publication_attempt(self, context: Any, attempt_id: str, *, expected_version: int, outcome: str,
+                                        external_reference: str | None = None, verification: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        scope = self._scope(context)
+        with self._lock:
+            row = next((p for p in self.publications if self._scope(p) == scope and p["id"] == str(attempt_id)), None)
+            if not row or row["version"] != expected_version:
+                raise ConflictError()
+            row["status"] = outcome
+            row["external_reference"] = external_reference
+            row["verification"] = dict(verification or {})
+            row["version"] += 1
+            row["updated_at"] = datetime.now(timezone.utc).isoformat()
+            return dict(row)
+
     def list_proposal_evidence(self, context: Any, proposal_id: str, *, revision: int) -> list[dict[str, Any]]:
         scope = self._scope(context)
         linked = {pe["evidence_id"] for pe in self.proposal_evidence
@@ -267,12 +421,43 @@ class InMemoryE2EDB:
 
     def get_pause(self, context: Any) -> dict[str, Any]:
         op, acc, mkt = self._scope(context)
-        return self.pause_barriers.get((op, acc, mkt), {
+        return dict(self.pause_barriers.get((op, acc, mkt), {
             "operation_id": op, "account_id": acc, "marketplace_id": mkt,
             "status": "running", "generation": 0, "version": 1,
             "requested_by": None, "reason": None, "requested_at": None,
             "paused_at": None, "resumed_at": None,
-        })
+        }))
+
+    def request_pause(self, context: Any, *, actor_id: str, reason: str) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            cur = self.get_pause(context)
+            cur.update({"status": "requested", "requested_by": actor_id, "reason": reason,
+                        "requested_at": datetime.now(timezone.utc).isoformat(), "version": cur["version"] + 1})
+            self.pause_barriers[(op, acc, mkt)] = cur
+            return dict(cur)
+
+    def confirm_pause(self, context: Any, *, actor_id: str, expected_version: int) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            cur = self.get_pause(context)
+            if cur["version"] != expected_version:
+                raise ConflictError()
+            cur.update({"status": "paused", "generation": cur["generation"] + 1,
+                        "paused_at": datetime.now(timezone.utc).isoformat(), "version": cur["version"] + 1})
+            self.pause_barriers[(op, acc, mkt)] = cur
+            return dict(cur)
+
+    def resume_pause(self, context: Any, *, actor_id: str, expected_version: int) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            cur = self.get_pause(context)
+            if cur["version"] != expected_version:
+                raise ConflictError()
+            cur.update({"status": "running", "resumed_at": datetime.now(timezone.utc).isoformat(),
+                        "version": cur["version"] + 1})
+            self.pause_barriers[(op, acc, mkt)] = cur
+            return dict(cur)
 
     def prepare_execution(self, context: Any, *, proposal_id: str, revision: int, payload: Mapping[str, Any],
                           idempotency_key: str, mode: str = "assisted") -> dict[str, Any]:
@@ -359,21 +544,221 @@ class InMemoryE2EDB:
     def get_audit_event(self, context: Any, event_id: str) -> dict[str, Any] | None:
         return next((a for a in self.list_audit(context) if a["id"] == str(event_id)), None)
 
-    def list_usage(self, context: Any, **kwargs: Any) -> dict[str, Any]:
-        self._scope(context)
+    def record_usage(self, context: Any, *, task_id: str, agent_id: str, units: Any, currency: str,
+                     cost: Any = None, cost_status: str = "unknown", period: str = "2026-12",
+                     metadata: Mapping[str, Any] | None = None, idempotency_key: str | None = None) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            if idempotency_key and (op, idempotency_key) in self.idempotency:
+                return self.idempotency[(op, idempotency_key)]
+            row = {
+                "id": str(uuid4()), "operation_id": op, "account_id": acc, "marketplace_id": mkt,
+                "task_id": task_id, "agent_id": agent_id, "units": str(units), "currency": currency,
+                "cost": str(cost) if cost is not None else None, "cost_status": cost_status,
+                "cost_available": cost is not None and cost_status in {"known", "estimated"},
+                "period": period, "cost_domain": "ai", "metadata": dict(metadata or {}),
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            self.usage_events.append(row)
+            if idempotency_key:
+                self.idempotency[(op, idempotency_key)] = row
+            return dict(row)
+
+    def list_usage(self, context: Any, *, task_id: str | None = None, period: str | None = None, limit: int = 100) -> dict[str, Any]:
+        scope = self._scope(context)
+        items = [u for u in self.usage_events if self._scope(u) == scope]
+        if task_id:
+            items = [u for u in items if u["task_id"] == task_id]
+        if period:
+            items = [u for u in items if u["period"] == period]
+        items = items[:limit]
+        units_sum = sum(float(u["units"]) for u in items)
         return {
-            "items": [],
+            "items": items,
             "summary": {
-                "units": "0",
+                "units": str(int(units_sum) if units_sum.is_integer() else units_sum),
                 "total_cost": None,
                 "currency": None,
                 "cost_status": "unknown",
                 "cost_available": False,
-                "missing_cost_count": 0,
+                "missing_cost_count": sum(1 for u in items if not u.get("cost_available")),
                 "cost_domain": "ai",
                 "ads_excluded": True,
             },
         }
+
+    def enqueue_agent_job(self, context: Any, *, specialty: str, payload: Mapping[str, Any],
+                          case_id: str | None = None, task_id: str | None = None,
+                          agent_version: str = "v1", currency: str = "USD",
+                          idempotency_key: str | None = None) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            now = datetime.now(timezone.utc).isoformat()
+            row = {
+                "id": str(uuid4()), "operation_id": op, "account_id": acc, "marketplace_id": mkt,
+                "case_id": case_id, "task_id": task_id, "specialty": specialty,
+                "agent_version": agent_version, "payload": json.loads(json.dumps(payload, default=str)),
+                "status": "queued", "steps": 0, "cost": None, "currency": currency,
+                "cost_status": "unknown", "usage_event_id": None, "result": {}, "error": None,
+                "version": 1, "created_at": now, "started_at": None, "completed_at": None, "updated_at": now,
+            }
+            self.agent_jobs.append(row)
+            return dict(row)
+
+    def get_agent_job(self, context: Any, job_id: str) -> dict[str, Any] | None:
+        scope = self._scope(context)
+        return next((dict(j) for j in self.agent_jobs if self._scope(j) == scope and j["id"] == str(job_id)), None)
+
+    def list_agent_jobs(self, context: Any, *, status: str | None = None, case_id: str | None = None) -> list[dict[str, Any]]:
+        scope = self._scope(context)
+        items = [dict(j) for j in self.agent_jobs if self._scope(j) == scope]
+        if status:
+            items = [j for j in items if j["status"] == status]
+        if case_id:
+            items = [j for j in items if j["case_id"] == str(case_id)]
+        return items
+
+    def update_agent_job(self, context: Any, job_id: str, *, expected_version: int, status: str,
+                         steps: int | None = None, cost: Any = None, cost_status: str | None = None,
+                         usage_event_id: str | None = None, result: Mapping[str, Any] | None = None,
+                         error: Mapping[str, Any] | None = None, started: bool = False, completed: bool = False) -> dict[str, Any]:
+        scope = self._scope(context)
+        with self._lock:
+            row = next((j for j in self.agent_jobs if self._scope(j) == scope and j["id"] == str(job_id)), None)
+            if not row or row["version"] != expected_version:
+                raise ConflictError()
+            now = datetime.now(timezone.utc).isoformat()
+            row["status"] = status
+            if steps is not None:
+                row["steps"] = steps
+            if cost_status is not None:
+                row["cost_status"] = cost_status
+            if usage_event_id is not None:
+                row["usage_event_id"] = usage_event_id
+            if result is not None:
+                row["result"] = json.loads(json.dumps(result, default=str))
+            row["error"] = json.loads(json.dumps(error, default=str)) if error is not None else None
+            if started and row["started_at"] is None:
+                row["started_at"] = now
+            if completed:
+                row["completed_at"] = now
+            row["version"] += 1
+            row["updated_at"] = now
+            return dict(row)
+
+    def create_access_grant(self, context: Any, *, user_id: str, display_name: str, role: str,
+                            token_hash: str, created_by: str) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            existing = next((g for g in self.access_grants if self._scope(g) == (op, acc, mkt) and g["user_id"] == user_id), None)
+            now = datetime.now(timezone.utc).isoformat()
+            if existing:
+                existing.update({"display_name": display_name, "role": role, "token_hash": token_hash,
+                                 "active": True, "permissions_version": existing["permissions_version"] + 1,
+                                 "revoked_by": None, "revoked_at": None, "version": existing["version"] + 1, "updated_at": now})
+                return {k: v for k, v in existing.items() if k != "token_hash"}
+            row = {
+                "id": str(uuid4()), "operation_id": op, "account_id": acc, "marketplace_id": mkt,
+                "user_id": user_id, "display_name": display_name, "role": role, "token_hash": token_hash,
+                "active": True, "permissions_version": 1, "created_by": created_by,
+                "revoked_by": None, "revoked_at": None, "version": 1, "created_at": now, "updated_at": now,
+            }
+            self.access_grants.append(row)
+            return {k: v for k, v in row.items() if k != "token_hash"}
+
+    def list_access_grants(self, context: Any) -> list[dict[str, Any]]:
+        scope = self._scope(context)
+        return [{k: v for k, v in g.items() if k != "token_hash"} for g in self.access_grants if self._scope(g) == scope]
+
+    def find_access_grant_by_token_hash(self, context: Any, token_hash: str) -> dict[str, Any] | None:
+        scope = self._scope(context)
+        return next((dict(g) for g in self.access_grants if self._scope(g) == scope and g["token_hash"] == token_hash), None)
+
+    def revoke_access_grant(self, context: Any, grant_id: str, *, expected_version: int, revoked_by: str) -> dict[str, Any]:
+        scope = self._scope(context)
+        with self._lock:
+            row = next((g for g in self.access_grants if self._scope(g) == scope and g["id"] == str(grant_id)), None)
+            if not row or row["version"] != expected_version:
+                raise ConflictError()
+            now = datetime.now(timezone.utc).isoformat()
+            row.update({"active": False, "permissions_version": row["permissions_version"] + 1,
+                        "revoked_by": revoked_by, "revoked_at": now, "version": row["version"] + 1, "updated_at": now})
+            return {k: v for k, v in row.items() if k != "token_hash"}
+
+    def configure_autonomy_rule(self, context: Any, *, rule_ref: str, action_class: str,
+                                min_amount: Any, max_amount: Any, currency: str, created_by: str) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        with self._lock:
+            existing = next((r for r in self.autonomy_rules if self._scope(r) == (op, acc, mkt) and r["rule_ref"] == rule_ref), None)
+            now = datetime.now(timezone.utc).isoformat()
+            if existing:
+                existing.update({"action_class": action_class, "min_amount": str(min_amount), "max_amount": str(max_amount),
+                                 "currency": currency, "status": "active", "revision": existing["revision"] + 1,
+                                 "version": existing["version"] + 1, "updated_at": now})
+                return dict(existing)
+            row = {
+                "id": str(uuid4()), "operation_id": op, "account_id": acc, "marketplace_id": mkt,
+                "rule_ref": rule_ref, "action_class": action_class, "min_amount": str(min_amount),
+                "max_amount": str(max_amount), "currency": currency, "status": "active",
+                "revision": 1, "created_by": created_by, "version": 1, "created_at": now, "updated_at": now,
+            }
+            self.autonomy_rules.append(row)
+            return dict(row)
+
+    def list_autonomy_rules(self, context: Any) -> list[dict[str, Any]]:
+        scope = self._scope(context)
+        return [dict(r) for r in self.autonomy_rules if self._scope(r) == scope]
+
+    def revoke_autonomy_rule(self, context: Any, rule_ref: str, *, expected_version: int) -> dict[str, Any]:
+        scope = self._scope(context)
+        with self._lock:
+            row = next((r for r in self.autonomy_rules if self._scope(r) == scope and r["rule_ref"] == rule_ref), None)
+            if not row or row["version"] != expected_version:
+                raise ConflictError()
+            row.update({"status": "revoked", "revision": row["revision"] + 1, "version": row["version"] + 1,
+                        "updated_at": datetime.now(timezone.utc).isoformat()})
+            return dict(row)
+
+    def record_ops_incident(self, context: Any, *, incident: Mapping[str, Any], created_by: str) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        row = {
+            "id": str(uuid4()), "operation_id": op, "account_id": acc, "marketplace_id": mkt,
+            "incident_id": incident["incident_id"], "severity": incident["severity"], "source": incident["source"],
+            "route": incident["route"], "status": incident["status"], "summary": incident["summary"],
+            "evidence_refs": list(incident.get("evidence_refs", [])),
+            "missing_data": list(incident.get("missing_data", [])),
+            "escalation_required": bool(incident.get("escalation_required")),
+            "observed_at": incident["observed_at"], "created_by": created_by,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        self.ops_incidents.append(row)
+        return dict(row)
+
+    def list_ops_incidents(self, context: Any) -> list[dict[str, Any]]:
+        scope = self._scope(context)
+        return [dict(i) for i in self.ops_incidents if self._scope(i) == scope]
+
+    def record_restore_gate(self, context: Any, *, backup_ref: str, backup_status: str, restore_status: str,
+                            external_state_known: bool, gate: Mapping[str, Any], evaluated_by: str) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        row = {
+            "id": str(uuid4()), "operation_id": op, "account_id": acc, "marketplace_id": mkt,
+            "backup_ref": backup_ref, "backup_status": backup_status, "restore_status": restore_status,
+            "external_state_known": external_state_known, "audit_preserved": bool(gate.get("audit_preserved")),
+            "gate_status": gate["status"], "blockers": list(gate.get("blockers", [])),
+            "evaluated_by": evaluated_by, "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        self.ops_restore_gates.append(row)
+        return dict(row)
+
+    def list_restore_gates(self, context: Any) -> list[dict[str, Any]]:
+        scope = self._scope(context)
+        return [dict(g) for g in self.ops_restore_gates if self._scope(g) == scope]
+
+    def sweep_retention(self, context: Any, *, dry_run: bool = True) -> dict[str, Any]:
+        self._scope(context)
+        return {"dry_run": dry_run, "expired_exports_found": 0, "expired_exports_removed": 0,
+                "audit_events_preserved": True, "active_evidences_preserved": True}
 
     def dashboard_snapshot(self, context: Any) -> dict[str, list[dict[str, Any]]]:
         return {
@@ -637,7 +1022,7 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Reconciliar').click()")
                         await cdp.wait_for("document.body.innerText.includes('Confirmação registrada no serviço')")
 
-                        # 7. Human verification & task/case completion on /equipe (US-06 / US-13 / US-19)
+                        # 7. Human verification, task creation/reassignment & evidence download on /equipe (US-06 / US-13 / US-19)
                         await cdp.eval("Array.from(document.querySelectorAll('.nav-link')).find(a => a.textContent.includes('Equipe e tarefas')).click()")
                         await cdp.wait_for("document.body.innerText.includes('Parecer humano')")
                         await cdp.eval("""(() => {
@@ -654,10 +1039,63 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                             form.requestSubmit();
                         })()""")
                         await cdp.wait_for("document.body.innerText.includes('Parecer humano registrado')")
+                        await cdp.eval("""(() => {
+                            const form = Array.from(document.querySelectorAll('form')).find(f => f.textContent.includes('Criar tarefa'));
+                            const inputs = form.querySelectorAll('input');
+                            const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+                            setter.call(inputs[0], 'Conferir regra FBA');
+                            inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+                            setter.call(inputs[1], 'catalog-specialist');
+                            inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+                            setter.call(inputs[2], 'Checklist validado');
+                            inputs[2].dispatchEvent(new Event('input', { bubbles: true }));
+                        })()""")
+                        await cdp.wait_for("!Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Criar tarefa').disabled")
+                        await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Criar tarefa').click()")
+                        await cdp.wait_for("document.body.innerText.includes('Conferir regra FBA')")
 
-                        # 8. Audit timeline in /configuracoes (US-09-04 / US-44-04)
+                        # Enqueue & run persistent agent job inside /equipe -> automatic usage event (GAP-05)
+                        await cdp.wait_for("Array.from(document.querySelectorAll('button')).some(b => b.textContent.includes('Enfileirar job de agente'))")
+                        await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Enfileirar job de agente')).click()")
+                        await cdp.wait_for("Array.from(document.querySelectorAll('button')).some(b => b.textContent.trim() === 'Executar job')")
+                        await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Executar job').click()")
+                        await cdp.wait_for("document.body.innerText.includes('evento de uso registrado')")
+
+                        # 8. Knowledge Rules, Dynamic Access, Autonomy, Ops Posture & Audit timeline in /configuracoes (GAP-06 / GAP-12 / US-09-04)
                         await cdp.eval("Array.from(document.querySelectorAll('.nav-link')).find(a => a.textContent.includes('Configurações')).click()")
-                        await cdp.wait_for("document.body.innerText.includes('Escopos autorizados') && document.body.innerText.includes('onboarding:prepare-diagnostic')")
+                        await cdp.wait_for("document.body.innerText.includes('Matriz de capacidades') && document.body.innerText.includes('Governança dinâmica de acessos') && document.body.innerText.includes('Operação, incidentes, backup/restore') && document.body.innerText.includes('agent_job:run')")
+                        await cdp.eval("""(() => {
+                            const form = Array.from(document.querySelectorAll('form')).find(f => f.textContent.includes('Cadastrar regra'));
+                            const refInput = form.querySelector('input[placeholder*=\"fba\"]');
+                            const textarea = form.querySelector('textarea');
+                            const setterIn = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+                            const setterTa = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+                            setterIn.call(refInput, 'amazon-us:title-policy');
+                            refInput.dispatchEvent(new Event('input', { bubbles: true }));
+                            setterTa.call(textarea, 'Não inserir alegações promocionais no título.');
+                            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+                        })()""")
+                        await cdp.wait_for("!Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Cadastrar regra')).disabled")
+                        await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Cadastrar regra')).click()")
+                        await cdp.wait_for("document.body.innerText.includes('amazon-us:title-policy')")
+
+                        # 9. Custom studio readiness check in /personalizacao & Automated ARIA audit (GAP-13 / US-17-01..04)
+                        await cdp.eval("Array.from(document.querySelectorAll('.nav-link')).find(a => a.textContent.includes('Personalização')).click()")
+                        await cdp.wait_for("document.body.innerText.includes('Estúdio e governança Amazon Custom')")
+                        a11y = await cdp.eval("""(() => {
+                            const hasNav = Boolean(document.querySelector('nav'));
+                            const hasMain = Boolean(document.querySelector('main'));
+                            const h1Count = document.querySelectorAll('main h1, h1').length;
+                            const unlabeledControls = Array.from(document.querySelectorAll('main input, main select, main textarea')).filter(el => {
+                                if (el.type === 'hidden') return false;
+                                if (el.closest('label')) return false;
+                                if (el.id && document.querySelector(`label[for="${el.id}"]`)) return false;
+                                return !(el.getAttribute('aria-label') || el.getAttribute('aria-labelledby'));
+                            }).length;
+                            const unnamedButtons = Array.from(document.querySelectorAll('button')).filter(b => !(b.textContent.trim() || b.getAttribute('aria-label'))).length;
+                            return { hasNav, hasMain, h1Count, unlabeledControls, unnamedButtons };
+                        })()""")
+                        assert a11y == {"hasNav": True, "hasMain": True, "h1Count": 1, "unlabeledControls": 0, "unnamedButtons": 0}, a11y
                         assert cdp.errors == [], f"Uncaught browser JS errors: {cdp.errors}"
 
                 asyncio.run(scenario())

@@ -82,6 +82,29 @@ export interface NotificationDeliveryReconciliation { item: NotificationItem; re
 export interface ExecutionExport { id: string; kind: string; payload: Record<string, unknown>; checksum: string; createdBy: string | null; expiresAt: string | null; createdAt: string | null; }
 export interface ExecutionExportMetadata { id: string; kind: string; checksum: string; createdBy: string | null; expiresAt: string | null; createdAt: string | null; schema: string | null; itemCount: number; coverage: string; }
 export interface ReportExportHandle { id: string; kind: string; checksum: string; expiresAt: string | null; }
+export interface EvidenceUploadResult { id: string; filename: string; contentType: string; checksum: string; sizeBytes: number; classification: string; status: string; sourceType: string; }
+export interface EvidenceDownloadResult { blob: Blob; filename: string; contentType: string; checksum: string | null; }
+export interface KnowledgeRule { id: string; ruleRef: string; revision: number; supersedesId: string | null; sourceRef: string | null; sourceKind: 'official' | 'business' | 'inference' | string; consultedAt: string | null; scope: Record<string, string[]>; status: 'draft' | 'reviewed' | 'stale' | 'conflicting' | 'retired' | string; summary: string; supportRefs: string[]; affectedDecisions: string[]; reassessmentRequired: boolean; externalMutation: boolean; }
+export interface IntegrationCapability { id: string; provider: string; objectType: string; source: string; readMode: string; writeMode: string; verificationMode: string; limitations: string[]; alternative: string | null; configured: boolean; }
+export interface IntegrationCapabilitiesResult { items: IntegrationCapability[]; coverage: string; externalMutation: boolean; }
+export interface PilotQualificationResult { status: string; qualified: boolean; blockers: string[]; evidenceRefs: string[]; externalMutation: boolean; raw: Record<string, unknown>; }
+export interface PublicationAttempt { id: string; proposalId: string; revision: number; payload: Record<string, unknown>; payloadHash: string; status: string; externalReference: string | null; version: number; verification: Record<string, unknown>; createdAt: string | null; updatedAt: string | null; }
+export interface OfferReadinessResult { status: string; productId: string; region: string; blockers: string[]; requiredEvidence: string[]; raw: Record<string, unknown>; }
+export interface PricingScenariosResult { status: string; scenarios: Array<Record<string, unknown>>; warnings: string[]; evidenceId: string | null; raw: Record<string, unknown>; }
+export interface CommercialChangeResult { status: string; proposedPrice: string; warnings: string[]; blockers: string[]; evidenceId: string | null; raw: Record<string, unknown>; }
+export interface CustomReadinessResult { status: string; evidenceId: string | null; blockers: string[]; rationale: string[]; alternatives: string[]; raw: Record<string, unknown>; }
+export interface CustomProposal { proposalId: string; productId: string; revision: number; status: string; modelVersion: string; ruleVersion: string | null; evidenceId: string | null; blockers: string[]; raw: Record<string, unknown>; }
+export interface BudgetEnvelope { envelopeRef: string; periodStart: string; periodEnd: string; currency: string; version: number; status: string; limitAmount: string | null; observedSpend: string | null; reservedAmount: string | null; availableAmount: string | null; investmentReady: boolean; monitoringStatus: string | null; increaseBlocked: boolean; raw: Record<string, unknown>; }
+export interface BudgetReservation { id: string; envelopeRef: string; reservationRef: string; amount: string; currency: string; status: string; version: number; externalReference: string | null; }
+export interface LimitedTestResult { testId: string; status: string; evidenceId: string | null; warnings: string[]; raw: Record<string, unknown>; }
+export interface AdsExposureReportResult { reportId: string; status: string; coverage: string; currency: string; campaigns: Array<Record<string, unknown>>; raw: Record<string, unknown>; }
+export interface NotificationDeliveryEvent { id: string; channel: string; status: string; providerStatus: string | null; occurredAt: string | null; reason: string | null; raw: Record<string, unknown>; }
+export interface AgentJob { id: string; caseId: string | null; taskId: string | null; specialty: string; agentVersion: string; status: string; steps: number; costStatus: string; usageEventId: string | null; version: number; result: Record<string, unknown>; error: Record<string, unknown> | null; createdAt: string | null; completedAt: string | null; }
+export interface AccessGrant { id: string; userId: string; displayName: string; role: string; active: boolean; permissionsVersion: number; createdBy: string | null; revokedBy: string | null; revokedAt: string | null; version: number; issuedTokenOnce?: string; }
+export interface AutonomyRuleItem { id: string; ruleRef: string; actionClass: string; minAmount: string; maxAmount: string; currency: string; status: string; revision: number; version: number; }
+export interface OpsPosture { secretProvider: string; databaseConfigured: boolean; backupRestoreScriptReady: boolean; opsRunbookReady: boolean; a11yManualChecklistReady: boolean; auditRedactionActive: boolean; quarantineDownloadBlocked: boolean; rlsIsolationEnforced: boolean; pendingInfraItems: string[]; }
+export interface OpsIncident { id: string; incidentId: string; severity: string; source: string; route: string; status: string; summary: string; escalationRequired: boolean; missingData: string[]; }
+export interface OpsRestoreGate { id: string; backupRef: string; gateStatus: string; auditPreserved: boolean; blockers: string[]; }
 
 type Json = Record<string, unknown>;
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -489,6 +512,444 @@ export class ApiClient {
   }
 
   async conversation(context: OperationContext, text: string, requestId: string): Promise<ConversationResult> { const payload = record(await this.request<unknown>('/conversation', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, message: text, command_id: requestId }) })); return { status: stringValue(payload.status, 'unknown'), message: stringValue(payload.message ?? payload.answer, 'O serviço não retornou uma resposta.'), caseId: typeof payload.case_id === 'string' ? payload.case_id : undefined, taskId: typeof payload.task_id === 'string' ? payload.task_id : undefined, proposalId: typeof payload.proposal_id === 'string' ? payload.proposal_id : undefined, references: array(payload.references ?? payload.evidence).map(normalizeEvidence).filter((item): item is EvidenceRef => Boolean(item)), missingData: array(payload.missing_data).map(String) }; }
+
+  private contextBody(context: OperationContext) {
+    return { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id, currency: context.currency, timezone: context.timezone };
+  }
+
+  private scopeFull(context: OperationContext): string {
+    return `${this.scope(context)}&currency=${encodeURIComponent(context.currency)}&timezone=${encodeURIComponent(context.timezone)}`;
+  }
+
+  async createCase(context: OperationContext, input: { report: string; hypothesis: string }): Promise<ApiCase> {
+    const payload = await this.request<unknown>('/cases', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), report: input.report, hypothesis: input.hypothesis }) });
+    const item = normalizeCase(payload);
+    if (!item) throw new ApiError('O serviço não retornou o caso criado.', 502, 'invalid_response');
+    return item;
+  }
+
+  async createTask(context: OperationContext, input: { caseId: string; title: string; assignee: string; criterion: string; priority?: number; dependsOn?: string[] }): Promise<ApiTask> {
+    const payload = await this.request<unknown>('/tasks', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), case_id: input.caseId, title: input.title, assignee: input.assignee, criterion: input.criterion, priority: input.priority ?? 0, depends_on: input.dependsOn ?? [] }) });
+    const task = normalizeTask(payload);
+    if (!task) throw new ApiError('O serviço não retornou a tarefa criada.', 502, 'invalid_response');
+    return task;
+  }
+
+  async reassignTask(context: OperationContext, taskId: string, assignee: string, expectedVersion: number): Promise<ApiTask> {
+    const payload = await this.request<unknown>(`/tasks/${encodeURIComponent(taskId)}/reassign`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), assignee, expected_version: expectedVersion }) });
+    const task = normalizeTask(payload);
+    if (!task) throw new ApiError('O serviço não retornou a tarefa reatribuída.', 502, 'invalid_response');
+    return task;
+  }
+
+  async reviseProposal(context: OperationContext, proposalId: string, expectedRevision: number, desired: Record<string, unknown>, idempotencyKey: string = crypto.randomUUID()): Promise<ProposalRevision> {
+    const payload = await this.request<unknown>(`/proposals/${encodeURIComponent(proposalId)}/revision`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_revision: expectedRevision, desired, idempotency_key: idempotencyKey }) });
+    const proposal = normalizeProposal(payload);
+    if (!proposal) throw new ApiError('O serviço não retornou a nova revisão da proposta.', 502, 'invalid_response');
+    return proposal;
+  }
+
+  async uploadEvidence(context: OperationContext, input: { filename: string; contentType: string; contentBase64: string; classification?: string; sourceRef?: string; caseId?: string; idempotencyKey?: string }): Promise<EvidenceUploadResult> {
+    const payload = record(await this.request<unknown>('/evidences/upload', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), filename: input.filename, content_type: input.contentType, content_base64: input.contentBase64, classification: input.classification ?? 'document', source_ref: input.sourceRef ?? null, case_id: input.caseId ?? null, idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) }));
+    return { id: stringValue(payload.id), filename: stringValue(payload.filename, input.filename), contentType: stringValue(payload.content_type, input.contentType), checksum: stringValue(payload.checksum), sizeBytes: Number(payload.size_bytes ?? 0), classification: stringValue(payload.classification, 'document'), status: stringValue(payload.status, 'active'), sourceType: stringValue(payload.source_type, 'operator:upload') };
+  }
+
+  async downloadEvidence(context: OperationContext, evidenceId: string): Promise<EvidenceDownloadResult> {
+    const headers = new Headers();
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`);
+    const fetcher = this.fetcher;
+    let response: Response;
+    try { response = await fetcher(`${this.baseUrl}/evidences/${encodeURIComponent(evidenceId)}/download${this.scopeFull(context)}`, { method: 'GET', headers }); }
+    catch { throw new ApiError('Serviço indisponível ao baixar evidência.', 0, 'offline'); }
+    if (!response.ok) {
+      let body: Json = {};
+      try { body = record(await response.json()); } catch { body = {}; }
+      const nested = record(body.error ?? body.detail);
+      throw new ApiError(nestedMessage(body.message ?? body.detail ?? body.error, 'Não foi possível baixar a evidência.'), response.status, stringValue(nested.code ?? body.code, `http_${response.status}`));
+    }
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    const filename = match ? match[1] : `${evidenceId}.bin`;
+    const blob = await response.blob();
+    return { blob, filename, contentType: response.headers.get('Content-Type') ?? 'application/octet-stream', checksum: response.headers.get('ETag') };
+  }
+
+  private normalizeKnowledgeRule(value: unknown): KnowledgeRule {
+    const item = record(value);
+    const rawScope = record(item.scope);
+    const scope = Object.fromEntries(Object.entries(rawScope).map(([key, entry]) => [key, array(entry).map(String)]));
+    return { id: stringValue(item.id), ruleRef: stringValue(item.rule_ref ?? item.ruleRef), revision: Number(item.revision ?? 1), supersedesId: typeof item.supersedes_id === 'string' ? item.supersedes_id : null, sourceRef: typeof item.source_ref === 'string' ? item.source_ref : null, sourceKind: stringValue(item.source_kind ?? item.sourceKind, 'inference'), consultedAt: typeof item.consulted_at === 'string' ? item.consulted_at : null, scope, status: stringValue(item.status, 'draft'), summary: stringValue(item.summary), supportRefs: array(item.support_refs).map(String), affectedDecisions: array(item.affected_decisions).map(String), reassessmentRequired: Boolean(item.reassessment_required), externalMutation: Boolean(item.external_mutation) };
+  }
+
+  async knowledgeRules(context: OperationContext, options: { ruleRef?: string; status?: string; latestOnly?: boolean } = {}): Promise<KnowledgeRule[]> {
+    const query = new URLSearchParams({ operation_id: context.id, account_id: context.accountId, marketplace_id: context.marketplaceId, currency: context.currency, timezone: context.timezone, latest_only: String(options.latestOnly ?? true) });
+    if (options.ruleRef) query.set('rule_ref', options.ruleRef);
+    if (options.status) query.set('rule_status', options.status);
+    const payload = record(await this.request<unknown>(`/rules?${query.toString()}`));
+    return array(payload.items).map((entry) => this.normalizeKnowledgeRule(entry));
+  }
+
+  async createKnowledgeRule(context: OperationContext, input: { ruleRef: string; sourceRef?: string | null; sourceKind: 'official' | 'business' | 'inference'; consultedAt: string; scope?: Record<string, string[]>; status?: 'draft' | 'reviewed' | 'stale' | 'conflicting' | 'retired'; summary: string; supportRefs?: string[]; affectedDecisions?: string[]; idempotencyKey?: string }): Promise<KnowledgeRule> {
+    const payload = await this.request<unknown>('/rules', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), rule_ref: input.ruleRef, source_ref: input.sourceRef ?? null, source_kind: input.sourceKind, consulted_at: input.consultedAt, scope: input.scope ?? {}, status: input.status ?? 'draft', summary: input.summary, support_refs: input.supportRefs ?? [], affected_decisions: input.affectedDecisions ?? [], idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) });
+    return this.normalizeKnowledgeRule(payload);
+  }
+
+  async reviseKnowledgeRule(context: OperationContext, ruleId: string, input: { expectedRevision: number; sourceRef?: string | null; sourceKind: 'official' | 'business' | 'inference'; consultedAt: string; scope?: Record<string, string[]>; status: 'draft' | 'reviewed' | 'stale' | 'conflicting' | 'retired'; summary: string; supportRefs?: string[]; affectedDecisions?: string[]; idempotencyKey?: string }): Promise<KnowledgeRule> {
+    const payload = await this.request<unknown>(`/rules/${encodeURIComponent(ruleId)}/revision`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_revision: input.expectedRevision, source_ref: input.sourceRef ?? null, source_kind: input.sourceKind, consulted_at: input.consultedAt, scope: input.scope ?? {}, status: input.status, summary: input.summary, support_refs: input.supportRefs ?? [], affected_decisions: input.affectedDecisions ?? [], idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) });
+    return this.normalizeKnowledgeRule(payload);
+  }
+
+  async retireKnowledgeRule(context: OperationContext, ruleId: string, expectedRevision: number): Promise<KnowledgeRule> {
+    const payload = await this.request<unknown>(`/rules/${encodeURIComponent(ruleId)}/retire`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_revision: expectedRevision }) });
+    return this.normalizeKnowledgeRule(payload);
+  }
+
+  async integrationCapabilities(context: OperationContext): Promise<IntegrationCapabilitiesResult> {
+    const payload = record(await this.request<unknown>(`/integrations/capabilities${this.scope(context)}`));
+    return {
+      items: array(payload.items).map((entry) => {
+        const item = record(entry);
+        return { id: stringValue(item.id), provider: stringValue(item.provider), objectType: stringValue(item.object_type), source: stringValue(item.source), readMode: stringValue(item.read_mode, 'unavailable'), writeMode: stringValue(item.write_mode, 'not_supported'), verificationMode: stringValue(item.verification_mode, 'unknown'), limitations: array(item.limitations).map(String), alternative: typeof item.alternative === 'string' ? item.alternative : null, configured: Boolean(item.configured) };
+      }),
+      coverage: stringValue(payload.coverage, 'unavailable'),
+      externalMutation: Boolean(payload.external_mutation),
+    };
+  }
+
+  async qualifyPilot(context: OperationContext, input: { isolationVerified: boolean; accessDenialVerified: boolean; secretRedactionVerified: boolean; auditVerified: boolean; restoreVerified: boolean; externalActionsUnknown?: boolean; evidenceRefs: string[] }): Promise<PilotQualificationResult> {
+    const payload = record(await this.request<unknown>('/pilot/qualify', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), isolation_verified: input.isolationVerified, access_denial_verified: input.accessDenialVerified, secret_redaction_verified: input.secretRedactionVerified, audit_verified: input.auditVerified, restore_verified: input.restoreVerified, external_actions_unknown: input.externalActionsUnknown ?? false, evidence_refs: input.evidenceRefs }) }));
+    return { status: stringValue(payload.status, 'unknown'), qualified: Boolean(payload.qualified ?? payload.status === 'qualified'), blockers: array(payload.blockers).map(String), evidenceRefs: array(payload.evidence_refs).map(String), externalMutation: Boolean(payload.external_mutation), raw: payload };
+  }
+
+  private normalizePublication(value: unknown): PublicationAttempt | null {
+    const item = record(value);
+    const id = stringValue(item.id);
+    if (!id) return null;
+    return { id, proposalId: stringValue(item.proposal_id), revision: Number(item.revision ?? 1), payload: record(item.payload), payloadHash: stringValue(item.payload_hash), status: stringValue(item.status, 'unknown'), externalReference: typeof item.external_reference === 'string' ? item.external_reference : null, version: Number(item.version ?? 1), verification: record(item.verification), createdAt: typeof item.created_at === 'string' ? item.created_at : null, updatedAt: typeof item.updated_at === 'string' ? item.updated_at : null };
+  }
+
+  async publications(context: OperationContext, proposalId?: string): Promise<PublicationAttempt[]> {
+    const query = this.scope(context) + (proposalId ? `&proposal_id=${encodeURIComponent(proposalId)}` : '');
+    const payload = record(await this.request<unknown>(`/publications${query}`));
+    return array(payload.items).map((entry) => this.normalizePublication(entry)).filter((item): item is PublicationAttempt => Boolean(item));
+  }
+
+  async preparePublication(context: OperationContext, proposalId: string, revision: number, payloadValue: Record<string, unknown>, idempotencyKey: string = crypto.randomUUID()): Promise<PublicationAttempt> {
+    const payload = await this.request<unknown>('/publications/prepare', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), proposal_id: proposalId, revision_id: String(revision), payload: payloadValue, idempotency_key: idempotencyKey }) });
+    const item = this.normalizePublication(payload);
+    if (!item) throw new ApiError('O serviço não retornou a tentativa de publicação.', 502, 'invalid_response');
+    return item;
+  }
+
+  async sendPublication(context: OperationContext, attemptId: string, expectedVersion: number, idempotencyKey: string = crypto.randomUUID()): Promise<PublicationAttempt> {
+    const payload = await this.request<unknown>(`/publications/${encodeURIComponent(attemptId)}/send`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_version: expectedVersion, idempotency_key: idempotencyKey }) });
+    const item = this.normalizePublication(payload);
+    if (!item) throw new ApiError('O serviço não retornou o envio assistido de publicação.', 502, 'invalid_response');
+    return item;
+  }
+
+  async reconcilePublication(context: OperationContext, attemptId: string, expectedVersion: number, outcome: 'confirmed' | 'partial' | 'unknown' | 'failed', externalReference?: string, verification: Record<string, unknown> = {}): Promise<PublicationAttempt> {
+    const payload = await this.request<unknown>(`/publications/${encodeURIComponent(attemptId)}/reconcile`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_version: expectedVersion, outcome, external_reference: externalReference, verification }) });
+    const item = this.normalizePublication(payload);
+    if (!item) throw new ApiError('O serviço não retornou a reconciliação da publicação.', 502, 'invalid_response');
+    return item;
+  }
+
+  async offerReadiness(context: OperationContext, productId: string, region: string): Promise<OfferReadinessResult> {
+    const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/offer-readiness${this.scopeFull(context)}&region=${encodeURIComponent(region)}`));
+    return { status: stringValue(payload.status, 'unknown'), productId, region, blockers: array(payload.blockers).map(String), requiredEvidence: array(payload.required_evidence).map(String), raw: payload };
+  }
+
+  async pricingScenarios(context: OperationContext, productId: string, input: { scenarios: Array<Record<string, unknown>>; evidenceRefs?: string[]; logisticsOptions?: Array<Record<string, unknown>>; personalizationRequired?: boolean; idempotencyKey?: string }): Promise<PricingScenariosResult> {
+    const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/pricing-scenarios`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), scenarios: input.scenarios, evidence_refs: input.evidenceRefs ?? [], logistics_options: input.logisticsOptions ?? [], personalization_required: input.personalizationRequired ?? false, idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) }));
+    return { status: stringValue(payload.status, 'unknown'), scenarios: array(payload.scenarios).map(record), warnings: array(payload.warnings).map(String), evidenceId: typeof payload.evidence_id === 'string' ? payload.evidence_id : null, raw: payload };
+  }
+
+  async prepareCommercialChange(context: OperationContext, productId: string, input: { proposedPrice: string; effectiveFrom: string; effectiveUntil: string; verificationPlan: string[]; expectedEconomicVersion?: number | null; idempotencyKey?: string }): Promise<CommercialChangeResult> {
+    const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/commercial-change`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), proposed_price: input.proposedPrice, effective_from: input.effectiveFrom, effective_until: input.effectiveUntil, verification_plan: input.verificationPlan, expected_economic_version: input.expectedEconomicVersion ?? null, idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) }));
+    return { status: stringValue(payload.status, 'unknown'), proposedPrice: stringValue(payload.proposed_price, input.proposedPrice), warnings: array(payload.warnings).map(String), blockers: array(payload.blockers).map(String), evidenceId: typeof payload.evidence_id === 'string' ? payload.evidence_id : null, raw: payload };
+  }
+
+  async customReadiness(context: OperationContext, productId: string, input: { personalizationNeed: boolean; regionalAvailability: 'available' | 'unavailable' | 'unknown'; productSuitability: 'suitable' | 'conditional' | 'unsuitable' | 'unknown'; eligibility: Record<string, unknown>; alternatives?: string[] }): Promise<CustomReadinessResult> {
+    const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/custom/readiness`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), personalization_need: input.personalizationNeed, regional_availability: input.regionalAvailability, product_suitability: input.productSuitability, eligibility: input.eligibility, alternatives: input.alternatives ?? [] }) }));
+    return { status: stringValue(payload.status, 'unknown'), evidenceId: typeof payload.evidence_id === 'string' ? payload.evidence_id : null, blockers: array(payload.blockers).map(String), rationale: array(payload.rationale).map(String), alternatives: array(payload.alternatives).map(String), raw: payload };
+  }
+
+  async customReadinessHistory(context: OperationContext, productId: string, limit = 50, cursor = 0): Promise<Array<Record<string, unknown>>> {
+    const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/custom/readiness/history${this.scopeFull(context)}&limit=${limit}&cursor=${cursor}`));
+    return array(payload.items).map(record);
+  }
+
+  private normalizeCustomProposal(value: unknown, fallbackProductId: string): CustomProposal {
+    const item = record(value);
+    return { proposalId: stringValue(item.proposal_id ?? item.id), productId: stringValue(item.product_id, fallbackProductId), revision: Number(item.revision ?? 1), status: stringValue(item.status, 'unknown'), modelVersion: stringValue(item.model_version), ruleVersion: typeof item.rule_version === 'string' ? item.rule_version : null, evidenceId: typeof item.evidence_id === 'string' ? item.evidence_id : null, blockers: array(item.blockers).map(String), raw: item };
+  }
+
+  async createCustomProposal(context: OperationContext, productId: string, input: { proposalId: string; modelVersion: string; options: Array<Record<string, unknown>>; pricingRules?: Array<Record<string, unknown>>; productionHandoff: string; captured: Record<string, unknown>; production: Record<string, unknown>; costsValidated?: boolean; logisticsValidated?: boolean; costEvidenceRefs?: string[]; logisticsEvidenceRefs?: string[]; ruleVersion?: string | null; idempotencyKey?: string }): Promise<CustomProposal> {
+    const payload = await this.request<unknown>(`/products/${encodeURIComponent(productId)}/custom/proposals`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), proposal_id: input.proposalId, model_version: input.modelVersion, options: input.options, pricing_rules: input.pricingRules ?? [], production_handoff: input.productionHandoff, captured: input.captured, production: input.production, costs_validated: input.costsValidated ?? false, logistics_validated: input.logisticsValidated ?? false, cost_evidence_refs: input.costEvidenceRefs ?? [], logistics_evidence_refs: input.logisticsEvidenceRefs ?? [], rule_version: input.ruleVersion ?? null, idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) });
+    return this.normalizeCustomProposal(payload, productId);
+  }
+
+  async reviseCustomProposal(context: OperationContext, productId: string, proposalId: string, input: { expectedRevision: number; productionSpec?: Record<string, unknown> | null; ruleVersion?: string | null; idempotencyKey?: string }): Promise<CustomProposal> {
+    const payload = await this.request<unknown>(`/products/${encodeURIComponent(productId)}/custom/proposals/${encodeURIComponent(proposalId)}/revision`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_revision: input.expectedRevision, production_spec: input.productionSpec ?? null, rule_version: input.ruleVersion ?? null, idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) });
+    return this.normalizeCustomProposal(payload, productId);
+  }
+
+  async approveCustomProposal(context: OperationContext, productId: string, proposalId: string, expectedRevision: number, authorizationRef: string): Promise<CustomProposal> {
+    const payload = await this.request<unknown>(`/products/${encodeURIComponent(productId)}/custom/proposals/${encodeURIComponent(proposalId)}/approve`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_revision: expectedRevision, authorization_ref: authorizationRef, idempotency_key: crypto.randomUUID() }) });
+    return this.normalizeCustomProposal(payload, productId);
+  }
+
+  async checkCustomActivation(context: OperationContext, productId: string, proposalId: string, input: { authorizationRef: string; correlationId: string; currentModelVersion: string; currentRuleVersion?: string | null }): Promise<CustomProposal> {
+    const payload = await this.request<unknown>(`/products/${encodeURIComponent(productId)}/custom/proposals/${encodeURIComponent(proposalId)}/activation-check`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), authorization_ref: input.authorizationRef, correlation_id: input.correlationId, current_model_version: input.currentModelVersion, current_rule_version: input.currentRuleVersion ?? null }) });
+    return this.normalizeCustomProposal(payload, productId);
+  }
+
+  async customProposalHistory(context: OperationContext, productId: string, proposalId: string, limit = 50, cursor = 0): Promise<Array<Record<string, unknown>>> {
+    const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/custom/proposals/${encodeURIComponent(proposalId)}/history${this.scopeFull(context)}&limit=${limit}&cursor=${cursor}`));
+    return array(payload.items).map(record);
+  }
+
+  private normalizeBudgetEnvelope(value: unknown, fallbackRef: string): BudgetEnvelope {
+    const item = record(value);
+    return { envelopeRef: stringValue(item.envelope_ref ?? item.envelopeRef, fallbackRef), periodStart: stringValue(item.period_start), periodEnd: stringValue(item.period_end), currency: stringValue(item.currency, 'USD'), version: Number(item.version ?? 1), status: stringValue(item.status, 'unknown'), limitAmount: decimalText(item.limit_amount ?? item.limit), observedSpend: decimalText(item.observed_spend), reservedAmount: decimalText(item.reserved_amount), availableAmount: decimalText(item.available_amount), investmentReady: Boolean(item.investment_ready), monitoringStatus: typeof item.monitoring_status === 'string' ? item.monitoring_status : null, increaseBlocked: Boolean(item.increase_blocked), raw: item };
+  }
+
+  private normalizeBudgetReservation(value: unknown): BudgetReservation {
+    const item = record(value);
+    return { id: stringValue(item.id), envelopeRef: stringValue(item.envelope_ref), reservationRef: stringValue(item.reservation_ref), amount: stringValue(item.amount, '0'), currency: stringValue(item.currency, 'USD'), status: stringValue(item.status, 'unknown'), version: Number(item.version ?? 1), externalReference: typeof item.external_reference === 'string' ? item.external_reference : null };
+  }
+
+  async budgetEnvelope(context: OperationContext, envelopeRef: string, periodStart: string, periodEnd: string, currency = context.currency): Promise<BudgetEnvelope> {
+    const payload = await this.request<unknown>(`/budgets/${encodeURIComponent(envelopeRef)}${this.scope(context)}&period_start=${encodeURIComponent(periodStart)}&period_end=${encodeURIComponent(periodEnd)}&currency=${encodeURIComponent(currency)}`);
+    return this.normalizeBudgetEnvelope(payload, envelopeRef);
+  }
+
+  async setBudgetEconomicModel(context: OperationContext, envelopeRef: string, input: { periodStart: string; periodEnd: string; currency?: string; expectedVersion: number; modelRef: string; status: 'published' | 'estimated' | 'stale'; validUntil?: string | null; costsConsidered?: string[]; gaps?: string[]; sourceRefs?: string[] }): Promise<BudgetEnvelope> {
+    const payload = await this.request<unknown>(`/budgets/${encodeURIComponent(envelopeRef)}/economic-model`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), period_start: input.periodStart, period_end: input.periodEnd, currency: input.currency ?? context.currency, expected_version: input.expectedVersion, model_ref: input.modelRef, status: input.status, valid_until: input.validUntil ?? null, costs_considered: input.costsConsidered ?? [], gaps: input.gaps ?? [], source_refs: input.sourceRefs ?? [] }) });
+    return this.normalizeBudgetEnvelope(payload, envelopeRef);
+  }
+
+  async updateBudgetObservation(context: OperationContext, envelopeRef: string, input: { periodStart: string; periodEnd: string; currency?: string; expectedVersion: number; observedSpend: string | null; pendingEstimate?: string; observedSpendStatus: 'known' | 'estimated' | 'unknown'; observedSpendAt: string; spendToleranceSeconds: number; nativeLimitVerified?: boolean }): Promise<BudgetEnvelope> {
+    const payload = await this.request<unknown>(`/budgets/${encodeURIComponent(envelopeRef)}/observation`, { method: 'PUT', body: JSON.stringify({ context: this.contextBody(context), period_start: input.periodStart, period_end: input.periodEnd, currency: input.currency ?? context.currency, expected_version: input.expectedVersion, observed_spend: input.observedSpend, pending_estimate: input.pendingEstimate ?? '0', observed_spend_status: input.observedSpendStatus, observed_spend_at: input.observedSpendAt, spend_tolerance_seconds: input.spendToleranceSeconds, native_limit_verified: input.nativeLimitVerified ?? false }) });
+    return this.normalizeBudgetEnvelope(payload, envelopeRef);
+  }
+
+  async budgetReservations(context: OperationContext, envelopeRef: string, periodStart: string, periodEnd: string, currency = context.currency): Promise<BudgetReservation[]> {
+    const payload = record(await this.request<unknown>(`/budgets/${encodeURIComponent(envelopeRef)}/reservations${this.scope(context)}&period_start=${encodeURIComponent(periodStart)}&period_end=${encodeURIComponent(periodEnd)}&currency=${encodeURIComponent(currency)}`));
+    return array(payload.items).map((entry) => this.normalizeBudgetReservation(entry));
+  }
+
+  async reserveBudget(context: OperationContext, envelopeRef: string, input: { periodStart: string; periodEnd: string; currency?: string; amount: string; reservationRef: string; limitAmount: string; policyRevision: string; observedSpend?: string | null; pendingEstimate?: string; safetyMargin?: string; idempotencyKey?: string }): Promise<BudgetReservation> {
+    const payload = await this.request<unknown>(`/budgets/${encodeURIComponent(envelopeRef)}/reservations`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), period_start: input.periodStart, period_end: input.periodEnd, currency: input.currency ?? context.currency, amount: input.amount, reservation_ref: input.reservationRef, idempotency_key: input.idempotencyKey ?? crypto.randomUUID(), limit_amount: input.limitAmount, policy_revision: input.policyRevision, observed_spend: input.observedSpend ?? null, pending_estimate: input.pendingEstimate ?? '0', safety_margin: input.safetyMargin ?? '0' }) });
+    return this.normalizeBudgetReservation(payload);
+  }
+
+  async reconcileBudgetReservation(context: OperationContext, reservationId: string, expectedVersion: number, outcome: 'confirmed' | 'unknown' | 'failed' | 'released', externalReference?: string): Promise<BudgetReservation> {
+    const payload = await this.request<unknown>(`/budgets/reservations/${encodeURIComponent(reservationId)}/reconcile`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_version: expectedVersion, outcome, external_reference: externalReference ?? null }) });
+    return this.normalizeBudgetReservation(payload);
+  }
+
+  async prepareLimitedTest(context: OperationContext, input: { productId: string; testId: string; region: string; objective: string; targeting: Array<Record<string, unknown>>; budget: Record<string, unknown>; duration: string; stopRules: string[]; productEvidenceRefs?: string[]; idempotencyKey?: string }): Promise<LimitedTestResult> {
+    const payload = record(await this.request<unknown>('/ads/limited-tests', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), product_id: input.productId, test_id: input.testId, region: input.region, objective: input.objective, targeting: input.targeting, budget: input.budget, duration: input.duration, stop_rules: input.stopRules, product_evidence_refs: input.productEvidenceRefs ?? [], idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) }));
+    return { testId: stringValue(payload.test_id, input.testId), status: stringValue(payload.status, 'unknown'), evidenceId: typeof payload.evidence_id === 'string' ? payload.evidence_id : null, warnings: array(payload.warnings).map(String), raw: payload };
+  }
+
+  async monitorLimitedTest(context: OperationContext, testId: string, input: { currency?: string; observedSpend?: string | null; observedAt?: string | null; limit: string; reserved: string; toleranceSeconds: number; policyRevision: string; currentPolicyRevision: string; increase: string; authorizationRef?: string | null; metrics?: Record<string, unknown>; budgetEnvelopeRef?: string | null; budgetPeriodStart?: string | null; budgetPeriodEnd?: string | null; budgetReservationRef?: string | null; idempotencyKey?: string }): Promise<LimitedTestResult> {
+    const payload = record(await this.request<unknown>(`/ads/limited-tests/${encodeURIComponent(testId)}/monitor`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), test_id: testId, currency: input.currency ?? context.currency, observed_spend: input.observedSpend ?? null, observed_at: input.observedAt ?? null, limit: input.limit, reserved: input.reserved, tolerance_seconds: input.toleranceSeconds, policy_revision: input.policyRevision, current_policy_revision: input.currentPolicyRevision, increase: input.increase, authorization_ref: input.authorizationRef ?? null, metrics: input.metrics ?? {}, budget_envelope_ref: input.budgetEnvelopeRef ?? null, budget_period_start: input.budgetPeriodStart ?? null, budget_period_end: input.budgetPeriodEnd ?? null, budget_reservation_ref: input.budgetReservationRef ?? null, idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) }));
+    return { testId, status: stringValue(record(payload.adjustment).status ?? payload.status, 'recorded'), evidenceId: typeof payload.evidence_id === 'string' ? payload.evidence_id : null, warnings: array(payload.warnings).map(String), raw: payload };
+  }
+
+  async evaluateLimitedTest(context: OperationContext, testId: string, input: { version: string; design?: 'observational' | 'controlled' | 'native_if_available'; minimumSamples: number; sampleCount: number; evidenceRefs: string[]; baselineEvidenceRef?: string | null; costEvidenceRefs?: string[]; observedEffect?: 'positive' | 'negative' | 'neutral' | null; decisionRules: Array<Record<string, unknown>>; deviation?: boolean; idempotencyKey?: string }): Promise<LimitedTestResult> {
+    const payload = record(await this.request<unknown>(`/ads/limited-tests/${encodeURIComponent(testId)}/evaluate`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), test_id: testId, version: input.version, design: input.design ?? 'observational', minimum_samples: input.minimumSamples, sample_count: input.sampleCount, evidence_refs: input.evidenceRefs, baseline_evidence_ref: input.baselineEvidenceRef ?? null, cost_evidence_refs: input.costEvidenceRefs ?? [], observed_effect: input.observedEffect ?? null, decision_rules: input.decisionRules, deviation: input.deviation ?? false, idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) }));
+    return { testId, status: stringValue(payload.status, 'recorded'), evidenceId: typeof payload.evidence_id === 'string' ? payload.evidence_id : null, warnings: array(payload.warnings).map(String), raw: payload };
+  }
+
+  async limitedTestHistory(context: OperationContext, testId: string, limit = 50, cursor = 0): Promise<Array<Record<string, unknown>>> {
+    const payload = record(await this.request<unknown>(`/ads/limited-tests/${encodeURIComponent(testId)}/history${this.scopeFull(context)}&limit=${limit}&cursor=${cursor}`));
+    return array(payload.items).map(record);
+  }
+
+  async reportAdsExposure(context: OperationContext, input: { reportId: string; currency?: string; period: Record<string, unknown>; campaigns: Array<Record<string, unknown>> }): Promise<AdsExposureReportResult> {
+    const payload = record(await this.request<unknown>('/ads/exposure/report', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), report_id: input.reportId, currency: input.currency ?? context.currency, period: input.period, campaigns: input.campaigns }) }));
+    return { reportId: stringValue(payload.report_id, input.reportId), status: stringValue(payload.status, 'recorded'), coverage: stringValue(payload.coverage, 'unknown'), currency: stringValue(payload.currency, input.currency ?? context.currency), campaigns: array(payload.campaigns).map(record), raw: payload };
+  }
+
+  async adsExposureReportsHistory(context: OperationContext, limit = 50): Promise<Array<Record<string, unknown>>> {
+    const payload = record(await this.request<unknown>(`/ads/exposure/reports/history${this.scopeFull(context)}&limit=${limit}`));
+    return array(payload.items).map(record);
+  }
+
+  async adsExposureHistory(context: OperationContext, limit = 50): Promise<Array<Record<string, unknown>>> {
+    const payload = record(await this.request<unknown>(`/ads/exposure/history${this.scopeFull(context)}&limit=${limit}`));
+    return array(payload.items).map(record);
+  }
+
+  async notificationDeliveryHistory(context: OperationContext, notificationId: string, limit = 50): Promise<NotificationDeliveryEvent[]> {
+    const payload = record(await this.request<unknown>(`/notifications/${encodeURIComponent(notificationId)}/delivery-history${this.scopeFull(context)}&limit=${limit}`));
+    return array(payload.items).map((entry) => {
+      const item = record(entry);
+      return { id: stringValue(item.id ?? item.event_id), channel: stringValue(item.channel, 'internal'), status: stringValue(item.status ?? item.delivery_status, 'unknown'), providerStatus: typeof item.provider_status === 'string' ? item.provider_status : null, occurredAt: typeof item.occurred_at === 'string' ? item.occurred_at : typeof item.created_at === 'string' ? item.created_at : null, reason: typeof item.reason === 'string' ? item.reason : null, raw: item };
+    });
+  }
+
+  private normalizeAgentJob(value: unknown): AgentJob {
+    const item = record(value);
+    return {
+      id: stringValue(item.id),
+      caseId: typeof item.case_id === 'string' ? item.case_id : null,
+      taskId: typeof item.task_id === 'string' ? item.task_id : null,
+      specialty: stringValue(item.specialty, 'unknown'),
+      agentVersion: stringValue(item.agent_version, 'v1'),
+      status: stringValue(item.status, 'queued'),
+      steps: Number(item.steps ?? 0),
+      costStatus: stringValue(item.cost_status, 'unknown'),
+      usageEventId: typeof item.usage_event_id === 'string' ? item.usage_event_id : null,
+      version: Number(item.version ?? 1),
+      result: record(item.result),
+      error: item.error ? record(item.error) : null,
+      createdAt: typeof item.created_at === 'string' ? item.created_at : null,
+      completedAt: typeof item.completed_at === 'string' ? item.completed_at : null,
+    };
+  }
+
+  async agentJobs(context: OperationContext, options: { status?: string; caseId?: string } = {}): Promise<AgentJob[]> {
+    const query = new URLSearchParams({ operation_id: context.id, account_id: context.accountId, marketplace_id: context.marketplaceId });
+    if (options.status) query.set('status', options.status);
+    if (options.caseId) query.set('case_id', options.caseId);
+    const payload = record(await this.request<unknown>(`/agents/jobs?${query.toString()}`));
+    return array(payload.items).map((entry) => this.normalizeAgentJob(entry));
+  }
+
+  async enqueueAgentJob(context: OperationContext, input: { specialty: string; payload?: Record<string, unknown>; caseId?: string; taskId?: string; agentVersion?: string; idempotencyKey?: string }): Promise<AgentJob> {
+    const payload = await this.request<unknown>('/agents/jobs', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), specialty: input.specialty, payload: input.payload ?? {}, case_id: input.caseId ?? null, task_id: input.taskId ?? null, agent_version: input.agentVersion ?? 'v1', idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) });
+    return this.normalizeAgentJob(payload);
+  }
+
+  async runAgentJob(context: OperationContext, jobId: string, expectedVersion: number): Promise<AgentJob> {
+    const payload = await this.request<unknown>(`/agents/jobs/${encodeURIComponent(jobId)}/run`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_version: expectedVersion }) });
+    return this.normalizeAgentJob(payload);
+  }
+
+  async cancelAgentJob(context: OperationContext, jobId: string, expectedVersion: number): Promise<AgentJob> {
+    const payload = await this.request<unknown>(`/agents/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_version: expectedVersion }) });
+    return this.normalizeAgentJob(payload);
+  }
+
+  private normalizeAccessGrant(value: unknown): AccessGrant {
+    const item = record(value);
+    return {
+      id: stringValue(item.id),
+      userId: stringValue(item.user_id),
+      displayName: stringValue(item.display_name),
+      role: stringValue(item.role),
+      active: Boolean(item.active),
+      permissionsVersion: Number(item.permissions_version ?? 1),
+      createdBy: typeof item.created_by === 'string' ? item.created_by : null,
+      revokedBy: typeof item.revoked_by === 'string' ? item.revoked_by : null,
+      revokedAt: typeof item.revoked_at === 'string' ? item.revoked_at : null,
+      version: Number(item.version ?? 1),
+      issuedTokenOnce: typeof item.issued_token_once === 'string' ? item.issued_token_once : undefined,
+    };
+  }
+
+  async accessGrants(context: OperationContext): Promise<AccessGrant[]> {
+    const payload = record(await this.request<unknown>(`/access/grants${this.scope(context)}`));
+    return array(payload.items).map((entry) => this.normalizeAccessGrant(entry));
+  }
+
+  async createAccessGrant(context: OperationContext, input: { userId: string; displayName: string; role: string; opaqueToken?: string }): Promise<AccessGrant> {
+    const payload = await this.request<unknown>('/access/grants', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), user_id: input.userId, display_name: input.displayName, role: input.role, opaque_token: input.opaqueToken ?? null }) });
+    return this.normalizeAccessGrant(payload);
+  }
+
+  async revokeAccessGrant(context: OperationContext, grantId: string, expectedVersion: number): Promise<AccessGrant> {
+    const payload = await this.request<unknown>(`/access/grants/${encodeURIComponent(grantId)}/revoke`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_version: expectedVersion }) });
+    return this.normalizeAccessGrant(payload);
+  }
+
+  private normalizeAutonomyRule(value: unknown): AutonomyRuleItem {
+    const item = record(value);
+    return {
+      id: stringValue(item.id),
+      ruleRef: stringValue(item.rule_ref),
+      actionClass: stringValue(item.action_class),
+      minAmount: stringValue(item.min_amount, '0'),
+      maxAmount: stringValue(item.max_amount, '0'),
+      currency: stringValue(item.currency, 'USD'),
+      status: stringValue(item.status, 'active'),
+      revision: Number(item.revision ?? 1),
+      version: Number(item.version ?? 1),
+    };
+  }
+
+  async autonomyRules(context: OperationContext): Promise<AutonomyRuleItem[]> {
+    const payload = record(await this.request<unknown>(`/autonomy/rules${this.scope(context)}`));
+    return array(payload.items).map((entry) => this.normalizeAutonomyRule(entry));
+  }
+
+  async configureAutonomyRule(context: OperationContext, input: { ruleRef: string; actionClass: string; minAmount: string; maxAmount: string; currency?: string }): Promise<AutonomyRuleItem> {
+    const payload = await this.request<unknown>('/autonomy/rules', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), rule_ref: input.ruleRef, action_class: input.actionClass, min_amount: input.minAmount, max_amount: input.maxAmount, currency: input.currency ?? context.currency }) });
+    return this.normalizeAutonomyRule(payload);
+  }
+
+  async simulateAutonomyRule(context: OperationContext, ruleRef: string, actionClass: string, amount: string): Promise<Record<string, unknown>> {
+    return record(await this.request<unknown>(`/autonomy/rules/${encodeURIComponent(ruleRef)}/simulate`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), action_class: actionClass, amount }) }));
+  }
+
+  async revokeAutonomyRule(context: OperationContext, ruleRef: string, expectedVersion: number): Promise<AutonomyRuleItem> {
+    const payload = await this.request<unknown>(`/autonomy/rules/${encodeURIComponent(ruleRef)}/revoke`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_version: expectedVersion }) });
+    return this.normalizeAutonomyRule(payload);
+  }
+
+  async opsPosture(context: OperationContext): Promise<OpsPosture> {
+    const payload = record(await this.request<unknown>(`/ops/posture${this.scope(context)}`));
+    return {
+      secretProvider: stringValue(payload.secret_provider, 'env'),
+      databaseConfigured: Boolean(payload.database_configured),
+      backupRestoreScriptReady: Boolean(payload.backup_restore_script_ready),
+      opsRunbookReady: Boolean(payload.ops_runbook_ready),
+      a11yManualChecklistReady: Boolean(payload.a11y_manual_checklist_ready),
+      auditRedactionActive: Boolean(payload.audit_redaction_active),
+      quarantineDownloadBlocked: Boolean(payload.quarantine_download_blocked),
+      rlsIsolationEnforced: Boolean(payload.rls_isolation_enforced),
+      pendingInfraItems: array(payload.pending_infra_items).map(String),
+    };
+  }
+
+  async opsIncidentsAndGates(context: OperationContext): Promise<{ incidents: OpsIncident[]; restoreGates: OpsRestoreGate[] }> {
+    const payload = record(await this.request<unknown>(`/ops/incidents${this.scope(context)}`));
+    return {
+      incidents: array(payload.items).map((entry) => {
+        const item = record(entry);
+        return { id: stringValue(item.id), incidentId: stringValue(item.incident_id), severity: stringValue(item.severity, 'normal'), source: stringValue(item.source, 'unknown'), route: stringValue(item.route, 'operations'), status: stringValue(item.status, 'pending'), summary: stringValue(item.summary), escalationRequired: Boolean(item.escalation_required), missingData: array(item.missing_data).map(String) };
+      }),
+      restoreGates: array(payload.restore_gates).map((entry) => {
+        const item = record(entry);
+        return { id: stringValue(item.id), backupRef: stringValue(item.backup_ref), gateStatus: stringValue(item.gate_status, 'blocked'), auditPreserved: Boolean(item.audit_preserved), blockers: array(item.blockers).map(String) };
+      }),
+    };
+  }
+
+  async triageOpsIncident(context: OperationContext, input: { incidentId: string; observedAt: string; severity: 'critical' | 'high' | 'normal' | 'low'; source: 'application' | 'queue' | 'storage' | 'connector' | 'account' | 'unknown'; summary: string; evidenceRefs?: string[] }): Promise<Record<string, unknown>> {
+    return record(await this.request<unknown>('/ops/incidents/triage', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), incident_id: input.incidentId, observed_at: input.observedAt, severity: input.severity, source: input.source, summary: input.summary, evidence_refs: input.evidenceRefs ?? [] }) }));
+  }
+
+  async evaluateOpsRestoreGate(context: OperationContext, input: { backupRef: string; backupStatus: string; restoreStatus: string; externalStateKnown: boolean; auditPreserved: boolean }): Promise<Record<string, unknown>> {
+    return record(await this.request<unknown>('/ops/restore-gate', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), backup_ref: input.backupRef, backup_status: input.backupStatus, restore_status: input.restoreStatus, external_state_known: input.externalStateKnown, audit_preserved: input.auditPreserved }) }));
+  }
+
+  async sweepOpsRetention(context: OperationContext, dryRun = true): Promise<Record<string, unknown>> {
+    return record(await this.request<unknown>('/ops/retention/sweep', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), dry_run: dryRun }) }));
+  }
+
+  async assessAccountHealth(context: OperationContext, input: { observedAt: string; access: boolean; notices?: Array<Record<string, unknown>>; documents?: Record<string, string> }): Promise<Record<string, unknown>> {
+    return record(await this.request<unknown>('/account-health/assess', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), observed_at: input.observedAt, access: input.access, notices: input.notices ?? [], rules: [], documents: input.documents ?? {} }) }));
+  }
+
+  async assessProgramAndSupport(context: OperationContext, input: { assessmentId: string; program: string; need: string; availability: 'available' | 'unavailable' | 'unknown'; eligibility: 'confirmed' | 'pending' | 'not_eligible' | 'unknown'; evidenceRefs?: string[]; economicsRef?: string | null; supportRecipient?: string | null; supportChannel?: string | null; supportBody?: string | null }): Promise<Record<string, unknown>> {
+    return record(await this.request<unknown>('/programs/support/assess', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), assessment_id: input.assessmentId, program: input.program, need: input.need, availability: input.availability, eligibility: input.eligibility, evidence_refs: input.evidenceRefs ?? [], economics_ref: input.economicsRef ?? null, requirements: [], support_recipient: input.supportRecipient ?? null, support_channel: input.supportChannel ?? null, support_body: input.supportBody ?? null }) }));
+  }
 }
 
 export const emptyOperationalData = (): OperationalData => ({ metrics: [], products: [], evidence: [], cases: [], tasks: [], proposals: [], generatedAt: null });
