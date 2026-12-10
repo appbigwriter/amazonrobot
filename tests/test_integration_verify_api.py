@@ -47,3 +47,23 @@ def test_verify_integration_runs_bounded_read_only_probe(monkeypatch):
     assert response.json()["external_mutation"] is False
     assert backend.audit[-1]["action"] == "integration:verify"
 
+
+def test_verify_catalog_provider_uses_persisted_asin_and_never_mutates(monkeypatch):
+    auth_headers = auth(monkeypatch); amazon_env(monkeypatch)
+
+    class Platform(WorkerPlatform):
+        def list_products(self, _context): return [{"asin": "B000123456"}]
+
+    class FakeCatalog:
+        def __init__(self, _vault): pass
+        def fetch_catalog_item(self, *, asin, marketplace_id):
+            assert asin == "B000123456" and marketplace_id == SCOPE["marketplace_id"]
+            return {"status": "observed", "external_mutation": False}
+
+    monkeypatch.setattr("team_amazon.api_service.SpApiCatalogPricingClient", FakeCatalog)
+    backend = Backend()
+    with TestClient(create_app(Platform(backend))) as client:
+        response = client.post("/api/integrations/verify", json={"context": SCOPE, "provider": "amazon_sp_api_catalog"}, headers=auth_headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"status": "verified", "provider": "amazon_sp_api_catalog", "error_code": None, "http_status": None, "items_seen": 1, "external_mutation": False}
+

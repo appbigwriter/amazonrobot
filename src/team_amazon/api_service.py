@@ -2802,7 +2802,8 @@ class WorkerPlatform:
 
     def verify_integration(self, context: Any, *, provider: str = 'amazon_sp_api') -> dict[str, Any]:
         """Perform one bounded read-only smoke test against a configured provider."""
-        if provider != 'amazon_sp_api':
+        supported = {'amazon_sp_api', 'amazon_sp_api_catalog', 'amazon_sp_api_pricing', 'amazon_sp_api_reports'}
+        if provider not in supported:
             raise DomainError('integration_provider_not_supported', 'Provider de verificação não suportado.')
         account_id = str(getattr(context, 'account_id', '') or context['account_id'])
         marketplace_id = str(getattr(context, 'marketplace_id', '') or context['marketplace_id'])
@@ -2812,6 +2813,38 @@ class WorkerPlatform:
             if settings.seller_id != account_id or settings.marketplace_id != marketplace_id:
                 return {'status': 'blocked', 'provider': provider, 'error_code': 'context_credentials_mismatch',
                         'items_seen': 0, 'external_mutation': False}
+            if provider != 'amazon_sp_api':
+                if provider == 'amazon_sp_api_reports':
+                    result = SpApiReportsClient(SecretVaultProvider()).fetch_latest_report_rows(
+                        marketplace_id=marketplace_id,
+                        report_type=str(os.getenv('AMAZON_SP_API_REPORT_TYPE', '')).strip() or None,
+                    )
+                    if result.get('status') == 'completed':
+                        status = 'verified'
+                    elif result.get('status') == 'waiting_data':
+                        status = 'waiting_data'
+                    else:
+                        status = 'failed'
+                    return {'status': status, 'provider': provider,
+                            'error_code': result.get('status') if status == 'failed' else None,
+                            'http_status': result.get('provider_status'),
+                            'items_seen': len(result.get('items', [])) if isinstance(result.get('items'), list) else 0,
+                            'external_mutation': False}
+                products = self.list_products(context)
+                asin = next((str(item.get('asin')).strip().upper() for item in products
+                             if isinstance(item, Mapping) and item.get('asin')), '')
+                if not asin:
+                    return {'status': 'blocked', 'provider': provider, 'error_code': 'asin_required',
+                            'items_seen': 0, 'external_mutation': False}
+                client = SpApiCatalogPricingClient(SecretVaultProvider())
+                result = (client.fetch_catalog_item(asin=asin, marketplace_id=marketplace_id)
+                          if provider == 'amazon_sp_api_catalog'
+                          else client.fetch_competitive_pricing(asin=asin, marketplace_id=marketplace_id))
+                observed = result.get('status') == 'observed'
+                return {'status': 'verified' if observed else 'failed', 'provider': provider,
+                        'error_code': None if observed else result.get('status'),
+                        'http_status': result.get('provider_status'), 'items_seen': 1 if observed else 0,
+                        'external_mutation': False}
             client = AmazonReadClient(settings)
             try:
                 page = client.search_listings()
