@@ -856,6 +856,7 @@ class ProductInspectPayload(BaseModel):
     fields: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
     assets: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
     variation_family: dict[str, Any] | None = None
+    refresh_external: StrictBool = False
 
 
 class ListingDiffPreviewPayload(BaseModel):
@@ -2967,6 +2968,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         res = store.inspect_product_catalog(body.context, product_id, {
             "expected": body.expected, "links": body.links, "fields": body.fields,
             "assets": body.assets, "variation_family": body.variation_family,
+            "refresh_external": body.refresh_external,
         })
         store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="catalog:inspect",
                                  object_type="product", object_id=product_id, result="recorded",

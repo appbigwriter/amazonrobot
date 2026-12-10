@@ -2554,7 +2554,13 @@ class WorkerPlatform:
         except (CatalogQualityError, ListingQualityError, VariationError) as exc:
             raise DomainError(exc.code, f'Falha na inspeção de catálogo/listing: {exc.code}') from exc
         ev = self._record(context, 'operator:catalog-inspection', {'catalog': catalog_res, 'listing': listing_res, 'variation': variation_res})
-        return {'catalog': catalog_res, 'listing': listing_res, 'variation': variation_res, 'evidence_id': ev['id'], 'external_mutation': False}
+        external = None
+        if bool(data.get('refresh_external')) and product.get('asin'):
+            external = SpApiCatalogPricingClient().fetch_catalog_item(
+                asin=str(product['asin']), marketplace_id=str(context.marketplace_id),
+            )
+        return {'catalog': catalog_res, 'listing': listing_res, 'variation': variation_res,
+                'external_catalog': external, 'evidence_id': ev['id'], 'external_mutation': False}
 
     def preview_listing_diff(self, context: Any, *, product_id: str, proposed_payload: Mapping[str, Any],
                              expected_base_version: str, proposal_id: str | None = None) -> dict[str, Any]:

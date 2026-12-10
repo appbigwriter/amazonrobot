@@ -518,6 +518,24 @@ class SpApiCatalogPricingClient(BaseAmazonExternalConnector):
         except Exception as exc:
             return self._blocked("pricing_fetch_failed", Redactor.text(str(exc)), extra={"asin": asin})
 
+    def fetch_catalog_item(self, *, asin: str, marketplace_id: str) -> dict[str, Any]:
+        """Read the official Catalog Items representation for one ASIN."""
+        enabled = str(self.vault.environ.get("AMAZON_SP_API_CATALOG_ENABLED", "")).strip().lower() == "true"
+        if not enabled:
+            return self._blocked("catalog_connector_not_configured", "Conector SP-API Catalog não habilitado.", extra={"asin": asin})
+        client = self._sp_api()
+        if client is None:
+            return self._blocked("catalog_credentials_missing", "Credenciais SP-API incompletas.", extra={"asin": asin})
+        try:
+            data = client.request_json(
+                "GET", f"/catalog/2022-04-01/items/{urllib.parse.quote(asin, safe='')}",
+                params={"marketplaceIds": marketplace_id, "includedData": "summaries,attributes,identifiers,relationships,salesRanks"},
+            )
+            return {"status": "observed", "external_mutation": False, "asin": asin,
+                    "payload": data, "source": "amazon_sp_api_catalog"}
+        except AmazonReadError as exc:
+            return self._blocked(exc.code, "SP-API Catalog não respondeu.", extra={"asin": asin})
+
 
 class SpApiListingsWriteClient(BaseAmazonExternalConnector):
     provider = "amazon_sp_api_listings_write"
