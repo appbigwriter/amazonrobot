@@ -96,3 +96,33 @@ def test_finance_agent_can_use_scoped_economics_tool(monkeypatch):
         requested = result.json()["result"]["tool_context"]["requested_tools"]
         assert requested[0]["status"] == "allowed"
         assert requested[0]["output"]["unit_contribution"] == "48"
+
+
+def test_agent_job_uses_explicit_llm_token_rates_for_usage_cost(monkeypatch):
+    scope = {"operation_id": "op-llm-cost", "account_id": "acct-llm-cost", "marketplace_id": "ATVPDKIKX0DER"}
+    _admin, operator, _viewer = _setup_auth(monkeypatch, scope)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("TEAM_AMAZON_LLM_INPUT_USD_PER_1K", "0.001")
+    monkeypatch.setenv("TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K", "0.002")
+    monkeypatch.setattr(api_service, "advise_operation", lambda *_args, **_kwargs: {
+        "status": "advice", "provider": "openai", "usage": {
+            "input_tokens": 1000, "output_tokens": 500, "total_tokens": 1500,
+        }, "answer": "ok", "questions": [], "facts": [], "hypotheses": [],
+        "missing_data": [], "evidence_refs": [],
+    })
+    platform = WorkerPlatform(InMemoryE2EDB())
+    with TestClient(create_app(platform)) as client:
+        queued = client.post("/api/agents/jobs", headers=operator, json={
+            "context": scope, "specialty": "catalog",
+            "payload": {"objective": "precificar uso", "use_llm": True},
+        })
+        assert queued.status_code == 201, queued.text
+        job = queued.json()
+        result = client.post(f"/api/agents/jobs/{job['id']}/run", headers=operator, json={
+            "context": scope, "expected_version": job["version"],
+        })
+        assert result.status_code == 200, result.text
+        body = result.json()
+        assert body["cost_status"] == "estimated"
+        usage = client.get("/api/usage", headers=operator, params={**scope}).json()
+        assert usage["items"][0]["cost"] == "0.002000"

@@ -17,6 +17,17 @@
 - O padrão é bloqueado. Para habilitar a capacidade, provisionar no cofre as chaves de assinatura AWS usadas pelo SP-API (`AMAZON_SP_API_AWS_ACCESS_KEY`, `AMAZON_SP_API_AWS_SECRET_KEY` e, quando aplicável, `AMAZON_SP_API_AWS_SESSION_TOKEN`) e definir `AMAZON_SP_API_WRITE_ENABLED=true`.
 - Confirmar `seller_id`, marketplace e credenciais LWA válidos no mesmo contexto. O endpoint `GET /api/integrations/capabilities` deve retornar `amazon:listings-write.write_mode=controlled`.
 - Cada envio ainda exige permissão `execute`, `execute_external=true`, SKU, payload `productType/patches` e `authorized_reference` de aprovação. O sistema grava o envio como `awaiting_confirmation`; concluir com leitura SP-API e `POST /api/publications/{attempt_id}/reconcile`.
+
+## 2.2 Ledger de custo do LLM
+
+O uso de tokens não é tratado como preço. Para permitir uma estimativa auditável nos jobs de agentes, configure no API e no worker:
+
+```env
+TEAM_AMAZON_LLM_INPUT_USD_PER_1K=<tarifa de entrada>
+TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K=<tarifa de saída>
+```
+
+As duas tarifas são obrigatórias para marcar o custo como `estimated`; sem elas, o ledger permanece `unknown` e não declara custo zero.
 - Nunca habilitar essa flag em desenvolvimento sem sandbox, aprovação humana e plano de reconciliação. Ausência de qualquer requisito aparece como `policy_disabled`, `credentials_missing` ou bloqueio de autorização na matriz.
 
 ## 3. Protocolo de Backup e Restore (`US-10-04`)

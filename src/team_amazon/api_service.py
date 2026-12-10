@@ -2348,10 +2348,21 @@ class WorkerPlatform:
                                           str(raw_payload.get('objective') or f'Analisar {specialty}'),
                                           api_key=os.getenv('OPENAI_API_KEY', ''), model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'))
                 llm_usage = dict(advice.get('usage') or {})
-                total_tok = int(llm_usage.get('total_tokens') or 0)
-                if total_tok > 0:
-                    computed_cost = (Decimal(total_tok) * Decimal('0.000001')).quantize(Decimal('0.000001'))
-                    cost_status = 'estimated'
+                # Provider usage is not a price. Only estimate a monetary cost
+                # when the operator configured both model rates explicitly;
+                # otherwise the ledger stays honest and reports unknown cost.
+                input_rate = os.getenv('TEAM_AMAZON_LLM_INPUT_USD_PER_1K', '').strip()
+                output_rate = os.getenv('TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K', '').strip()
+                input_tokens = int(llm_usage.get('input_tokens') or 0)
+                output_tokens = int(llm_usage.get('output_tokens') or 0)
+                if input_rate and output_rate and (input_tokens > 0 or output_tokens > 0):
+                    try:
+                        computed_cost = (Decimal(input_rate) * Decimal(input_tokens) / Decimal('1000')
+                                         + Decimal(output_rate) * Decimal(output_tokens) / Decimal('1000')).quantize(Decimal('0.000001'))
+                        cost_status = 'estimated'
+                    except (InvalidOperation, ValueError):
+                        computed_cost = None
+                        cost_status = 'unknown'
             except InterviewAIError as exc:
                 # Provider failure must not strand a claimed job in running;
                 # the deterministic specialist result remains auditable and
