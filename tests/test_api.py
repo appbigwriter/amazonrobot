@@ -106,6 +106,24 @@ def test_products_crud_is_context_scoped_and_requires_role(client):
     assert archived.status_code == 200 and archived.json()["archived"] is True
 
 
+def test_product_offer_sku_is_unique_within_account_and_marketplace(client):
+    first = client.post(
+        "/api/products",
+        json={"context": context(), "name": "First Mug", "asin": "B0001", "sku": "SKU-SAME"},
+        headers=headers("operator-secret"),
+    )
+    assert first.status_code == 201
+
+    duplicate = client.post(
+        "/api/products",
+        json={"context": context(), "name": "Second Mug", "asin": "B0002", "sku": "SKU-SAME"},
+        headers=headers("operator-secret"),
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.json()["error"]["code"] == "duplicate_sku"
+
+
+
 def test_products_bulk_archive_requires_prepare_and_reports_result(client):
     created = client.post("/api/products", json={"context": context(), "name": "Bulk Mug", "sku": "BULK-1"}, headers=headers("operator-secret"))
     product_id = created.json()["product"]["id"]

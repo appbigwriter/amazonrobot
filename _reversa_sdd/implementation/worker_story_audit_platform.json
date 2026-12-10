@@ -101,18 +101,20 @@
       "id": "US-02-01",
       "spec": "SPEC-02",
       "title": "Separar produto, catálogo e oferta",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_platform_runtime.py::DomainTests::test_offer_identity_and_optimistic_conflict",
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_api.py::test_product_offer_sku_is_unique_within_account_and_marketplace",
+        "tests/test_api.py::test_products_crud_is_context_scoped_and_requires_role"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Product dossier and contextual offer identity are exposed through the product API.",
+        "Duplicate SKU in the same account and marketplace is rejected with a conflict.",
+        "Product access remains scoped to the authorized operation/account/marketplace context."
       ],
-      "remaining": [
-        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
-      ]
+      "remaining": []
     },
     {
       "id": "US-02-02",

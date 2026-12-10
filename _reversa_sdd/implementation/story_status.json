@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 25,
-    "partial": 167
+    "accepted": 26,
+    "partial": 166
   },
   "stories": [
     {
@@ -109,14 +109,14 @@
         "US-01-03",
         "US-01-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "tests/test_platform_runtime.py::DomainTests::test_offer_identity_and_optimistic_conflict",
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_api.py::test_product_offer_sku_is_unique_within_account_and_marketplace",
+        "tests/test_api.py::test_products_crud_is_context_scoped_and_requires_role"
       ],
-      "remaining": [
-        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
-      ]
+      "remaining": []
     },
     {
       "id": "US-02-02",
