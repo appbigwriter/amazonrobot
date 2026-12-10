@@ -36,6 +36,7 @@ As credenciais permanecem no backend. `.env` é ignorado pelo Git e pelo Docker.
 - `TEAM_AMAZON_LLM_INPUT_USD_PER_1K` e `TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K`: opcionais; tarifas explícitas do modelo em USD por 1.000 tokens. O ledger só estima custo quando ambas estão configuradas e o provedor retorna `input_tokens`/`output_tokens`; caso contrário mantém custo `unknown`.
 - `AMAZON_SP_API_REPORTS_ENABLED=true`: opt-in para o worker daemon executar sincronização periódica de Reports com checkpoint; `TEAM_AMAZON_REPORT_SYNC_INTERVAL_SECONDS` controla o intervalo (mínimo 30 s, padrão 900 s).
 - `AMAZON_SP_API_CATALOG_PRICING_ENABLED=true`: opt-in para o worker consultar Catalog e Product Pricing dos ASINs persistidos; `TEAM_AMAZON_CATALOG_PRICING_SYNC_INTERVAL_SECONDS` controla o intervalo (mínimo 120 s, padrão 1.800 s) e `TEAM_AMAZON_CATALOG_PRICING_MAX_ITEMS` limita ASINs por contexto. A mesma leitura pode ser disparada manualmente por `POST /api/catalog-pricing/sync`.
+- O worker grava heartbeat em `TEAM_AMAZON_WORKER_HEARTBEAT_PATH` (padrão `/tmp/team-amazon-worker.heartbeat`); o Compose valida a atividade com `python -m team_amazon.worker --healthcheck`.
 
 O acesso direto pelo PostgreSQL não exige expor tabelas a usuários anônimos da Data API.
 
@@ -58,6 +59,8 @@ docker compose -f compose.team-amazon.yml up -d --build
 ```
 
 Ele cria serviços separados para a API e para o worker persistente (`team_amazon.worker`). O worker descobre contextos ativos em `operation_contexts`, reivindica jobs com `FOR UPDATE SKIP LOCKED` e respeita a barreira global de pausa.
+
+Exportações autorizadas podem ser baixadas em JSON, CSV, XLSX, HTML ou PDF por `GET /api/exports/{id}/download?format=<formato>`; o servidor valida contexto, checksum e expiração antes de renderizar.
 
 Antes do Deploy no Easypanel, execute no console do serviço (sem revelar valores):
 
