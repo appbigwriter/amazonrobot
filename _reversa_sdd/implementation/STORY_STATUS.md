@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'accepted': 16, 'partial': 176}
+Total: 192 stories. Contagem: {'accepted': 19, 'partial': 173}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Total: 192 stories. Contagem: {'accepted': 16, 'partial': 176}
 | S01 | US-02-02 | Relacionar investigação e decisão | partial |
 | S01 | US-02-03 | Versionar os quatro estados | partial |
 | S01 | US-02-04 | Preservar integridade e arquivamento | partial |
-| S02 | US-09-01 | Construir estrutura e rotas contextuais | partial |
+| S02 | US-09-01 | Construir estrutura e rotas contextuais | accepted |
 | S02 | US-10-01 | Decidir arquitetura e proteger ambientes | partial |
 | S02 | US-39-01 | Renderizar contexto autorizado | partial |
 | S02 | US-39-02 | Solicitar troca sem confirmação otimista | partial |
@@ -26,8 +26,8 @@ Total: 192 stories. Contagem: {'accepted': 16, 'partial': 176}
 | S02 | US-04-02 | Validar fatos e resolver contradições | partial |
 | S03 | US-04-03 | Recuperar contexto com citações | partial |
 | S03 | US-04-04 | Gerir validade e ciclo de ativos | partial |
-| S03 | US-09-02 | Registrar contratos de indicadores e tabelas | partial |
-| S03 | US-09-03 | Registrar contratos de revisão e ações | partial |
+| S03 | US-09-02 | Registrar contratos de indicadores e tabelas | accepted |
+| S03 | US-09-03 | Registrar contratos de revisão e ações | accepted |
 | S03 | US-09-04 | Validar acessibilidade e recuperação | accepted |
 | S03 | US-39-03 | Proteger rascunho e respostas concorrentes | partial |
 | S03 | US-39-04 | Validar teclado e revogação | partial |

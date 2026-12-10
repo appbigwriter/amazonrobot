@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 16,
-    "partial": 176
+    "accepted": 19,
+    "partial": 173
   },
   "stories": [
     {
@@ -1058,7 +1058,7 @@
         "US-01-03",
         "US-01-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "app/web/src/ReadinessPanel.tsx",
         "app/web/src/main.tsx",
@@ -1086,7 +1086,7 @@
         "US-01-03",
         "US-01-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "app/web/src/main.tsx",
         "app/ui/components.tsx",
@@ -1113,7 +1113,7 @@
         "US-01-03",
         "US-01-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "app/web/src/main.tsx",
         "app/ui/components.tsx",

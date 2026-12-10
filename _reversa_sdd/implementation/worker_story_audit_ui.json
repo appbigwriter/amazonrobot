@@ -70,7 +70,7 @@
       "spec": "SPEC-09",
       "title": "Construir estrutura e rotas contextuais",
       "sprint": "S02",
-      "status": "partial",
+      "status": "accepted",
       "accepted": true,
       "evidence_paths": [
         "app/web/src/ReadinessPanel.tsx",
@@ -89,7 +89,7 @@
       "spec": "SPEC-09",
       "title": "Registrar contratos de indicadores e tabelas",
       "sprint": "S03",
-      "status": "partial",
+      "status": "accepted",
       "accepted": true,
       "evidence_paths": [
         "app/web/src/main.tsx",
@@ -107,7 +107,7 @@
       "spec": "SPEC-09",
       "title": "Registrar contratos de revisão e ações",
       "sprint": "S03",
-      "status": "partial",
+      "status": "accepted",
       "accepted": true,
       "evidence_paths": [
         "app/web/src/main.tsx",
