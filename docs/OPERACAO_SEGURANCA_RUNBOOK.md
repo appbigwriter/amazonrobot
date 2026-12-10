@@ -31,6 +31,12 @@ TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K=<tarifa de saída>
 As duas tarifas são obrigatórias para marcar o custo como `estimated`; sem elas, o ledger permanece `unknown` e não declara custo zero.
 - Nunca habilitar essa flag em desenvolvimento sem sandbox, aprovação humana e plano de reconciliação. Ausência de qualquer requisito aparece como `policy_disabled`, `credentials_missing` ou bloqueio de autorização na matriz.
 
+## 2.3 Worker assíncrono e recuperação de jobs
+- Execute `team_amazon.worker` como serviço dedicado (o serviço `team-amazon-worker` do compose já usa modo contínuo); a API apenas enfileira jobs persistidos.
+- O claim usa `FOR UPDATE SKIP LOCKED`, impedindo execução duplicada em múltiplos workers.
+- Se um processo morrer com um job em `running`, ele pode ser retomado após `TEAM_AMAZON_WORKER_STALE_SECONDS` (padrão 900 segundos, mínimo 30). Ajuste somente após observar a duração máxima real dos jobs.
+- Exceções de um especialista são registradas como `failed` e não interrompem o consumo dos demais jobs; investigar o erro e reenfileirar conscientemente, respeitando idempotência.
+
 ## 3. Protocolo de Backup e Restore (`US-10-04`)
 1. **Gerar backup isolado do schema `custom_amazonrobot`:**
    ```powershell

@@ -42,3 +42,29 @@ def test_worker_skips_reports_sync_when_opt_in_is_missing(monkeypatch):
     monkeypatch.delenv("AMAZON_SP_API_REPORTS_ENABLED", raising=False)
     assert daemon.sync_reports_if_due([context], force=True) == []
 
+
+class FailingJobPlatform:
+    def __init__(self):
+        self.failed = []
+
+    def list_agent_jobs(self, _context):
+        return [{"id": "job-1", "version": 3, "status": "queued"}]
+
+    def run_agent_job(self, _context, _job_id, *, expected_version, actor_id):
+        assert expected_version == 3 and actor_id == "worker:daemon"
+        raise RuntimeError("provider temporarily unavailable")
+
+    def mark_agent_job_failed(self, _context, job_id, *, error):
+        self.failed.append((job_id, error))
+        return {"id": job_id, "status": "failed", "error": error}
+
+
+def test_worker_persists_failure_and_continues_after_job_exception(monkeypatch):
+    monkeypatch.delenv("AMAZON_SP_API_REPORTS_ENABLED", raising=False)
+    platform = FailingJobPlatform()
+    daemon = AgentWorkerDaemon(platform, report_sync_interval_seconds=30)
+    result = daemon.run_once([WorkerContext("op-1", "seller-1", "market-1")])
+    assert result[0]["status"] == "failed"
+    assert platform.failed[0][0] == "job-1"
+    assert platform.failed[0][1]["code"] == "agent_job_failed"
+

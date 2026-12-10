@@ -60,13 +60,34 @@ class AgentWorkerDaemon:
                 jobs = iter(job for job in self.platform.list_agent_jobs(context)
                             if job.get("status") == "queued")
             for job in jobs:
-                result = self.platform.run_agent_job(
-                    context,
-                    str(job["id"]),
-                    expected_version=int(job["version"]),
-                    actor_id="worker:daemon",
-                )
-                processed.append(result)
+                job_id = str(job["id"])
+                try:
+                    result = self.platform.run_agent_job(
+                        context,
+                        job_id,
+                        expected_version=int(job["version"]),
+                        actor_id="worker:daemon",
+                    )
+                    processed.append(result)
+                except Exception as exc:
+                    # A bad provider response or specialist must not terminate
+                    # the daemon and starve the remaining queue. Persist the
+                    # failure when the platform supports it; the lease-based
+                    # claim path also makes a hard process restart recoverable.
+                    error = {
+                        "code": str(getattr(exc, "code", "agent_job_failed")),
+                        "message": str(exc)[:500],
+                    }
+                    failed = None
+                    mark_failed = getattr(self.platform, "mark_agent_job_failed", None)
+                    if callable(mark_failed):
+                        try:
+                            failed = mark_failed(context, job_id, error=error)
+                        except Exception:
+                            failed = None
+                    processed.append(failed or {
+                        "id": job_id, "status": "failed", "error": error,
+                    })
         return processed
 
     def sync_reports_if_due(self, contexts: list[Any], *, force: bool = False) -> list[dict[str, Any]]:

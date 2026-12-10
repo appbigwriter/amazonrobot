@@ -1981,23 +1981,33 @@ class PostgresPersistence:
             ).fetchall()
             return [self._response(row) for row in rows]
 
-    def claim_next_agent_job(self, context: Any) -> dict[str, Any] | None:
+    def claim_next_agent_job(self, context: Any, *, stale_seconds: int | None = None) -> dict[str, Any] | None:
         """Atomically claim one queued job for a worker.
 
         ``FOR UPDATE SKIP LOCKED`` prevents two daemon instances from running
         the same job while retaining the context/RLS boundary of the scoped
-        transaction.
+        transaction. A job left in ``running`` by a terminated worker is
+        reclaimable after the configured lease, so a restart does not strand
+        work permanently.
         """
         operation_id, account_id, marketplace_id = _context_values(context)
+        if stale_seconds is None:
+            try:
+                stale_seconds = int(os.getenv("TEAM_AMAZON_WORKER_STALE_SECONDS", "900"))
+            except ValueError:
+                stale_seconds = 900
+        stale_seconds = max(30, int(stale_seconds))
         with self._scoped(context) as cur:
             row = cur.execute(
                 f"""UPDATE {SCHEMA}.agent_jobs AS target
-                SET status='running', started_at=COALESCE(target.started_at, now()),
+                SET status='running', started_at=now(), completed_at=NULL, error=NULL,
                     version=target.version+1, updated_at=now()
                 WHERE target.id = (
                     SELECT candidate.id FROM {SCHEMA}.agent_jobs AS candidate
                     WHERE candidate.operation_id=%s AND candidate.account_id=%s
-                      AND candidate.marketplace_id=%s AND candidate.status='queued'
+                      AND candidate.marketplace_id=%s
+                      AND (candidate.status='queued' OR
+                           (candidate.status='running' AND candidate.updated_at < now() - (%s * interval '1 second')))
                     ORDER BY candidate.created_at, candidate.id
                     FOR UPDATE SKIP LOCKED LIMIT 1
                 )
@@ -2006,7 +2016,7 @@ class PostgresPersistence:
                     target.status,target.steps,target.cost,target.currency,target.cost_status,
                     target.usage_event_id,target.result,target.error,target.version,target.created_at,
                     target.started_at,target.completed_at,target.updated_at""",
-                (operation_id, account_id, marketplace_id),
+                (operation_id, account_id, marketplace_id, stale_seconds),
             ).fetchone()
             return self._response(row) if row else None
 

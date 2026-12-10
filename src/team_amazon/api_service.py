@@ -2171,6 +2171,16 @@ class WorkerPlatform:
         jobs = self.list_agent_jobs(context, status='queued')
         return jobs[0] if jobs else None
 
+    def mark_agent_job_failed(self, context: Any, job_id: str, *, error: Mapping[str, Any]) -> dict[str, Any] | None:
+        """Fail a claimed job without allowing one specialist exception to stop the daemon."""
+        job = self._db().get_agent_job(context, job_id)
+        if not job or job.get('status') in {'completed', 'cancelled', 'failed'}:
+            return job
+        return self._db().update_agent_job(
+            context, job_id, expected_version=int(job['version']), status='failed',
+            error=dict(error), completed=True,
+        )
+
     def enqueue_agent_job(self, context: Any, *, specialty: str, payload: Mapping[str, Any],
                           case_id: str | None = None, task_id: str | None = None,
                           agent_version: str = 'v1', idempotency_key: str | None = None) -> dict[str, Any]:
