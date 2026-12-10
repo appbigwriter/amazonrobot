@@ -13,7 +13,7 @@ import secrets
 import hashlib
 import asyncio
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
@@ -2828,10 +2828,25 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, 'read', credentials)
         result = store.verify_integration(body.context, provider=body.provider)
+        evidence_id = None
+        if hasattr(store._db(), 'create_evidence'):
+            evidence = store._record(
+                body.context,
+                source=f'amazon:integration-verify:{body.provider}',
+                payload={
+                    'provider': body.provider, 'status': result.get('status'),
+                    'error_code': result.get('error_code'), 'http_status': result.get('http_status'),
+                    'items_seen': result.get('items_seen', 0), 'external_mutation': False,
+                },
+                idempotency_key=f'amazon:integration-verify:{body.provider}:{datetime.now(timezone.utc).isoformat()}',
+            )
+            evidence_id = evidence.get('id')
+            result = {**result, 'evidence_id': evidence_id}
         store._db().append_audit(
             body.context, actor_id=actor, actor_type='human', action='integration:verify',
             object_type='integration', object_id=body.provider, result=result['status'],
             metadata={'error_code': result.get('error_code'), 'items_seen': result.get('items_seen', 0),
+                      'evidence_id': evidence_id,
                       'external_mutation': False},
         )
         return result

@@ -15,6 +15,8 @@ definido, foi executada uma rodada real:
 | Reports | `waiting_data` | nenhum relatório concluído disponível |
 | Amazon Ads | `failed` | `ads_credentials_missing` |
 
-Cada chamada HTTP foi autorizada pelo contexto, auditada e não alterou dados na
-Amazon. Catalog/Pricing continua tendo um endpoint de sincronização próprio
-quando a persistência de snapshot for desejada.
+Cada chamada HTTP foi autorizada pelo contexto, auditada e, quando o backend
+PostgreSQL está disponível, persiste uma evidência redigida com `evidence_id`.
+Nenhuma chamada alterou dados na Amazon. Catalog/Pricing continua tendo um
+endpoint de sincronização próprio quando a persistência de snapshot for
+desejada.

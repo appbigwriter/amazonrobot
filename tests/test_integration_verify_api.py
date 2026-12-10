@@ -84,3 +84,24 @@ def test_verify_ads_provider_reports_missing_credentials_without_mutation(monkey
     assert response.status_code == 200, response.text
     assert response.json() == {"status": "failed", "provider": "amazon_ads_api", "error_code": "ads_credentials_missing", "http_status": None, "items_seen": 0, "external_mutation": False}
 
+
+def test_verify_persists_redacted_evidence_when_backend_supports_it(monkeypatch):
+    auth_headers = auth(monkeypatch); amazon_env(monkeypatch)
+
+    class EvidenceBackend(Backend):
+        def create_evidence(self, _context, **kwargs):
+            return {"id": "ev-verify", **kwargs}
+
+    class FakeClient:
+        def __init__(self, _settings): pass
+        def search_listings(self): return {"items": [], "pagination": {}}
+        def close(self): pass
+
+    monkeypatch.setattr("team_amazon.api_service.AmazonReadClient", FakeClient)
+    backend = EvidenceBackend()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.post("/api/integrations/verify", json={"context": SCOPE}, headers=auth_headers)
+    assert response.status_code == 200
+    assert response.json()["evidence_id"] == "ev-verify"
+    assert backend.audit[-1]["metadata"]["evidence_id"] == "ev-verify"
+

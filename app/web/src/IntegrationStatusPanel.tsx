@@ -308,7 +308,7 @@ export function IntegrationStatusPanel({
               </div>
             </div>
           )}
-          {verifications.map((verification) => <div key={verification.provider} className={`state ${verification.status === "verified" || verification.status === "waiting_data" ? "state-pending" : "state-error"}`} role="status"><strong>{verification.provider}:</strong> {verification.status}{verification.errorCode ? ` · ${verification.errorCode}` : ""}{verification.httpStatus ? ` · HTTP ${verification.httpStatus}` : ""}{verification.itemsSeen ? ` · ${verification.itemsSeen} itens lidos` : ""}</div>)}
+          {verifications.map((verification) => <div key={verification.provider} className={`state ${verification.status === "verified" || verification.status === "waiting_data" ? "state-pending" : "state-error"}`} role="status"><strong>{verification.provider}:</strong> {verification.status}{verification.errorCode ? ` · ${verification.errorCode}` : ""}{verification.httpStatus ? ` · HTTP ${verification.httpStatus}` : ""}{verification.itemsSeen ? ` · ${verification.itemsSeen} itens lidos` : ""}{verification.evidenceId ? ` · evidência ${verification.evidenceId}` : ""}</div>)}
           {capabilities && (
             <div className="stack" style={{ marginTop: 16 }}>
               <h3>Matriz de capacidades</h3>
