@@ -72,6 +72,12 @@ def build_capabilities_matrix(
         listings_read_configured
         and str(environ.get("AMAZON_SP_API_REPORTS_ENABLED", "")).strip().lower() == "true"
     )
+    write_policy_enabled = str(environ.get("AMAZON_SP_API_WRITE_ENABLED", "")).strip().lower() == "true"
+    write_signing_configured = bool(
+        str(environ.get("AMAZON_SP_API_AWS_ACCESS_KEY", environ.get("AWS_ACCESS_KEY_ID", ""))).strip()
+        and str(environ.get("AMAZON_SP_API_AWS_SECRET_KEY", environ.get("AWS_SECRET_ACCESS_KEY", ""))).strip()
+    )
+    write_configured = listings_read_configured and write_policy_enabled and write_signing_configured
     ads_configured = all(
         bool(str(environ.get(key, "")).strip())
         for key in ("AMAZON_ADS_CLIENT_ID", "AMAZON_ADS_CLIENT_SECRET", "AMAZON_ADS_REFRESH_TOKEN", "AMAZON_ADS_PROFILE_ID")
@@ -87,16 +93,18 @@ def build_capabilities_matrix(
             "object_type": "listings_write",
             "scope": {"account_id": account_id, "marketplace_id": marketplace_id},
             "source": "amazon_sp_api",
-            "requirements": ["seller_id", "marketplace_id", "sp_api_write_role"],
+            "requirements": ["seller_id", "marketplace_id", "sp_api_write_role", "aws_sigv4_keys", "approval_reference"],
             "read_mode": "unavailable",
-            "write_mode": "not_supported",
-            "verification_mode": "policy_blocked",
+            "write_mode": "controlled" if write_configured else ("not_supported" if not write_policy_enabled else "credentials_missing"),
+            "verification_mode": "approval_and_reconciliation" if write_configured else "policy_blocked",
             "validated_at": None,
             "evidence_id": None,
-            "limitations": ["sp_api_write_disabled_by_policy", "external_write_not_supported"],
-            "constraints": {"external_mutation": False},
+            "limitations": (["approval_reference_required", "human_reconciliation_required"]
+                            if write_configured else
+                            (["sp_api_write_disabled_by_policy", "external_write_not_supported"] if not write_policy_enabled else ["aws_sigv4_keys_missing"])),
+            "constraints": {"external_mutation": write_configured, "requires_execute_external": True},
             "alternative": "assisted_publication_workflow",
-            "configured": False,
+            "configured": write_configured,
         },
         {
             "id": "amazon:reports-sync",
