@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 192,
-    "pending_review": 0
+    "partial": 169,
+    "pending_review": 23
   },
   "stories": [
     {
@@ -23,8 +23,7 @@
       ],
       "remaining": [
         "Full server/API authorization and in-flight external reconciliation are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-01-02",
@@ -46,8 +45,7 @@
       ],
       "remaining": [
         "Full server/API authorization and in-flight external reconciliation are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-01-03",
@@ -69,8 +67,7 @@
       ],
       "remaining": [
         "Full server/API authorization and in-flight external reconciliation are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-01-04",
@@ -93,8 +90,7 @@
       ],
       "remaining": [
         "Full server/API authorization and in-flight external reconciliation are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-02-01",
@@ -120,8 +116,7 @@
       ],
       "remaining": [
         "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-02-02",
@@ -150,8 +145,7 @@
       ],
       "remaining": [
         "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-02-03",
@@ -180,8 +174,7 @@
       ],
       "remaining": [
         "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-02-04",
@@ -210,8 +203,7 @@
       ],
       "remaining": [
         "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-03-01",
@@ -231,8 +223,7 @@
       ],
       "remaining": [
         "Official Amazon access, cursor resume and real source coverage are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-03-02",
@@ -264,8 +255,7 @@
       ],
       "remaining": [
         "Official Amazon access, cursor resume and real source coverage are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-03-03",
@@ -297,8 +287,7 @@
       ],
       "remaining": [
         "Official Amazon access, cursor resume and real source coverage are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-03-04",
@@ -333,8 +322,7 @@
       ],
       "remaining": [
         "Official Amazon access, cursor resume and real source coverage are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-04-01",
@@ -363,8 +351,7 @@
       ],
       "remaining": [
         "Retention policy owner, file store and retrieval citation API are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-04-02",
@@ -395,8 +382,7 @@
       ],
       "remaining": [
         "Retention policy owner, file store and retrieval citation API are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-04-03",
@@ -428,8 +414,7 @@
       ],
       "remaining": [
         "Retention policy owner, file store and retrieval citation API are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-04-04",
@@ -461,8 +446,7 @@
       ],
       "remaining": [
         "Retention policy owner, file store and retrieval citation API are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-05-01",
@@ -495,8 +479,7 @@
       ],
       "remaining": [
         "Real period coverage, attribution maturity and domain metric contracts are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-05-02",
@@ -532,8 +515,7 @@
       ],
       "remaining": [
         "Real period coverage, attribution maturity and domain metric contracts are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-05-03",
@@ -569,8 +551,7 @@
       ],
       "remaining": [
         "Real period coverage, attribution maturity and domain metric contracts are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-05-04",
@@ -606,8 +587,7 @@
       ],
       "remaining": [
         "Real period coverage, attribution maturity and domain metric contracts are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-06-01",
@@ -640,8 +620,7 @@
       ],
       "remaining": [
         "Persistent dependency graph and workflow event integration need API acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-06-02",
@@ -676,8 +655,7 @@
       ],
       "remaining": [
         "Persistent dependency graph and workflow event integration need API acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-06-03",
@@ -713,8 +691,7 @@
       ],
       "remaining": [
         "Persistent dependency graph and workflow event integration need API acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-06-04",
@@ -750,8 +727,7 @@
       ],
       "remaining": [
         "Persistent dependency graph and workflow event integration need API acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-07-01",
@@ -785,8 +761,7 @@
       ],
       "remaining": [
         "Approval hash binding, external budget source and policy lifecycle are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-07-02",
@@ -823,8 +798,7 @@
       ],
       "remaining": [
         "Approver competence/policy evaluation and external budget source remain pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-07-03",
@@ -860,8 +834,7 @@
       ],
       "remaining": [
         "Approval hash binding, external budget source and policy lifecycle are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-07-04",
@@ -900,8 +873,7 @@
       ],
       "remaining": [
         "Dispatch worker revalidation and external action reconciliation remain pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-08-01",
@@ -937,8 +909,7 @@
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-08-02",
@@ -977,8 +948,7 @@
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-08-03",
@@ -1017,8 +987,7 @@
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-08-04",
@@ -1056,8 +1025,7 @@
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-09-01",
@@ -1085,8 +1053,7 @@
       ],
       "remaining": [
         "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-09-02",
@@ -1115,8 +1082,7 @@
       ],
       "remaining": [
         "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-09-03",
@@ -1145,8 +1111,7 @@
       ],
       "remaining": [
         "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-09-04",
@@ -1181,8 +1146,7 @@
       ],
       "remaining": [
         "Browser-level screen-reader acceptance and full route composition remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-10-01",
@@ -1207,8 +1171,7 @@
       ],
       "remaining": [
         "Incident qualification, production secret manager and restore gate need ops evidence."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-10-02",
@@ -1235,8 +1198,7 @@
       ],
       "remaining": [
         "Incident qualification, production secret manager and restore gate need ops evidence."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-10-03",
@@ -1264,8 +1226,7 @@
       ],
       "remaining": [
         "Incident qualification, production secret manager and restore gate need ops evidence."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-10-04",
@@ -1292,8 +1253,7 @@
       ],
       "remaining": [
         "Incident qualification, production secret manager and restore gate need ops evidence."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-11-01",
@@ -1336,18 +1296,11 @@
         "US-47-01",
         "US-47-02"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/onboarding_flow.py",
-        "src/team_amazon/migrations/002_onboarding_sessions.sql",
-        "tests/test_onboarding_flow.py",
-        "tests/test_onboarding_api.py",
-        "tests/test_browser_e2e.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Validar sessão persistida com usuário/operação piloto real em produção."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
     },
     {
       "id": "US-11-02",
@@ -1392,17 +1345,11 @@
         "US-47-01",
         "US-47-02"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/onboarding_flow.py",
-        "app/web/src/OnboardingPanel.tsx",
-        "tests/test_onboarding_api.py",
-        "tests/test_browser_e2e.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Confirmar seleção final de produtos e fontes iniciais reais do piloto (AB-02)."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
     },
     {
       "id": "US-11-03",
@@ -1451,17 +1398,11 @@
         "US-47-01",
         "US-47-02"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/onboarding_flow.py",
-        "app/web/src/OnboardingPanel.tsx",
-        "tests/test_onboarding_api.py",
-        "tests/test_browser_e2e.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Validar fluxo completo de contradições com dados reais importados do piloto."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
     },
     {
       "id": "US-11-04",
@@ -1510,17 +1451,11 @@
         "US-47-01",
         "US-47-02"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/onboarding_flow.py",
-        "app/web/src/OnboardingPanel.tsx",
-        "tests/test_onboarding_api.py",
-        "tests/test_browser_e2e.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Executar diagnóstico piloto real após fechamento das fontes iniciais."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+      ]
     },
     {
       "id": "US-12-01",
@@ -1582,8 +1517,7 @@
       ],
       "remaining": [
         "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-12-02",
@@ -1647,8 +1581,7 @@
       ],
       "remaining": [
         "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-12-03",
@@ -1714,8 +1647,7 @@
       ],
       "remaining": [
         "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-12-04",
@@ -1781,8 +1713,7 @@
       ],
       "remaining": [
         "Server-backed acceptance and browser verification of dashboard update/partial failure remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-13-01",
@@ -1831,8 +1762,7 @@
       ],
       "remaining": [
         "Server-side object-id filtering, full pagination and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-13-02",
@@ -1883,8 +1813,7 @@
       ],
       "remaining": [
         "Case lifecycle persistence and close/reopen controls are not implemented."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-13-03",
@@ -1938,8 +1867,7 @@
       ],
       "remaining": [
         "Dependency timeline and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-13-04",
@@ -1992,8 +1920,7 @@
       ],
       "remaining": [
         "Reopening/timeline audit and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-14-01",
@@ -2050,8 +1977,7 @@
       ],
       "remaining": [
         "Product plan/history/module linkage and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-14-02",
@@ -2110,8 +2036,7 @@
       ],
       "remaining": [
         "Product plan/history/module linkage and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-14-03",
@@ -2172,8 +2097,7 @@
       ],
       "remaining": [
         "Product plan/history/module linkage and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-14-04",
@@ -2225,18 +2149,11 @@
         "US-47-02",
         "US-47-03"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/product_dossier.py",
-        "src/team_amazon/api.py",
-        "app/web/src/ConnectedActions.tsx",
-        "tests/test_onboarding_api.py",
-        "tests/test_browser_e2e.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Conectar ações diretas de navegação a partir de cada módulo do dossiê na UI."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+        "Product plan/history/module linkage and browser verification remain."
+      ]
     },
     {
       "id": "US-15-01",
@@ -2300,8 +2217,7 @@
       ],
       "remaining": [
         "Version submission/publication/confirmation are intentionally unavailable."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-15-02",
@@ -2368,8 +2284,7 @@
       ],
       "remaining": [
         "Version submission/publication/confirmation are intentionally unavailable."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-15-03",
@@ -2426,15 +2341,11 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/listing_actions.py",
-        "tests/test_listing_actions.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Submissão e publicação externa continuam congeladas para Fases 2-4 / modo assistido."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Version submission/publication/confirmation are intentionally unavailable."
+      ]
     },
     {
       "id": "US-15-04",
@@ -2491,17 +2402,11 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/publication_reconciliation.py",
-        "app/web/src/ExecutionPanel.tsx",
-        "tests/test_publication_reconciliation.py",
-        "tests/test_browser_e2e.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Leitura confirmatória automática na Amazon depende de integração de escrita/leitura estendida."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+        "Version submission/publication/confirmation are intentionally unavailable."
+      ]
     },
     {
       "id": "US-16-01",
@@ -2557,8 +2462,7 @@
       ],
       "remaining": [
         "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-16-02",
@@ -2607,15 +2511,11 @@
         "US-46-03",
         "US-46-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/limited_test.py",
-        "tests/test_limited_test_api.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Congelado na onda Fases 2-4; execução real de campanha Ads não habilitada."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+      ]
     },
     {
       "id": "US-16-03",
@@ -2664,16 +2564,11 @@
         "US-46-03",
         "US-46-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/ads_stop_rules.py",
-        "src/team_amazon/ads_monitoring.py",
-        "tests/test_ads_monitoring_api.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Congelado na onda Fases 2-4; consumo contínuo de Ads e reservas externas pendentes."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+      ]
     },
     {
       "id": "US-16-04",
@@ -2726,16 +2621,11 @@
         "US-46-03",
         "US-46-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/experiments.py",
-        "src/team_amazon/experiment_decisions.py",
-        "tests/test_experiment_decisions.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Congelado na onda Fases 2-4; avaliação depende de séries reais de Ads/experimentos."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+      ]
     },
     {
       "id": "US-17-01",
@@ -2773,16 +2663,13 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/web/src/ReadinessPanel.tsx",
-        "app/web/src/CustomPanel.tsx",
         "app/web/src/main.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts",
-        "tests/test_browser_e2e.py"
+        "tests/ui/api.test.ts"
       ],
       "remaining": [
-        "Local readiness, history, proposals, approval and activation-check UI/API are wired; live Amazon Custom enrollment stays disabled/external."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
     },
     {
       "id": "US-17-02",
@@ -2819,18 +2706,11 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "app/web/src/CustomPanel.tsx",
-        "app/web/src/main.tsx",
-        "app/ui/api.ts",
-        "tests/ui/api.test.ts",
-        "tests/test_browser_e2e.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Local Custom proposal configuration and revisioning are wired; external Seller Central / Amazon Custom publishing remains non-executed."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
     },
     {
       "id": "US-17-03",
@@ -2867,16 +2747,11 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "app/web/src/CustomPanel.tsx",
-        "app/ui/api.ts",
-        "tests/ui/api.test.ts"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Local operational/cost validation gates and approval are wired; live SLA/production handoff validation depends on external operation."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
     },
     {
       "id": "US-17-04",
@@ -2913,17 +2788,11 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "app/web/src/CustomPanel.tsx",
-        "app/ui/api.ts",
-        "tests/ui/api.test.ts",
-        "tests/test_browser_e2e.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Local activation-check gate and history are wired; real Amazon Custom buyer-to-production deployment stays external."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+      ]
     },
     {
       "id": "US-18-01",
@@ -2960,15 +2829,11 @@
         "US-47-02",
         "US-47-03"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/offer_readiness.py",
-        "tests/test_offer_readiness_api.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Congelado na onda Fases 2-4; coleta live de oferta/capacidade pendente."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
     },
     {
       "id": "US-18-02",
@@ -3007,15 +2872,11 @@
         "US-47-02",
         "US-47-03"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/economics.py",
-        "tests/test_economics_api.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Congelado na onda Fases 2-4; validação financeira humana e fontes de custo pendentes (AB-08)."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
     },
     {
       "id": "US-18-03",
@@ -3055,15 +2916,11 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/pricing_scenarios.py",
-        "tests/test_economics_api.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Congelado na onda Fases 2-4; integração de modalidades logísticas reais pendente."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
     },
     {
       "id": "US-18-04",
@@ -3103,15 +2960,11 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/economics.py",
-        "tests/test_economics_api.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Congelado na onda Fases 2-4; aprovação e publicação externa de preço não habilitadas."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+      ]
     },
     {
       "id": "US-19-01",
@@ -3158,8 +3011,7 @@
       ],
       "remaining": [
         "Only a read-only queue is present; reassignment, permissions and pause controls remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-19-02",
@@ -3208,8 +3060,7 @@
       ],
       "remaining": [
         "Only a read-only queue is present; reassignment, permissions and pause controls remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-19-03",
@@ -3264,8 +3115,7 @@
       ],
       "remaining": [
         "Role administration, elevation denial evidence and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-19-04",
@@ -3318,8 +3168,7 @@
       ],
       "remaining": [
         "Browser acceptance and full pause/recovery evidence remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-20-01",
@@ -3363,8 +3212,7 @@
       ],
       "remaining": [
         "Browser acceptance and end-to-end evidence of the decision flow remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-20-02",
@@ -3412,8 +3260,7 @@
       ],
       "remaining": [
         "Browser acceptance remains."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-20-03",
@@ -3466,8 +3313,7 @@
       ],
       "remaining": [
         "Browser acceptance remains; server-side role and payload checks are authoritative."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-20-04",
@@ -3523,8 +3369,7 @@
       ],
       "remaining": [
         "Browser verification remains."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-21-01",
@@ -3585,8 +3430,7 @@
       ],
       "remaining": [
         "Generated operational report and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-21-02",
@@ -3649,8 +3493,7 @@
       ],
       "remaining": [
         "Generated comparative report and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-21-03",
@@ -3711,8 +3554,7 @@
       ],
       "remaining": [
         "Browser verification and a native end-to-end flow with persisted metric observations remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-21-04",
@@ -3777,8 +3619,7 @@
       ],
       "remaining": [
         "Native browser download verification remains."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-22-01",
@@ -3820,8 +3661,7 @@
       ],
       "remaining": [
         "User/role administration, autonomy policies and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-22-02",
@@ -3877,8 +3717,7 @@
       ],
       "remaining": [
         "Real user/role administration endpoint and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-22-03",
@@ -3928,15 +3767,11 @@
         "US-47-02",
         "US-47-03"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "app/web/src/IntegrationStatusPanel.tsx",
-        "tests/ui/api.test.ts"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Administração de políticas persistentes de autonomia e escopos de usuários pendente."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+      ]
     },
     {
       "id": "US-22-04",
@@ -3996,8 +3831,7 @@
       ],
       "remaining": [
         "Administrative multi-context enablement and browser verification remain."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-23-01",
@@ -4039,8 +3873,7 @@
       ],
       "remaining": [
         "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-23-02",
@@ -4084,8 +3917,7 @@
       ],
       "remaining": [
         "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-23-03",
@@ -4135,8 +3967,7 @@
       ],
       "remaining": [
         "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-23-04",
@@ -4190,8 +4021,7 @@
       ],
       "remaining": [
         "Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-24-01",
@@ -4239,8 +4069,7 @@
       ],
       "remaining": [
         "Advanced grouping, delivery/access tracking, external channel delivery and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-24-02",
@@ -4291,8 +4120,7 @@
       ],
       "remaining": [
         "Advanced delivery/access tracking, external channel delivery and browser verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-24-03",
@@ -4344,8 +4172,7 @@
       ],
       "remaining": [
         "External delivery, advanced quiet-hours UX and browser verification remain."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-24-04",
@@ -4397,8 +4224,7 @@
       ],
       "remaining": [
         "Real external delivery and browser verification remain."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-25-01",
@@ -4433,8 +4259,7 @@
       "remaining": [
         "persistent queue",
         "remote specialist dispatch"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-25-02",
@@ -4471,8 +4296,7 @@
       "remaining": [
         "persistent queue",
         "remote specialist dispatch"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-25-03",
@@ -4509,8 +4333,7 @@
       "remaining": [
         "persistent queue",
         "remote specialist dispatch"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-25-04",
@@ -4547,8 +4370,7 @@
       "remaining": [
         "persistent queue",
         "remote specialist dispatch"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-26-01",
@@ -4589,8 +4411,7 @@
       "remaining": [
         "provider selection",
         "external executor/reconciliation"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-26-02",
@@ -4633,8 +4454,7 @@
       "remaining": [
         "provider selection",
         "external executor/reconciliation"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-26-03",
@@ -4677,8 +4497,7 @@
       "remaining": [
         "provider selection",
         "external executor/reconciliation"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-26-04",
@@ -4721,8 +4540,7 @@
       "remaining": [
         "provider selection",
         "external executor/reconciliation"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-27-01",
@@ -4759,8 +4577,7 @@
       "remaining": [
         "live account notice connector",
         "support send/response"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-27-02",
@@ -4799,8 +4616,7 @@
       "remaining": [
         "live account notice connector",
         "support send/response"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-27-03",
@@ -4841,8 +4657,7 @@
       "remaining": [
         "live account notice connector",
         "support send/response"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-27-04",
@@ -4883,8 +4698,7 @@
       "remaining": [
         "live account notice connector",
         "support send/response"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-28-01",
@@ -4920,8 +4734,7 @@
       ],
       "remaining": [
         "Amazon category/contribution rights"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-28-02",
@@ -4959,8 +4772,7 @@
       ],
       "remaining": [
         "Amazon category/contribution rights"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-28-03",
@@ -5000,8 +4812,7 @@
       ],
       "remaining": [
         "Amazon category/contribution rights"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-28-04",
@@ -5041,8 +4852,7 @@
       ],
       "remaining": [
         "Amazon category/contribution rights"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-29-01",
@@ -5080,8 +4890,7 @@
       ],
       "remaining": [
         "market research source and volume"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-29-02",
@@ -5121,8 +4930,7 @@
       ],
       "remaining": [
         "market research source and volume"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-29-03",
@@ -5162,8 +4970,7 @@
       ],
       "remaining": [
         "market research source and volume"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-29-04",
@@ -5203,8 +5010,7 @@
       ],
       "remaining": [
         "market research source and volume"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-30-01",
@@ -5247,8 +5053,7 @@
       "remaining": [
         "visual asset generation",
         "official listing validation/publication"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-30-02",
@@ -5293,8 +5098,7 @@
       "remaining": [
         "visual asset generation",
         "official listing validation/publication"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-30-03",
@@ -5339,8 +5143,7 @@
       "remaining": [
         "visual asset generation",
         "official listing validation/publication"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-30-04",
@@ -5385,8 +5188,7 @@
       "remaining": [
         "visual asset generation",
         "official listing validation/publication"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-31-01",
@@ -5436,8 +5238,7 @@
       ],
       "remaining": [
         "buyer-to-production execution"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-31-02",
@@ -5489,8 +5290,7 @@
       ],
       "remaining": [
         "buyer-to-production execution"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-31-03",
@@ -5542,8 +5342,7 @@
       ],
       "remaining": [
         "buyer-to-production execution"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-31-04",
@@ -5595,8 +5394,7 @@
       ],
       "remaining": [
         "buyer-to-production execution"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-32-01",
@@ -5630,8 +5428,7 @@
       ],
       "remaining": [
         "live offer/freight/capacity confirmation"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-32-02",
@@ -5667,8 +5464,7 @@
       ],
       "remaining": [
         "live offer/freight/capacity confirmation"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-32-03",
@@ -5704,8 +5500,7 @@
       ],
       "remaining": [
         "live offer/freight/capacity confirmation"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-32-04",
@@ -5741,8 +5536,7 @@
       ],
       "remaining": [
         "live offer/freight/capacity confirmation"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-33-01",
@@ -5776,8 +5570,7 @@
       ],
       "remaining": [
         "connected financial data and persisted policy"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-33-02",
@@ -5813,8 +5606,7 @@
       ],
       "remaining": [
         "connected financial data and persisted policy"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-33-03",
@@ -5850,8 +5642,7 @@
       ],
       "remaining": [
         "connected financial data and persisted policy"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-33-04",
@@ -5887,8 +5678,7 @@
       ],
       "remaining": [
         "connected financial data and persisted policy"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-34-01",
@@ -5946,8 +5736,7 @@
       ],
       "remaining": [
         "campaign executor/reservation"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-34-02",
@@ -6007,8 +5796,7 @@
       ],
       "remaining": [
         "campaign executor/reservation"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-34-03",
@@ -6068,8 +5856,7 @@
       ],
       "remaining": [
         "campaign executor/reservation"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-34-04",
@@ -6129,8 +5916,7 @@
       ],
       "remaining": [
         "campaign executor/reservation"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-35-01",
@@ -6162,8 +5948,7 @@
       ],
       "remaining": [
         "statistical/causal analysis on live series"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-35-02",
@@ -6197,8 +5982,7 @@
       ],
       "remaining": [
         "statistical/causal analysis on live series"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-35-03",
@@ -6234,8 +6018,7 @@
       ],
       "remaining": [
         "statistical/causal analysis on live series"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-35-04",
@@ -6271,8 +6054,7 @@
       ],
       "remaining": [
         "statistical/causal analysis on live series"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-36-01",
@@ -6310,8 +6092,7 @@
       ],
       "remaining": [
         "intervention monitor and external pause"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-36-02",
@@ -6351,8 +6132,7 @@
       ],
       "remaining": [
         "intervention monitor and external pause"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-36-03",
@@ -6392,8 +6172,7 @@
       ],
       "remaining": [
         "intervention monitor and external pause"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-36-04",
@@ -6433,8 +6212,7 @@
       ],
       "remaining": [
         "intervention monitor and external pause"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-37-01",
@@ -6464,8 +6242,7 @@
       ],
       "remaining": [
         "persistent/authenticated source index"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-37-02",
@@ -6497,8 +6274,7 @@
       ],
       "remaining": [
         "persistent/authenticated source index"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-37-03",
@@ -6530,8 +6306,7 @@
       ],
       "remaining": [
         "persistent/authenticated source index"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-37-04",
@@ -6563,8 +6338,7 @@
       ],
       "remaining": [
         "persistent/authenticated source index"
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-38-01",
@@ -6606,8 +6380,7 @@
       ],
       "remaining": [
         "program enrollment/support send and response"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-38-02",
@@ -6651,8 +6424,7 @@
       ],
       "remaining": [
         "program enrollment/support send and response"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-38-03",
@@ -6696,8 +6468,7 @@
       ],
       "remaining": [
         "program enrollment/support send and response"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-38-04",
@@ -6741,8 +6512,7 @@
       ],
       "remaining": [
         "program enrollment/support send and response"
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+      ]
     },
     {
       "id": "US-39-01",
@@ -6770,8 +6540,7 @@
       ],
       "remaining": [
         "Browser concurrency, revocation and keyboard acceptance remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-39-02",
@@ -6801,8 +6570,7 @@
       ],
       "remaining": [
         "Browser concurrency, revocation and keyboard acceptance remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-39-03",
@@ -6835,8 +6603,7 @@
       ],
       "remaining": [
         "Browser concurrency, revocation and keyboard acceptance remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-39-04",
@@ -6861,15 +6628,11 @@
         "US-09-03",
         "US-09-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "app/web/src/main.tsx",
-        "tests/test_browser_e2e.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Foco e Escape validados em Chrome headless; validação manual com leitor de tela e revogação live pendentes."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+        "Browser concurrency, revocation and keyboard acceptance remain."
+      ]
     },
     {
       "id": "US-40-01",
@@ -6896,8 +6659,7 @@
       ],
       "remaining": [
         "Browser accessibility and real-domain update acceptance remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-40-02",
@@ -6926,8 +6688,7 @@
       ],
       "remaining": [
         "Browser accessibility and real-domain update acceptance remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-40-03",
@@ -6960,8 +6721,7 @@
       ],
       "remaining": [
         "Browser accessibility and real-domain update acceptance remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-40-04",
@@ -6986,16 +6746,11 @@
         "US-09-03",
         "US-09-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "app/ui/components.tsx",
-        "tests/ui/domain.test.ts",
-        "tests/test_browser_e2e.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Atualização em navegador validada; revisão manual com leitor de tela pendente."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+        "Browser accessibility and real-domain update acceptance remain."
+      ]
     },
     {
       "id": "US-41-01",
@@ -7022,8 +6777,7 @@
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-41-02",
@@ -7052,8 +6806,7 @@
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-41-03",
@@ -7082,8 +6835,7 @@
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-41-04",
@@ -7112,8 +6864,7 @@
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-42-01",
@@ -7146,8 +6897,7 @@
       ],
       "remaining": [
         "Native browser download verification remains."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-42-02",
@@ -7179,8 +6929,7 @@
       ],
       "remaining": [
         "Authorized download is not implemented; browser accessibility remains."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-42-03",
@@ -7213,8 +6962,7 @@
       ],
       "remaining": [
         "Browser accessibility and native download verification remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-42-04",
@@ -7246,8 +6994,7 @@
       ],
       "remaining": [
         "Authorized download is not implemented; browser accessibility remains."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-43-01",
@@ -7277,8 +7024,7 @@
       ],
       "remaining": [
         "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-43-02",
@@ -7310,8 +7056,7 @@
       ],
       "remaining": [
         "Decision submission is not implemented; browser keyboard/recovery acceptance remains."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-43-03",
@@ -7345,8 +7090,7 @@
       ],
       "remaining": [
         "Server response, audit/revocation and browser keyboard/recovery acceptance remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-43-04",
@@ -7380,8 +7124,7 @@
       ],
       "remaining": [
         "Server reconciliation and browser keyboard/recovery acceptance remain."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-44-01",
@@ -7414,8 +7157,7 @@
       ],
       "remaining": [
         "Browser focus/announcement behavior and authorized correlation API are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-44-02",
@@ -7450,8 +7192,7 @@
       ],
       "remaining": [
         "Browser focus/announcement behavior and authorized correlation API are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-44-03",
@@ -7485,8 +7226,7 @@
       ],
       "remaining": [
         "Browser focus/announcement behavior and authorized correlation API are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-44-04",
@@ -7513,15 +7253,11 @@
         "US-10-01",
         "US-10-02"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "app/web/src/AuditTimelinePanel.tsx",
-        "tests/test_browser_e2e.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Timeline carregada em Chrome headless; navegação de detalhe por leitor de tela pendente."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+        "Browser focus/announcement behavior and authorized correlation API are pending."
+      ]
     },
     {
       "id": "US-45-01",
@@ -7555,8 +7291,7 @@
       ],
       "remaining": [
         "Browser keyboard announcements and external in-flight reconciliation are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-45-02",
@@ -7592,8 +7327,7 @@
       ],
       "remaining": [
         "Browser keyboard announcements and external in-flight reconciliation are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-45-03",
@@ -7629,8 +7363,7 @@
       ],
       "remaining": [
         "Browser keyboard announcements and external in-flight reconciliation are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-45-04",
@@ -7667,8 +7400,7 @@
       ],
       "remaining": [
         "Browser keyboard announcements and external in-flight reconciliation are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-46-01",
@@ -7697,8 +7429,7 @@
       ],
       "remaining": [
         "Validated financial model and continuous Ads exposure are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-46-02",
@@ -7729,8 +7460,7 @@
       ],
       "remaining": [
         "Validated financial model and continuous Ads exposure are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-46-03",
@@ -7755,15 +7485,11 @@
         "US-09-03",
         "US-09-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/exposure.py",
-        "tests/test_budget_api.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Congelado na onda Fases 2-4; modelo financeiro validado pendente."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Validated financial model and continuous Ads exposure are pending."
+      ]
     },
     {
       "id": "US-46-04",
@@ -7788,15 +7514,11 @@
         "US-09-03",
         "US-09-04"
       ],
-      "acceptance_status": "partial",
-      "evidence": [
-        "src/team_amazon/ads_monitoring.py",
-        "tests/test_ads_exposure_report_api.py"
-      ],
+      "acceptance_status": "pending_review",
+      "evidence": [],
       "remaining": [
-        "Congelado na onda Fases 2-4; exposição contínua de Ads pendente."
-      ],
-      "delivery_wave": "fase_2_4_frozen"
+        "Validated financial model and continuous Ads exposure are pending."
+      ]
     },
     {
       "id": "US-47-01",
@@ -7825,8 +7547,7 @@
       ],
       "remaining": [
         "Browser accessibility, server schema authority and real upload storage are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-47-02",
@@ -7857,8 +7578,7 @@
       ],
       "remaining": [
         "Browser accessibility, server schema authority and real upload storage are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-47-03",
@@ -7889,8 +7609,7 @@
       ],
       "remaining": [
         "Browser accessibility, server schema authority and real upload storage are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-47-04",
@@ -7921,8 +7640,7 @@
       ],
       "remaining": [
         "Browser accessibility, server schema authority and real upload storage are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-48-01",
@@ -7951,8 +7669,7 @@
       ],
       "remaining": [
         "Browser drag alternative and server transition/reassignment UI are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-48-02",
@@ -7983,8 +7700,7 @@
       ],
       "remaining": [
         "Browser drag alternative and server transition/reassignment UI are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-48-03",
@@ -8015,8 +7731,7 @@
       ],
       "remaining": [
         "Browser drag alternative and server transition/reassignment UI are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     },
     {
       "id": "US-48-04",
@@ -8047,8 +7762,7 @@
       ],
       "remaining": [
         "Browser drag alternative and server transition/reassignment UI are pending."
-      ],
-      "delivery_wave": "fase_0_1_mvp"
+      ]
     }
   ]
 }
