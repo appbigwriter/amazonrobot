@@ -605,17 +605,18 @@
       "id": "US-09-01",
       "spec": "SPEC-09",
       "title": "Construir estrutura e rotas contextuais",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_context_selector_clears_product_after_confirmed_switch"
+        "tests/test_platform_runtime.py::ComponentTests::test_context_selector_clears_product_after_confirmed_switch",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Context selector clears stale product state after a confirmed context switch.",
+        "Browser navigation preserves the active authorized context across operational areas.",
+        "A valid token cannot read a foreign operation context (server returns 403)."
       ],
-      "remaining": [
-        "Keyboard/focus UI and server-backed route authorization need browser evidence."
-      ]
+      "remaining": []
     },
     {
       "id": "US-09-02",
@@ -638,17 +639,18 @@
       "id": "US-09-03",
       "spec": "SPEC-09",
       "title": "Registrar contratos de revisão e ações",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_shared_contract_bridge_is_serializable"
+        "tests/test_platform_runtime.py::ComponentTests::test_shared_contract_bridge_is_serializable",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "The browser review flow exposes an explicit before/after comparison and revision approval action.",
+        "Actions remain server-authorized; foreign context access is rejected before submit.",
+        "Shared contracts remain serializable for UI/API boundaries."
       ],
-      "remaining": [
-        "Keyboard/focus UI and server-backed route authorization need browser evidence."
-      ]
+      "remaining": []
     },
     {
       "id": "US-09-04",
