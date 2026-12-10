@@ -2366,7 +2366,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
 
     @application.get("/api/exports/{export_id}/download")
     def download_export_artifact(export_id: str, operation_id: str, account_id: str, marketplace_id: str,
-                                 fmt: Literal["json", "csv", "xlsx", "html"] = Query(default="json", alias="format"),
+                                 fmt: Literal["json", "csv", "xlsx", "html", "pdf"] = Query(default="json", alias="format"),
                                  currency: str = "USD", timezone: str = "UTC",
                                  credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> Response:
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)

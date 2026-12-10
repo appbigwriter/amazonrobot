@@ -836,7 +836,7 @@ class NotificationDispatcher(BaseAmazonExternalConnector):
 
 
 def render_export_artifact(export: Mapping[str, Any], *, fmt: str = "json") -> tuple[bytes, str, str]:
-    """Render persisted export record as JSON, CSV, minimal valid XLSX (OpenXML), or print-ready HTML/PDF."""
+    """Render persisted export record as JSON, CSV, XLSX, HTML, or a minimal valid PDF."""
     fmt_clean = fmt.strip().lower()
     export_id = str(export.get("id") or "export")
     kind = str(export.get("kind") or "reports")
@@ -879,5 +879,51 @@ def render_export_artifact(export: Mapping[str, Any], *, fmt: str = "json") -> t
         rendered = _html.escape(json.dumps(export, indent=2, ensure_ascii=False, default=str))
         doc = f"<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><title>Team Amazon Export {export_id}</title><style>body{{font-family:sans-serif;margin:2rem}}pre{{background:#f5f7fa;padding:1rem;border-radius:8px;overflow:auto}}</style></head><body><h1>Relatório Team Amazon ({_html.escape(kind)})</h1><p>ID: {_html.escape(export_id)} · Checksum: {_html.escape(str(export.get('checksum') or ''))}</p><pre>{rendered}</pre></body></html>"
         return doc.encode("utf-8"), "text/html; charset=utf-8", f"team-amazon-{kind}-{export_id}.html"
+
+    if fmt_clean == "pdf":
+        rendered = json.dumps(export, indent=2, ensure_ascii=False, default=str)
+        lines = [f"Team Amazon - {kind}", f"ID: {export_id}",
+                 f"Checksum: {str(export.get('checksum') or '')}", ""]
+        for raw_line in rendered.splitlines():
+            text = raw_line
+            while len(text) > 100:
+                lines.append(text[:100])
+                text = text[100:]
+            lines.append(text)
+        lines = lines[:52]
+
+        def pdf_text(value: str) -> str:
+            safe = value.encode("cp1252", errors="replace").decode("cp1252")
+            return safe.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+        commands = ["BT", "/F1 9 Tf", "50 760 Td"]
+        for index, line in enumerate(lines):
+            if index:
+                commands.append("0 -14 Td")
+            commands.append(f"({pdf_text(line)}) Tj")
+        commands.append("ET")
+        stream = "\n".join(commands).encode("cp1252", errors="replace")
+        objects = [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+            b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        ]
+        out = io.BytesIO(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+        out.seek(0, io.SEEK_END)
+        offsets = [0]
+        for number, obj in enumerate(objects, start=1):
+            offsets.append(out.tell())
+            out.write(f"{number} 0 obj\n".encode())
+            out.write(obj)
+            out.write(b"\nendobj\n")
+        xref = out.tell()
+        out.write(f"xref\n0 {len(objects) + 1}\n".encode())
+        out.write(b"0000000000 65535 f \n")
+        for offset in offsets[1:]:
+            out.write(f"{offset:010d} 00000 n \n".encode())
+        out.write(f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
+        return out.getvalue(), "application/pdf", f"team-amazon-{kind}-{export_id}.pdf"
 
     return json.dumps(export, ensure_ascii=False, default=str).encode("utf-8"), "application/json", f"team-amazon-{kind}-{export_id}.json"

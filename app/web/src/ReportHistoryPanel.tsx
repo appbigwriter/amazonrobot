@@ -85,7 +85,7 @@ export function ReportHistoryPanel({ active, api, connected }: { active: Operati
     } catch (error) { if (requestId !== comparisonExportRequestRef.current) return; focusTargetRef.current = 'message'; setComparisonDownloadStatus('error'); setComparisonMessage(error instanceof ApiError ? error.message : 'Não foi possível preparar a exportação autorizada.'); }
   }
 
-  async function downloadFormat(format: 'csv' | 'xlsx' | 'html') {
+  async function downloadFormat(format: 'csv' | 'xlsx' | 'html' | 'pdf') {
     if (!active || !lastExportId) return;
     try {
       const file = await api.downloadExportRendered(active, lastExportId, format);

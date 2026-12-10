@@ -141,12 +141,12 @@ def test_points_1_to_7_alignment_unit_and_api(monkeypatch):
         }, headers=operator)
         assert bad_up.status_code == 403
 
-        # Exports CSV / XLSX / HTML real downloads
+        # Exports CSV / XLSX / HTML / PDF real downloads
         exp_job = client.post("/api/exports/reports", json={
             "context": scope,
             "report": {"report_id": "rep-1", "period": {"from": "2026-12-01", "to": "2026-12-08"}, "coverage": "complete"},
         }, headers=viewer).json()
-        for fmt in ("csv", "xlsx", "html"):
+        for fmt in ("csv", "xlsx", "html", "pdf"):
             dl = client.get(f"/api/exports/{exp_job['id']}/download", params={**scope, "format": fmt}, headers=viewer)
             assert dl.status_code == 200
             if fmt == "xlsx":
@@ -154,6 +154,9 @@ def test_points_1_to_7_alignment_unit_and_api(monkeypatch):
                     assert "xl/workbook.xml" in zf.namelist()
             elif fmt == "csv":
                 assert b"rep-1" in dl.content
+            elif fmt == "pdf":
+                assert dl.headers["content-type"].startswith("application/pdf")
+                assert dl.content.startswith(b"%PDF-")
             else:
                 assert b"Relat" in dl.content
 
