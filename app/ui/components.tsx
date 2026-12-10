@@ -753,6 +753,11 @@ export function EvidenceViewer({
       <p className="muted">
         Fonte: {item.source} · observado: {item.observedAt ?? "não disponível"}
       </p>
+      {item.locator && (item.locator.label || item.locator.page || item.locator.line) && (
+        <p className="evidence-locator" aria-label="Localizador da evidência">
+          Localizador: {item.locator.label ?? [item.locator.page && `página ${item.locator.page}`, item.locator.line && `linha ${item.locator.line}`].filter(Boolean).join(" · ")}
+        </p>
+      )}
       {item.access === "available" && item.excerpt ? (
         <p tabIndex={0}>{renderEvidenceExcerpt(item.excerpt, item.excerptHighlight)}</p>
       ) : (

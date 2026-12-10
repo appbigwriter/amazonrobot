@@ -49,6 +49,7 @@ export interface EvidenceRef {
   observedAt: string | null;
   excerpt?: string;
   excerptHighlight?: string;
+  locator?: { page?: number; line?: number; label?: string };
   caseId?: string;
   verificationResult?: string;
   action?: ReactNode;
