@@ -960,7 +960,7 @@
         "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "remaining": [
-        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+        "Connector-specific external dispatch remains separately gated; execution state and timeout reconciliation are persisted."
       ]
     },
     {
@@ -999,7 +999,7 @@
         "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "remaining": [
-        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+        "Connector-specific external cancellation remains intentionally unclaimed."
       ]
     },
     {
