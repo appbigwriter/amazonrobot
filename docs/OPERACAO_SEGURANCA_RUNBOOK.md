@@ -7,6 +7,7 @@
   2. Definir `TEAM_AMAZON_SECRET_PROVIDER=vault` (ou `aws_secrets_manager`) e `TEAM_AMAZON_TLS_TERMINATION=reverse_proxy_tls` no ambiente do serviço.
   3. Confirmar via `GET /api/ops/posture` ou painel **Configurações → Operação, incidentes, backup/restore e retenção** que `pending_infra_items` está vazio.
   4. Nunca logar segredos em stdout; manter `Redactor` ativo nas trilhas de auditoria e exportações.
+- Quando `TEAM_AMAZON_SECRET_PROVIDER` não for `env`, o `SecretVaultProvider` resolve as credenciais SP-API em memória e as injeta somente nos conectores e no pré-flight; a matriz de capacidades deve refletir o estado do cofre sem expor valores.
 
 ## 2. Política de Retenção e Descarte (`AB-14` / `US-04-04`)
 - **`audit_events`:** imutáveis e preservados integralmente (nunca removidos pelo expurgo).

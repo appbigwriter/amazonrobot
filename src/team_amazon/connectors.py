@@ -267,6 +267,20 @@ class SecretVaultProvider:
                     return ""
         return ""
 
+    def resolved_environment(self, keys: tuple[str, ...] = ()) -> dict[str, str]:
+        """Return an in-memory environment view with requested secrets resolved.
+
+        The returned mapping is only passed to connector constructors and is
+        never serialized or logged. Keeping the base environment intact also
+        preserves non-secret feature flags and endpoint settings.
+        """
+        resolved = dict(self.environ)
+        for key in keys:
+            value = self.resolve(key)
+            if value:
+                resolved[key] = value
+        return resolved
+
     def posture(self) -> dict[str, Any]:
         return {
             "provider": self.provider,
@@ -331,7 +345,14 @@ class BaseAmazonExternalConnector:
     def _sp_api(self) -> AmazonReadClient | None:
         """Build the signed SP-API client when complete credentials exist."""
         try:
-            return AmazonReadClient(AmazonSettings.from_env(self.vault.environ))
+            keys = (
+                "AMAZON_SP_API_CLIENT_ID", "AMAZON_SP_API_CLIENT_SECRET",
+                "AMAZON_SP_API_REFRESH_TOKEN", "AMAZON_SP_API_SELLER_ID",
+                "AMAZON_MARKETPLACE_ID", "AMAZON_SP_API_AWS_ACCESS_KEY",
+                "AMAZON_SP_API_AWS_SECRET_KEY", "AMAZON_SP_API_AWS_SESSION_TOKEN",
+                "AMAZON_SP_API_AWS_REGION",
+            )
+            return AmazonReadClient(AmazonSettings.from_env(self.vault.resolved_environment(keys)))
         except AmazonReadError:
             return None
 

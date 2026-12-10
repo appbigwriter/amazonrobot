@@ -36,7 +36,7 @@ from .economics import EconomicInputs
 from .security import Redactor
 from .exposure import ExposureError
 from .ads_exposure_report import AdsExposureReportError
-from .connectors import build_capabilities_matrix
+from .connectors import SecretVaultProvider, build_capabilities_matrix
 
 
 def _token_matches(candidate: str, provided: str) -> bool:
@@ -2497,16 +2497,23 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         raw_cursor = checkpoint.get('next_token') if checkpoint else None
         has_more = (sync_status in {'partial', 'failed'}
                     and isinstance(raw_cursor, str) and bool(raw_cursor.strip()))
+        runtime_env = SecretVaultProvider().resolved_environment((
+            'AMAZON_SP_API_CLIENT_ID', 'AMAZON_SP_API_CLIENT_SECRET',
+            'AMAZON_SP_API_REFRESH_TOKEN', 'AMAZON_SP_API_SELLER_ID',
+            'AMAZON_MARKETPLACE_ID', 'AMAZON_SP_API_AWS_ACCESS_KEY',
+            'AMAZON_SP_API_AWS_SECRET_KEY', 'AMAZON_SP_API_AWS_SESSION_TOKEN',
+            'AMAZON_SP_API_AWS_REGION',
+        ))
         try:
             marketplace_defaults(marketplace_id)
-            amazon_settings = AmazonSettings.from_env(os.environ)
+            amazon_settings = AmazonSettings.from_env(runtime_env)
             configured = (amazon_settings.seller_id == account_id
                           and amazon_settings.marketplace_id == marketplace_id)
         except (AmazonReadError, UnknownMarketplace):
             configured = False
         write_capability = next(
             (item for item in build_capabilities_matrix(
-                account_id, marketplace_id, os.environ, listings_read_configured=configured)
+                account_id, marketplace_id, runtime_env, listings_read_configured=configured)
              if item.get('id') == 'amazon:listings-write'),
             {},
         )

@@ -46,3 +46,29 @@ def test_catalog_connector_uses_official_catalog_items_endpoint(monkeypatch):
     assert result["status"] == "observed"
     assert fake.calls[0][1] == "/catalog/2022-04-01/items/B0%2FASIN"
 
+
+def test_sp_api_client_resolves_credentials_from_vault_provider():
+    values = {
+        "AMAZON_SP_API_CLIENT_ID": "id",
+        "AMAZON_SP_API_CLIENT_SECRET": "secret",
+        "AMAZON_SP_API_REFRESH_TOKEN": "refresh",
+        "AMAZON_SP_API_SELLER_ID": "seller",
+        "AMAZON_MARKETPLACE_ID": "market",
+        "AMAZON_SP_API_AWS_ACCESS_KEY": "akid",
+        "AMAZON_SP_API_AWS_SECRET_KEY": "secret-key",
+    }
+
+    class Vault(SecretVaultProvider):
+        def __init__(self):
+            super().__init__({"TEAM_AMAZON_SECRET_PROVIDER": "vault"})
+
+        def resolve(self, key):
+            return values.get(key, "")
+
+    connector = SpApiListingsWriteClient(Vault())
+    client = connector._sp_api()
+    assert client is not None
+    assert client.settings.seller_id == "seller"
+    assert client.settings.aws_access_key == "akid"
+    client.close()
+

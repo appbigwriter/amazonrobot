@@ -185,6 +185,17 @@ class WorkerPlatform:
             self.backend = PostgresPersistence.from_env()
         return self.backend
 
+    @staticmethod
+    def _amazon_runtime_env() -> dict[str, str]:
+        """Resolve SP-API secrets once at the boundary without exposing them."""
+        return SecretVaultProvider().resolved_environment((
+            'AMAZON_SP_API_CLIENT_ID', 'AMAZON_SP_API_CLIENT_SECRET',
+            'AMAZON_SP_API_REFRESH_TOKEN', 'AMAZON_SP_API_SELLER_ID',
+            'AMAZON_MARKETPLACE_ID', 'AMAZON_SP_API_AWS_ACCESS_KEY',
+            'AMAZON_SP_API_AWS_SECRET_KEY', 'AMAZON_SP_API_AWS_SESSION_TOKEN',
+            'AMAZON_SP_API_AWS_REGION',
+        ))
+
     def list_products(self, context: Any) -> list[dict[str, Any]]:
         return [{**p, 'state': 'observed' if p.get('observed') else 'unknown',
                  'last_observed': (p.get('observed') or {}).get('observed_at')}
@@ -1907,7 +1918,7 @@ class WorkerPlatform:
     def _import_amazon_locked(self, context: Any, restart: bool) -> dict:
         if not isinstance(restart, bool):
             raise DomainError('restart_invalid', 'O parâmetro restart deve ser booleano.')
-        settings = AmazonSettings.from_env(os.environ)
+        settings = AmazonSettings.from_env(self._amazon_runtime_env())
         if context.account_id != settings.seller_id or context.marketplace_id != settings.marketplace_id:
             raise DomainError('amazon_context_mismatch', 'A conta Amazon não corresponde ao contexto autorizado.')
         try:
@@ -2094,7 +2105,7 @@ class WorkerPlatform:
 
     def category_requirements(self, context: Any, product_id: str) -> dict:
         product = self.get_product(context, product_id)
-        settings = AmazonSettings.from_env(os.environ)
+        settings = AmazonSettings.from_env(self._amazon_runtime_env())
         if context.account_id != settings.seller_id or context.marketplace_id != settings.marketplace_id:
             raise DomainError('amazon_context_mismatch', 'Contexto Amazon incompatível.')
         if not product.get('sku'):
@@ -2135,7 +2146,7 @@ class WorkerPlatform:
             return cached
         attributes = product.get('attributes') or {}
         if product.get('sku'):
-            settings = AmazonSettings.from_env(os.environ)
+            settings = AmazonSettings.from_env(self._amazon_runtime_env())
             if context.account_id != settings.seller_id or context.marketplace_id != settings.marketplace_id:
                 raise DomainError('amazon_context_mismatch', 'Contexto Amazon incompatível.')
             client = AmazonReadClient(settings)
@@ -2587,7 +2598,7 @@ class WorkerPlatform:
         marketplace_id = str(getattr(context, 'marketplace_id', '') or context['marketplace_id'])
         try:
             marketplace_defaults(marketplace_id)
-            amazon_settings = AmazonSettings.from_env(os.environ)
+            amazon_settings = AmazonSettings.from_env(self._amazon_runtime_env())
             configured = (amazon_settings.seller_id == account_id
                           and amazon_settings.marketplace_id == marketplace_id)
         except (AmazonReadError, UnknownMarketplace):
@@ -2603,7 +2614,7 @@ class WorkerPlatform:
         marketplace_id = str(getattr(context, 'marketplace_id', '') or context['marketplace_id'])
         try:
             marketplace_defaults(marketplace_id)
-            settings = AmazonSettings.from_env(os.environ)
+            settings = AmazonSettings.from_env(self._amazon_runtime_env())
             if settings.seller_id != account_id or settings.marketplace_id != marketplace_id:
                 return {'status': 'blocked', 'provider': provider, 'error_code': 'context_credentials_mismatch',
                         'items_seen': 0, 'external_mutation': False}
