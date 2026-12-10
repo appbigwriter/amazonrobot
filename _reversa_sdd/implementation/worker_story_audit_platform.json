@@ -375,13 +375,14 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
+        "tests/test_task_http_integration.py::test_human_verification_and_task_completion_are_contextual_and_audited"
       ],
       "criteria_tested": [
         "At least one positive/negative local invariant is executable."
       ],
       "remaining": [
-        "Persistent dependency graph and workflow event integration need API acceptance."
+        "Case object still lacks the full product/period/evidence scope contract from the original spec."
       ]
     },
     {
@@ -391,13 +392,15 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
+        "tests/test_persistence.py::test_task_persistence_rejects_unknown_and_cyclic_dependencies",
+        "tests/test_task_http_integration.py::test_task_http_creation_is_idempotent"
       ],
       "criteria_tested": [
         "At least one positive/negative local invariant is executable."
       ],
       "remaining": [
-        "Persistent dependency graph and workflow event integration need API acceptance."
+        "Batch DAG acceptance is covered in persistence; browser-level dependency visualization remains pending."
       ]
     },
     {
@@ -407,13 +410,15 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
+        "tests/test_task_http_integration.py::test_human_verification_and_task_completion_are_contextual_and_audited",
+        "tests/test_task_http_integration.py::test_case_http_close_and_reopen_requires_persisted_evidence"
       ],
       "criteria_tested": [
         "At least one positive/negative local invariant is executable."
       ],
       "remaining": [
-        "Persistent dependency graph and workflow event integration need API acceptance."
+        "Case lifecycle event projection and browser timeline acceptance remain pending."
       ]
     },
     {

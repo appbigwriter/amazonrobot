@@ -156,6 +156,7 @@ class TaskPayload(BaseModel):
     criterion: str = Field(min_length=1)
     priority: int = 0
     depends_on: tuple[str, ...] = ()
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class TaskReassignPayload(BaseModel):
@@ -2014,7 +2015,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def create_task(body: TaskPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context_auth(body.context, None, "prepare", credentials)
         return store.create_task(body.context, case_id=body.case_id, title=body.title, assignee=body.assignee,
-                                 criterion=body.criterion, priority=body.priority, depends_on=body.depends_on)
+                                 criterion=body.criterion, priority=body.priority, depends_on=body.depends_on,
+                                 idempotency_key=body.idempotency_key)
 
     @application.post('/api/tasks/{task_id}/transition')
     def transition_task(task_id: str, body: TaskTransitionPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:

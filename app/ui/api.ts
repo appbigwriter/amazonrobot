@@ -597,8 +597,8 @@ export class ApiClient {
     return item;
   }
 
-  async createTask(context: OperationContext, input: { caseId: string; title: string; assignee: string; criterion: string; priority?: number; dependsOn?: string[] }): Promise<ApiTask> {
-    const payload = await this.request<unknown>('/tasks', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), case_id: input.caseId, title: input.title, assignee: input.assignee, criterion: input.criterion, priority: input.priority ?? 0, depends_on: input.dependsOn ?? [] }) });
+  async createTask(context: OperationContext, input: { caseId: string; title: string; assignee: string; criterion: string; priority?: number; dependsOn?: string[]; idempotencyKey?: string }): Promise<ApiTask> {
+    const payload = await this.request<unknown>('/tasks', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), case_id: input.caseId, title: input.title, assignee: input.assignee, criterion: input.criterion, priority: input.priority ?? 0, depends_on: input.dependsOn ?? [], idempotency_key: input.idempotencyKey ?? crypto.randomUUID() }) });
     const task = normalizeTask(payload);
     if (!task) throw new ApiError('O serviço não retornou a tarefa criada.', 502, 'invalid_response');
     return task;

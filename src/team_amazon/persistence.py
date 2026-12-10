@@ -414,6 +414,10 @@ class PostgresPersistence:
             if existing:
                 return existing
             dependency_values = [UUID(value) for value in (depends_on or [])]
+            self._validate_task_dependencies(
+                cur, case_id=case_id, task_id=task_id, dependencies=dependency_values,
+                operation_id=operation_id, account_id=account_id, marketplace_id=marketplace_id,
+            )
             cur.execute(f"INSERT INTO {SCHEMA}.tasks(id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,priority,depends_on,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (task_id, str(case_id), operation_id, account_id, marketplace_id, title, assignee, criterion, priority, dependency_values, idempotency_key))
             return response
 
@@ -432,6 +436,42 @@ class PostgresPersistence:
         with self._scoped(context) as cur:
             rows = cur.execute(f"SELECT id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,status,priority,depends_on,version,created_at,updated_at FROM {SCHEMA}.tasks WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND (%s::text IS NULL OR case_id=%s) ORDER BY created_at,id", (operation_id, account_id, marketplace_id, str(case_id) if case_id else None, str(case_id) if case_id else None)).fetchall()
             return [self._response(row) for row in rows]
+
+    def _validate_task_dependencies(self, cur: Any, *, case_id: UUID | str, task_id: UUID,
+                                    dependencies: list[UUID], operation_id: str,
+                                    account_id: str, marketplace_id: str,
+                                    additional: Mapping[str, list[UUID]] | None = None) -> None:
+        """Reject unknown dependency references and cycles before persistence."""
+        rows = cur.execute(
+            f"SELECT id,depends_on FROM {SCHEMA}.tasks WHERE case_id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s",
+            (str(case_id), operation_id, account_id, marketplace_id),
+        ).fetchall()
+        graph: dict[str, list[str]] = {
+            str(row["id"]): [str(value) for value in (row.get("depends_on") or [])]
+            for row in rows
+        }
+        for candidate_id, candidate_dependencies in (additional or {}).items():
+            graph[str(candidate_id)] = [str(value) for value in candidate_dependencies]
+        graph[str(task_id)] = [str(value) for value in dependencies]
+        for node_dependencies in graph.values():
+            if any(dependency not in graph for dependency in node_dependencies):
+                raise DomainError("dependency_not_found", "Dependência da tarefa não está disponível no contexto.")
+        visiting: set[str] = set()
+        visited: set[str] = set()
+
+        def visit(node: str) -> None:
+            if node in visiting:
+                raise DomainError("dependency_cycle", "Vínculo de tarefas formaria um ciclo.")
+            if node in visited:
+                return
+            visiting.add(node)
+            for dependency in graph[node]:
+                visit(dependency)
+            visiting.remove(node)
+            visited.add(node)
+
+        for node in graph:
+            visit(node)
 
     def ensure_tasks(self, context: Any, *, case_id: UUID | str, tasks: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
         """Insert stable task IDs in one transaction without overwriting retries."""
@@ -462,6 +502,12 @@ class PostgresPersistence:
                 prepared.append((task_id, str(case_id), operation_id, account_id, marketplace_id, title, assignee, criterion, int(item.get("priority", 0)), dependencies))
             if not prepared:
                 return []
+            candidates = {str(item[0]): list(item[9]) for item in prepared}
+            self._validate_task_dependencies(
+                cur, case_id=case_id, task_id=prepared[0][0], dependencies=list(prepared[0][9]),
+                operation_id=operation_id, account_id=account_id, marketplace_id=marketplace_id,
+                additional=candidates,
+            )
             cur.executemany(f"INSERT INTO {SCHEMA}.tasks(id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,priority,depends_on) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING", prepared)
             rows = cur.execute(f"SELECT id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,status,priority,depends_on,version,created_at,updated_at FROM {SCHEMA}.tasks WHERE id=ANY(%s) AND case_id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (ids, str(case_id), operation_id, account_id, marketplace_id)).fetchall()
             by_id = {str(row["id"]): row for row in rows}

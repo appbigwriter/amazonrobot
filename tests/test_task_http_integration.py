@@ -134,3 +134,38 @@ def test_case_http_close_and_reopen_requires_persisted_evidence(monkeypatch):
             for table in ('audit_events', 'idempotency_keys', 'approval_decisions', 'proposals', 'evidences', 'tasks', 'cases', 'products'):
                 cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))
         db.close()
+
+
+@pytest.mark.integration
+def test_task_http_creation_is_idempotent(monkeypatch):
+    dsn = dotenv_values(Path(__file__).parents[1] / '.env').get('DATABASE_URL')
+    if not dsn:
+        pytest.skip('DATABASE_URL not configured')
+    scope = {'operation_id': 'task-idempotency-' + str(uuid4()), 'account_id': 'test-seller', 'marketplace_id': 'test-market'}
+    for key, value in {'DATABASE_URL': dsn, 'CONTROL_TOWER_PROJECT_ID': scope['operation_id'],
+                       'AMAZON_SP_API_SELLER_ID': scope['account_id'], 'AMAZON_MARKETPLACE_ID': scope['marketplace_id'],
+                       'AUTHORITY_OPERATOR_TOKEN': 'task-idempotency-operator',
+                       'AUTHORITY_OPERATOR_OPERATIONS': scope['operation_id'],
+                       'AUTHORITY_OPERATOR_ACCOUNTS': scope['account_id'],
+                       'AUTHORITY_OPERATOR_MARKETPLACES': scope['marketplace_id']}.items():
+        monkeypatch.setenv(key, value)
+    headers = {'Authorization': 'Bearer task-idempotency-operator'}
+    db = PostgresPersistence(dsn)
+    try:
+        with TestClient(create_app(WorkerPlatform(db))) as client:
+            case = client.post('/api/cases', json={
+                'context': scope, 'report': 'Idempotent task', 'hypothesis': 'Retry must not duplicate',
+            }, headers=headers)
+            assert case.status_code == 201, case.text
+            payload = {'context': scope, 'case_id': case.json()['id'], 'title': 'Review once',
+                       'assignee': 'operator', 'criterion': 'Evidence reviewed', 'idempotency_key': 'task-once'}
+            first = client.post('/api/tasks', json=payload, headers=headers)
+            repeated = client.post('/api/tasks', json={**payload, 'title': 'Changed retry'}, headers=headers)
+            assert first.status_code == 201 and repeated.status_code == 201
+            assert repeated.json()['id'] == first.json()['id']
+            assert repeated.json()['title'] == 'Review once'
+    finally:
+        with db._scoped(scope) as cursor:
+            for table in ('audit_events', 'idempotency_keys', 'tasks', 'cases'):
+                cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))
+        db.close()

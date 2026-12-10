@@ -261,6 +261,35 @@ def test_agent_queue_claim_waits_for_orchestrator_dependencies():
 
 
 @pytest.mark.integration
+def test_task_persistence_rejects_unknown_and_cyclic_dependencies():
+    dsn = _dsn()
+    if not dsn:
+        pytest.skip("DATABASE_URL is not configured")
+    scope = {"operation_id": f"task-dag-{uuid4()}", "account_id": "task-account", "marketplace_id": "task-marketplace"}
+    persistence = PostgresPersistence(dsn)
+    case_id = None
+    try:
+        with persistence:
+            persistence.migrate()
+            case = persistence.create_case(scope, report="DAG validation", hypothesis="Dependencies must be valid")
+            case_id = case["id"]
+            with pytest.raises(DomainError, match="Dependência"):
+                persistence.create_task(scope, case_id=case_id, title="Unknown", assignee="operator", criterion="review", depends_on=[str(uuid4())])
+            a_id, b_id = uuid4(), uuid4()
+            with pytest.raises(DomainError, match="ciclo"):
+                persistence.ensure_tasks(scope, case_id=case_id, tasks=[
+                    {"id": str(a_id), "title": "A", "assignee": "operator", "criterion": "review", "depends_on": [str(b_id)]},
+                    {"id": str(b_id), "title": "B", "assignee": "operator", "criterion": "review", "depends_on": [str(a_id)]},
+                ])
+    finally:
+        with PostgresPersistence(dsn) as cleanup:
+            with cleanup._scoped(scope) as cur:
+                cur.execute("DELETE FROM custom_amazonrobot.tasks WHERE operation_id=%s", (scope["operation_id"],))
+                cur.execute("DELETE FROM custom_amazonrobot.cases WHERE operation_id=%s", (scope["operation_id"],))
+        persistence.close()
+
+
+@pytest.mark.integration
 def test_postgres_connection_replaces_a_broken_connection_without_retrying_work():
     dsn = _dsn()
     if not dsn:
