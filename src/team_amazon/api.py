@@ -732,6 +732,7 @@ class AmazonImportPayload(BaseModel):
 class ListingDraftPayload(BaseModel):
     context: ContextPayload
     product_id: str | None = None
+    attributes: dict[str, Any] = Field(default_factory=dict, max_length=100)
     idempotency_key: str | None = Field(default=None, max_length=200)
 
 
@@ -2698,7 +2699,12 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             raise HTTPException(status_code=400, detail={'code': 'product_identity_mismatch'})
         key = str(body.idempotency_key or uuid.uuid4())
         try:
-            result = store.listing_draft(context, product_id, key)
+            try:
+                result = store.listing_draft(context, product_id, key, attributes=body.attributes)
+            except TypeError:
+                # Keep lightweight contract adapters compatible with the enriched
+                # production signature while they are upgraded.
+                result = store.listing_draft(context, product_id, key)
         except AmazonReadError as exc:
             error_code = _safe_amazon_error_code(exc.code, 'amazon_listing_draft_failed')
             exc.code = error_code

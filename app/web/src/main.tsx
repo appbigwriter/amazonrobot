@@ -9,6 +9,7 @@ import type { DataState, EvidenceRef, OperationContext, ProductRow, ProposalRevi
 import { ReportImportPanel } from './ReportImportPanel';
 import { TaskBoard } from './TaskBoard';
 import { ProductRequirementsPanel } from './ProductRequirementsPanel';
+import { DynamicListingForm } from './DynamicListingForm';
 import { EconomicPanel } from './EconomicPanel';
 import { ConversationConnected, DiagnosticPanelConnected, ProductDossierConnected, ProductManagerConnected } from './ConnectedActions';
 import { CaseLifecyclePanel } from './CaseLifecyclePanel';
@@ -223,7 +224,7 @@ function Page({ route, deepItemId, selection, periodDays, active, authorizedCont
     '/conversa': <ConversationConnected active={active} api={api} connected={connected} demoEnabled={demoEnabled} onNavigate={onNavigate} />,
     '/equipe': <div className="stack"><CaseLifecyclePanel active={active} cases={data.cases} initialCaseId={initialCaseId} api={api} connected={connected} onReload={onReload} /><TaskBoard active={active} tasks={data.tasks} cases={data.cases} evidence={data.evidence} initialTaskId={initialTaskId} api={api} connected={connected} onReload={onReload} /><UsagePanel active={active} api={api} connected={connected} /></div>,
     '/relatorios': <div className="stack"><MetricsChartPanel active={active} api={api} connected={connected} periodDays={periodDays} /><ReportImportPanel active={active} api={api} connected={connected} onReload={onReload} /><ReportHistoryPanel active={active} api={api} connected={connected} /></div>,
-    '/listings': <div className="stack"><ListingStudio active={active} products={data.products} api={api} connected={connected} onReload={onReload} /><ProductRequirementsPanel active={active} products={data.products} api={api} connected={connected} /></div>,
+    '/listings': <div className="stack"><ListingStudio active={active} products={data.products} api={api} connected={connected} onReload={onReload} /><ProductRequirementsPanel active={active} products={data.products} api={api} connected={connected} /><DynamicListingForm active={active} products={data.products} api={api} connected={connected} /></div>,
     '/crescimento': <div className="stack"><ReadinessPanel title="Recomendações de crescimento" area="ads" active={active} products={data.products} api={api} connected={connected} /><AdsExposurePanel active={active} api={api} connected={connected} /><GrowthCampaignsPanel active={active} products={data.products} api={api} connected={connected} /></div>,
     '/personalizacao': <div className="stack"><ReadinessPanel title="Recomendações de personalização" area="custom" active={active} products={data.products} api={api} connected={connected} /><CustomPanel active={active} products={data.products} api={api} connected={connected} onReload={onReload} /></div>,
     '/oferta': <EconomicPanel active={active} products={data.products} api={api} connected={connected} onReload={onReload} />,

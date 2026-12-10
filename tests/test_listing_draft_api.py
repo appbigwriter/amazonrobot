@@ -28,10 +28,12 @@ class DraftPlatform(WorkerPlatform):
     def __init__(self, backend: DraftBackend, *, error: Exception | None = None):
         super().__init__(backend)
         self.error = error
+        self.received_attributes = None
 
-    def listing_draft(self, context, product_id, key):
+    def listing_draft(self, context, product_id, key, attributes=None):
         if self.error:
             raise self.error
+        self.received_attributes = attributes
         return {"status": "draft", "product_id": product_id, "request_key": key,
                 "draft": {"title": "Reviewable"}}
 
@@ -59,6 +61,17 @@ def test_listing_draft_audits_safe_preparation_metadata(monkeypatch):
     }
     assert "draft-key" not in str(event)
     assert "title" not in str(event)
+
+
+def test_listing_draft_accepts_dynamic_schema_attributes(monkeypatch):
+    headers = _auth(monkeypatch)
+    backend = DraftBackend()
+    platform = DraftPlatform(backend)
+    with TestClient(create_app(platform)) as client:
+        response = client.post("/api/products/product-1/listing-draft",
+                               json={"context": SCOPE, "attributes": {"color": "blue"}}, headers=headers)
+    assert response.status_code == 200
+    assert platform.received_attributes == {"color": "blue"}
 
 
 def test_listing_draft_audits_identity_failure_without_draft_content(monkeypatch):

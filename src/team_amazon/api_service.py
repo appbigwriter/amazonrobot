@@ -2196,9 +2196,9 @@ class WorkerPlatform:
             observed_at=now, collected_at=now, metadata=safe_payload, idempotency_key=idempotency_key)
         return {**safe_payload, 'evidence_id': evidence['id']}
 
-    def listing_draft(self, context: Any, product_id: str, key: str) -> dict:
+    def listing_draft(self, context: Any, product_id: str, key: str, attributes: Mapping[str, Any] | None = None) -> dict:
         with self._generation_lock:
-            return self._listing_draft_locked(context, product_id, key)
+            return self._listing_draft_locked(context, product_id, key, attributes=attributes)
 
     def category_requirements(self, context: Any, product_id: str) -> dict:
         product = self.get_product(context, product_id)
@@ -2235,7 +2235,7 @@ class WorkerPlatform:
                 'checked_at': datetime.now(timezone.utc).isoformat(), 'validation_scope': 'top_level_required_fields',
                 'warnings': ['A lista cobre obrigatoriedade no nível principal. Condições, variações e validação completa de payload ainda exigem revisão do schema.']}
 
-    def _listing_draft_locked(self, context: Any, product_id: str, key: str) -> dict:
+    def _listing_draft_locked(self, context: Any, product_id: str, key: str, *, attributes: Mapping[str, Any] | None = None) -> dict:
         product = self.get_product(context, product_id)
         cached = next((p['payload'] for p in self.list_proposals(context)
                        if p['payload'].get('request_key') == key and p['offer_ref'] == product_id), None)
@@ -2253,6 +2253,9 @@ class WorkerPlatform:
                 attributes = listing.get('attributes', attributes)
             finally:
                 client.close()
+        if attributes:
+            attributes = {str(name): value for name, value in attributes.items() if isinstance(name, str) and name.strip()}
+            attributes = {**(product.get('attributes') or {}), **attributes}
         llm_env = self._llm_runtime_env()
         result = generate_listing({**product, 'attributes': attributes}, api_key=llm_env.get('OPENAI_API_KEY', ''),
                                   model=llm_env.get('OPENAI_MODEL', 'gpt-4.1-mini'),
