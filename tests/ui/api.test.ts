@@ -22,6 +22,17 @@ describe('cliente API da UI', () => {
     await expect(client.login('AUTHORITY_TEST_ONLY')).rejects.toMatchObject<ApiError>({ code: 'offline', status: 0 });
   });
 
+  it('preserva detalhes de conflito three-way e envia o ancestral da revisão', async () => {
+    let body: Record<string, unknown> = {};
+    const client = new ApiClient('/api', async (_input: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(JSON.stringify({ error: { code: 'proposal_merge_conflict', message: 'Escolha o valor.', details: { current_revision: 2, conflicts: [{ field: 'title', local: 'Meu título', remote: 'Título remoto' }] } } }), { status: 409 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    await expect(client.reviseProposal(context, 'p1', 1, { title: 'Meu título' }, 'revision-1', { title: 'Título base' })).rejects.toMatchObject<ApiError>({ code: 'proposal_merge_conflict', status: 409, details: { current_revision: 2 } });
+    expect(body).toMatchObject({ expected_revision: 1, desired: { title: 'Meu título' }, base: { title: 'Título base' } });
+  });
+
   it('mantém a identidade de métricas sem id entre refreshes', async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ cards: [{ label: 'Sessões', period: '2026-12', value: 10, state: 'ready' }] }), { status: 200 }));
     const client = new ApiClient('/api', fetcher);

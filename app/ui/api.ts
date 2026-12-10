@@ -10,14 +10,16 @@ export class ApiError extends Error {
   readonly code: string;
   readonly retryable: boolean;
   readonly errorLine?: number;
+  readonly details?: Record<string, unknown>;
 
-  constructor(message: string, status = 0, code = 'network_error', errorLine?: number) {
+  constructor(message: string, status = 0, code = 'network_error', errorLine?: number, details?: Record<string, unknown>) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.retryable = status === 0 || status >= 500;
     this.errorLine = errorLine;
+    this.details = details;
   }
 }
 
@@ -381,7 +383,7 @@ export class ApiClient {
     catch { throw new ApiError('Serviço indisponível. Nenhum dado foi alterado.', 0, 'offline'); }
     let payload: unknown = null;
     try { payload = await response.json(); } catch { payload = null; }
-    if (!response.ok) { const body = record(payload); const nestedError = record(body.error ?? body.detail); const fallback = response.status === 401 ? 'Sessão não autorizada.' : 'A solicitação foi recusada.'; throw new ApiError(nestedMessage(body.message ?? body.detail ?? body.error, fallback), response.status, stringValue(nestedError.code ?? body.code, `http_${response.status}`), typeof nestedError.line === 'number' ? nestedError.line : typeof body.error_line === 'number' ? body.error_line : undefined); }
+    if (!response.ok) { const body = record(payload); const nestedError = record(body.error ?? body.detail); const fallback = response.status === 401 ? 'Sessão não autorizada.' : 'A solicitação foi recusada.'; const details = record(nestedError.details ?? body.details); throw new ApiError(nestedMessage(body.message ?? body.detail ?? body.error, fallback), response.status, stringValue(nestedError.code ?? body.code, `http_${response.status}`), typeof nestedError.line === 'number' ? nestedError.line : typeof body.error_line === 'number' ? body.error_line : undefined, Object.keys(details).length ? details : undefined); }
     return payload as T;
   }
 
@@ -602,8 +604,8 @@ export class ApiClient {
     return task;
   }
 
-  async reviseProposal(context: OperationContext, proposalId: string, expectedRevision: number, desired: Record<string, unknown>, idempotencyKey: string = crypto.randomUUID()): Promise<ProposalRevision> {
-    const payload = await this.request<unknown>(`/proposals/${encodeURIComponent(proposalId)}/revision`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_revision: expectedRevision, desired, idempotency_key: idempotencyKey }) });
+  async reviseProposal(context: OperationContext, proposalId: string, expectedRevision: number, desired: Record<string, unknown>, idempotencyKey: string = crypto.randomUUID(), base?: Record<string, unknown>): Promise<ProposalRevision> {
+    const payload = await this.request<unknown>(`/proposals/${encodeURIComponent(proposalId)}/revision`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_revision: expectedRevision, desired, ...(base ? { base } : {}), idempotency_key: idempotencyKey }) });
     const proposal = normalizeProposal(payload);
     if (!proposal) throw new ApiError('O serviço não retornou a nova revisão da proposta.', 502, 'invalid_response');
     return proposal;

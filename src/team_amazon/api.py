@@ -30,7 +30,7 @@ from .listing_ai import ListingAIError
 from .recommendations import recommend_ads, recommend_custom
 from .marketplace import marketplace_defaults, UnknownMarketplace
 from .context import AccessContext, AuthorizationService, Principal
-from .contracts import AuthorizationError, DomainError
+from .contracts import AuthorizationError, ConflictError, DomainError
 from .report_import import ReportImportError
 from .interview_ai import InterviewAIError
 from .task_service import TaskService
@@ -39,6 +39,7 @@ from .security import Redactor
 from .exposure import ExposureError
 from .ads_exposure_report import AdsExposureReportError
 from .connectors import SecretVaultProvider, build_capabilities_matrix
+from .components import merge_draft_values
 
 
 def _token_matches(candidate: str, provided: str) -> bool:
@@ -188,6 +189,7 @@ class ProposalRevisionPayload(BaseModel):
     context: ContextPayload
     expected_revision: int = Field(ge=1)
     desired: dict[str, Any]
+    base: dict[str, Any] | None = None
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
@@ -2113,13 +2115,52 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def create_proposal_revision(proposal_id: str, body: ProposalRevisionPayload,
                                  credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, "prepare", credentials)
-        result = store.create_proposal_revision(body.context, proposal_id,
-                                                 expected_revision=body.expected_revision,
-                                                 payload=body.desired,
-                                                 idempotency_key=body.idempotency_key)
+        merge_metadata: dict[str, Any] = {}
+        try:
+            result = store.create_proposal_revision(body.context, proposal_id,
+                                                     expected_revision=body.expected_revision,
+                                                     payload=body.desired,
+                                                     idempotency_key=body.idempotency_key)
+        except ConflictError:
+            # A stale editor may provide its ancestor.  Only disjoint changes
+            # are auto-merged; divergent fields remain an explicit operator
+            # decision and never overwrite the current server draft.
+            if body.base is None:
+                raise
+            proposals = store.list_proposals(body.context)
+            predecessor = next((item for item in proposals if str(item.get('id')) == proposal_id), None)
+            if predecessor is None:
+                raise
+            chain = [item for item in proposals
+                     if str(item.get('case_id')) == str(predecessor.get('case_id'))
+                     and str(item.get('offer_ref')) == str(predecessor.get('offer_ref'))]
+            latest = max(chain, key=lambda item: int(item.get('revision', 0)), default=None)
+            if latest is None or not isinstance(latest.get('payload'), dict):
+                raise
+            merged = merge_draft_values(body.base, body.desired, latest['payload'])
+            if merged['conflicts']:
+                return JSONResponse(status_code=409, content={
+                    'error': {
+                        'code': 'proposal_merge_conflict',
+                        'message': 'A proposta foi alterada; escolha explicitamente os campos conflitantes.',
+                        'details': {
+                            'current_revision': latest.get('revision'),
+                            'current_proposal_id': latest.get('id'),
+                            'current_payload': latest.get('payload'),
+                            'merged_values': merged['values'],
+                            'conflicts': merged['conflicts'],
+                        },
+                    }
+                })
+            result = store.create_proposal_revision(body.context, str(latest['id']),
+                                                     expected_revision=int(latest['revision']),
+                                                     payload=merged['values'],
+                                                     idempotency_key=body.idempotency_key)
+            merge_metadata = {'merge': 'three_way', 'ancestor_revision': body.expected_revision,
+                              'merged_from_revision': latest['revision']}
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='proposal:revision',
                                  object_type='proposal', object_id=result['id'], result='recorded',
-                                 metadata={'supersedes_id': result['supersedes_id'], 'revision': result['revision']})
+                                 metadata={'supersedes_id': result['supersedes_id'], 'revision': result['revision'], **merge_metadata})
         return result
 
     @application.post("/api/proposals/{proposal_id}/attachments")
