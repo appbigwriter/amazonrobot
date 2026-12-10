@@ -2908,6 +2908,20 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         context_auth(context, None, "read", credentials)
         return store.get_ops_posture(context)
 
+    @application.get("/api/ops/preflight")
+    def ops_preflight(operation_id: str, account_id: str, marketplace_id: str,
+                      credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        actor, _access = context_auth(context, None, "read", credentials)
+        result = store.get_deployment_preflight(context)
+        store._db().append_audit(
+            context, actor_id=actor, actor_type="human", action="ops:preflight",
+            object_type="deployment_preflight", object_id=operation_id, result=result["status"],
+            metadata={"missing_read": result["missing_read"], "missing_write": result["missing_write"],
+                      "secrets_exposed": False},
+        )
+        return result
+
     @application.get("/api/ops/incidents")
     def ops_incidents(operation_id: str, account_id: str, marketplace_id: str,
                       credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

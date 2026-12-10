@@ -42,6 +42,10 @@ def test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health(monkeypat
     app = create_app(WorkerPlatform(db))  # type: ignore[arg-type]
 
     with TestClient(app) as client:
+        preflight = client.get("/api/ops/preflight", params=scope, headers=operator)
+        assert preflight.status_code == 200
+        assert preflight.json()["secrets_exposed"] is False
+
         # GAP-05: Enqueue agent job, pause blocks execution, resume executes & writes usage_events (cost unknown)
         enqueued = client.post("/api/agents/jobs", json={
             "context": scope, "specialty": "catalog", "payload": {"sku": "SKU-1"},

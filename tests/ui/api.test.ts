@@ -600,6 +600,7 @@ describe('cliente API da UI', () => {
     expect(retired.status).toBe('retired');
     expect(caps.items[0].writeMode).toBe('not_supported');
     expect(pilot.qualified).toBe(true);
+    expect((await client.opsPreflight(context)).secretsExposed).toBe(false);
     expect(requests.length).toBeGreaterThanOrEqual(11);
   });
 

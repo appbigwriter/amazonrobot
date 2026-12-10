@@ -82,6 +82,7 @@ from .security import Redactor
 from .approval_service import ApprovalService
 from .exposure import assess_freshness, build_envelope_snapshot
 from .pilot_gate import PilotGateError, qualify_pilot
+from .preflight import assess_environment
 from .offer_readiness import (OfferReadinessError, assess_offer, compare_logistics,
                               propose_operational_limits as _propose_operational_limits)
 from .pricing_scenarios import (PricingScenarioError, propose_price_limit as _propose_price_limit,
@@ -2562,6 +2563,11 @@ class WorkerPlatform:
     # --- GAP-12: Operational Posture, Incident Triage, Restore Gate & Retention Sweep ---
     def get_ops_posture(self, context: Any) -> dict[str, Any]:
         return assess_ops_posture(os.environ)
+
+    def get_deployment_preflight(self, context: Any) -> dict[str, Any]:
+        """Return redacted readiness, including Vault-resolved Amazon keys."""
+        environment = {**os.environ, **self._amazon_runtime_env()}
+        return assess_environment(environment)
 
     def triage_and_record_incident(self, context: Any, *, event: Mapping[str, Any], access_allowed: bool, actor_id: str) -> dict[str, Any]:
         ctx_dict = {
