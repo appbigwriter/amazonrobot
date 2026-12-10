@@ -89,3 +89,29 @@ def test_worker_persists_failure_and_continues_after_job_exception(monkeypatch):
     assert platform.failed[0][0] == "job-1"
     assert platform.failed[0][1]["code"] == "agent_job_failed"
 
+
+class ClaimPlatform:
+    def __init__(self):
+        self.claimed = 0
+        self.ran = []
+
+    def claim_next_agent_job(self, _context):
+        self.claimed += 1
+        if self.claimed == 1:
+            return {"id": "job-claim", "version": 4, "status": "running"}
+        return None
+
+    def run_agent_job(self, _context, job_id, *, expected_version, actor_id):
+        self.ran.append((job_id, expected_version, actor_id))
+        return {"id": job_id, "status": "completed"}
+
+
+def test_worker_uses_atomic_claim_path_until_queue_is_empty(monkeypatch):
+    monkeypatch.delenv("AMAZON_SP_API_REPORTS_ENABLED", raising=False)
+    platform = ClaimPlatform()
+    daemon = AgentWorkerDaemon(platform, report_sync_interval_seconds=30)
+    result = daemon.run_once([WorkerContext("op-claim", "seller-claim", "market-claim")])
+    assert result == [{"id": "job-claim", "status": "completed"}]
+    assert platform.ran == [("job-claim", 4, "worker:daemon")]
+    assert platform.claimed == 2
+
