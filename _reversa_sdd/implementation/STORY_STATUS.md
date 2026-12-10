@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'accepted': 1, 'partial': 191}
+Total: 192 stories. Contagem: {'accepted': 2, 'partial': 190}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -122,7 +122,7 @@ Total: 192 stories. Contagem: {'accepted': 1, 'partial': 191}
 | S13 | US-43-03 | Solicitar decisão versionada | partial |
 | S13 | US-43-04 | Recuperar incerteza e validar teclado | partial |
 | S13 | US-22-03 | Configurar autonomia e limites | partial |
-| S13 | US-44-03 | Abrir correlação e referências autorizadas | partial |
+| S13 | US-44-03 | Abrir correlação e referências autorizadas | accepted |
 | S13 | US-44-04 | Atualizar mantendo foco e leitura | partial |
 | S14 | US-12-03 | Acompanhar trabalho e resultados | partial |
 | S14 | US-12-04 | Tratar atraso e falha parcial | partial |

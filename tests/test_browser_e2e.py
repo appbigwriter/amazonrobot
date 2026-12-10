@@ -1132,6 +1132,15 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Cadastrar regra')).click()")
                         await cdp.wait_for("document.body.innerText.includes('amazon-us:title-policy')")
 
+                        # Audit correlation detail keeps the selected context,
+                        # exposes only the authorized event and restores focus
+                        # to its origin after closing.
+                        await cdp.wait_for("document.querySelector('.audit-timeline .link-button') !== null")
+                        await cdp.eval("document.querySelector('.audit-timeline .link-button').click()")
+                        await cdp.wait_for("document.querySelector('.audit-detail') !== null")
+                        await cdp.eval("document.querySelector('.audit-detail .button-subtle').click()")
+                        await cdp.wait_for("document.querySelector('.audit-detail') === null && document.activeElement && document.activeElement.closest('.audit-timeline') !== null")
+
                         # 9. Custom studio readiness check in /personalizacao & Automated ARIA audit (GAP-13 / US-17-01..04)
                         await cdp.eval("Array.from(document.querySelectorAll('.nav-link')).find(a => a.textContent.includes('Personalização')).click()")
                         await cdp.wait_for("document.body.innerText.includes('Estúdio e governança Amazon Custom')")
