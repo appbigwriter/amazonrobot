@@ -17,6 +17,7 @@ testpaths = ["tests"]
 markers = [
   "integration: exercises the configured PostgreSQL database",
   "e2e: exercises the built React UI in headless Chrome via CDP",
+  "ops: validates operational safety scripts and release gates",
 ]
 
 [tool.team-amazon]

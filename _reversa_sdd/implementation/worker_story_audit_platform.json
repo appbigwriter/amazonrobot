@@ -731,10 +731,14 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits"
+        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits",
+        "tests/test_ops_backup_restore.py::test_restore_script_fails_closed_when_external_state_is_unknown",
+        "scripts/ops_backup_restore.ps1"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Restore dry-run is fail-closed when external action state is unknown.",
+        "Backup/restore script emits hashes and never reports external replay as performed.",
+        "A real homologation dump and measured RPO/RTO are still required before pilot release."
       ],
       "remaining": [
         "Incident qualification, production secret manager and restore gate need ops evidence."
