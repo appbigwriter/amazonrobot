@@ -7267,10 +7267,11 @@
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination",
         "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
-        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context",
+        "tests/test_audit_stream_api.py::test_audit_stream_emits_changed_snapshot_and_completion"
       ],
       "remaining": [
-        "Browser focus/announcement behavior and authorized correlation API are pending."
+        "Browser focus/announcement behavior and human live-screen-reader validation remain."
       ]
     },
     {
@@ -7302,10 +7303,11 @@
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination",
         "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
-        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context",
+        "tests/test_audit_stream_api.py::test_audit_stream_emits_changed_snapshot_and_completion"
       ],
       "remaining": [
-        "Browser focus/announcement behavior and authorized correlation API are pending."
+        "Browser focus/announcement behavior and human live-screen-reader validation remain."
       ]
     },
     {
