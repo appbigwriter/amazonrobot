@@ -38,7 +38,9 @@ def test_ephemeral_postgres_backup_restore_roundtrip():
     )
     assert result.returncode == 0, result.stderr
     report = json.loads(result.stdout.strip().splitlines()[-1])
-    assert report == {
-        "status": "consistent", "backup": "validated", "restore": "consistent",
-        "external_actions_replayed": False, "marker": "ops-restore-ok",
-    }
+    assert report["status"] == "consistent"
+    assert report["backup"] == "validated"
+    assert report["restore"] == "consistent"
+    assert report["external_actions_replayed"] is False
+    assert report["marker"] == "ops-restore-ok"
+    assert report["elapsed_seconds"] >= 0

@@ -1,0 +1,29 @@
+name: Team Amazon isolated restore gate
+
+on:
+  push:
+    paths:
+      - "src/team_amazon/migrations/**"
+      - "scripts/ops_backup_restore*.ps1"
+      - "tests/test_ops_backup_restore.py"
+      - ".github/workflows/ops-restore.yml"
+  pull_request:
+    paths:
+      - "src/team_amazon/migrations/**"
+      - "scripts/ops_backup_restore*.ps1"
+      - "tests/test_ops_backup_restore.py"
+      - ".github/workflows/ops-restore.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run disposable PostgreSQL backup/restore
+        shell: pwsh
+        run: ./scripts/ops_backup_restore_docker.ps1 -ApplyProjectMigrations
