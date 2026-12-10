@@ -923,7 +923,8 @@
         "src/team_amazon/api_service.py",
         "app/web/src/AdsExposurePanel.tsx",
         "tests/test_ads_exposure_report.py",
-        "tests/test_ads_exposure_report_api.py"
+        "tests/test_ads_exposure_report_api.py",
+        "docs/AMAZON_ADS_VERIFICATION.md"
       ],
       "criteria_tested": [
         "Exposure reports are scoped, paginated, redacted and persisted as audit evidence.",
@@ -1085,7 +1086,7 @@
     }
   },
   "remaining_global": [
-    "Listings Items read-only foi verificado no ambiente atual; Catalog/Pricing foi diagnosticado como bloqueado por ASINs persistidos inválidos; Reports, Ads, escrita e reconciliação de produção permanecem pendentes.",
+    "Listings Items read-only foi verificado no ambiente atual; Catalog/Pricing foi diagnosticado como bloqueado por ASINs persistidos inválidos; Ads foi diagnosticado como bloqueado por credenciais ausentes; Reports, escrita e reconciliação de produção permanecem pendentes.",
     "Supabase não foi usado nesta auditoria; persistência PostgreSQL foi verificada apenas no schema custom_amazonrobot.",
     "API/service deve consumir contexto completo e pool de conexões futuro; lock atual evita sobreposição imediata."
   ]

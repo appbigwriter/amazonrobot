@@ -220,10 +220,12 @@
       "acceptance_status": "partial",
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_viability_and_assisted_mode",
-        "docs/AMAZON_READ_VERIFICATION.md"
+        "docs/AMAZON_READ_VERIFICATION.md",
+        "docs/AMAZON_CATALOG_PRICING_VERIFICATION.md",
+        "tests/test_worker_contexts.py::test_worker_reports_invalid_persisted_asin_without_calling_amazon"
       ],
       "remaining": [
-        "Read-only Listings Items is verified; Reports/Catalog/Pricing coverage, cursor resume and write permissions remain pending."
+        "Read-only Listings Items is verified; Catalog/Pricing is diagnostically blocked by invalid persisted ASINs, while Reports coverage, cursor resume and write permissions remain pending."
       ]
     },
     {
@@ -253,10 +255,12 @@
       "acceptance_status": "partial",
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_connector_requires_grant_and_never_enables_external_write",
-        "docs/AMAZON_READ_VERIFICATION.md"
+        "docs/AMAZON_READ_VERIFICATION.md",
+        "docs/AMAZON_CATALOG_PRICING_VERIFICATION.md",
+        "tests/test_worker_contexts.py::test_worker_reports_invalid_persisted_asin_without_calling_amazon"
       ],
       "remaining": [
-        "Read-only Listings Items access is verified; Reports/Catalog/Pricing source coverage and explicit write approval remain pending."
+        "Read-only Listings Items access is verified; Catalog/Pricing source coverage is blocked by invalid persisted ASINs, and explicit write approval remains pending."
       ]
     },
     {
@@ -7657,7 +7661,8 @@
         "src/team_amazon/api_service.py",
         "app/web/src/AdsExposurePanel.tsx",
         "tests/test_ads_exposure_report.py",
-        "tests/test_ads_exposure_report_api.py"
+        "tests/test_ads_exposure_report_api.py",
+        "docs/AMAZON_ADS_VERIFICATION.md"
       ],
       "remaining": [
         "Continuous production ingestion from Amazon Ads and scheduled reconciliation remain pending."
