@@ -43,10 +43,15 @@ class AgentWorkerDaemon:
     def run_once(self, contexts: list[Any]) -> list[dict[str, Any]]:
         processed: list[dict[str, Any]] = []
         for context in contexts:
-            jobs = self.platform.list_agent_jobs(context)
+            # Claim atomically in the database so multiple worker processes
+            # cannot execute the same queued job.
+            claim = getattr(self.platform, "claim_next_agent_job", None)
+            if callable(claim):
+                jobs = iter(lambda: claim(context), None)
+            else:
+                jobs = iter(job for job in self.platform.list_agent_jobs(context)
+                            if job.get("status") == "queued")
             for job in jobs:
-                if job.get("status") != "queued":
-                    continue
                 result = self.platform.run_agent_job(
                     context,
                     str(job["id"]),

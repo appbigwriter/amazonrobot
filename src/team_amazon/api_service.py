@@ -2128,6 +2128,16 @@ class WorkerPlatform:
             return []
         return self._db().list_agent_jobs(context, status=status, case_id=case_id)
 
+    def claim_next_agent_job(self, context: Any) -> dict[str, Any] | None:
+        """Claim one queued job atomically for a background worker."""
+        claim = getattr(self._db(), 'claim_next_agent_job', None)
+        if callable(claim):
+            return claim(context)
+        # Lightweight adapters used by local/browser verification do not have
+        # SQL row locks; retain their deterministic single-process behavior.
+        jobs = self.list_agent_jobs(context, status='queued')
+        return jobs[0] if jobs else None
+
     def enqueue_agent_job(self, context: Any, *, specialty: str, payload: Mapping[str, Any],
                           case_id: str | None = None, task_id: str | None = None,
                           agent_version: str = 'v1', idempotency_key: str | None = None) -> dict[str, Any]:
@@ -2179,7 +2189,7 @@ class WorkerPlatform:
         agent = _agents().get(specialty)
         if not agent:
             raise DomainError('specialty_not_found', 'Especialidade de agente não registrada.')
-        running = self._db().update_agent_job(
+        running = job if job.get('status') == 'running' else self._db().update_agent_job(
             context, job_id, expected_version=expected_version, status='running', started=True,
         )
         scope = ContextScope(

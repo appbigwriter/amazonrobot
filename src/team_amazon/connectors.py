@@ -385,7 +385,7 @@ class SpApiListingsWriteClient(BaseAmazonExternalConnector):
                 return self._blocked("sp_api_write_endpoint_missing", "Endpoint SP-API write não configurado.", extra={"sku": sku})
             try:
                 data = client.request_json(
-                    "PATCH", f"/listings/2021-08-01/items/{seller_id}/{sku}",
+                    "PATCH", f"/listings/2020-09-01/items/{urllib.parse.quote(seller_id, safe='')}/{urllib.parse.quote(sku, safe='')}",
                     params={"marketplaceIds": marketplace_id}, payload=payload, allow_mutation=True,
                 )
                 return {"status": "submitted", "external_mutation": True,

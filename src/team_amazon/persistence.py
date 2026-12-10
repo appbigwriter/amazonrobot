@@ -1913,6 +1913,35 @@ class PostgresPersistence:
             ).fetchall()
             return [self._response(row) for row in rows]
 
+    def claim_next_agent_job(self, context: Any) -> dict[str, Any] | None:
+        """Atomically claim one queued job for a worker.
+
+        ``FOR UPDATE SKIP LOCKED`` prevents two daemon instances from running
+        the same job while retaining the context/RLS boundary of the scoped
+        transaction.
+        """
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""UPDATE {SCHEMA}.agent_jobs AS target
+                SET status='running', started_at=COALESCE(target.started_at, now()),
+                    version=target.version+1, updated_at=now()
+                WHERE target.id = (
+                    SELECT candidate.id FROM {SCHEMA}.agent_jobs AS candidate
+                    WHERE candidate.operation_id=%s AND candidate.account_id=%s
+                      AND candidate.marketplace_id=%s AND candidate.status='queued'
+                    ORDER BY candidate.created_at, candidate.id
+                    FOR UPDATE SKIP LOCKED LIMIT 1
+                )
+                RETURNING target.id,target.operation_id,target.account_id,target.marketplace_id,
+                    target.case_id,target.task_id,target.specialty,target.agent_version,target.payload,
+                    target.status,target.steps,target.cost,target.currency,target.cost_status,
+                    target.usage_event_id,target.result,target.error,target.version,target.created_at,
+                    target.started_at,target.completed_at,target.updated_at""",
+                (operation_id, account_id, marketplace_id),
+            ).fetchone()
+            return self._response(row) if row else None
+
     def update_agent_job(self, context: Any, job_id: UUID | str, *, expected_version: int, status: str,
                          steps: int | None = None, cost: Decimal | None = None, cost_status: str | None = None,
                          usage_event_id: UUID | str | None = None, result: Mapping[str, Any] | None = None,
