@@ -55,8 +55,22 @@ Use domínio HTTPS no servidor. O container precisa alcançar o endereço de ban
 Para operação contínua com processamento de jobs fora da thread HTTP, use o compose de produção local:
 
 ```sh
-docker compose -f compose.team-amazon.yml up -d --build
+# O .env é carregado literalmente pelo serviço; não deixe o Compose usar o
+# mesmo arquivo como arquivo de interpolação (tokens JWT podem conter `$`).
+COMPOSE_DISABLE_ENV_FILE=1 docker compose -f compose.team-amazon.yml up -d --build
 ```
+
+No PowerShell:
+
+```powershell
+$env:COMPOSE_DISABLE_ENV_FILE = '1'
+docker compose -f compose.team-amazon.yml up -d --build
+Remove-Item Env:COMPOSE_DISABLE_ENV_FILE
+```
+
+Essa variável só desativa a interpolação automática do `.env`; o `env_file` do
+serviço continua carregando o arquivo com `format: raw`, preservando os valores
+literalmente e sem colocá-los na imagem.
 
 Ele cria serviços separados para a API e para o worker persistente (`team_amazon.worker`). O worker descobre contextos ativos em `operation_contexts`, reivindica jobs com `FOR UPDATE SKIP LOCKED` e respeita a barreira global de pausa.
 

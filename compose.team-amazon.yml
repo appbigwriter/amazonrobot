@@ -1,3 +1,5 @@
+# Run with COMPOSE_DISABLE_ENV_FILE=1 so token values containing `$` are not
+# interpolated by Compose before this raw env_file is loaded.
 services:
   team-amazon-api:
     build: .
@@ -9,7 +11,7 @@ services:
       - "8000:8000"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3

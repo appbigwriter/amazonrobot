@@ -1,5 +1,6 @@
 # Easypanel injects variables from its Environment tab. Do not depend on a
 # repository-local .env file in this deployment variant.
+# If a local .env is present, set COMPOSE_DISABLE_ENV_FILE=1 before rendering.
 services:
   team-amazon-api:
     build: .
@@ -8,7 +9,7 @@ services:
       - "8000"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3

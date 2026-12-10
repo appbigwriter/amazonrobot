@@ -40,6 +40,7 @@ from .exposure import ExposureError
 from .ads_exposure_report import AdsExposureReportError
 from .connectors import SecretVaultProvider, build_capabilities_matrix
 from .components import merge_draft_values
+from .preflight import assess_environment
 
 
 def _token_matches(candidate: str, provided: str) -> bool:
@@ -1224,6 +1225,39 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             except Exception:
                 raise HTTPException(status_code=503, detail={'code': 'database_unavailable'}) from None
         return {"status": "ok", "service": "team-amazon-api", "persistence": "postgresql" if hasattr(store, '_db') else 'test-double'}
+
+    @application.get("/api/ready")
+    def readiness() -> dict[str, Any]:
+        """Readiness probe that fails closed on database or read config gaps."""
+        persistence = "postgresql" if hasattr(store, "_db") else "test-double"
+        if hasattr(store, "_db"):
+            try:
+                if not store._db().health():
+                    raise RuntimeError("database_unavailable")
+            except Exception:
+                raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from None
+        environment = dict(os.environ)
+        runtime_env = getattr(store, "_amazon_runtime_env", None)
+        if callable(runtime_env):
+            try:
+                environment.update(runtime_env())
+            except Exception:
+                # The preflight remains conservative when Vault is unavailable.
+                pass
+        report = assess_environment(environment)
+        if report["status"] == "blocked_read":
+            raise HTTPException(status_code=503, detail={
+                "code": "configuration_incomplete",
+                "status": report["status"],
+                "missing": report["missing_read"],
+            })
+        return {
+            "status": "ready",
+            "service": "team-amazon-api",
+            "persistence": persistence,
+            "preflight_status": report["status"],
+            "write_enabled_by_policy": report["write_enabled_by_policy"],
+        }
 
     @application.post("/api/session")
     async def create_session(body: dict[str, Any]) -> dict[str, Any]:

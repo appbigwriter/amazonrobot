@@ -71,6 +71,27 @@ def test_health_is_public_and_unknown_api_is_json(client):
     assert missing.json()["error"]["code"] == "not_found"
 
 
+def test_readiness_fails_closed_on_missing_read_config_and_reports_redacted_status(client, monkeypatch):
+    required = (
+        "DATABASE_URL", "CONTROL_TOWER_SCHEMA_NAME", "CONTROL_TOWER_PROJECT_ID",
+        "AMAZON_SP_API_CLIENT_ID", "AMAZON_SP_API_CLIENT_SECRET", "AMAZON_SP_API_REFRESH_TOKEN",
+        "AMAZON_SP_API_SELLER_ID", "AMAZON_MARKETPLACE_ID",
+    )
+    for name in required:
+        monkeypatch.delenv(name, raising=False)
+    blocked = client.get("/api/ready")
+    assert blocked.status_code == 503
+    assert blocked.json()["detail"]["code"] == "configuration_incomplete"
+    assert "missing" in blocked.json()["detail"]
+    for name in required:
+        monkeypatch.setenv(name, "configured")
+    ready = client.get("/api/ready")
+    assert ready.status_code == 200
+    assert ready.json()["status"] == "ready"
+    assert ready.json()["preflight_status"] == "ready_read_only"
+    assert "configured" not in str(ready.json())
+
+
 def test_products_crud_is_context_scoped_and_requires_role(client):
     body = {"context": context(), "name": "Mug", "asin": "B0001", "sku": "SKU-1"}
     created = client.post("/api/products", json=body, headers=headers("operator-secret"))
