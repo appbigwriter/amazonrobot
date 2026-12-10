@@ -710,17 +710,19 @@
       "id": "US-10-03",
       "spec": "SPEC-10",
       "title": "Qualificar isolamento e resposta a incidentes",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_series_averages_only_observed_values_and_isolation"
+        "tests/test_platform_runtime.py::ComponentTests::test_series_averages_only_observed_values_and_isolation",
+        "tests/test_runtime_governance_api.py::test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Cross-account and foreign-context reads/writes are rejected server-side.",
+        "Incident summaries and support payloads redact secret-like values before persistence/response.",
+        "Restore is blocked when external action state is unknown and audit preservation is required."
       ],
-      "remaining": [
-        "Incident qualification, production secret manager and restore gate need ops evidence."
-      ]
+      "remaining": []
     },
     {
       "id": "US-10-04",
