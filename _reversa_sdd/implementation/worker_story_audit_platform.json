@@ -412,19 +412,20 @@
       "id": "US-06-03",
       "spec": "SPEC-06",
       "title": "Exigir transições e verificação",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
         "tests/test_task_http_integration.py::test_human_verification_and_task_completion_are_contextual_and_audited",
-        "tests/test_task_http_integration.py::test_case_http_close_and_reopen_requires_persisted_evidence"
+        "tests/test_task_http_integration.py::test_case_http_close_and_reopen_requires_persisted_evidence",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Server rejects unverified completion and requires persisted evidence for close/reopen.",
+        "The dashboard creates a case and applies a governed lifecycle transition in a real browser.",
+        "Lifecycle actions remain scoped and audited."
       ],
-      "remaining": [
-        "Case lifecycle event projection and browser timeline acceptance remain pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-06-04",

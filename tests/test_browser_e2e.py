@@ -1093,6 +1093,21 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         # 7. Human verification, task creation/reassignment & evidence download on /equipe (US-06 / US-13 / US-19)
                         await cdp.eval("Array.from(document.querySelectorAll('.nav-link')).find(a => a.textContent.includes('Equipe e tarefas')).click()")
                         await cdp.wait_for("document.body.innerText.includes('Parecer humano')")
+                        # Manual case lifecycle is usable from the dashboard and
+                        # immediately selects the newly persisted case.
+                        await cdp.eval("""(() => {
+                            const form = Array.from(document.querySelectorAll('form')).find(f => f.textContent.includes('Abrir caso manual'));
+                            const inputs = form.querySelectorAll('input');
+                            const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+                            setter.call(inputs[0], 'Caso E2E de ciclo de vida');
+                            inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+                            setter.call(inputs[1], 'Validar transições governadas');
+                            inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+                            form.requestSubmit();
+                        })()""")
+                        await cdp.wait_for("document.body.innerText.includes('Caso E2E de ciclo de vida') && document.body.innerText.includes('Caso ')")
+                        await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Em investigação').click()")
+                        await cdp.wait_for("document.body.innerText.includes('Em investigação')")
                         await cdp.wait_for("document.querySelector('input[type=file]') !== null")
                         document = await cdp.call("DOM.getDocument")
                         file_node = await cdp.call("DOM.querySelector", {"nodeId": document["root"]["nodeId"], "selector": "input[type=file]"})

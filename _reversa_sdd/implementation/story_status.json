@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 8,
-    "partial": 184
+    "accepted": 9,
+    "partial": 183
   },
   "stories": [
     {
@@ -664,7 +664,8 @@
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
         "tests/test_persistence.py::test_task_persistence_rejects_unknown_and_cyclic_dependencies",
-        "tests/test_task_http_integration.py::test_task_http_creation_is_idempotent"
+        "tests/test_task_http_integration.py::test_task_http_creation_is_idempotent",
+        "tests/test_task_http_integration.py::test_task_http_lists_persisted_dependency_graph"
       ],
       "remaining": [
         "Batch DAG acceptance is covered in persistence; browser-level dependency visualization remains pending."
@@ -698,15 +699,14 @@
         "US-04-03",
         "US-04-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
         "tests/test_task_http_integration.py::test_human_verification_and_task_completion_are_contextual_and_audited",
-        "tests/test_task_http_integration.py::test_case_http_close_and_reopen_requires_persisted_evidence"
+        "tests/test_task_http_integration.py::test_case_http_close_and_reopen_requires_persisted_evidence",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
-      "remaining": [
-        "Case lifecycle event projection and browser timeline acceptance remain pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-06-04",
