@@ -310,7 +310,13 @@ class PostgresPersistence:
                 where += " AND (name ILIKE %s OR COALESCE(asin,'') ILIKE %s OR COALESCE(sku,'') ILIKE %s)"
                 like = f"%{term}%"
                 params.extend([like, like, like])
-            total = cur.execute(f"SELECT COUNT(*) FROM {SCHEMA}.products WHERE {where}", params).fetchone()[0]
+            count_row = cur.execute(f"SELECT COUNT(*) AS total FROM {SCHEMA}.products WHERE {where}", params).fetchone()
+            if count_row is None:
+                total = 0
+            elif isinstance(count_row, Mapping):
+                total = count_row.get("total", 0)
+            else:
+                total = count_row[0]
             rows = cur.execute(
                 f"SELECT id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,archived,version,created_at,updated_at FROM {SCHEMA}.products WHERE {where} ORDER BY created_at,id LIMIT %s OFFSET %s",
                 [*params, limit + 1, offset],
