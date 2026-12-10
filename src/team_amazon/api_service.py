@@ -2603,7 +2603,10 @@ class WorkerPlatform:
                           and amazon_settings.marketplace_id == marketplace_id)
         except (AmazonReadError, UnknownMarketplace):
             configured = False
-        items = build_capabilities_matrix(account_id, marketplace_id, os.environ, listings_read_configured=configured)
+        items = build_capabilities_matrix(
+            account_id, marketplace_id, self._amazon_runtime_env(),
+            listings_read_configured=configured,
+        )
         return {'items': items, 'coverage': 'configured' if configured else 'unavailable', 'external_mutation': False}
 
     def verify_integration(self, context: Any, *, provider: str = 'amazon_sp_api') -> dict[str, Any]:

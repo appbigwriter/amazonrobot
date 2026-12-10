@@ -128,6 +128,25 @@ def test_capabilities_reports_sp_api_and_context_blockers(monkeypatch):
     assert write_capability["blockers"] == ["sp_api_context_mismatch"]
 
 
+def test_capabilities_matrix_uses_resolved_vault_environment(monkeypatch):
+    env = {
+        "AMAZON_SP_API_CLIENT_ID": "id",
+        "AMAZON_SP_API_CLIENT_SECRET": "secret",
+        "AMAZON_SP_API_REFRESH_TOKEN": "refresh",
+        "AMAZON_SP_API_SELLER_ID": SCOPE["account_id"],
+        "AMAZON_MARKETPLACE_ID": SCOPE["marketplace_id"],
+        "AMAZON_SP_API_WRITE_ENABLED": "true",
+        "AMAZON_SP_API_AWS_ACCESS_KEY": "akid",
+        "AMAZON_SP_API_AWS_SECRET_KEY": "secret-key",
+    }
+    monkeypatch.setattr(WorkerPlatform, "_amazon_runtime_env", staticmethod(lambda: env))
+    platform = WorkerPlatform(CapabilitiesBackend())
+    result = platform.integration_capabilities_matrix(type("Ctx", (), SCOPE)())
+    write_capability = next(item for item in result["items"] if item["id"] == "amazon:listings-write")
+    assert result["coverage"] == "configured"
+    assert write_capability["write_mode"] == "controlled"
+
+
 def test_capabilities_denies_foreign_context_before_audit(monkeypatch):
     headers = _auth(monkeypatch)
     _amazon_env(monkeypatch)
