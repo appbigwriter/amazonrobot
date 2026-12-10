@@ -1,0 +1,43 @@
+# Deploy do Team Amazon no Easypanel
+
+Este serviço é separado do projeto Supabase. As variáveis do Team Amazon não devem ser adicionadas aos containers `kong`, `rest`, `studio` ou `supabase-gestaodb`.
+
+## Compose recomendado
+
+Use o arquivo [`compose.team-amazon.yml`](../compose.team-amazon.yml). Ele cria dois serviços:
+
+- `team-amazon-api`: API e dashboard na porta `8000`;
+- `team-amazon-worker`: processamento persistente de jobs e sincronizações opt-in.
+
+Os dois serviços recebem o mesmo `env_file: .env`. Se o Easypanel representar API e worker como serviços separados, replique as mesmas variáveis nos dois serviços.
+
+## Configuração no painel
+
+1. Crie ou abra o projeto do **Team Amazon** no Easypanel.
+2. Adicione o repositório `https://github.com/appbigwriter/amazonrobot.git`.
+3. Selecione implantação por Docker Compose e informe `compose.team-amazon.yml`.
+4. Na aba **Environment / Env Variables**, cadastre as variáveis do ambiente. Não cole segredos no YAML nem no repositório.
+5. Configure no mínimo `DATABASE_URL`, `CONTROL_TOWER_SCHEMA_NAME=custom_amazonrobot`, `CONTROL_TOWER_PROJECT_ID`, credenciais SP-API/LWA, seller, marketplace e tokens `AUTHORITY_*`.
+6. Para liberar Listings Write de forma controlada, adicione também:
+
+   ```env
+   AMAZON_SP_API_WRITE_ENABLED=true
+   AMAZON_SP_API_AWS_ACCESS_KEY=...
+   AMAZON_SP_API_AWS_SECRET_KEY=...
+   AMAZON_SP_API_AWS_SESSION_TOKEN=...
+   ```
+
+   O token de sessão só é necessário para credenciais temporárias.
+7. Clique em **Deploy/Rebuild**. A API deve ficar saudável em `/api/health`; o worker deve permanecer em execução contínua.
+
+## Verificação pós-deploy
+
+```text
+GET /api/health
+GET /api/integrations/capabilities
+GET /api/ops/posture
+```
+
+Na matriz de capacidades, Listings Write só pode aparecer como `controlled` quando política, credenciais, seller/marketplace e assinatura AWS estiverem presentes. Mesmo assim, cada envio exige permissão `execute`, `execute_external=true`, aprovação e reconciliação.
+
+Se o Easypanel mostrar apenas `supabase-gestaodb`, o Team Amazon ainda não foi implantado nesse servidor; editar o `.env` do Supabase não altera a API do Team Amazon.
