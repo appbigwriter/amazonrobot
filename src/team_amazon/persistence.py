@@ -181,6 +181,26 @@ class PostgresPersistence:
                     row = cur.fetchone()
                     return bool(row and row["ok"] == 1)
 
+    def list_worker_contexts(self) -> list[dict[str, Any]]:
+        """Return persisted operation contexts available to the daemon.
+
+        This is intentionally an administrative discovery query used only by
+        the worker bootstrap. Runtime jobs remain context-scoped and RLS-bound.
+        """
+        with self._lock:
+            self.connect()
+            assert self.conn is not None
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    try:
+                        rows = cur.execute(
+                            f"SELECT operation_id,account_id,marketplace_id,language,currency,timezone "
+                            f"FROM {SCHEMA}.operation_contexts WHERE active=true ORDER BY operation_id,account_id,marketplace_id"
+                        ).fetchall()
+                    except psycopg.errors.UndefinedTable:
+                        return []
+                    return [self._response(row) for row in rows]
+
     def migrate(self) -> list[str]:
         """Apply packaged migrations only when their checksums are new/changed."""
         applied: list[str] = []

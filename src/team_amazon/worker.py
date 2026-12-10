@@ -67,7 +67,20 @@ class AgentWorkerDaemon:
             time.sleep(self.poll_interval_seconds)
 
 
-def _default_contexts() -> list[WorkerContext]:
+def _default_contexts(db: PostgresPersistence | None = None) -> list[WorkerContext]:
+    if db is not None and hasattr(db, "list_worker_contexts"):
+        try:
+            persisted = db.list_worker_contexts()
+        except Exception:
+            persisted = []
+        if persisted:
+            return [WorkerContext(
+                operation_id=str(row["operation_id"]),
+                account_id=str(row["account_id"]),
+                marketplace_id=str(row["marketplace_id"]),
+                currency=str(row.get("currency") or "USD"),
+                timezone=str(row.get("timezone") or "UTC"),
+            ) for row in persisted]
     operation_id = os.getenv("CONTROL_TOWER_PROJECT_ID", "").strip()
     account_id = os.getenv("AMAZON_SP_API_SELLER_ID", "").strip()
     marketplace_id = os.getenv("AMAZON_MARKETPLACE_ID", "").strip()
@@ -86,12 +99,11 @@ def main() -> int:
     if not dsn:
         print(json.dumps({"status": "skipped", "reason": "DATABASE_URL_not_configured"}))
         return 0
-    contexts = _default_contexts()
-    if not contexts:
-        print(json.dumps({"status": "skipped", "reason": "default_context_not_configured"}))
-        return 0
-
     with PostgresPersistence(dsn) as db:
+        contexts = _default_contexts(db)
+        if not contexts:
+            print(json.dumps({"status": "skipped", "reason": "default_context_not_configured"}))
+            return 0
         platform = WorkerPlatform(db)
         daemon = AgentWorkerDaemon(platform, poll_interval_seconds=args.poll_seconds)
         signal.signal(signal.SIGINT, lambda *_: daemon.stop())
