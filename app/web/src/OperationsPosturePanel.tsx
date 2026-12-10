@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
-import type { OpsIncident, OpsPosture, OpsRestoreGate } from '../../ui/api';
+import type { DeploymentPreflight, OpsIncident, OpsPosture, OpsRestoreGate } from '../../ui/api';
 import { contextKey } from '../../ui/domain';
 import type { OperationContext } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 
 export function OperationsPosturePanel({ active, api, connected }: { active: OperationContext | null; api: ApiClient; connected: boolean }) {
   const [posture, setPosture] = useState<OpsPosture | null>(null);
+  const [preflight, setPreflight] = useState<DeploymentPreflight | null>(null);
   const [incidents, setIncidents] = useState<OpsIncident[]>([]);
   const [restoreGates, setRestoreGates] = useState<OpsRestoreGate[]>([]);
   const [incidentId, setIncidentId] = useState('inc-ops-001');
@@ -27,8 +28,9 @@ export function OperationsPosturePanel({ active, api, connected }: { active: Ope
     if (!active || !connected) return;
     setStatus('loading');
     try {
-      const [p, hist] = await Promise.all([api.opsPosture(active), api.opsIncidentsAndGates(active).catch(() => ({ incidents: [], restoreGates: [] }))]);
+      const [p, hist, readiness] = await Promise.all([api.opsPosture(active), api.opsIncidentsAndGates(active).catch(() => ({ incidents: [], restoreGates: [] })), api.opsPreflight(active).catch(() => null)]);
       setPosture(p);
+      setPreflight(readiness);
       setIncidents(hist.incidents);
       setRestoreGates(hist.restoreGates);
       setStatus('idle');
@@ -40,6 +42,7 @@ export function OperationsPosturePanel({ active, api, connected }: { active: Ope
 
   useEffect(() => {
     setPosture(null);
+    setPreflight(null);
     setIncidents([]);
     setRestoreGates([]);
     setSweepInfo('');
@@ -109,6 +112,12 @@ export function OperationsPosturePanel({ active, api, connected }: { active: Ope
               <article className="metric-card"><span>RLS + Quarentena</span><strong>{posture.rlsIsolationEnforced && posture.quarantineDownloadBlocked ? 'Ativos' : 'Parcial'}</strong><small>Download em quarentena bloqueado</small></article>
             </div>
           )}
+          {preflight && <article className={`state ${preflight.status === 'ready_controlled_write' ? 'state-pending' : preflight.status === 'ready_read_only' ? 'state-stale' : 'state-error'}`} aria-label="Preflight de implantação">
+            <strong>Preflight do ambiente: {preflight.status}</strong>
+            <p className="muted">Segredos expostos pela resposta: {preflight.secretsExposed ? 'sim — investigar imediatamente' : 'não'}.</p>
+            {(preflight.missingRead.length > 0 || preflight.missingWrite.length > 0 || preflight.missingAuthority.length > 0) && <p className="muted">Variáveis ausentes: {[...preflight.missingRead, ...preflight.missingWrite, ...preflight.missingAuthority].join(' · ')}</p>}
+            {preflight.nextActions.length > 0 && <p className="muted">Próximas ações: {preflight.nextActions.join(' · ')}</p>}
+          </article>}
 
           {canOperate && (
             <form className="panel form-grid" onSubmit={(e) => void triageIncident(e)}>
