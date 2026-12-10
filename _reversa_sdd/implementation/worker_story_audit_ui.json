@@ -394,7 +394,7 @@
     "tests/test_task_http_integration.py::test_case_http_close_and_reopen_requires_persisted_evidence"
       ],
       "criteria_checked": [
-        "Completion is blocked without persisted verification and transition carries expected version.",
+        "Completion requires persisted evidence IDs and the server validates verification/task gates with the expected version.",
     "HTTP close/reopen contract rejects missing recurrence evidence and accepts an uploaded evidence ID."
       ],
       "remaining": [
