@@ -42,6 +42,15 @@ class CheckpointSync:
         try:
             while pages < max_pages:
                 page = fetch_page(token)
+                if page.get("status") == "waiting_data":
+                    code = str(page.get("reason") or "waiting_data")
+                    self._save_checkpoint(context, provider, next_token=token, status="partial",
+                                          items_seen=items_seen, last_error_code=code)
+                    return SyncResult("waiting_data", items_seen, pages, tuple(warnings), code)
+                if page.get("blocked"):
+                    blocked = page.get("blocked") if isinstance(page.get("blocked"), Mapping) else {}
+                    code = str(blocked.get("status") or "provider_blocked")
+                    raise DomainError(code, str(blocked.get("reason") or "Provider bloqueado."))
                 items = page.get("items", ())
                 if not isinstance(items, (list, tuple)):
                     raise DomainError("invalid_page", "Página do provider deve conter lista de itens.")

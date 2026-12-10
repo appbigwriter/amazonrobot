@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import csv
+import base64
+import gzip
 import hashlib
 import html as _html
 import io
@@ -305,6 +307,154 @@ class BaseAmazonExternalConnector:
 class SpApiReportsClient(BaseAmazonExternalConnector):
     provider = "amazon_sp_api_reports"
 
+    @staticmethod
+    def _decode_report_document(document: Mapping[str, Any], encrypted: bytes) -> bytes:
+        """Decrypt/decompress a Reports API document without trusting its name."""
+        details = document.get("encryptionDetails") or document.get("encryption_details")
+        content = encrypted
+        if details:
+            try:
+                from cryptography.hazmat.backends import default_backend
+                from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+                key = base64.b64decode(str(details["key"]))
+                iv = base64.b64decode(str(details["initializationVector"]))
+                decryptor = Cipher(algorithms.AES(key), modes.CBC(iv), backend=default_backend()).decryptor()
+                content = decryptor.update(encrypted) + decryptor.finalize()
+                # SP-API uses PKCS#7 padding for encrypted report documents.
+                padding = content[-1] if content else 0
+                if not 1 <= padding <= 16 or content[-padding:] != bytes([padding]) * padding:
+                    raise ValueError("invalid_padding")
+                content = content[:-padding]
+            except (KeyError, ValueError, TypeError, IndexError) as exc:
+                raise ValueError("report_decryption_failed") from exc
+            except ImportError as exc:
+                raise ValueError("report_crypto_dependency_missing") from exc
+        algorithm = str(document.get("compressionAlgorithm") or document.get("compression_algorithm") or "").upper()
+        try:
+            if algorithm == "GZIP":
+                content = gzip.decompress(content)
+            elif algorithm == "ZIP":
+                with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                    names = [name for name in archive.namelist() if not name.endswith("/")]
+                    if len(names) != 1:
+                        raise ValueError("report_zip_shape_invalid")
+                    content = archive.read(names[0])
+        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+            raise ValueError("report_decompression_failed") from exc
+        return content
+
+    def list_reports(self, *, marketplace_id: str, report_type: str | None = None,
+                     next_token: str | None = None) -> dict[str, Any]:
+        client = self._sp_api()
+        if client is None:
+            return self._blocked("reports_credentials_missing", "Credenciais SP-API incompletas.")
+        params: dict[str, str] = {"marketplaceIds": marketplace_id}
+        if report_type:
+            params["reportTypes"] = report_type
+        if next_token:
+            params["nextToken"] = next_token
+        try:
+            data = client.request_json("GET", "/reports/2021-06-30/reports", params=params)
+            return {"status": "observed", "reports": data.get("reports", []),
+                    "next_token": data.get("nextToken"), "external_mutation": False}
+        except AmazonReadError as exc:
+            return self._blocked(exc.code, "SP-API Reports não respondeu.")
+
+    def get_report(self, *, report_id: str) -> dict[str, Any]:
+        client = self._sp_api()
+        if client is None:
+            return self._blocked("reports_credentials_missing", "Credenciais SP-API incompletas.", extra={"report_id": report_id})
+        try:
+            data = client.request_json("GET", f"/reports/2021-06-30/reports/{urllib.parse.quote(report_id, safe='')}")
+            return {"status": "observed", "report": data, "external_mutation": False}
+        except AmazonReadError as exc:
+            return self._blocked(exc.code, "SP-API Reports não respondeu.", extra={"report_id": report_id})
+
+    def download_report_document(self, *, report_document_id: str, max_bytes: int = 50 * 1024 * 1024) -> dict[str, Any]:
+        client = self._sp_api()
+        if client is None:
+            return self._blocked("reports_credentials_missing", "Credenciais SP-API incompletas.", extra={"report_document_id": report_document_id})
+        try:
+            document = client.request_json(
+                "GET", f"/reports/2021-06-30/documents/{urllib.parse.quote(report_document_id, safe='')}"
+            )
+            url = str(document.get("url") or "").strip()
+            parsed = urllib.parse.urlsplit(url)
+            if parsed.scheme != "https" or not parsed.hostname or not (parsed.hostname.endswith("amazonaws.com") or parsed.hostname.endswith("amazon.com")):
+                return self._blocked("report_document_url_not_allowed", "URL do documento não pertence a um domínio Amazon permitido.")
+            req = urllib.request.Request(url, headers={"Accept": "*/*"})
+            with urllib.request.urlopen(req, timeout=20) as response:
+                content_length = int(response.headers.get("Content-Length") or 0)
+                if content_length > max_bytes:
+                    return self._blocked("report_document_too_large", "Documento excede o limite de tamanho.")
+                chunks: list[bytes] = []
+                total = 0
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_bytes:
+                        return self._blocked("report_document_too_large", "Documento excede o limite de tamanho.")
+                    chunks.append(chunk)
+            content = self._decode_report_document(document, b"".join(chunks))
+            return {"status": "downloaded", "report_document_id": report_document_id,
+                    "content": content, "content_type": "application/octet-stream",
+                    "bytes": len(content), "external_mutation": False}
+        except (AmazonReadError, urllib.error.URLError, ValueError, OSError) as exc:
+            code = getattr(exc, "code", "report_document_failed")
+            return self._blocked(str(code), "Falha ao obter ou decodificar documento de Reports.")
+
+    @staticmethod
+    def _parse_report_rows(content: bytes) -> list[dict[str, Any]]:
+        text = content.decode("utf-8-sig", errors="strict")
+        sample = text[:4096]
+        try:
+            delimiter = csv.Sniffer().sniff(sample, delimiters="\t,;").delimiter
+        except csv.Error:
+            delimiter = "\t"
+        rows = csv.DictReader(io.StringIO(text), delimiter=delimiter)
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            normalized = {str(key).strip(): value for key, value in row.items() if key is not None}
+            if not normalized.get("sku"):
+                normalized["sku"] = normalized.get("seller-sku") or normalized.get("merchant-sku") or ""
+            if str(normalized.get("sku") or "").strip():
+                result.append(normalized)
+        return result
+
+    def fetch_latest_report_rows(self, *, marketplace_id: str, report_type: str | None = None) -> dict[str, Any]:
+        """Fetch the newest completed report and expose normalized SKU rows."""
+        listing = self.list_reports(marketplace_id=marketplace_id, report_type=report_type)
+        if listing.get("status") != "observed":
+            return listing
+        reports = listing.get("reports") or []
+        completed = [item for item in reports if isinstance(item, Mapping) and item.get("processingStatus") == "DONE"]
+        if not completed:
+            return {"status": "waiting_data", "reason": "completed_report_not_found", "items": [], "external_mutation": False}
+        latest = sorted(completed, key=lambda item: str(item.get("processingEndTime") or item.get("createdTime") or ""), reverse=True)[0]
+        report_id = str(latest.get("reportId") or "").strip()
+        if not report_id:
+            return self._blocked("report_id_missing", "Relatório concluído sem reportId.")
+        detail = self.get_report(report_id=report_id)
+        if detail.get("status") != "observed":
+            return detail
+        report = detail.get("report") or {}
+        document_id = str(report.get("reportDocumentId") or "").strip()
+        if not document_id:
+            return {"status": "waiting_data", "reason": "report_document_not_ready", "report_id": report_id,
+                    "items": [], "external_mutation": False}
+        document = self.download_report_document(report_document_id=document_id)
+        if document.get("status") != "downloaded":
+            return document
+        try:
+            items = self._parse_report_rows(document["content"])
+        except (UnicodeDecodeError, csv.Error, ValueError):
+            return self._blocked("report_rows_invalid", "Documento de relatório não possui linhas tabulares válidas.")
+        return {"status": "completed", "report_id": report_id, "report_document_id": document_id,
+                "items": items, "next_token": None, "source": "amazon_sp_api_reports",
+                "external_mutation": False}
+
     def fetch_page(self, *, account_id: str, marketplace_id: str, cursor: str | None = None,
                    rows_override: list[Mapping[str, Any]] | None = None) -> dict[str, Any]:
         if rows_override is not None:
@@ -319,16 +469,17 @@ class SpApiReportsClient(BaseAmazonExternalConnector):
                     "next_token": None,
                     "blocked": self._blocked("reports_sync_disabled_or_unconfigured", "SP-API Reports sync exige opt-in e credenciais SP-API válidas."),
                 }
-            try:
-                data = client.request_json(
-                    "GET", "/reports/2021-06-30/reports",
-                    params={"marketplaceIds": marketplace_id, **({"nextToken": cursor} if cursor else {})},
-                )
-                return {"items": data.get("reports", data.get("items", [])),
-                        "next_token": data.get("nextToken"), "source": "amazon_sp_api_reports"}
-            except AmazonReadError as exc:
-                return {"items": [], "next_token": None,
-                        "blocked": self._blocked(exc.code, "SP-API Reports não respondeu.")}
+            if cursor:
+                return {"items": [], "next_token": None, "source": "amazon_sp_api_reports",
+                        "warning": "report_document_sync_is_single_snapshot"}
+            report_type = str(self.vault.environ.get("AMAZON_SP_API_REPORT_TYPE", "")).strip() or None
+            latest = self.fetch_latest_report_rows(marketplace_id=marketplace_id, report_type=report_type)
+            if latest.get("status") in {"completed", "waiting_data"}:
+                return {"items": latest.get("items", []), "next_token": latest.get("next_token"),
+                        "source": latest.get("source", "amazon_sp_api_reports"),
+                        "warning": latest.get("reason")}
+            return {"items": [], "next_token": None,
+                    "blocked": latest}
         req = urllib.request.Request(
             f"{endpoint.rstrip('/')}?sellerId={account_id}&marketplaceId={marketplace_id}" + (f"&nextToken={cursor}" if cursor else ""),
             headers={"Accept": "application/json"},
