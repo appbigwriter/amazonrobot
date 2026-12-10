@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 176, 'pending_review': 16}
+Total: 192 stories. Contagem: {'partial': 185, 'pending_review': 7}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -121,13 +121,13 @@ Total: 192 stories. Contagem: {'partial': 176, 'pending_review': 16}
 | S13 | US-23-03 | Responder perguntas com fontes | partial |
 | S13 | US-43-03 | Solicitar decisão versionada | partial |
 | S13 | US-43-04 | Recuperar incerteza e validar teclado | partial |
-| S13 | US-22-03 | Configurar autonomia e limites | pending_review |
+| S13 | US-22-03 | Configurar autonomia e limites | partial |
 | S13 | US-44-03 | Abrir correlação e referências autorizadas | partial |
 | S13 | US-44-04 | Atualizar mantendo foco e leitura | pending_review |
 | S14 | US-12-03 | Acompanhar trabalho e resultados | partial |
 | S14 | US-12-04 | Tratar atraso e falha parcial | partial |
 | S14 | US-14-03 | Validar fatos com comprovações | partial |
-| S14 | US-14-04 | Conectar plano, histórico e módulos | pending_review |
+| S14 | US-14-04 | Conectar plano, histórico e módulos | partial |
 | S14 | US-20-03 | Registrar decisão versionada | partial |
 | S14 | US-20-04 | Acompanhar decisão e revogação | partial |
 | S14 | US-21-01 | Consultar histórico de trabalho | partial |
@@ -153,8 +153,8 @@ Total: 192 stories. Contagem: {'partial': 176, 'pending_review': 16}
 | S16 | US-33-03 | Simular preço, desconto e aquisição | partial |
 | S16 | US-33-04 | Propor e revisar limites comerciais | partial |
 | S16 | US-46-03 | Consumir limites econômicos validados | partial |
-| S16 | US-18-01 | Consultar oferta e capacidade | pending_review |
-| S17 | US-18-02 | Compor modelo de custos | pending_review |
+| S16 | US-18-01 | Consultar oferta e capacidade | partial |
+| S17 | US-18-02 | Compor modelo de custos | partial |
 | S17 | US-30-01 | Conferir ficha e alegações | partial |
 | S17 | US-30-02 | Compor conteúdo por marketplace | partial |
 | S17 | US-30-03 | Preparar materiais visuais e de marca | partial |
@@ -162,8 +162,8 @@ Total: 192 stories. Contagem: {'partial': 176, 'pending_review': 16}
 | S17 | US-47-04 | Aplicar esquema contextual de listing | partial |
 | S17 | US-15-01 | Editar conteúdo com origem factual | partial |
 | S17 | US-15-02 | Preparar ativos e variações | partial |
-| S18 | US-18-03 | Comparar preço e logística | pending_review |
-| S18 | US-18-04 | Preparar mudança comercial controlada | pending_review |
+| S18 | US-18-03 | Comparar preço e logística | partial |
+| S18 | US-18-04 | Preparar mudança comercial controlada | partial |
 | S18 | US-15-03 | Comparar e submeter versão | partial |
 | S18 | US-15-04 | Acompanhar publicação e confirmação | partial |
 | S18 | US-31-01 | Avaliar necessidade e elegibilidade | partial |
@@ -175,9 +175,9 @@ Total: 192 stories. Contagem: {'partial': 176, 'pending_review': 16}
 | S19 | US-38-03 | Preparar e autorizar suporte | partial |
 | S19 | US-38-04 | Acompanhar implantação e respostas | partial |
 | S19 | US-17-01 | Avaliar necessidade e condições locais | partial |
-| S19 | US-17-02 | Configurar modelo de personalização | pending_review |
-| S19 | US-17-03 | Validar operação e economia | pending_review |
-| S19 | US-17-04 | Testar e verificar implantação | pending_review |
+| S19 | US-17-02 | Configurar modelo de personalização | partial |
+| S19 | US-17-03 | Validar operação e economia | partial |
+| S19 | US-17-04 | Testar e verificar implantação | partial |
 | S20 | US-34-01 | Avaliar prontidão para aquisição | partial |
 | S20 | US-34-02 | Preparar campanha revisável | partial |
 | S20 | US-34-03 | Executar ajustes dentro de limites | partial |

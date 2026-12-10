@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 176,
-    "pending_review": 16
+    "partial": 185,
+    "pending_review": 7
   },
   "stories": [
     {
@@ -2149,10 +2149,15 @@
         "US-47-02",
         "US-47-03"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/ConnectedActions.tsx",
+        "app/ui/api.ts",
+        "tests/ui/api.test.ts",
+        "tests/test_browser_e2e.py"
+      ],
       "remaining": [
-        "Product plan/history/module linkage and browser verification remain."
+        "Full browser execution against the deployed API and external module reconciliation remain."
       ]
     },
     {
@@ -2735,10 +2740,17 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/CustomPanel.tsx",
+        "app/ui/api.ts",
+        "src/team_amazon/custom_proposals.py",
+        "src/team_amazon/api_service.py",
+        "tests/test_custom_proposals.py",
+        "tests/test_custom_proposal_api.py"
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+        "Amazon Custom program configuration and production activation still require external eligibility and authorization."
       ]
     },
     {
@@ -2776,10 +2788,16 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/CustomPanel.tsx",
+        "src/team_amazon/custom_readiness.py",
+        "src/team_amazon/custom_proposals.py",
+        "tests/test_custom_readiness.py",
+        "tests/test_custom_proposals.py"
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+        "Production cost validation and Amazon Custom-side economics remain external dependencies."
       ]
     },
     {
@@ -2817,10 +2835,15 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/CustomPanel.tsx",
+        "src/team_amazon/api_service.py",
+        "tests/test_custom_api.py",
+        "tests/test_custom_proposal_api.py"
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; local program configuration, economics and rollout remain."
+        "A real Amazon Custom deployment and post-activation verification are still pending."
       ]
     },
     {
@@ -2858,10 +2881,16 @@
         "US-47-02",
         "US-47-03"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/EconomicPanel.tsx",
+        "app/ui/api.ts",
+        "src/team_amazon/offer_readiness.py",
+        "src/team_amazon/api_service.py",
+        "tests/test_offer_readiness_api.py"
+      ],
       "remaining": [
-        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+        "Live catalog/offer ingestion from Amazon remains required for production readiness."
       ]
     },
     {
@@ -2901,10 +2930,16 @@
         "US-47-02",
         "US-47-03"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/EconomicPanel.tsx",
+        "src/team_amazon/pricing_scenarios.py",
+        "src/team_amazon/api_service.py",
+        "tests/test_pricing_scenarios.py",
+        "tests/test_economics_api.py"
+      ],
       "remaining": [
-        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+        "Production cost-model sources and verified marketplace fees remain pending."
       ]
     },
     {
@@ -2945,10 +2980,16 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/EconomicPanel.tsx",
+        "src/team_amazon/offer_readiness.py",
+        "src/team_amazon/pricing_scenarios.py",
+        "tests/test_offer_readiness.py",
+        "tests/test_pricing_scenarios.py"
+      ],
       "remaining": [
-        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+        "Real Amazon fee, fulfillment and offer snapshots are still required."
       ]
     },
     {
@@ -2989,10 +3030,15 @@
         "US-47-03",
         "US-47-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/EconomicPanel.tsx",
+        "src/team_amazon/api_service.py",
+        "tests/test_economics_api.py",
+        "tests/test_runtime_governance_api.py"
+      ],
       "remaining": [
-        "Offer, capacity, cost and controlled commercial changes remain placeholders."
+        "Authorized Amazon-side price mutation and readback reconciliation remain pending."
       ]
     },
     {
@@ -3796,10 +3842,16 @@
         "US-47-02",
         "US-47-03"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/AccessGovernancePanel.tsx",
+        "app/ui/api.ts",
+        "src/team_amazon/api.py",
+        "tests/test_runtime_governance_api.py",
+        "tests/test_platform_runtime.py"
+      ],
       "remaining": [
-        "Connection status/import visibility is connected; user scopes, autonomy policies and multi-context enablement remain."
+        "Browser verification and production policy ownership/approval lifecycle remain."
       ]
     },
     {
