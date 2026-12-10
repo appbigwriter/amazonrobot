@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from team_amazon.api import create_app
 from team_amazon.api_service import WorkerPlatform
 from team_amazon.contracts import DomainError
+from team_amazon.api_service import WorkerPlatform
 
 
 SCOPE = {
@@ -89,3 +90,45 @@ def test_listing_draft_audits_identity_failure_without_draft_content(monkeypatch
         "error_code": "amazon_listing_identity_mismatch",
         "idempotency_key_hash": hashlib.sha256(b"draft-key").hexdigest(),
     }
+
+
+def test_listing_draft_keeps_dynamic_attributes_over_observed_listing(monkeypatch):
+    class Backend:
+        def get_product(self, _context, _product_id):
+            return {"id": "p-1", "name": "Produto", "sku": "SKU-1", "attributes": {"brand": "Base"}}
+
+        def list_proposals(self, _context):
+            return []
+
+        def create_case(self, _context, **_kwargs):
+            return {"id": "case-1"}
+
+        def create_proposal(self, _context, **_kwargs):
+            return {"id": "proposal-1"}
+
+    class FakeAmazonClient:
+        def __init__(self, _settings):
+            pass
+
+        def get_listing(self, _sku):
+            return {"sku": "SKU-1", "summaries": [], "attributes": {"brand": "Amazon", "color": "red"}}
+
+        def close(self):
+            pass
+
+    captured = {}
+    monkeypatch.setattr("team_amazon.api_service.AmazonReadClient", FakeAmazonClient)
+    monkeypatch.setattr(WorkerPlatform, "_amazon_runtime_env", staticmethod(lambda: {
+        "AMAZON_SP_API_CLIENT_ID": "client", "AMAZON_SP_API_CLIENT_SECRET": "secret",
+        "AMAZON_SP_API_REFRESH_TOKEN": "refresh", "AMAZON_SP_API_SELLER_ID": "seller",
+        "AMAZON_MARKETPLACE_ID": "A2Q3Y263D00KWC",
+    }))
+    def fake_generate(product, **_kwargs):
+        captured["product"] = product
+        return {"title": "Rascunho"}
+
+    monkeypatch.setattr("team_amazon.api_service.generate_listing", fake_generate)
+    platform = WorkerPlatform(Backend())
+    result = platform.listing_draft(type("Context", (), {"account_id": "seller", "marketplace_id": "A2Q3Y263D00KWC", "operation_id": "op", "currency": "BRL", "timezone": "America/Sao_Paulo"})(), "p-1", "key-1", attributes={"color": "blue", "size": "M"})
+    assert result["title"] == "Rascunho"
+    assert captured["product"]["attributes"] == {"brand": "Amazon", "color": "blue", "size": "M"}

@@ -2241,6 +2241,10 @@ class WorkerPlatform:
                        if p['payload'].get('request_key') == key and p['offer_ref'] == product_id), None)
         if cached:
             return cached
+        # Keep caller-supplied schema values separate until after the observed
+        # Amazon listing is loaded. Otherwise a listing read would silently
+        # discard values the operator just entered in the dynamic PTD form.
+        requested_attributes = dict(attributes or {})
         attributes = product.get('attributes') or {}
         if product.get('sku'):
             settings = AmazonSettings.from_env(self._amazon_runtime_env())
@@ -2255,7 +2259,7 @@ class WorkerPlatform:
                 client.close()
         if attributes:
             attributes = {str(name): value for name, value in attributes.items() if isinstance(name, str) and name.strip()}
-            attributes = {**(product.get('attributes') or {}), **attributes}
+        attributes = {**(product.get('attributes') or {}), **(attributes or {}), **requested_attributes}
         llm_env = self._llm_runtime_env()
         result = generate_listing({**product, 'attributes': attributes}, api_key=llm_env.get('OPENAI_API_KEY', ''),
                                   model=llm_env.get('OPENAI_MODEL', 'gpt-4.1-mini'),
