@@ -356,7 +356,7 @@
         "Diagnostic retries reuse a stable command id and result status remains server-authoritative."
       ],
       "remaining": [
-        "Case lifecycle persistence and close/reopen controls are not implemented."
+    "Browser evidence of the persisted case lifecycle and human verification flow remains."
       ]
     },
     {
@@ -389,13 +389,14 @@
       "evidence_paths": [
         "app/ui/api.ts",
         "app/web/src/CaseLifecyclePanel.tsx",
-        "tests/ui/api.test.ts"
+    "tests/ui/api.test.ts",
+    "tests/test_case_lifecycle.py::test_close_and_reopen_preserve_resolution_and_require_recurrence_evidence"
       ],
       "criteria_checked": [
         "Completion is blocked without persisted verification and transition carries expected version."
       ],
       "remaining": [
-        "Reopening/timeline audit and browser verification remain."
+    "Reopening/timeline audit are implemented; browser verification remains."
       ]
     },
     {
