@@ -4,12 +4,14 @@ Este serviço é separado do projeto Supabase. As variáveis do Team Amazon não
 
 ## Compose recomendado
 
-Use o arquivo [`compose.team-amazon.yml`](../compose.team-amazon.yml). Ele cria dois serviços:
+No Easypanel, use o arquivo [`compose.easypanel.yml`](../compose.easypanel.yml). Ele não depende de um `.env` no checkout: todas as variáveis vêm da aba **Environment / Env Variables**. Para execução local com arquivo `.env`, use [`compose.team-amazon.yml`](../compose.team-amazon.yml).
+
+O Compose de Easypanel cria dois serviços:
 
 - `team-amazon-api`: API e dashboard na porta `8000`;
 - `team-amazon-worker`: processamento persistente de jobs e sincronizações opt-in.
 
-Os dois serviços recebem o mesmo `env_file: .env`. Se o Easypanel representar API e worker como serviços separados, replique as mesmas variáveis nos dois serviços.
+Se o Easypanel representar API e worker como serviços separados, replique as mesmas variáveis nos dois serviços.
 
 ## Configuração no painel
 
