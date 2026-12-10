@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'accepted': 24, 'partial': 168}
+Total: 192 stories. Contagem: {'accepted': 25, 'partial': 167}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Total: 192 stories. Contagem: {'accepted': 24, 'partial': 168}
 | S01 | US-02-01 | Separar produto, catálogo e oferta | partial |
 | S01 | US-02-02 | Relacionar investigação e decisão | accepted |
 | S01 | US-02-03 | Versionar os quatro estados | accepted |
-| S01 | US-02-04 | Preservar integridade e arquivamento | partial |
+| S01 | US-02-04 | Preservar integridade e arquivamento | accepted |
 | S02 | US-09-01 | Construir estrutura e rotas contextuais | accepted |
 | S02 | US-10-01 | Decidir arquitetura e proteger ambientes | partial |
 | S02 | US-39-01 | Renderizar contexto autorizado | partial |
