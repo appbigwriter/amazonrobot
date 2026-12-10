@@ -979,6 +979,12 @@ class ContextRegisterPayload(BaseModel):
     language: str = Field(default="en_US", max_length=20)
 
 
+class IntegrationVerifyPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    provider: Literal["amazon_sp_api"] = "amazon_sp_api"
+
+
 class AssetPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -2545,6 +2551,19 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                 'coverage': result['coverage'],
                 'capability_count': len(result['items']),
             },
+        )
+        return result
+
+    @application.post('/api/integrations/verify')
+    def verify_integration(body: IntegrationVerifyPayload,
+                           credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, 'read', credentials)
+        result = store.verify_integration(body.context, provider=body.provider)
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type='human', action='integration:verify',
+            object_type='integration', object_id=body.provider, result=result['status'],
+            metadata={'error_code': result.get('error_code'), 'items_seen': result.get('items_seen', 0),
+                      'external_mutation': False},
         )
         return result
 

@@ -2460,6 +2460,34 @@ class WorkerPlatform:
         items = build_capabilities_matrix(account_id, marketplace_id, os.environ, listings_read_configured=configured)
         return {'items': items, 'coverage': 'configured' if configured else 'unavailable', 'external_mutation': False}
 
+    def verify_integration(self, context: Any, *, provider: str = 'amazon_sp_api') -> dict[str, Any]:
+        """Perform one bounded read-only smoke test against a configured provider."""
+        if provider != 'amazon_sp_api':
+            raise DomainError('integration_provider_not_supported', 'Provider de verificação não suportado.')
+        account_id = str(getattr(context, 'account_id', '') or context['account_id'])
+        marketplace_id = str(getattr(context, 'marketplace_id', '') or context['marketplace_id'])
+        try:
+            marketplace_defaults(marketplace_id)
+            settings = AmazonSettings.from_env(os.environ)
+            if settings.seller_id != account_id or settings.marketplace_id != marketplace_id:
+                return {'status': 'blocked', 'provider': provider, 'error_code': 'context_credentials_mismatch',
+                        'items_seen': 0, 'external_mutation': False}
+            client = AmazonReadClient(settings)
+            try:
+                page = client.search_listings()
+            finally:
+                client.close()
+            items = page.get('items') if isinstance(page, Mapping) else []
+            return {'status': 'verified', 'provider': provider, 'items_seen': len(items) if isinstance(items, list) else 0,
+                    'sample_skus': [str(item.get('sku')) for item in items[:5] if isinstance(item, Mapping)],
+                    'observed_at': datetime.now(timezone.utc).isoformat(), 'external_mutation': False}
+        except UnknownMarketplace:
+            return {'status': 'blocked', 'provider': provider, 'error_code': 'marketplace_unknown',
+                    'items_seen': 0, 'external_mutation': False}
+        except AmazonReadError as exc:
+            return {'status': 'failed', 'provider': provider, 'error_code': exc.code,
+                    'http_status': exc.status, 'items_seen': 0, 'external_mutation': False}
+
     # --- Pontos 3, 4, 5, 7: Executable Autonomy, Orphan Domain Modules & Conceptual Schema ---
     def execute_with_autonomy(self, context: Any, *, proposal_id: str, revision_id: str, payload: Mapping[str, Any],
                               rule_ref: str, action_class: str, amount: str, actor_id: str,

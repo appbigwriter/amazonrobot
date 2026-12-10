@@ -57,6 +57,7 @@ export interface ProductRequirements { status: string; productId: string; produc
 export interface EconomicInputs { price: string; unitCost: string; fees: string; shipping: string; taxes: string; packaging: string; currency: 'USD' | 'BRL'; observedOn: string; unit: 'per_item'; }
 export interface EconomicSnapshot { status: string; inputs: EconomicInputs | null; result: { totalReportedCost: string | null; unitContribution: string | null; contributionPct: string | null; breakEvenAcosPct: string | null; warnings: string[] }; evidenceId: string | null; }
 export interface IntegrationStatus { amazon: { configured: boolean; mode: string; lastImportAt: string | null; syncStatus: 'partial' | 'completed' | 'failed' | 'not_started' | string; hasMore: boolean; itemsSeen: number; lastErrorCode: string | null }; openai: { configured: boolean }; database: { connected: boolean }; }
+export interface IntegrationVerificationResult { status: string; provider: string; errorCode?: string; httpStatus?: number | null; itemsSeen: number; sampleSkus: string[]; observedAt?: string; externalMutation: boolean; }
 export interface ProductRecommendation { area: 'ads' | 'custom' | string; status: string; rationale: string[]; blockers: string[]; requiredEvidence: string[]; evidenceRefs: string[]; nextStep: string; sideEffects: string[]; }
 export interface AdsExposurePreviewResult { snapshot: Record<string, unknown>; freshness: Record<string, unknown>; source: string; externalMutation: boolean; formula: string; }
 export interface UsageItem { id: string; taskId: string | null; agentId: string | null; units: string; currency: string | null; cost: string | null; costStatus: string; period: string | null; costAvailable: boolean; externalMutation: boolean; }
@@ -614,6 +615,11 @@ export class ApiClient {
       coverage: stringValue(payload.coverage, 'unavailable'),
       externalMutation: Boolean(payload.external_mutation),
     };
+  }
+
+  async verifyIntegration(context: OperationContext): Promise<IntegrationVerificationResult> {
+    const payload = record(await this.request<unknown>('/integrations/verify', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), provider: 'amazon_sp_api' }) }));
+    return { status: stringValue(payload.status, 'unknown'), provider: stringValue(payload.provider, 'amazon_sp_api'), errorCode: typeof payload.error_code === 'string' ? payload.error_code : undefined, httpStatus: typeof payload.http_status === 'number' ? payload.http_status : null, itemsSeen: Number(payload.items_seen ?? 0), sampleSkus: array(payload.sample_skus).map(String), observedAt: typeof payload.observed_at === 'string' ? payload.observed_at : undefined, externalMutation: Boolean(payload.external_mutation) };
   }
 
   async qualifyPilot(context: OperationContext, input: { isolationVerified: boolean; accessDenialVerified: boolean; secretRedactionVerified: boolean; auditVerified: boolean; restoreVerified: boolean; externalActionsUnknown?: boolean; evidenceRefs: string[] }): Promise<PilotQualificationResult> {
