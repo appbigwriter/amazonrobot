@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 189, 'pending_review': 3}
+Total: 192 stories. Contagem: {'partial': 192}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -30,7 +30,7 @@ Total: 192 stories. Contagem: {'partial': 189, 'pending_review': 3}
 | S03 | US-09-03 | Registrar contratos de revisão e ações | partial |
 | S03 | US-09-04 | Validar acessibilidade e recuperação | partial |
 | S03 | US-39-03 | Proteger rascunho e respostas concorrentes | partial |
-| S03 | US-39-04 | Validar teclado e revogação | pending_review |
+| S03 | US-39-04 | Validar teclado e revogação | partial |
 | S03 | US-40-01 | Definir valor e estados tipados | partial |
 | S03 | US-40-02 | Exibir fonte e comparação compatível | partial |
 | S03 | US-41-01 | Definir linhas, colunas e estados | partial |
@@ -97,7 +97,7 @@ Total: 192 stories. Contagem: {'partial': 189, 'pending_review': 3}
 | S11 | US-35-03 | Avaliar mudanças e interferências | partial |
 | S11 | US-35-04 | Entregar síntese e próximo passo | partial |
 | S11 | US-40-03 | Integrar valores reais do domínio | partial |
-| S11 | US-40-04 | Validar atualização e acessibilidade | pending_review |
+| S11 | US-40-04 | Validar atualização e acessibilidade | partial |
 | S11 | US-41-03 | Paginar sem misturar consultas | partial |
 | S11 | US-41-04 | Selecionar alcance e operar por teclado | partial |
 | S11 | US-42-03 | Integrar acesso e download | partial |
@@ -123,7 +123,7 @@ Total: 192 stories. Contagem: {'partial': 189, 'pending_review': 3}
 | S13 | US-43-04 | Recuperar incerteza e validar teclado | partial |
 | S13 | US-22-03 | Configurar autonomia e limites | partial |
 | S13 | US-44-03 | Abrir correlação e referências autorizadas | partial |
-| S13 | US-44-04 | Atualizar mantendo foco e leitura | pending_review |
+| S13 | US-44-04 | Atualizar mantendo foco e leitura | partial |
 | S14 | US-12-03 | Acompanhar trabalho e resultados | partial |
 | S14 | US-12-04 | Tratar atraso e falha parcial | partial |
 | S14 | US-14-03 | Validar fatos com comprovações | partial |

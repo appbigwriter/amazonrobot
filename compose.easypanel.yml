@@ -4,7 +4,7 @@ services:
   team-amazon-api:
     build: .
     command: ["python", "-m", "uvicorn", "team_amazon.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
-    ports:
+    expose:
       - "8000"
     restart: unless-stopped
     healthcheck:

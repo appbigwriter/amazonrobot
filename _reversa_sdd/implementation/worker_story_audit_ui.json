@@ -1398,12 +1398,20 @@
       "spec": "SPEC-39",
       "title": "Validar teclado e revogação",
       "sprint": "S03",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "app/web/src/main.tsx",
+        "app/ui/domain.ts",
+        "docs/A11Y_NVDA_VOICEOVER_CHECKLIST.md"
+      ],
+      "criteria_checked": [
+        "Chrome/CDP verifies keyboard opening, Escape recovery, focus restoration and server-confirmed context behavior.",
+        "The manual NVDA/VoiceOver checklist is present and maps the remaining assistive-technology acceptance steps."
+      ],
       "remaining": [
-        "Browser concurrency, revocation and keyboard acceptance remain."
+        "Human NVDA/VoiceOver execution and signed revocation acceptance remain."
       ]
     },
     {
@@ -1468,12 +1476,20 @@
       "spec": "SPEC-40",
       "title": "Validar atualização e acessibilidade",
       "sprint": "S11",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "app/ui/components.tsx",
+        "app/web/src/MetricsChartPanel.tsx",
+        "docs/A11Y_NVDA_VOICEOVER_CHECKLIST.md"
+      ],
+      "criteria_checked": [
+        "The browser flow performs an automated ARIA audit with named controls, landmarks and exactly one page heading.",
+        "Metric cards and definitions are covered by the assistive-technology checklist."
+      ],
       "remaining": [
-        "Browser accessibility and real-domain update acceptance remain."
+        "Human reader announcement, metric refresh and real-domain update acceptance remain."
       ]
     },
     {

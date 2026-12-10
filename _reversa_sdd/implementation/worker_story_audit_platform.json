@@ -755,12 +755,20 @@
       "id": "US-44-04",
       "spec": "SPEC-44",
       "title": "Atualizar mantendo foco e leitura",
-      "status": "pending_review",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_tested": [],
+      "evidence_paths": [
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context",
+        "docs/A11Y_NVDA_VOICEOVER_CHECKLIST.md"
+      ],
+      "criteria_tested": [
+        "The browser flow exercises the configured route and automated ARIA invariants while the server remains context scoped.",
+        "The manual checklist covers timeline refresh, focus and alert announcements."
+      ],
       "remaining": [
-        "Browser focus/announcement behavior and authorized correlation API are pending."
+        "Human NVDA/VoiceOver confirmation of live-region announcements and focus after refresh remains."
       ]
     },
     {

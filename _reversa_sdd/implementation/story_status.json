@@ -1,7 +1,6 @@
 {
   "counts": {
-    "partial": 189,
-    "pending_review": 3
+    "partial": 192
   },
   "stories": [
     {
@@ -6733,10 +6732,15 @@
         "US-09-03",
         "US-09-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "app/web/src/main.tsx",
+        "app/ui/domain.ts",
+        "docs/A11Y_NVDA_VOICEOVER_CHECKLIST.md"
+      ],
       "remaining": [
-        "Browser concurrency, revocation and keyboard acceptance remain."
+        "Human NVDA/VoiceOver execution and signed revocation acceptance remain."
       ]
     },
     {
@@ -6851,10 +6855,15 @@
         "US-09-03",
         "US-09-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "app/ui/components.tsx",
+        "app/web/src/MetricsChartPanel.tsx",
+        "docs/A11Y_NVDA_VOICEOVER_CHECKLIST.md"
+      ],
       "remaining": [
-        "Browser accessibility and real-domain update acceptance remain."
+        "Human reader announcement, metric refresh and real-domain update acceptance remain."
       ]
     },
     {
@@ -7358,10 +7367,15 @@
         "US-10-01",
         "US-10-02"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context",
+        "docs/A11Y_NVDA_VOICEOVER_CHECKLIST.md"
+      ],
       "remaining": [
-        "Browser focus/announcement behavior and authorized correlation API are pending."
+        "Human NVDA/VoiceOver confirmation of live-region announcements and focus after refresh remains."
       ]
     },
     {
