@@ -1007,6 +1007,10 @@ export class ApiClient {
     return record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/inspect`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context) }) }));
   }
 
+  async syncCatalogPricing(context: OperationContext, asin: string, options: { includeCatalog?: boolean; includePricing?: boolean } = {}): Promise<Record<string, unknown>> {
+    return record(await this.request<unknown>('/catalog-pricing/sync', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), asin, include_catalog: options.includeCatalog ?? true, include_pricing: options.includePricing ?? true }) }));
+  }
+
   async downloadExportRendered(context: OperationContext, exportId: string, format: 'json' | 'csv' | 'xlsx' | 'html'): Promise<{ blob: Blob; filename: string }> {
     const headers = new Headers();
     if (this.token) headers.set('Authorization', `Bearer ${this.token}`);

@@ -618,6 +618,7 @@ describe('cliente API da UI', () => {
       if (url.includes('/budgets/env-1')) return new Response(JSON.stringify({ envelope_ref: 'env-1', period_start: '2026-12-01', period_end: '2026-12-31', currency: 'USD', version: 1, status: 'ready', investment_ready: true, increase_blocked: false }), { status: 200 });
       if (url.includes('/ads/limited-tests')) return new Response(JSON.stringify({ test_id: 't1', status: 'prepared', evidence_id: 'ev-t1', warnings: [] }), { status: 200 });
       if (url.includes('/ads/exposure/report')) return new Response(JSON.stringify({ report_id: 'rep-1', status: 'recorded', coverage: 'complete', currency: 'USD', campaigns: [] }), { status: 200 });
+      if (url.includes('/catalog-pricing/sync')) return new Response(JSON.stringify({ status: 'observed', asin: 'B000123456', observations: { catalog: {}, pricing: {} }, snapshot_id: 'snap-cp', external_mutation: false }), { status: 200 });
       return new Response(JSON.stringify({ items: [{ id: 'dlv-1', channel: 'internal', status: 'delivered', provider_status: 'delivered', occurred_at: '2026-12-09T12:00:00Z' }] }), { status: 200 });
     });
     const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'USD', timezone: 'UTC', permission: 'admin' as const };
@@ -638,6 +639,7 @@ describe('cliente API da UI', () => {
     expect((await client.reconcileBudgetReservation(context, 'res-1', 1, 'confirmed')).status).toBe('confirmed');
     expect((await client.prepareLimitedTest(context, { productId: 'prod-1', testId: 't1', region: 'US', objective: 'obj', targeting: [{}], budget: {}, duration: '7d', stopRules: ['s1'] })).testId).toBe('t1');
     expect((await client.reportAdsExposure(context, { reportId: 'rep-1', period: {}, campaigns: [{}] })).reportId).toBe('rep-1');
+    expect((await client.syncCatalogPricing(context, 'B000123456')).snapshot_id).toBe('snap-cp');
     expect((await client.notificationDeliveryHistory(context, 'notif-1'))[0].channel).toBe('internal');
   });
 
