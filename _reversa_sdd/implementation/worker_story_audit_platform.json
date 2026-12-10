@@ -330,66 +330,77 @@
       "id": "US-05-01",
       "spec": "SPEC-05",
       "title": "Definir dicionário de indicadores",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero"
+        "tests/test_metrics.py::test_metric_dictionary_rejects_invalid_or_conflicting_definitions",
+        "tests/test_metrics.py::test_metric_dictionary_normalizes_keys_and_validates_compatibility",
+        "tests/test_metric_quality.py::test_acos_has_explicit_formula_and_preserves_evidence"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Metric definitions expose numerator, denominator, scope and source.",
+        "Incompatible denominators and conflicting revisions are rejected.",
+        "ACoS formula and evidence references are explicit in the derived result."
       ],
-      "remaining": [
-        "Real period coverage, attribution maturity and domain metric contracts are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-05-02",
       "spec": "SPEC-05",
       "title": "Preservar qualidade das séries",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero",
-        "tests/test_platform_runtime.py::ComponentTests::test_series_averages_only_observed_values_and_isolation"
+        "tests/test_platform_runtime.py::ComponentTests::test_series_averages_only_observed_values_and_isolation",
+        "tests/test_metrics.py::test_series_rejects_non_finite_values_without_mutating_state",
+        "tests/test_analysis_quality.py::test_quality_blocks_missing_stale_currency_or_scope_mixes",
+        "tests/test_analysis_quality.py::test_quality_blocks_period_mixes_and_available_without_value"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Observed zero remains zero while missing, stale, partial and estimated values remain qualified.",
+        "Series reject duplicate, incompatible period, scope, currency and non-finite observations.",
+        "Averages exclude unavailable values instead of converting absence to zero."
       ],
-      "remaining": [
-        "Real period coverage, attribution maturity and domain metric contracts are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-05-03",
       "spec": "SPEC-05",
       "title": "Calcular indicadores rastreáveis",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero"
+        "tests/test_metric_quality.py::test_acos_has_explicit_formula_and_preserves_evidence",
+        "tests/test_metric_quality.py::test_zero_sales_is_not_calculable_and_spend_is_preserved",
+        "tests/test_metric_quality.py::test_incompatible_context_blocks_aggregation",
+        "tests/test_metrics.py::test_margin_rejects_invalid_costs_but_keeps_missing_cost_estimate"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Derived metrics retain formula, input values, periods and evidence IDs.",
+        "Zero denominators return not_calculable with missing_denominator without losing spend.",
+        "Scope, currency and period mismatches block aggregation; incomplete margin is estimated."
       ],
-      "remaining": [
-        "Real period coverage, attribution maturity and domain metric contracts are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-05-04",
       "spec": "SPEC-05",
       "title": "Comparar períodos com ressalvas",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero"
+        "tests/test_metric_quality.py::test_compare_requires_same_metric_scope_currency_and_current_sources",
+        "tests/test_metric_quality.py::test_compare_status_blocks_residual_values_marked_unavailable",
+        "tests/test_analysis_quality.py::test_change_with_confounders_is_inconclusive_not_causal",
+        "tests/test_analysis_quality.py::test_change_merges_observation_evidence_refs_and_validates_them"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Compatible periods produce a reproducible delta with current/previous provenance.",
+        "Currency, scope, metric identity and unavailable periods block misleading comparisons.",
+        "Confounders and immature attribution remain explicitly inconclusive rather than causal."
       ],
-      "remaining": [
-        "Real period coverage, attribution maturity and domain metric contracts are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-06-01",

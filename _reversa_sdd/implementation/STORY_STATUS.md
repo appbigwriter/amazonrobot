@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'accepted': 32, 'partial': 160}
+Total: 192 stories. Contagem: {'accepted': 36, 'partial': 156}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -40,10 +40,10 @@ Total: 192 stories. Contagem: {'accepted': 32, 'partial': 160}
 | S04 | US-11-01 | Salvar operação e progresso | partial |
 | S04 | US-11-02 | Mapear fontes e produtos iniciais | partial |
 | S04 | US-22-01 | Configurar fontes e importação inicial | partial |
-| S04 | US-05-01 | Definir dicionário de indicadores | partial |
-| S04 | US-05-02 | Preservar qualidade das séries | partial |
-| S04 | US-05-03 | Calcular indicadores rastreáveis | partial |
-| S04 | US-05-04 | Comparar períodos com ressalvas | partial |
+| S04 | US-05-01 | Definir dicionário de indicadores | accepted |
+| S04 | US-05-02 | Preservar qualidade das séries | accepted |
+| S04 | US-05-03 | Calcular indicadores rastreáveis | accepted |
+| S04 | US-05-04 | Comparar períodos com ressalvas | accepted |
 | S05 | US-06-01 | Abrir caso com hipótese e escopo | accepted |
 | S05 | US-06-02 | Distribuir tarefas e dependências | accepted |
 | S05 | US-06-03 | Exigir transições e verificação | accepted |
