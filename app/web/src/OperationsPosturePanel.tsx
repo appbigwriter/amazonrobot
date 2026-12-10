@@ -115,6 +115,7 @@ export function OperationsPosturePanel({ active, api, connected }: { active: Ope
           {preflight && <article className={`state ${preflight.status === 'ready_controlled_write' ? 'state-pending' : preflight.status === 'ready_read_only' ? 'state-stale' : 'state-error'}`} aria-label="Preflight de implantação">
             <strong>Preflight do ambiente: {preflight.status}</strong>
             <p className="muted">Segredos expostos pela resposta: {preflight.secretsExposed ? 'sim — investigar imediatamente' : 'não'}.</p>
+            <p className="muted">LLM: {preflight.llmEnabledByPolicy ? (preflight.llmConfigured ? 'chave disponível' : 'habilitado, chave ausente') : 'não habilitado'} · tarifas: {preflight.llmCostPricingConfigured ? 'configuradas' : 'desconhecidas'}.</p>
             {(preflight.missingRead.length > 0 || preflight.missingWrite.length > 0 || preflight.missingAuthority.length > 0) && <p className="muted">Variáveis ausentes: {[...preflight.missingRead, ...preflight.missingWrite, ...preflight.missingAuthority].join(' · ')}</p>}
             {preflight.nextActions.length > 0 && <p className="muted">Próximas ações: {preflight.nextActions.join(' · ')}</p>}
           </article>}
