@@ -44,10 +44,10 @@ Antes da auditoria de alinhamento, foram implementados localmente os seis gaps s
 - **Observado no código:** Em [api.py](../src/team_amazon/api.py#L1034-L1043), `AuthorityStore.authenticate` e `POST /api/session` já aceitam grants dinâmicos persistidos em `access_grants`, **mas** a rota `GET /api/dashboard` executa diretamente `authorities.load().principals[actor]` (linha `1040`), que lê apenas principais carregados de variáveis de ambiente (`AUTHORITY_*`).
 - **Impacto:** qualquer usuário autenticado exclusivamente via `access_grants` recebe `KeyError` (HTTP `500`) ao abrir `/visao-geral`.
 
-#### B. 21+ módulos de domínio órfãos (implementados em `src/team_amazon/`, desconectados da API/DB/UI)
+#### B. Módulos de domínio: itens históricos já conectados e limites ainda reais
 O repositório contém mais de 60 arquivos Python em `src/team_amazon/`, porém grande parte da lógica pura nunca é importada por `api_service.py`, `api.py` ou `persistence.py`:
-- **Totalmente desconectados do runtime HTTP/DB:** `ads_readiness.py`, `case_learning.py`, `case_lifecycle.py`, `catalog_quality.py`, `category_validation.py`, `components.py`, `diagnostic_review.py`, `experiment_decisions.py`, `integrations.py`, `listing_actions.py`, `listing_diff.py`, `listing_quality.py`, `listing_variations.py`, `metric_quality.py`, `metrics.py`, `models.py`, `publication_reconciliation.py`, `report_exports.py`, `shared_bridge.py`, `sync_service.py`, `ui_contracts.py`, `viability.py` (`analysis_quality.py` é usado apenas em `result_reports.py`).
-- **Conectados apenas parcialmente:** `rules.py` (falta `validate_applicability`, `retrieve_rules`, `update_rule`), `experiments.py` (falta `draft_experiment`, `authorize_start`, `monitor_guardrails`), `account_health.py` (falta ciclo completo com evidências de performance), `programs_support.py` (faltam `compare_programs`, `review_support_dossier`, `record_support_event`), `pricing_scenarios.py` (falta `propose_price_limit`) e `offer_readiness.py` (falta `propose_operational_limits`).
+- **Já conectados no runtime local:** regras de conhecimento (`retrieve_rules`/aplicabilidade), experimentos e decisões, saúde da conta, programas/suporte, pricing/oferta, ciclo de casos, publicação assistida, Ads readiness/monitoramento, catálogo/qualidade, dossiê e sincronizações SP-API. As rotas correspondentes e os painéis web têm cobertura de contrato e integração local.
+- **Limites que permanecem:** alguns módulos continuam deliberadamente em modo de proposta/observação até haver evidência externa, aprovação humana e credenciais de escrita; isso não é uma desconexão do runtime.
 
 #### C. Modelo conceitual colapsado em `products` + JSONB `evidences` (`SPEC-02`, `04`, `14`, `28`..`36`)
 - **Projeto original:** separa claramente `Operation -> Account -> Marketplace -> Connection`, `CatalogItem (ASIN)` de `SellerOffer (SKU por conta/marketplace)`, `ListingVersion` nos **4 estados** (`observado`, `rascunho/proposto`, `aprovado`, `publicado/pendente`), `Asset` (imagens, vídeos, A+ com histórico), `ProductFact` (validado/contestado), `Hypothesis`, `VerificationRecord`, `CostModel`, `Campaign`, `Experiment`, `MetricSeries` e sessões/planos do orquestrador.
@@ -63,15 +63,10 @@ O repositório contém mais de 60 arquivos Python em `src/team_amazon/`, porém 
 - **Fila e painel de agentes (`UsagePanel.tsx` / `api_service.py`):** `run_agent_job` executa de forma síncrona durante a requisição HTTP `/run` e grava `cost=None` (`cost_status="unknown"`). Além disso, o seletor de especialidade em [UsagePanel.tsx](../app/web/src/UsagePanel.tsx) expõe apenas 6 especialidades (`catalog`, `content`, `finance`, `ads`, `health`, `programs`), deixando de fora `market`, `custom`, `logistics`, `intelligence`, `experiments` e `rules`.
 - **Módulos ainda congelados no Dossiê:** em [api_service.py](../src/team_amazon/api_service.py#L946-L948), `get_product_dossier()` continua retornando `"state": "disabled"` e `"explanation": "module_frozen_until_phase_2_3"` para `custom`, `logistics` e `ads`.
 
-#### F. Motor de autonomia e conectores externos em estado parcial/simulado (`SPEC-03`, `07`, `08`, `10`, `24`)
+#### F. Motor de autonomia e conectores externos controlados (`SPEC-03`, `07`, `08`, `10`, `24`)
 - **Autonomia (`SPEC-07`):** regras persistentes elegíveis atravessam `ApprovalService`, preparação e envio no endpoint autônomo, com barreira de pausa, teto financeiro, hash exato do payload e `autonomy_rule_id` auditável. A regra não concede por si só capacidade externa: Listings Write continua submetido ao gate SP-API, `execute_external`, aprovação e reconciliação.
-- **Conectores externos reais:** existem clientes HTTP reais apenas para LWA + SP-API Listings read (`amazon_read.py`), Product Type Definitions schema (`amazon_schema.py`) e OpenAI Responses (`listing_ai.py`, `interview_ai.py`). Faltam clientes reais e agendadores para:
-  - SP-API Reports API (sessões, page views, Buy Box, pedidos) + `CheckpointSync` em daemon;
-  - SP-API Catalog Search / Product Pricing (concorrentes, preços e Buy Box);
-  - SP-API Listings/Feeds write com publicação assistida e reconciliação automática (`publication_reconciliation.py`);
-  - Amazon Ads API (leitura de campanhas/gasto/ACoS/ROAS e escrita com orçamento/regras de parada);
-  - Envio externo de notificações (SMTP/Webhook/SMS, digest e quiet hours);
-  - Submissão/acompanhamento real de casos no Seller Central Support.
+- **Conectores externos implementados localmente:** LWA, SP-API Listings read/write controlado, Reports com `CheckpointSync`, Catalog/Pricing, Product Type Definitions, Amazon Ads read e mutações de orçamento protegidas, notificações com política de entrega e OpenAI Responses. O worker persistente já agenda Reports, Ads e Catalog/Pricing de forma opt-in, idempotente e sem mutação por padrão.
+- **Dependências externas ainda abertas:** liberação de papéis/chaves reais da Amazon, reconciliação de publicação em conta real, canais SMTP/Webhook/SMS em produção e submissão/acompanhamento real de casos no Seller Central Support.
 - **Hardening de infraestrutura (`SPEC-04`, `SPEC-10`):** `LoopGuard` e isolamento de operação agora são aplicados no `SessionExecutor`/`ToolGateway`; aplicação sistemática de `Redactor` em toda escrita de log/auditoria, armazenamento externo de binários com quarentena/antivírus real e KMS/Vault externo continuam pendentes para ambiente produtivo.
 
 #### G. Arquitetura da interface web, componentes e dossiê de 12 áreas (`SPEC-09`, `11`..`24`, `39`..`48`)
