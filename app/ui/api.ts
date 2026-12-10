@@ -103,7 +103,7 @@ export interface NotificationDeliveryEvent { id: string; channel: string; status
 export interface AgentJob { id: string; caseId: string | null; taskId: string | null; specialty: string; agentVersion: string; status: string; steps: number; costStatus: string; usageEventId: string | null; version: number; result: Record<string, unknown>; error: Record<string, unknown> | null; createdAt: string | null; completedAt: string | null; }
 export interface AccessGrant { id: string; userId: string; displayName: string; role: string; active: boolean; permissionsVersion: number; createdBy: string | null; revokedBy: string | null; revokedAt: string | null; version: number; issuedTokenOnce?: string; }
 export interface AutonomyRuleItem { id: string; ruleRef: string; actionClass: string; minAmount: string; maxAmount: string; currency: string; status: string; revision: number; version: number; }
-export interface OpsPosture { secretProvider: string; databaseConfigured: boolean; backupRestoreScriptReady: boolean; opsRunbookReady: boolean; workerDaemonReady: boolean; agentLlmEnabled: boolean; llmCostPricingConfigured: boolean; spApiWritePolicyEnabled: boolean; a11yManualChecklistReady: boolean; auditRedactionActive: boolean; quarantineDownloadBlocked: boolean; rlsIsolationEnforced: boolean; pendingInfraItems: string[]; }
+export interface OpsPosture { secretProvider: string; databaseConfigured: boolean; backupRestoreScriptReady: boolean; opsRunbookReady: boolean; workerDaemonReady: boolean; workerHeartbeatExists: boolean; workerHeartbeatFresh: boolean; agentLlmEnabled: boolean; llmCostPricingConfigured: boolean; spApiWritePolicyEnabled: boolean; a11yManualChecklistReady: boolean; auditRedactionActive: boolean; quarantineDownloadBlocked: boolean; rlsIsolationEnforced: boolean; pendingInfraItems: string[]; }
 export interface DeploymentPreflight { status: string; missingRead: string[]; missingAuthority: string[]; writeEnabledByPolicy: boolean; missingWrite: string[]; secretsExposed: boolean; nextActions: string[]; llmEnabledByPolicy: boolean; llmConfigured: boolean; llmCostPricingConfigured: boolean; }
 export interface OpsIncident { id: string; incidentId: string; severity: string; source: string; route: string; status: string; summary: string; escalationRequired: boolean; missingData: string[]; }
 export interface OpsRestoreGate { id: string; backupRef: string; gateStatus: string; auditPreserved: boolean; blockers: string[]; }
@@ -925,6 +925,8 @@ export class ApiClient {
       backupRestoreScriptReady: Boolean(payload.backup_restore_script_ready),
       opsRunbookReady: Boolean(payload.ops_runbook_ready),
       workerDaemonReady: Boolean(payload.worker_daemon_ready),
+      workerHeartbeatExists: Boolean(payload.worker_heartbeat_exists),
+      workerHeartbeatFresh: Boolean(payload.worker_heartbeat_fresh),
       agentLlmEnabled: Boolean(payload.agent_llm_enabled),
       llmCostPricingConfigured: Boolean(payload.llm_cost_pricing_configured),
       spApiWritePolicyEnabled: Boolean(payload.sp_api_write_policy_enabled),

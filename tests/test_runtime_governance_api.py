@@ -35,7 +35,7 @@ def _setup_auth(monkeypatch, scope: dict[str, str]):
     )
 
 
-def test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health(monkeypatch):
+def test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health(monkeypatch, tmp_path):
     scope = {"operation_id": "op-gov", "account_id": "acct-gov", "marketplace_id": "ATVPDKIKX0DER"}
     admin, operator, viewer = _setup_auth(monkeypatch, scope)
     db = InMemoryE2EDB()
@@ -129,11 +129,15 @@ def test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health(monkeypat
 
         # GAP-12: Ops posture, incident triage, fail-closed restore gate, retention dry-run
         monkeypatch.setenv("TEAM_AMAZON_AGENT_LLM_ENABLED", "true")
+        monkeypatch.setenv("TEAM_AMAZON_WORKER_HEARTBEAT_PATH", str(tmp_path / "worker.heartbeat"))
         monkeypatch.delenv("TEAM_AMAZON_LLM_INPUT_USD_PER_1K", raising=False)
         monkeypatch.delenv("TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K", raising=False)
         posture = client.get("/api/ops/posture", params=scope, headers=viewer).json()
         assert posture["audit_redaction_active"] is True
         assert posture["rls_isolation_enforced"] is True
+        assert posture["worker_daemon_ready"] is True
+        assert posture["worker_heartbeat_exists"] is False
+        assert posture["worker_heartbeat_fresh"] is False
         assert posture["llm_cost_pricing_configured"] is False
         assert "llm_cost_pricing_not_configured" in posture["pending_infra_items"]
 

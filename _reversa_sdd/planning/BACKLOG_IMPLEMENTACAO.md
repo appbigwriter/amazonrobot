@@ -34,6 +34,7 @@
 - **Segredos do LLM:** conversa, geração de listing e jobs de agentes resolvem `OPENAI_API_KEY`/`OPENAI_MODEL` via `SecretVaultProvider`, alinhando o LLM ao mesmo cofre dos conectores Amazon.
 - **Preflight no dashboard:** o painel operacional exibe política, presença da chave e tarifas do LLM, além das ações recomendadas pelo endpoint `/api/ops/preflight`.
 - **Exportação PDF real:** `/api/exports/{id}/download?format=pdf` agora gera um PDF válido, com checksum e JSON autorizado do export; CSV, XLSX e HTML permanecem disponíveis.
+- **Postura do worker:** `/api/ops/posture` agora distingue daemon presente de heartbeat recente e sinaliza `worker_heartbeat_stale` quando o marcador está obsoleto.
 - As stories continuam marcadas como `partial`/`pending_review` quando ainda dependem de credenciais externas, validação humana ou ensaio de produção; a implementação local não é confundida com autorização real da Amazon.
 
 ---

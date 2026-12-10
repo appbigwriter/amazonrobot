@@ -239,6 +239,16 @@ def assess_ops_posture(environ: Mapping[str, str], *, root_dir: Path | None = No
     a11y_checklist = (base / "docs" / "A11Y_NVDA_VOICEOVER_CHECKLIST.md").exists()
     ops_runbook = (base / "docs" / "OPERACAO_SEGURANCA_RUNBOOK.md").exists()
     worker_daemon = (base / "src" / "team_amazon" / "worker.py").exists()
+    heartbeat_path = Path(str(environ.get("TEAM_AMAZON_WORKER_HEARTBEAT_PATH", "/tmp/team-amazon-worker.heartbeat")))
+    heartbeat_exists = heartbeat_path.exists()
+    try:
+        heartbeat_max_age = max(5.0, float(environ.get("TEAM_AMAZON_WORKER_HEARTBEAT_MAX_AGE_SECONDS", "120") or "120"))
+    except (TypeError, ValueError):
+        heartbeat_max_age = 120.0
+    try:
+        heartbeat_fresh = heartbeat_exists and (time.time() - heartbeat_path.stat().st_mtime <= heartbeat_max_age)
+    except OSError:
+        heartbeat_fresh = False
     database_configured = bool(str(environ.get("DATABASE_URL", "")).strip())
     tls_or_proxy = str(environ.get("TEAM_AMAZON_TLS_TERMINATION", "not_configured")).strip() or "not_configured"
     agent_llm_enabled = str(environ.get("TEAM_AMAZON_AGENT_LLM_ENABLED", "")).strip().lower() == "true"
@@ -251,6 +261,8 @@ def assess_ops_posture(environ: Mapping[str, str], *, root_dir: Path | None = No
         pending_infra.append("production_tls_proxy_signoff_pending")
     if not worker_daemon:
         pending_infra.append("worker_daemon_entrypoint_missing")
+    if heartbeat_exists and not heartbeat_fresh:
+        pending_infra.append("worker_heartbeat_stale")
     if agent_llm_enabled and not llm_cost_pricing_configured:
         pending_infra.append("llm_cost_pricing_not_configured")
     return {
@@ -259,6 +271,8 @@ def assess_ops_posture(environ: Mapping[str, str], *, root_dir: Path | None = No
         "backup_restore_script_ready": backup_script,
         "ops_runbook_ready": ops_runbook,
         "worker_daemon_ready": worker_daemon,
+        "worker_heartbeat_exists": heartbeat_exists,
+        "worker_heartbeat_fresh": heartbeat_fresh,
         "agent_llm_enabled": agent_llm_enabled,
         "llm_cost_pricing_configured": llm_cost_pricing_configured,
         "sp_api_write_policy_enabled": sp_api_write_enabled,
