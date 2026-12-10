@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 22,
-    "partial": 170
+    "accepted": 24,
+    "partial": 168
   },
   "stories": [
     {
@@ -137,15 +137,15 @@
         "US-01-03",
         "US-01-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
         "tests/test_approval_service.py::test_decide_requires_approver_and_binds_revision_and_hash",
-        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision"
+        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision",
+        "tests/test_proposal_revision_api.py::test_proposal_revision_route_is_idempotent_and_context_bound",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
-      "remaining": [
-        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
-      ]
+      "remaining": []
     },
     {
       "id": "US-02-03",
@@ -167,14 +167,14 @@
         "US-01-03",
         "US-01-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "tests/test_platform_runtime.py::DomainTests::test_offer_identity_and_optimistic_conflict",
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_proposal_revision_persistence.py::test_proposal_revision_links_predecessor_and_rejects_stale_context",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
-      "remaining": [
-        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
-      ]
+      "remaining": []
     },
     {
       "id": "US-02-04",
