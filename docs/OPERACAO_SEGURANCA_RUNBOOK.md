@@ -13,6 +13,12 @@
 - **`evidences` ativas e em quarentena:** preservadas; itens `quarantined` têm download bloqueado (`HTTP 403 evidence_quarantined`).
 - **`export_jobs` expirados:** removidos periodicamente via `POST /api/ops/retention/sweep` (primeiro `dry_run: true`, depois `dry_run: false`).
 
+## 2.1 Desbloqueio controlado do Listings Write (`GAP-14`)
+- O padrão é bloqueado. Para habilitar a capacidade, provisionar no cofre as chaves de assinatura AWS usadas pelo SP-API (`AMAZON_SP_API_AWS_ACCESS_KEY`, `AMAZON_SP_API_AWS_SECRET_KEY` e, quando aplicável, `AMAZON_SP_API_AWS_SESSION_TOKEN`) e definir `AMAZON_SP_API_WRITE_ENABLED=true`.
+- Confirmar `seller_id`, marketplace e credenciais LWA válidos no mesmo contexto. O endpoint `GET /api/integrations/capabilities` deve retornar `amazon:listings-write.write_mode=controlled`.
+- Cada envio ainda exige permissão `execute`, `execute_external=true`, SKU, payload `productType/patches` e `authorized_reference` de aprovação. O sistema grava o envio como `awaiting_confirmation`; concluir com leitura SP-API e `POST /api/publications/{attempt_id}/reconcile`.
+- Nunca habilitar essa flag em desenvolvimento sem sandbox, aprovação humana e plano de reconciliação. Ausência de qualquer requisito aparece como `policy_disabled`, `credentials_missing` ou bloqueio de autorização na matriz.
+
 ## 3. Protocolo de Backup e Restore (`US-10-04`)
 1. **Gerar backup isolado do schema `custom_amazonrobot`:**
    ```powershell
