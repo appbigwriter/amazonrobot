@@ -257,65 +257,74 @@
       "id": "US-04-01",
       "spec": "SPEC-04",
       "title": "Anexar e classificar evidência",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict",
+        "tests/test_evidence_contracts.py::test_attach_and_fact_contracts_reject_duplicates_or_unknown_provenance",
+        "tests/test_mvp_gaps_api.py::test_rules_in_diagnostic_task_reassign_and_evidence_upload_download"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Permitted uploads persist source metadata, checksum and context links.",
+        "Duplicate or unsupported evidence is rejected before agent retrieval.",
+        "Authorized download works while quarantined content is blocked."
       ],
-      "remaining": [
-        "Retention policy owner, file store and retrieval citation API are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-04-02",
       "spec": "SPEC-04",
       "title": "Validar fatos e resolver contradições",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict",
+        "tests/test_evidence_contracts.py::test_conflicting_fact_is_preserved_but_not_retrievable_as_consolidated",
+        "tests/test_evidence_contracts.py::test_archived_evidence_is_not_current_provenance_or_retrievable_fact"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Facts retain provenance and revision instead of being silently overwritten.",
+        "Contradictions become explicit pending conflicts and cannot be used as consolidated facts.",
+        "Archived evidence cannot establish new facts."
       ],
-      "remaining": [
-        "Retention policy owner, file store and retrieval citation API are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-04-03",
       "spec": "SPEC-04",
       "title": "Recuperar contexto com citações",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+        "tests/test_evidence_contracts.py::test_external_content_is_stored_as_checksum_only_and_context_can_return_all_attributes",
+        "tests/test_evidence_contracts.py::test_retrieve_context_page_is_scoped_sorted_and_cursored",
+        "tests/test_evidence_contracts.py::test_evidence_scope_and_discard_return_pending_not_data"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Context retrieval returns facts with exact scoped citations and bounded pagination.",
+        "Cross-operation and retained evidence return pending state without data leakage.",
+        "External content is treated as data/checksum and cannot alter authorization or tools."
       ],
-      "remaining": [
-        "Retention policy owner, file store and retrieval citation API are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-04-04",
       "spec": "SPEC-04",
       "title": "Gerir validade e ciclo de ativos",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+        "tests/test_evidence_contracts.py::test_evidence_lifecycle_records_attach_archive_discard_once_and_is_scoped",
+        "tests/test_evidence_contracts.py::test_retention_summary_counts_states_and_provenance_blockers_by_operation",
+        "tests/test_evidence_contracts.py::test_evaluate_discard_is_a_non_mutating_policy_preflight",
+        "tests/test_runtime_governance_api.py::test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Archive/discard transitions are idempotent, scoped and preserve audit references.",
+        "Retention summary exposes active, archived and provenance-blocked states.",
+        "Discard is blocked until expiry and policy approval are explicit."
       ],
-      "remaining": [
-        "Retention policy owner, file store and retrieval citation API are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-05-01",

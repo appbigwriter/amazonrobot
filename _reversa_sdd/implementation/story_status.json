@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 28,
-    "partial": 164
+    "accepted": 32,
+    "partial": 160
   },
   "stories": [
     {
@@ -355,13 +355,13 @@
         "US-03-03",
         "US-03-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
-        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict",
+        "tests/test_evidence_contracts.py::test_attach_and_fact_contracts_reject_duplicates_or_unknown_provenance",
+        "tests/test_mvp_gaps_api.py::test_rules_in_diagnostic_task_reassign_and_evidence_upload_download"
       ],
-      "remaining": [
-        "Retention policy owner, file store and retrieval citation API are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-04-02",
@@ -386,13 +386,13 @@
         "US-03-03",
         "US-03-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
-        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict",
+        "tests/test_evidence_contracts.py::test_conflicting_fact_is_preserved_but_not_retrievable_as_consolidated",
+        "tests/test_evidence_contracts.py::test_archived_evidence_is_not_current_provenance_or_retrievable_fact"
       ],
-      "remaining": [
-        "Retention policy owner, file store and retrieval citation API are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-04-03",
@@ -418,13 +418,13 @@
         "US-03-03",
         "US-03-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
-        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+        "tests/test_evidence_contracts.py::test_external_content_is_stored_as_checksum_only_and_context_can_return_all_attributes",
+        "tests/test_evidence_contracts.py::test_retrieve_context_page_is_scoped_sorted_and_cursored",
+        "tests/test_evidence_contracts.py::test_evidence_scope_and_discard_return_pending_not_data"
       ],
-      "remaining": [
-        "Retention policy owner, file store and retrieval citation API are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-04-04",
@@ -450,13 +450,14 @@
         "US-03-03",
         "US-03-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
-        "tests/test_platform_runtime.py::DomainTests::test_evidence_scope_and_conflict"
+        "tests/test_evidence_contracts.py::test_evidence_lifecycle_records_attach_archive_discard_once_and_is_scoped",
+        "tests/test_evidence_contracts.py::test_retention_summary_counts_states_and_provenance_blockers_by_operation",
+        "tests/test_evidence_contracts.py::test_evaluate_discard_is_a_non_mutating_policy_preflight",
+        "tests/test_runtime_governance_api.py::test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health"
       ],
-      "remaining": [
-        "Retention policy owner, file store and retrieval citation API are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-05-01",

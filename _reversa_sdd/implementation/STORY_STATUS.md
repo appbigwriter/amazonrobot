@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'accepted': 28, 'partial': 164}
+Total: 192 stories. Contagem: {'accepted': 32, 'partial': 160}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -22,10 +22,10 @@ Total: 192 stories. Contagem: {'accepted': 28, 'partial': 164}
 | S02 | US-03-02 | Conectar fonte e registrar cobertura | partial |
 | S02 | US-03-03 | Importar relatório com prévia | partial |
 | S02 | US-03-04 | Retomar sincronização e preservar completude | partial |
-| S02 | US-04-01 | Anexar e classificar evidência | partial |
-| S02 | US-04-02 | Validar fatos e resolver contradições | partial |
-| S03 | US-04-03 | Recuperar contexto com citações | partial |
-| S03 | US-04-04 | Gerir validade e ciclo de ativos | partial |
+| S02 | US-04-01 | Anexar e classificar evidência | accepted |
+| S02 | US-04-02 | Validar fatos e resolver contradições | accepted |
+| S03 | US-04-03 | Recuperar contexto com citações | accepted |
+| S03 | US-04-04 | Gerir validade e ciclo de ativos | accepted |
 | S03 | US-09-02 | Registrar contratos de indicadores e tabelas | accepted |
 | S03 | US-09-03 | Registrar contratos de revisão e ações | accepted |
 | S03 | US-09-04 | Validar acessibilidade e recuperação | accepted |
