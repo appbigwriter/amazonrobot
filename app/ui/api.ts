@@ -39,7 +39,7 @@ export interface OperationalData {
 }
 
 export interface ApiCase { id: string; title: string; status: string; hypothesis?: string; report?: string; nextAction?: string; version: number; verified: boolean; }
-export interface ApiTask { id: string; title: string; status: string; assignee?: string; criterion?: string; caseId?: string; version: number; }
+export interface ApiTask { id: string; title: string; status: string; assignee?: string; criterion?: string; caseId?: string; priority: number; dependsOn: string[]; version: number; }
 export interface VerificationResult { status: string; evidenceId: string | null; result: string; verificationKind: string; }
 export interface DiagnosticResult { status: string; caseId?: string; facts: string[]; hypotheses: string[]; missingData: string[]; proposals: ProposalRevision[]; tasks: ApiTask[]; evidenceIds: string[]; message?: string; }
 export interface ConversationResult { status: string; message: string; caseId?: string; taskId?: string; proposalId?: string; references?: EvidenceRef[]; missingData?: string[]; }
@@ -336,7 +336,7 @@ function normalizeExecution(value: unknown): ApiExecution | null { const item = 
 
 function normalizeTask(value: unknown): ApiTask | null {
   const item = record(value); const id = stringValue(item.id ?? item.task_id); if (!id) return null;
-  return { id, title: stringValue(item.title ?? item.goal, id), status: stringValue(item.status, 'unknown'), assignee: typeof item.assignee === 'string' ? item.assignee : undefined, criterion: typeof item.criterion === 'string' ? item.criterion : undefined, caseId: typeof item.case_id === 'string' ? item.case_id : undefined, version: Number(item.version ?? 1) };
+  return { id, title: stringValue(item.title ?? item.goal, id), status: stringValue(item.status, 'unknown'), assignee: typeof item.assignee === 'string' ? item.assignee : undefined, criterion: typeof item.criterion === 'string' ? item.criterion : undefined, caseId: typeof item.case_id === 'string' ? item.case_id : undefined, priority: Number(item.priority ?? 0), dependsOn: array(item.depends_on ?? item.dependsOn).map(String), version: Number(item.version ?? 1) };
 }
 
 function normalizeCase(value: unknown): ApiCase | null {
