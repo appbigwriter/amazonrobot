@@ -724,6 +724,7 @@
       "compose.easypanel.yml",
       "docker compose -f compose.easypanel.yml config --quiet",
       "docker build -t team-amazon:verify .",
+      "docker run team-amazon:verify (runtime: /api/health=200 status=ok; /api/ready=503 database_unavailable in isolated container)",
       "python -m team_amazon.preflight (configured environment: ready_read_only; no secret values exposed)"
       ],
       "criteria_tested": [
