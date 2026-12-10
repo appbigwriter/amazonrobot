@@ -59,6 +59,7 @@ export interface ProductRequirements { status: string; productId: string; produc
 export interface EconomicInputs { price: string; unitCost: string; fees: string; shipping: string; taxes: string; packaging: string; currency: 'USD' | 'BRL'; observedOn: string; unit: 'per_item'; }
 export interface EconomicSnapshot { status: string; inputs: EconomicInputs | null; result: { totalReportedCost: string | null; unitContribution: string | null; contributionPct: string | null; breakEvenAcosPct: string | null; warnings: string[] }; evidenceId: string | null; }
 export interface IntegrationStatus { amazon: { configured: boolean; mode: string; writeMode: string; writeBlockers: string[]; lastImportAt: string | null; syncStatus: 'partial' | 'completed' | 'failed' | 'not_started' | string; hasMore: boolean; itemsSeen: number; lastErrorCode: string | null }; openai: { configured: boolean }; database: { connected: boolean }; }
+export interface ApiReadiness { status: 'ready' | string; service: string; persistence: string; preflightStatus: string; writeEnabledByPolicy: boolean; }
 export interface IntegrationVerificationResult { status: string; provider: string; errorCode?: string; httpStatus?: number | null; itemsSeen: number; sampleSkus: string[]; observedAt?: string; externalMutation: boolean; }
 export interface ProductRecommendation { area: 'ads' | 'custom' | string; status: string; rationale: string[]; blockers: string[]; requiredEvidence: string[]; evidenceRefs: string[]; nextStep: string; sideEffects: string[]; }
 export interface AdsExposurePreviewResult { snapshot: Record<string, unknown>; freshness: Record<string, unknown>; source: string; externalMutation: boolean; formula: string; }
@@ -396,6 +397,8 @@ export class ApiClient {
     const contexts = array(payload.contexts ?? payload.allowed_contexts).map(normalizeContext).filter((item): item is OperationContext => Boolean(item));
     return { userId: stringValue(payload.user_id ?? payload.userId, 'authenticated-user'), displayName: stringValue(payload.display_name ?? payload.displayName, 'Usuário autenticado'), token, contexts };
   }
+
+  async readiness(): Promise<ApiReadiness> { const payload = record(await this.request<unknown>('/ready')); return { status: stringValue(payload.status, 'unknown'), service: stringValue(payload.service, 'team-amazon-api'), persistence: stringValue(payload.persistence, 'unknown'), preflightStatus: stringValue(payload.preflight_status ?? payload.preflightStatus, 'unknown'), writeEnabledByPolicy: Boolean(payload.write_enabled_by_policy ?? payload.writeEnabledByPolicy) }; }
 
   async contexts(): Promise<OperationContext[]> { const payload = record(await this.request<unknown>('/context')); return array(payload.contexts ?? payload.items ?? payload).map(normalizeContext).filter((item): item is OperationContext => Boolean(item)); }
   async availableContexts(context: OperationContext): Promise<OperationContext[]> { const payload = record(await this.request<unknown>(`/contexts/available${this.scope(context)}`)); return array(payload.items ?? payload.contexts ?? payload).map(normalizeContext).filter((item): item is OperationContext => Boolean(item)); }

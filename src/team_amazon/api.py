@@ -1248,8 +1248,9 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         if report["status"] == "blocked_read":
             raise HTTPException(status_code=503, detail={
                 "code": "configuration_incomplete",
+                "message": "Ambiente não está pronto para operar.",
                 "status": report["status"],
-                "missing": report["missing_read"],
+                "details": {"missing": report["missing_read"]},
             })
         return {
             "status": "ready",

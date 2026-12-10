@@ -82,7 +82,7 @@ def test_readiness_fails_closed_on_missing_read_config_and_reports_redacted_stat
     blocked = client.get("/api/ready")
     assert blocked.status_code == 503
     assert blocked.json()["detail"]["code"] == "configuration_incomplete"
-    assert "missing" in blocked.json()["detail"]
+    assert "missing" in blocked.json()["detail"]["details"]
     for name in required:
         monkeypatch.setenv(name, "configured")
     ready = client.get("/api/ready")

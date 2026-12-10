@@ -2,6 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiClient, ApiError } from '../../app/ui/api';
 
 describe('cliente API da UI', () => {
+  it('consulta readiness sem enviar token ou dados de contexto', async () => {
+    let request: { input: string; init?: RequestInit } | undefined;
+    const client = new ApiClient('/api', async (input, init) => {
+      request = { input: String(input), init };
+      return new Response(JSON.stringify({ status: 'ready', service: 'team-amazon-api', persistence: 'postgresql', preflight_status: 'ready_read_only', write_enabled_by_policy: false }), { status: 200 });
+    });
+    await expect(client.readiness()).resolves.toMatchObject({ status: 'ready', preflightStatus: 'ready_read_only', writeEnabledByPolicy: false });
+    expect(request?.input).toBe('/api/ready');
+    expect(new Headers(request?.init?.headers).get('authorization')).toBeNull();
+  });
+
   it('envia o token somente no login e usa sessão em memória depois', async () => {
     const calls: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -82,6 +82,8 @@ function App() {
     loadRequestRef.current += 1;
     setConnectionState('connecting'); setConnectionNotice('Validando a chave de acesso…'); setDemoEnabled(false); setIntegrationStale(false);
     try {
+      const readiness = await api.readiness();
+      if (readiness.status !== 'ready') throw new ApiError('O ambiente ainda não está pronto para operar.', 503, 'configuration_incomplete');
       const nextSession = await api.login(authorityToken);
       const seededContexts = nextSession.contexts.length ? nextSession.contexts : await api.contexts();
       const discoveredContexts = seededContexts[0] ? await api.availableContexts(seededContexts[0]).catch(() => []) : [];
