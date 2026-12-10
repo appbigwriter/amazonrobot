@@ -33,6 +33,7 @@ As credenciais permanecem no backend. `.env` é ignorado pelo Git e pelo Docker.
 - `OPENAI_API_KEY`: geração de rascunhos editoriais.
 - `OPENAI_MODEL`: opcional; geração de listing usa `gpt-4.1-mini` por padrão.
 - `TEAM_AMAZON_AGENT_LLM_ENABLED`: opcional (`true`); habilita enriquecimento LLM nos jobs do worker. Sem essa flag, jobs continuam determinísticos e sem custo externo.
+- `TEAM_AMAZON_AGENT_PROVIDER`: opcional (`deterministic` ou `openai`); seleciona explicitamente o provedor dos jobs. `openai` sem credencial fica registrado como `missing_credentials` e preserva o resultado determinístico.
 - `TEAM_AMAZON_LLM_INPUT_USD_PER_1K` e `TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K`: opcionais; tarifas explícitas do modelo em USD por 1.000 tokens. O ledger só estima custo quando ambas estão configuradas e o provedor retorna `input_tokens`/`output_tokens`; caso contrário mantém custo `unknown`.
 - `AMAZON_SP_API_REPORTS_ENABLED=true`: opt-in para o worker daemon executar sincronização periódica de Reports com checkpoint; `TEAM_AMAZON_REPORT_SYNC_INTERVAL_SECONDS` controla o intervalo (mínimo 30 s, padrão 900 s).
   Configure também `AMAZON_SP_API_REPORT_TYPE` (por exemplo, `GET_MERCHANT_LISTINGS_ALL_DATA`); sem um tipo a Amazon pode rejeitar a listagem com HTTP 400.

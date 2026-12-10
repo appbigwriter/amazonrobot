@@ -4529,10 +4529,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/runtime.py",
-        "tests/agents/test_runtime.py"
+        "src/team_amazon/api_service.py",
+        "tests/agents/test_runtime.py",
+        "tests/test_agent_external_tools.py"
       ],
       "remaining": [
-        "provider selection",
         "external executor/reconciliation"
       ]
     },
@@ -4572,10 +4573,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/runtime.py",
-        "tests/agents/test_runtime.py"
+        "src/team_amazon/api_service.py",
+        "tests/agents/test_runtime.py",
+        "tests/test_agent_external_tools.py"
       ],
       "remaining": [
-        "provider selection",
         "external executor/reconciliation"
       ]
     },
@@ -4615,10 +4617,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/runtime.py",
-        "tests/agents/test_runtime.py"
+        "src/team_amazon/api_service.py",
+        "tests/agents/test_runtime.py",
+        "tests/test_agent_external_tools.py"
       ],
       "remaining": [
-        "provider selection",
         "external executor/reconciliation"
       ]
     },
@@ -4658,10 +4661,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/runtime.py",
-        "tests/agents/test_runtime.py"
+        "src/team_amazon/api_service.py",
+        "tests/agents/test_runtime.py",
+        "tests/test_agent_external_tools.py"
       ],
       "remaining": [
-        "provider selection",
         "external executor/reconciliation"
       ]
     },

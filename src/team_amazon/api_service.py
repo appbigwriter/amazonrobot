@@ -2595,11 +2595,22 @@ class WorkerPlatform:
         cost_status = 'unknown'
         llm_usage: dict[str, Any] = {}
         llm_error: str | None = None
+        provider_status = 'deterministic'
+        configured_provider = str(raw_payload.get('provider') or os.getenv('TEAM_AMAZON_AGENT_PROVIDER', '')).strip().lower()
         llm_requested = bool(raw_payload.get('use_llm')) or str(
             os.getenv('TEAM_AMAZON_AGENT_LLM_ENABLED', '')
         ).strip().lower() == 'true'
+        provider = configured_provider or ('openai' if llm_requested else 'deterministic')
+        if provider not in {'deterministic', 'openai'}:
+            provider_status = 'unsupported_provider'
+            llm_error = 'agent_provider_unsupported'
+            provider = 'deterministic'
         llm_env = self._llm_runtime_env()
-        if llm_requested and llm_env.get('OPENAI_API_KEY', '').strip():
+        if provider == 'openai' and not llm_env.get('OPENAI_API_KEY', '').strip():
+            provider_status = 'missing_credentials'
+            llm_error = 'openai_credentials_missing'
+        elif provider == 'openai':
+            provider_status = 'configured'
             try:
                 # Pass only the documented fact surface to the provider. Job
                 # controls (use_llm/tool_calls) and arbitrary keys never enter
@@ -2642,8 +2653,12 @@ class WorkerPlatform:
                 # the deterministic specialist result remains auditable and
                 # the usage ledger records unknown cost without fabricating it.
                 llm_error = str(exc)
+                provider_status = 'failed'
+            else:
+                provider_status = 'completed'
         result_dict = {**result.to_dict(), 'tool_context': tool_ctx,
                        'tool_audit': gateway.audit, 'llm_usage': llm_usage,
+                       'provider': provider, 'provider_status': provider_status,
                        **({'llm_error': llm_error} if llm_error else {})}
         usage = self.record_usage(
             context,

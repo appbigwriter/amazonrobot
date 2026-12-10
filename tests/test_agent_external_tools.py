@@ -69,6 +69,58 @@ def test_agent_job_records_llm_provider_failure_without_stranding_job(monkeypatc
         assert body["status"] in {"completed", "waiting_data"}
         assert body["result"]["llm_error"] == "openai_connection_failed"
         assert body["cost_status"] == "unknown"
+        assert body["result"]["provider"] == "openai"
+        assert body["result"]["provider_status"] == "failed"
+
+
+def test_agent_job_reports_missing_provider_credentials_without_calling_llm(monkeypatch):
+    scope = {"operation_id": "op-llm-missing", "account_id": "acct-llm-missing", "marketplace_id": "ATVPDKIKX0DER"}
+    _admin, operator, _viewer = _setup_auth(monkeypatch, scope)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    called = {"value": False}
+
+    def should_not_call(*_args, **_kwargs):
+        called["value"] = True
+        raise AssertionError("provider must not be called without credentials")
+
+    monkeypatch.setattr(api_service, "advise_operation", should_not_call)
+    platform = WorkerPlatform(InMemoryE2EDB())
+    monkeypatch.setattr(platform, "_llm_runtime_env", lambda: {})
+    with TestClient(create_app(platform)) as client:
+        queued = client.post("/api/agents/jobs", headers=operator, json={
+            "context": scope, "specialty": "catalog", "payload": {"objective": "avaliar produto", "provider": "openai"},
+        })
+        assert queued.status_code == 201, queued.text
+        job = queued.json()
+        result = client.post(f"/api/agents/jobs/{job['id']}/run", headers=operator, json={
+            "context": scope, "expected_version": job["version"],
+        })
+        assert result.status_code == 200, result.text
+        body = result.json()
+        assert called["value"] is False
+        assert body["result"]["provider"] == "openai"
+        assert body["result"]["provider_status"] == "missing_credentials"
+        assert body["result"]["llm_error"] == "openai_credentials_missing"
+
+
+def test_agent_job_rejects_unknown_provider_without_external_call(monkeypatch):
+    scope = {"operation_id": "op-provider-unknown", "account_id": "acct-provider-unknown", "marketplace_id": "ATVPDKIKX0DER"}
+    _admin, operator, _viewer = _setup_auth(monkeypatch, scope)
+    platform = WorkerPlatform(InMemoryE2EDB())
+    with TestClient(create_app(platform)) as client:
+        queued = client.post("/api/agents/jobs", headers=operator, json={
+            "context": scope, "specialty": "catalog", "payload": {"objective": "avaliar produto", "provider": "vendor-x"},
+        })
+        assert queued.status_code == 201, queued.text
+        job = queued.json()
+        result = client.post(f"/api/agents/jobs/{job['id']}/run", headers=operator, json={
+            "context": scope, "expected_version": job["version"],
+        })
+        assert result.status_code == 200, result.text
+        body = result.json()
+        assert body["result"]["provider"] == "deterministic"
+        assert body["result"]["provider_status"] == "unsupported_provider"
+        assert body["result"]["llm_error"] == "agent_provider_unsupported"
 
 
 def test_agent_job_sends_authorized_facts_and_gateway_observations_to_llm(monkeypatch):

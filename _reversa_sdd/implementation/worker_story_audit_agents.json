@@ -10,7 +10,7 @@
   ],
   "stories": {
     "SPEC-25": {"status": "implemented_local", "stories": ["US-25-01", "US-25-02", "US-25-03", "US-25-04"], "evidence": ["app/orchestrator/core.py", "src/team_amazon/api_service.py", "tests/test_orchestrator.py", "tests/test_orchestrator_dispatch.py"], "deferred": ["remote specialist dispatch"]},
-    "SPEC-26": {"status": "implemented_local", "stories": ["US-26-01", "US-26-02", "US-26-03", "US-26-04"], "evidence": ["app/agents/runtime.py", "tests/agents/test_runtime.py"], "deferred": ["provider selection", "external executor/reconciliation"]},
+    "SPEC-26": {"status": "implemented_local", "stories": ["US-26-01", "US-26-02", "US-26-03", "US-26-04"], "evidence": ["app/agents/runtime.py", "src/team_amazon/api_service.py", "tests/agents/test_runtime.py", "tests/test_agent_external_tools.py"], "deferred": ["external executor/reconciliation"]},
     "SPEC-27": {"status": "partial_assisted", "stories": ["US-27-01", "US-27-02", "US-27-03", "US-27-04"], "evidence": ["app/agents/specialists.py", "tests/agents/test_spec_acceptance_audit.py"], "deferred": ["live account notice connector", "support send/response"]},
     "SPEC-28": {"status": "implemented_local", "stories": ["US-28-01", "US-28-02", "US-28-03", "US-28-04"], "evidence": ["app/agents/specialists.py", "tests/agents/test_spec_acceptance_audit.py"], "deferred": ["Amazon category/contribution rights"]},
     "SPEC-29": {"status": "partial_assisted", "stories": ["US-29-01", "US-29-02", "US-29-03", "US-29-04"], "evidence": ["app/agents/specialists.py", "tests/agents/test_spec_acceptance_audit.py"], "deferred": ["market research source and volume"]},
