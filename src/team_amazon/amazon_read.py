@@ -8,6 +8,8 @@ from urllib.parse import quote
 
 import httpx
 
+from .aws_sigv4 import sign_request
+
 
 class AmazonReadError(RuntimeError):
     def __init__(self, code: str, status: int | None = None):
@@ -109,6 +111,10 @@ class AmazonSettings:
     seller_id: str
     marketplace_id: str
     endpoint: str = 'https://sellingpartnerapi-na.amazon.com'
+    aws_access_key: str = ''
+    aws_secret_key: str = ''
+    aws_session_token: str = ''
+    aws_region: str = 'us-east-1'
 
     def __post_init__(self):
         for value in (self.client_id, self.client_secret, self.refresh_token,
@@ -132,7 +138,13 @@ class AmazonSettings:
         if not isinstance(endpoint_value, str):
             raise AmazonReadError('amazon_endpoint_not_allowed')
         endpoint = endpoint_value.rstrip('/')
-        return cls(*(env[key] for key in names), endpoint=endpoint)
+        return cls(
+            *(env[key] for key in names), endpoint=endpoint,
+            aws_access_key=env.get('AMAZON_SP_API_AWS_ACCESS_KEY', env.get('AWS_ACCESS_KEY_ID', '')),
+            aws_secret_key=env.get('AMAZON_SP_API_AWS_SECRET_KEY', env.get('AWS_SECRET_ACCESS_KEY', '')),
+            aws_session_token=env.get('AMAZON_SP_API_AWS_SESSION_TOKEN', env.get('AWS_SESSION_TOKEN', '')),
+            aws_region=env.get('AMAZON_SP_API_AWS_REGION', env.get('AWS_REGION', 'us-east-1')),
+        )
 
 
 class AmazonReadClient:
@@ -175,6 +187,21 @@ class AmazonReadClient:
             raise AmazonReadError('amazon_invalid_token_response') from None
         return self._token
 
+    def _sign_if_configured(self, request: httpx.Request) -> None:
+        if self.settings.aws_access_key or self.settings.aws_secret_key:
+            if not (self.settings.aws_access_key and self.settings.aws_secret_key):
+                raise AmazonReadError('amazon_sigv4_configuration_incomplete')
+            try:
+                sign_request(
+                    request,
+                    access_key=self.settings.aws_access_key,
+                    secret_key=self.settings.aws_secret_key,
+                    region=self.settings.aws_region,
+                    session_token=self.settings.aws_session_token or None,
+                )
+            except ValueError:
+                raise AmazonReadError('amazon_sigv4_configuration_incomplete') from None
+
     def get_listing(self, sku: str) -> dict:
         if not isinstance(sku, str) or not sku.strip() or len(sku) > 200:
             raise AmazonReadError('amazon_invalid_sku')
@@ -185,6 +212,7 @@ class AmazonReadClient:
                 params={'marketplaceIds': self.settings.marketplace_id,
                         'includedData': 'summaries,attributes,issues,offers,fulfillmentAvailability'})
             _strip_sensitive_headers(request, keep_access_token=True)
+            self._sign_if_configured(request)
             response = self.client.send(request, auth=None, follow_redirects=False)
         except httpx.HTTPError:
             raise AmazonReadError('amazon_listing_connection_failed') from None
@@ -222,6 +250,7 @@ class AmazonReadClient:
             request = self.client.build_request('GET', self.settings.endpoint + path,
                 headers={'x-amz-access-token': self._access_token(), 'user-agent': 'TeamAmazon/0.1'}, params=params)
             _strip_sensitive_headers(request, keep_access_token=True)
+            self._sign_if_configured(request)
             response = self.client.send(request, auth=None, follow_redirects=False)
         except httpx.HTTPError:
             raise AmazonReadError('amazon_search_connection_failed') from None
