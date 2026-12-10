@@ -153,12 +153,21 @@
       "spec": "SPEC-11",
       "title": "Salvar operação e progresso",
       "sprint": "S04",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/web/src/OnboardingPanel.tsx",
+        "app/ui/api.ts",
+        "src/team_amazon/onboarding_flow.py",
+        "tests/test_onboarding_api.py",
+        "tests/test_onboarding_flow.py"
+      ],
+      "criteria_checked": [
+        "The onboarding session is persisted with revision and expected-revision conflict handling.",
+        "The UI reloads the authorized session and shows progress without exposing credentials."
+      ],
       "remaining": [
-        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+        "Deployed browser verification and production identity/provider integration remain."
       ]
     },
     {
@@ -166,12 +175,21 @@
       "spec": "SPEC-11",
       "title": "Mapear fontes e produtos iniciais",
       "sprint": "S04",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/web/src/OnboardingPanel.tsx",
+        "src/team_amazon/onboarding_flow.py",
+        "src/team_amazon/api.py",
+        "tests/test_onboarding_api.py",
+        "tests/test_onboarding_flow.py"
+      ],
+      "criteria_checked": [
+        "Initial products and sources can be mapped to the onboarding session with context and revision checks.",
+        "The API preserves source references and refuses cross-context mutations."
+      ],
       "remaining": [
-        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+        "Real Amazon import/source connectors and deployed browser verification remain."
       ]
     },
     {
@@ -179,12 +197,21 @@
       "spec": "SPEC-11",
       "title": "Conduzir entrevista adaptativa",
       "sprint": "S08",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/web/src/OnboardingPanel.tsx",
+        "src/team_amazon/onboarding_flow.py",
+        "src/team_amazon/interview_ai.py",
+        "tests/test_onboarding_flow.py",
+        "tests/test_interview_ai.py"
+      ],
+      "criteria_checked": [
+        "Next questions are derived from missing or contradictory onboarding data.",
+        "Interview assistance is bounded by explicit input limits and does not invent verified facts."
+      ],
       "remaining": [
-        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+        "A production LLM/provider configuration and human interview acceptance remain."
       ]
     },
     {
@@ -192,12 +219,21 @@
       "spec": "SPEC-11",
       "title": "Revisar e iniciar diagnóstico",
       "sprint": "S09",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/web/src/OnboardingPanel.tsx",
+        "src/team_amazon/onboarding_flow.py",
+        "src/team_amazon/api_service.py",
+        "tests/test_onboarding_api.py",
+        "tests/test_browser_e2e.py"
+      ],
+      "criteria_checked": [
+        "The operator can review answers, contradictions, mapped products/sources and prepare a diagnostic.",
+        "Preparing a diagnostic returns an explicit status and keeps external actions unexecuted."
+      ],
       "remaining": [
-        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+        "Full deployed-browser acceptance and external Amazon data readback remain."
       ]
     },
     {

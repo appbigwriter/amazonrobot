@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 185,
-    "pending_review": 7
+    "partial": 189,
+    "pending_review": 3
   },
   "stories": [
     {
@@ -1296,10 +1296,16 @@
         "US-47-01",
         "US-47-02"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/OnboardingPanel.tsx",
+        "app/ui/api.ts",
+        "src/team_amazon/onboarding_flow.py",
+        "tests/test_onboarding_api.py",
+        "tests/test_onboarding_flow.py"
+      ],
       "remaining": [
-        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+        "Deployed browser verification and production identity/provider integration remain."
       ]
     },
     {
@@ -1345,10 +1351,16 @@
         "US-47-01",
         "US-47-02"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/OnboardingPanel.tsx",
+        "src/team_amazon/onboarding_flow.py",
+        "src/team_amazon/api.py",
+        "tests/test_onboarding_api.py",
+        "tests/test_onboarding_flow.py"
+      ],
       "remaining": [
-        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+        "Real Amazon import/source connectors and deployed browser verification remain."
       ]
     },
     {
@@ -1398,10 +1410,16 @@
         "US-47-01",
         "US-47-02"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/OnboardingPanel.tsx",
+        "src/team_amazon/onboarding_flow.py",
+        "src/team_amazon/interview_ai.py",
+        "tests/test_onboarding_flow.py",
+        "tests/test_interview_ai.py"
+      ],
       "remaining": [
-        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+        "A production LLM/provider configuration and human interview acceptance remain."
       ]
     },
     {
@@ -1451,10 +1469,16 @@
         "US-47-01",
         "US-47-02"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/OnboardingPanel.tsx",
+        "src/team_amazon/onboarding_flow.py",
+        "src/team_amazon/api_service.py",
+        "tests/test_onboarding_api.py",
+        "tests/test_browser_e2e.py"
+      ],
       "remaining": [
-        "Onboarding save, source mapping and adaptive interview controls are not implemented."
+        "Full deployed-browser acceptance and external Amazon data readback remain."
       ]
     },
     {

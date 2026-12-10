@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 185, 'pending_review': 7}
+Total: 192 stories. Contagem: {'partial': 189, 'pending_review': 3}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -37,8 +37,8 @@ Total: 192 stories. Contagem: {'partial': 185, 'pending_review': 7}
 | S04 | US-41-02 | Aplicar filtros e ordenação | partial |
 | S04 | US-47-01 | Renderizar campos e validação acessível | partial |
 | S04 | US-47-02 | Anexar comprovação com progresso | partial |
-| S04 | US-11-01 | Salvar operação e progresso | pending_review |
-| S04 | US-11-02 | Mapear fontes e produtos iniciais | pending_review |
+| S04 | US-11-01 | Salvar operação e progresso | partial |
+| S04 | US-11-02 | Mapear fontes e produtos iniciais | partial |
 | S04 | US-22-01 | Configurar fontes e importação inicial | partial |
 | S04 | US-05-01 | Definir dicionário de indicadores | partial |
 | S04 | US-05-02 | Preservar qualidade das séries | partial |
@@ -76,8 +76,8 @@ Total: 192 stories. Contagem: {'partial': 185, 'pending_review': 7}
 | S08 | US-08-04 | Preparar compensação e fechar verificação | partial |
 | S08 | US-25-01 | Receber e contextualizar demandas | partial |
 | S08 | US-25-02 | Planejar tarefas e dependências | partial |
-| S08 | US-11-03 | Conduzir entrevista adaptativa | pending_review |
-| S09 | US-11-04 | Revisar e iniciar diagnóstico | pending_review |
+| S08 | US-11-03 | Conduzir entrevista adaptativa | partial |
+| S09 | US-11-04 | Revisar e iniciar diagnóstico | partial |
 | S09 | US-23-01 | Mostrar conversa e contexto | partial |
 | S09 | US-23-02 | Enviar pedidos com idempotência | partial |
 | S09 | US-27-01 | Inventariar avisos e cobertura da conta | partial |
