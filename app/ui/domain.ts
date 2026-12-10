@@ -37,6 +37,7 @@ export interface ProductRow {
   state: 'observed' | 'proposed' | 'unknown';
   lastObserved: string | null;
   marketplaceId: string;
+  version?: number;
 }
 
 export interface EvidenceRef {

@@ -85,6 +85,17 @@ def test_products_crud_is_context_scoped_and_requires_role(client):
     assert archived.status_code == 200 and archived.json()["archived"] is True
 
 
+def test_products_bulk_archive_requires_prepare_and_reports_result(client):
+    created = client.post("/api/products", json={"context": context(), "name": "Bulk Mug", "sku": "BULK-1"}, headers=headers("operator-secret"))
+    product_id = created.json()["product"]["id"]
+    denied = client.post("/api/products/bulk-archive", json={"context": context(), "items": [{"product_id": product_id, "expected_version": 1}]}, headers=headers("reader-secret"))
+    assert denied.status_code == 403
+    archived = client.post("/api/products/bulk-archive", json={"context": context(), "items": [{"product_id": product_id, "expected_version": 1}]}, headers=headers("operator-secret"))
+    assert archived.status_code == 200
+    assert archived.json()["status"] == "completed"
+    assert len(archived.json()["items"]) == 1
+
+
 def test_case_task_proposal_and_diagnostic_flow(client):
     product = client.post("/api/products", json={"context": context(), "name": "Mug", "sku": "SKU-2"}, headers=headers())
     assert product.status_code == 201

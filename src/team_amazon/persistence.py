@@ -346,6 +346,25 @@ class PostgresPersistence:
     def archive_product(self, context: Any, product_id: UUID | str, *, expected_version: int) -> dict[str, Any]:
         return self.update_product(context, product_id, expected_version=expected_version, archived=True)
 
+    def archive_products(self, context: Any, *, items: list[Mapping[str, Any]], idempotency_key: str | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        archived: list[dict[str, Any]] = []
+        conflicts: list[dict[str, Any]] = []
+        with self._scoped(context) as cur:
+            for item in items:
+                product_id = str(item.get("product_id", ""))
+                expected_version = int(item.get("expected_version", 1))
+                row = cur.execute(
+                    f"UPDATE {SCHEMA}.products SET archived=TRUE, version=version+1, updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s AND NOT archived RETURNING id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,archived,version,created_at,updated_at",
+                    (product_id, operation_id, account_id, marketplace_id, expected_version),
+                ).fetchone()
+                if row:
+                    archived.append(self._response(row))
+                else:
+                    conflicts.append({"product_id": product_id, "reason": "conflict_or_not_found"})
+        return {"status": "partial" if conflicts else "completed", "items": archived, "conflicts": conflicts,
+                "requested": len(items), "external_mutation": False, "idempotency_key": idempotency_key}
+
     def create_case(self, context: Any, *, report: str, hypothesis: str, idempotency_key: str | None = None, case_id: UUID | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         case_id = case_id or uuid4()

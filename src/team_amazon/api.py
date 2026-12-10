@@ -116,6 +116,19 @@ class ProductPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1)
 
 
+class ProductBulkItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    product_id: str = Field(min_length=1, max_length=100)
+    expected_version: int = Field(default=1, ge=1)
+
+
+class ProductBulkArchivePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    items: tuple[ProductBulkItem, ...] = Field(min_length=1, max_length=100)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class CasePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -1706,6 +1719,31 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         return store.create_product(context, name=body.name,
                                     asin=body.asin, sku=body.sku, currency=context.currency, attributes=body.attributes,
                                     observed=body.observed, idempotency_key=body.idempotency_key)
+
+    @application.post("/api/products/bulk-archive")
+    def bulk_archive_products(body: ProductBulkArchivePayload,
+                              credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        items = [{"product_id": item.product_id, "expected_version": item.expected_version} for item in body.items]
+        bulk_reader = getattr(store, "archive_products", None)
+        if bulk_reader is None:
+            results = []
+            conflicts = []
+            for item in items:
+                try:
+                    results.append(store.archive_product(body.context, item["product_id"], expected_version=item["expected_version"]))
+                except Exception:
+                    conflicts.append({"product_id": item["product_id"], "reason": "conflict_or_not_found"})
+            result = {"status": "partial" if conflicts else "completed", "items": results, "conflicts": conflicts, "external_mutation": False}
+        else:
+            result = bulk_reader(body.context, items=items, idempotency_key=body.idempotency_key)
+        database = store._db() if hasattr(store, "_db") else None
+        if database is not None and hasattr(database, "append_audit"):
+            database.append_audit(body.context, actor_id=actor, actor_type="human", action="product:bulk-archive",
+                                  object_type="product", object_id="bulk", result=result["status"],
+                                  metadata={"requested": len(items), "archived": len(result.get("items", [])),
+                                            "conflicts": len(result.get("conflicts", [])), "external_mutation": False})
+        return result
 
     @application.get("/api/onboarding")
     def onboarding(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",

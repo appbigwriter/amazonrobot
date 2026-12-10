@@ -79,14 +79,17 @@ export function MetricCard({ metric, stale = false, refreshing = false }: { metr
 
 type ProductPage = { items: ProductRow[]; nextCursor: string | null; total: number };
 type ProductPageLoader = (options: { cursor?: string; limit: number; search: string }) => Promise<ProductPage>;
+type ProductBulkAction = (rows: ProductRow[]) => Promise<{ status: string; archived: number; conflicts: number }>;
 
-export function DataTable({ rows, onSelect, loadPage }: { rows: ProductRow[]; onSelect?: (row: ProductRow) => void; loadPage?: ProductPageLoader }) {
+export function DataTable({ rows, onSelect, loadPage, onBulkArchive }: { rows: ProductRow[]; onSelect?: (row: ProductRow) => void; loadPage?: ProductPageLoader; onBulkArchive?: ProductBulkAction }) {
   const [query, setQuery] = useState<TableQuery>({ search: '', sortBy: 'name', direction: 'asc', page: 1, pageSize: 10, selectedIds: [], queryVersion: 0 });
   const [serverRows, setServerRows] = useState<ProductRow[]>(rows);
   const [serverTotal, setServerTotal] = useState(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [cursorByPage, setCursorByPage] = useState<Record<number, string | undefined>>({ 1: undefined });
   const [serverState, setServerState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [bulkState, setBulkState] = useState<'idle' | 'saving' | 'error'>('idle');
+  const [bulkMessage, setBulkMessage] = useState('');
   const serverMode = Boolean(loadPage);
   useEffect(() => { if (!serverMode) setServerRows(rows); }, [rows, serverMode]);
   useEffect(() => {
@@ -110,8 +113,16 @@ export function DataTable({ rows, onSelect, loadPage }: { rows: ProductRow[]; on
   function toggle(id: string) { const selectedIds = query.selectedIds.includes(id) ? query.selectedIds.filter((item) => item !== id) : [...query.selectedIds, id]; setQuery(nextTableQuery(query, { selectedIds })); }
   function sortBy(sortBy: string) { setQuery(nextTableQuery(query, { sortBy, direction: query.sortBy === sortBy && query.direction === 'asc' ? 'desc' : 'asc' })); }
   function changeSearch(value: string) { setCursorByPage({ 1: undefined }); setNextCursor(null); setQuery(nextTableQuery(query, { search: value })); }
+  async function archiveSelected() {
+    if (!onBulkArchive || bulkState === 'saving') return;
+    const selected = sourceRows.filter((row) => query.selectedIds.includes(row.id));
+    if (!selected.length) return;
+    setBulkState('saving'); setBulkMessage('Arquivando produtos selecionados…');
+    try { const result = await onBulkArchive(selected); setQuery(nextTableQuery(query, { selectedIds: [] })); setBulkState('idle'); setBulkMessage(`${result.archived} produto(s) arquivado(s)${result.conflicts ? `; ${result.conflicts} conflito(s) exigem revisão.` : '.'}`); }
+    catch { setBulkState('error'); setBulkMessage('Não foi possível concluir o arquivamento em lote.'); }
+  }
   return <section className="table-shell" aria-label="Produtos" aria-busy={serverState === 'loading'}>
-    <div className="table-toolbar"><label htmlFor="table-search">Pesquisar produtos</label><input id="table-search" value={query.search} onChange={(event) => changeSearch(event.target.value)} placeholder="Nome, ASIN ou SKU" /><span className="selection-count" aria-live="polite">{query.selectedIds.length} selecionado(s)</span>{serverState === 'loading' && <span className="muted" role="status">Atualizando página…</span>}{serverState === 'error' && <span className="error-text" role="alert">Não foi possível carregar esta página.</span>}</div>
+    <div className="table-toolbar"><label htmlFor="table-search">Pesquisar produtos</label><input id="table-search" value={query.search} onChange={(event) => changeSearch(event.target.value)} placeholder="Nome, ASIN ou SKU" /><span className="selection-count" aria-live="polite">{query.selectedIds.length} selecionado(s)</span>{onBulkArchive && <button className="button button-subtle" onClick={() => void archiveSelected()} disabled={!query.selectedIds.length || bulkState === 'saving'}>{bulkState === 'saving' ? 'Arquivando…' : 'Arquivar selecionados'}</button>}{bulkMessage && <span className={bulkState === 'error' ? 'error-text' : 'muted'} role={bulkState === 'error' ? 'alert' : 'status'}>{bulkMessage}</span>}{serverState === 'loading' && <span className="muted" role="status">Atualizando página…</span>}{serverState === 'error' && <span className="error-text" role="alert">Não foi possível carregar esta página.</span>}</div>
     <div className="table-scroll"><table><caption className="sr-only">Produtos no contexto autorizado</caption><thead><tr><th><input type="checkbox" aria-label="Selecionar página" checked={allVisibleSelected} onChange={toggleAll} /></th><th aria-sort={query.sortBy === 'name' ? query.direction === 'asc' ? 'ascending' : 'descending' : 'none'}><button className="sort-button" onClick={() => sortBy('name')}>Produto {query.sortBy === 'name' ? (query.direction === 'asc' ? '↑' : '↓') : ''}</button></th><th>ASIN</th><th>SKU / oferta</th><th>Situação</th><th>Última observação</th></tr></thead><tbody>{visible.length === 0 ? <tr><td colSpan={6}><StateView state="empty" /></td></tr> : visible.map((row) => <tr key={row.id} tabIndex={0} onDoubleClick={() => onSelect?.(row)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect?.(row); } }}><td><input type="checkbox" aria-label={`Selecionar ${row.name}`} checked={query.selectedIds.includes(row.id)} onChange={() => toggle(row.id)} /></td><td><button className="link-button" onClick={() => onSelect?.(row)}>{row.name}</button></td><td>{row.asin}</td><td>{row.sku}</td><td><span className={`status-chip status-${row.state}`}>{row.state === 'unknown' ? 'Desconhecida' : row.state === 'observed' ? 'Observada' : 'Proposta'}</span></td><td>{row.lastObserved ?? 'Indisponível'}</td></tr>)}</tbody></table></div>
     <div className="table-footer"><span>Página {query.page} de {pages} · total observado: {serverMode ? serverTotal : filtered.length}</span><div><button className="button button-subtle" disabled={query.page <= 1 || serverState === 'loading'} onClick={() => setQuery(nextTableQuery(query, { page: query.page - 1 }))}>Anterior</button><button className="button button-subtle" disabled={serverMode ? !nextCursor || serverState === 'loading' : query.page >= pages} onClick={() => setQuery(nextTableQuery(query, { page: query.page + 1 }))}>Próxima</button></div></div>
   </section>;

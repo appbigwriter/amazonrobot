@@ -1266,6 +1266,19 @@ class WorkerPlatform:
     def create_product(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_product(context, name=kwargs["name"], asin=kwargs.get("asin"), sku=kwargs.get("sku"), currency=kwargs.get("currency"), attributes=kwargs.get("attributes"), observed=kwargs.get("observed"), idempotency_key=kwargs.get("idempotency_key"))
     def update_product(self, context: Any, product_id: str, *, expected_version: int = 1, name: str | None = None) -> dict[str, Any]: return self._db().update_product(context, product_id, expected_version=expected_version, name=name)
     def archive_product(self, context: Any, product_id: str, *, expected_version: int = 1) -> dict[str, Any]: return self._db().archive_product(context, product_id, expected_version=expected_version)
+
+    def archive_products(self, context: Any, *, items: list[Mapping[str, Any]], idempotency_key: str | None = None) -> dict[str, Any]:
+        reader = getattr(self._db(), "archive_products", None)
+        if reader is not None:
+            return reader(context, items=items, idempotency_key=idempotency_key)
+        archived, conflicts = [], []
+        for item in items:
+            try:
+                archived.append(self._db().archive_product(context, item["product_id"], expected_version=int(item.get("expected_version", 1))))
+            except Exception:
+                conflicts.append({"product_id": item["product_id"], "reason": "conflict_or_not_found"})
+        return {"status": "partial" if conflicts else "completed", "items": archived, "conflicts": conflicts,
+                "requested": len(items), "external_mutation": False, "idempotency_key": idempotency_key}
     def list_cases(self, context: Any) -> list[dict[str, Any]]: return self._db().list_cases(context)  # type: ignore[attr-defined]
     def create_case(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_case(context, report=kwargs["report"], hypothesis=kwargs["hypothesis"], idempotency_key=kwargs.get("idempotency_key"))
     def get_case(self, context: Any, case_id: str) -> dict[str, Any]: return self._db().get_case(context, case_id)  # type: ignore[attr-defined]

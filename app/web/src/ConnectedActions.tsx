@@ -75,6 +75,12 @@ export function ProductManagerConnected({
     },
     [active, api, connected, products],
   );
+  const archiveSelected = useCallback(async (selectedRows: ProductRow[]) => {
+    if (!active || !connected) throw new Error("context_not_connected");
+    const result = await api.archiveProducts(active, selectedRows);
+    onReload();
+    return result;
+  }, [active, api, connected, onReload]);
   async function create(event: React.FormEvent) {
     event.preventDefault();
     if (!active || !connected || !name.trim()) return;
@@ -136,6 +142,7 @@ export function ProductManagerConnected({
             rows={products}
             onSelect={onSelect}
             loadPage={loadProductPage}
+            onBulkArchive={archiveSelected}
           />
         ) : (
           <StateView
