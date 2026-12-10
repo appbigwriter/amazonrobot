@@ -1091,6 +1091,11 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         await cdp.wait_for("!Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Criar tarefa').disabled")
                         await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Criar tarefa').click()")
                         await cdp.wait_for("document.body.innerText.includes('Conferir regra FBA')")
+                        # Kanban governado: visão por status e movimentação acessível por teclado.
+                        await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Visão Kanban').click()")
+                        await cdp.wait_for("document.body.innerText.includes('Visão em grade')")
+                        await cdp.eval("(() => { const card = document.querySelector('.kanban-grid .task-card'); card.focus(); card.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); })()")
+                        await cdp.wait_for("document.body.innerText.includes('Em andamento')")
 
                         # Enqueue & run persistent agent job inside /equipe -> automatic usage event (GAP-05)
                         await cdp.wait_for("Array.from(document.querySelectorAll('button')).some(b => b.textContent.includes('Enfileirar job de agente'))")
