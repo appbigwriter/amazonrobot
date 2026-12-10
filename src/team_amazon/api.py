@@ -350,6 +350,13 @@ class ExecutionReconcilePayload(BaseModel):
     verification: dict[str, Any] = Field(default_factory=dict)
 
 
+class ExecutionCompensationPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    desired_after: dict[str, Any]
+    idempotency_key: str = Field(min_length=1, max_length=200)
+
+
 class PublicationPreparePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -2437,6 +2444,18 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  object_type='execution', object_id=execution_id, result=body.outcome,
                                  metadata={'version': execution['version'], 'external_execution': False})
         return execution
+
+    @application.post("/api/executions/{execution_id}/compensation", status_code=201)
+    def prepare_compensation(execution_id: str, body: ExecutionCompensationPayload,
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.prepare_compensation(body.context, execution_id=execution_id,
+                                            desired_after=body.desired_after,
+                                            idempotency_key=body.idempotency_key)
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='execution:compensation-prepare',
+                                 object_type='proposal', object_id=str(result['proposal']['id']), result='draft',
+                                 metadata={'source_execution_id': execution_id, 'external_mutation': False})
+        return result
 
     @application.post("/api/publications/prepare", status_code=201)
     def prepare_publication(body: PublicationPreparePayload,

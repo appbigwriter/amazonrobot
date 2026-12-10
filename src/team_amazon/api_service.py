@@ -1692,6 +1692,28 @@ class WorkerPlatform:
         return self._db().send_execution(context, execution_id, expected_version=expected_version, idempotency_key=idempotency_key)
     def reconcile_execution(self, context: Any, execution_id: str, *, expected_version: int, outcome: str, external_reference: str | None = None, verification: Mapping[str, Any] | None = None) -> dict[str, Any]:
         return self._db().reconcile_execution(context, execution_id, expected_version=expected_version, outcome=outcome, external_reference=external_reference, verification=verification)
+    def prepare_compensation(self, context: Any, *, execution_id: str, desired_after: Mapping[str, Any], idempotency_key: str) -> dict[str, Any]:
+        """Create a new, approval-bound proposal instead of assuming rollback."""
+        execution = self._db().get_execution(context, execution_id)
+        if not execution:
+            raise DomainError('execution_not_found', 'Execução não encontrada no contexto autorizado.')
+        proposals = self._db().list_proposals(context)
+        source = next((item for item in proposals if str(item.get('id')) == str(execution.get('proposal_id')) and int(item.get('revision') or 0) == int(execution.get('revision') or 0)), None)
+        if not source:
+            raise DomainError('proposal_not_found', 'Proposta de origem não encontrada para compensação.')
+        if not isinstance(desired_after, Mapping) or not desired_after:
+            raise DomainError('compensation_payload_required', 'Compensação exige um estado posterior explícito.')
+        payload = {'compensation': True, 'source_execution_id': str(execution_id),
+                   'source_revision': int(execution.get('revision') or 0),
+                   'before': execution.get('payload') or source.get('payload') or {},
+                   'after': dict(desired_after),
+                   'irreversibility_notice': 'A compensação é uma nova proposta; efeitos externos já consumados não são presumidos reversíveis.'}
+        proposal = self._db().create_proposal_revision(context, str(execution['proposal_id']),
+                                                        expected_revision=int(execution['revision']),
+                                                        payload=payload, idempotency_key=idempotency_key)
+        return {'status': 'draft', 'authorization_required': True, 'proposal': proposal,
+                'source_execution_id': str(execution_id), 'before': payload['before'],
+                'after': payload['after'], 'external_mutation': False}
     def get_pause(self, context: Any) -> dict[str, Any]:
         return self._db().get_pause(context)
     def request_pause(self, context: Any, *, actor_id: str, reason: str) -> dict[str, Any]:

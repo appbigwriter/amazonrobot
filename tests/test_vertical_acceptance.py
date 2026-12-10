@@ -136,6 +136,12 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
             'external_reference': 'vertical-fixture-ref', 'verification': {'applied': True}}, headers=operator)
         assert reconciled.status_code == 200 and reconciled.json()['status'] == 'confirmed'
         assert restarted.get('/api/executions/in-flight', params=scope, headers=operator).json()['items'] == []
+        compensation = restarted.post('/api/executions/' + execution['id'] + '/compensation', json={
+            'context': scope, 'desired_after': {'title': 'Compensação revisável'},
+            'idempotency_key': 'vertical-compensation'}, headers=operator)
+        assert compensation.status_code == 201
+        assert compensation.json()['status'] == 'draft' and compensation.json()['authorization_required'] is True
+        assert compensation.json()['before'] == proposal['payload']
         listed_executions = restarted.get('/api/executions', params=scope, headers=operator)
         assert listed_executions.status_code == 200 and listed_executions.json()['items'][0]['status'] == 'confirmed'
         execution_export = restarted.post('/api/exports/executions', json={'context': scope, 'ttl_seconds': 300,
