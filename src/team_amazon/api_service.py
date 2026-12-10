@@ -1300,6 +1300,17 @@ class WorkerPlatform:
         return self._db().update_case(context, case_id, expected_version=expected_version, status=status, verified=status == 'completed')
     def list_tasks(self, context: Any, case_id: str | None = None) -> list[dict[str, Any]]: return self._db().list_tasks(context, case_id=case_id)  # type: ignore[attr-defined]
     def create_task(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_task(context, case_id=kwargs["case_id"], title=kwargs["title"], assignee=kwargs["assignee"], criterion=kwargs["criterion"], priority=kwargs.get("priority", 0), depends_on=list(kwargs.get("depends_on", ())), idempotency_key=kwargs.get("idempotency_key"))
+
+    def prioritize_case_task(self, context: Any, case_id: str, **kwargs: Any) -> dict[str, Any]:
+        return self._db().prioritize_case_task(context, case_id, task_id=kwargs["task_id"], expected_version=kwargs["expected_version"],
+                                               impact=kwargs["impact"], urgency=kwargs["urgency"], confidence=kwargs["confidence"],
+                                               cost=kwargs["cost"], effort=kwargs["effort"], criticality=kwargs.get("criticality", 0.0),
+                                               actor_id=kwargs["actor_id"], correlation_id=kwargs["correlation_id"])
+
+    def record_case_recurrence(self, context: Any, case_id: str, **kwargs: Any) -> dict[str, Any]:
+        return self._db().record_case_recurrence(context, case_id, recurrence_key=kwargs["recurrence_key"], reason=kwargs["reason"],
+                                                 evidence_refs=list(kwargs["evidence_refs"]), expected_version=kwargs["expected_version"],
+                                                 actor_id=kwargs["actor_id"], correlation_id=kwargs["correlation_id"])
     def reassign_task(self, context: Any, task_id: str, *, assignee: str, expected_version: int) -> dict[str, Any]:
         if not isinstance(assignee, str) or not assignee.strip():
             raise DomainError("assignee_required", "Informe o novo responsável pela tarefa.")

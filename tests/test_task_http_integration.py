@@ -204,3 +204,50 @@ def test_task_http_lists_persisted_dependency_graph(monkeypatch):
             for table in ('audit_events', 'idempotency_keys', 'tasks', 'cases'):
                 cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))
         db.close()
+
+
+@pytest.mark.integration
+def test_case_priority_and_recurrence_are_persisted_and_idempotent(monkeypatch):
+    dsn = dotenv_values(Path(__file__).parents[1] / '.env').get('DATABASE_URL')
+    if not dsn:
+        pytest.skip('DATABASE_URL not configured')
+    scope = {'operation_id': 'case-workflow-http-' + str(uuid4()), 'account_id': 'test-seller', 'marketplace_id': 'test-market'}
+    for key, value in {'DATABASE_URL': dsn, 'CONTROL_TOWER_PROJECT_ID': scope['operation_id'],
+                       'AMAZON_SP_API_SELLER_ID': scope['account_id'], 'AMAZON_MARKETPLACE_ID': scope['marketplace_id'],
+                       'AUTHORITY_OPERATOR_TOKEN': 'case-workflow-operator',
+                       'AUTHORITY_OPERATOR_OPERATIONS': scope['operation_id'],
+                       'AUTHORITY_OPERATOR_ACCOUNTS': scope['account_id'],
+                       'AUTHORITY_OPERATOR_MARKETPLACES': scope['marketplace_id']}.items():
+        monkeypatch.setenv(key, value)
+    headers = {'Authorization': 'Bearer case-workflow-operator'}
+    db = PostgresPersistence(dsn)
+    try:
+        with TestClient(create_app(WorkerPlatform(db))) as client:
+            case = client.post('/api/cases', json={'context': scope, 'report': 'Priorizar', 'hypothesis': 'Impacto'}, headers=headers)
+            assert case.status_code == 201, case.text
+            case_id = case.json()['id']
+            task = client.post('/api/tasks', json={'context': scope, 'case_id': case_id, 'title': 'Tarefa crítica', 'assignee': 'ops', 'criterion': 'Revisar'}, headers=headers)
+            assert task.status_code == 201, task.text
+            prioritized = client.post(f'/api/cases/{case_id}/tasks/{task.json()["id"]}/prioritize', json={
+                'context': scope, 'expected_version': 1, 'impact': 1, 'urgency': 0.8, 'confidence': 0.9,
+                'cost': 0.1, 'effort': 0.2, 'criticality': 1,
+            }, headers=headers)
+            assert prioritized.status_code == 200, prioritized.text
+            assert prioritized.json()['task']['priority'] == 920
+            recurrence = client.post(f'/api/cases/{case_id}/recurrences', json={
+                'context': scope, 'recurrence_key': 'low-traffic-2026-12', 'reason': 'Problema voltou',
+                'evidence_refs': ['evidence-external'], 'expected_version': 2,
+            }, headers=headers)
+            assert recurrence.status_code == 200, recurrence.text
+            assert recurrence.json()['recurrence']['status'] == 'open'
+            duplicate = client.post(f'/api/cases/{case_id}/recurrences', json={
+                'context': scope, 'recurrence_key': 'low-traffic-2026-12', 'reason': 'Retry',
+                'evidence_refs': ['evidence-external'], 'expected_version': 3,
+            }, headers=headers)
+            assert duplicate.status_code == 200, duplicate.text
+            assert duplicate.json()['deduplicated'] is True
+    finally:
+        with db._scoped(scope) as cursor:
+            for table in ('audit_events', 'idempotency_keys', 'tasks', 'cases'):
+                cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))
+        db.close()

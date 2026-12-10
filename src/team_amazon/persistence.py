@@ -422,18 +422,18 @@ class PostgresPersistence:
             )
             response = {"id": str(case_id), "operation_id": operation_id, "account_id": account_id,
                         "marketplace_id": marketplace_id, "report": report, "hypothesis": hypothesis,
-                        "scope": normalized_scope, "evidence_refs": clean_evidence,
+                        "scope": normalized_scope, "evidence_refs": clean_evidence, "workflow": {},
                         "status": "detected", "verified": False, "version": 1}
             existing = self._claim_idempotency(cur, operation_id, account_id, marketplace_id, idempotency_key, "case", case_id, response)
             if existing:
                 return existing
-            cur.execute(f"INSERT INTO {SCHEMA}.cases(id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", (case_id, operation_id, account_id, marketplace_id, report, hypothesis, Jsonb(normalized_scope), Jsonb(clean_evidence), idempotency_key))
+            cur.execute(f"INSERT INTO {SCHEMA}.cases(id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,workflow,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (case_id, operation_id, account_id, marketplace_id, report, hypothesis, Jsonb(normalized_scope), Jsonb(clean_evidence), Jsonb({}), idempotency_key))
             return response
 
     def update_case(self, context: Any, case_id: UUID | str, *, expected_version: int, status: str, verified: bool | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         with self._scoped(context) as cur:
-            row = cur.execute(f"UPDATE {SCHEMA}.cases SET status=%s,verified=COALESCE(%s,verified),version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,status,verified,version,created_at,updated_at", (status, verified, str(case_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            row = cur.execute(f"UPDATE {SCHEMA}.cases SET status=%s,verified=COALESCE(%s,verified),version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,workflow,status,verified,version,created_at,updated_at", (status, verified, str(case_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
             if not row:
                 raise ConflictError()
             return self._response(row)
@@ -441,14 +441,73 @@ class PostgresPersistence:
     def get_case(self, context: Any, case_id: UUID | str) -> dict[str, Any] | None:
         operation_id, account_id, marketplace_id = _context_values(context)
         with self._scoped(context) as cur:
-            row = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(case_id), operation_id, account_id, marketplace_id)).fetchone()
+            row = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,workflow,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(case_id), operation_id, account_id, marketplace_id)).fetchone()
             return self._response(row) if row else None
 
     def list_cases(self, context: Any) -> list[dict[str, Any]]:
         operation_id, account_id, marketplace_id = _context_values(context)
         with self._scoped(context) as cur:
-            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id", (operation_id, account_id, marketplace_id)).fetchall()
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,workflow,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id", (operation_id, account_id, marketplace_id)).fetchall()
             return [self._response(row) for row in rows]
+
+    def prioritize_case_task(self, context: Any, case_id: UUID | str, *, task_id: UUID | str,
+                             expected_version: int, impact: float, urgency: float,
+                             confidence: float, cost: float, effort: float,
+                             criticality: float = 0.0, actor_id: str,
+                             correlation_id: str) -> dict[str, Any]:
+        from .case_lifecycle import CaseLifecycleError, prioritize_case_task as score_task
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            case_row = cur.execute(f"SELECT id,report,hypothesis,status,version,scope,evidence_refs,workflow FROM {SCHEMA}.cases WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(case_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not case_row:
+                raise DomainError("case_not_found", "Caso não encontrado.")
+            tasks = cur.execute(f"SELECT id,title,assignee,criterion,status,priority,depends_on,version FROM {SCHEMA}.tasks WHERE case_id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id", (str(case_id), operation_id, account_id, marketplace_id)).fetchall()
+            case = {"case_id": str(case_id), "status": case_row["status"], "version": int(case_row["version"]),
+                    "context": {"operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id},
+                    "tasks": [{"task_id": str(item["id"]), "title": item["title"], "assignee": item["assignee"], "criterion": item["criterion"], "status": item["status"], "priority": item["priority"], "depends_on": [str(value) for value in (item["depends_on"] or [])]} for item in tasks],
+                    "events": list((case_row["workflow"] or {}).get("events", []))}
+            try:
+                result = score_task(case, task_id=str(task_id), expected_version=expected_version, impact=impact,
+                                    urgency=urgency, confidence=confidence, cost=cost, effort=effort,
+                                    criticality=criticality, actor_id=actor_id, correlation_id=correlation_id)
+            except CaseLifecycleError as exc:
+                raise DomainError(exc.code, f"Priorização inválida: {exc.code}") from exc
+            selected = next(item for item in result["tasks"] if item["task_id"] == str(task_id))
+            cur.execute(f"UPDATE {SCHEMA}.tasks SET priority=%s,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (selected["priority"], str(task_id), operation_id, account_id, marketplace_id))
+            workflow = dict(case_row["workflow"] or {})
+            workflow["events"] = result["events"]
+            workflow["last_priority"] = {"task_id": str(task_id), "score": selected["priority_score"], "inputs": selected["priority_inputs"]}
+            row = cur.execute(f"UPDATE {SCHEMA}.cases SET workflow=%s,version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,workflow,status,verified,version,created_at,updated_at", (Jsonb(workflow), str(case_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            if not row:
+                raise ConflictError()
+            return {"case": self._response(row), "task": selected, "event": result["events"][-1], "external_mutation": False}
+
+    def record_case_recurrence(self, context: Any, case_id: UUID | str, *, recurrence_key: str,
+                               reason: str, evidence_refs: list[str], expected_version: int,
+                               actor_id: str, correlation_id: str) -> dict[str, Any]:
+        from .case_lifecycle import CaseLifecycleError, record_case_recurrence as record_recurrence
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(f"SELECT id,report,hypothesis,status,version,scope,evidence_refs,workflow FROM {SCHEMA}.cases WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s", (str(case_id), operation_id, account_id, marketplace_id)).fetchone()
+            if not row:
+                raise DomainError("case_not_found", "Caso não encontrado.")
+            workflow = dict(row["workflow"] or {})
+            case = {"case_id": str(case_id), "status": row["status"], "version": int(row["version"]),
+                    "context": {"operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id},
+                    "recurrences": list(workflow.get("recurrences", [])), "evidence_links": [{"evidence_id": ref, "status": "active"} for ref in (row["evidence_refs"] or [])]}
+            try:
+                result = record_recurrence(case, recurrence_key=recurrence_key, reason=reason, evidence_refs=evidence_refs,
+                                           expected_version=expected_version, actor_id=actor_id, correlation_id=correlation_id)
+            except CaseLifecycleError as exc:
+                raise DomainError(exc.code, f"Recorrência inválida: {exc.code}") from exc
+            if result.get("deduplicated_recurrence"):
+                return {"case": self._response(row), "recurrence": next(item for item in result["recurrences"] if item["recurrence_key"] == recurrence_key), "deduplicated": True, "external_mutation": False}
+            workflow["recurrences"] = result["recurrences"]
+            workflow["events"] = result["events"]
+            saved = cur.execute(f"UPDATE {SCHEMA}.cases SET workflow=%s,version=version+1,updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,workflow,status,verified,version,created_at,updated_at", (Jsonb(workflow), str(case_id), operation_id, account_id, marketplace_id, expected_version)).fetchone()
+            if not saved:
+                raise ConflictError()
+            return {"case": self._response(saved), "recurrence": result["recurrences"][-1], "event": result["events"][-1], "deduplicated": False, "external_mutation": False}
 
     def create_task(self, context: Any, *, case_id: UUID | str, title: str, assignee: str, criterion: str, priority: int = 0, depends_on: list[str] | None = None, idempotency_key: str | None = None, task_id: UUID | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
@@ -2035,7 +2094,7 @@ class PostgresPersistence:
             scope = (operation_id, account_id, marketplace_id)
             queries = [
                 f"SELECT id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,archived,version,created_at,updated_at FROM {SCHEMA}.products WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND NOT archived ORDER BY created_at,id",
-                f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id",
+                f"SELECT id,operation_id,account_id,marketplace_id,report,hypothesis,scope,evidence_refs,workflow,status,verified,version,created_at,updated_at FROM {SCHEMA}.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id",
                 f"SELECT id,case_id,operation_id,account_id,marketplace_id,title,assignee,criterion,status,priority,depends_on,version,created_at,updated_at FROM {SCHEMA}.tasks WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id",
                 f"SELECT id,case_id,operation_id,account_id,marketplace_id,offer_ref,revision,payload,status,created_at FROM {SCHEMA}.proposals WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at,id",
                 f"SELECT id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version FROM {SCHEMA}.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY collected_at,id",

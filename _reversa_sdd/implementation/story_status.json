@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 9,
-    "partial": 183
+    "accepted": 10,
+    "partial": 182
   },
   "stories": [
     {
@@ -736,13 +736,14 @@
         "US-04-03",
         "US-04-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
+        "tests/test_case_lifecycle.py::test_task_prioritization_is_bounded_auditable_and_does_not_dispatch",
+        "tests/test_case_lifecycle.py::test_recurrence_is_evidence_bound_idempotent_and_does_not_auto_reopen",
+        "tests/test_task_http_integration.py::test_case_priority_and_recurrence_are_persisted_and_idempotent"
       ],
-      "remaining": [
-        "Persistent dependency graph and workflow event integration need API acceptance."
-      ]
+      "remaining": []
     },
     {
       "id": "US-07-01",

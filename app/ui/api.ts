@@ -604,6 +604,14 @@ export class ApiClient {
     return task;
   }
 
+  async prioritizeCaseTask(context: OperationContext, caseId: string, taskId: string, input: { expectedVersion: number; impact: number; urgency: number; confidence: number; cost: number; effort: number; criticality?: number }): Promise<Record<string, unknown>> {
+    return record(await this.request<unknown>(`/cases/${encodeURIComponent(caseId)}/tasks/${encodeURIComponent(taskId)}/prioritize`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_version: input.expectedVersion, impact: input.impact, urgency: input.urgency, confidence: input.confidence, cost: input.cost, effort: input.effort, criticality: input.criticality ?? 0 }) }));
+  }
+
+  async recordCaseRecurrence(context: OperationContext, caseId: string, input: { recurrenceKey: string; reason: string; evidenceRefs: string[]; expectedVersion: number }): Promise<Record<string, unknown>> {
+    return record(await this.request<unknown>(`/cases/${encodeURIComponent(caseId)}/recurrences`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), recurrence_key: input.recurrenceKey, reason: input.reason, evidence_refs: input.evidenceRefs, expected_version: input.expectedVersion }) }));
+  }
+
   async reassignTask(context: OperationContext, taskId: string, assignee: string, expectedVersion: number): Promise<ApiTask> {
     const payload = await this.request<unknown>(`/tasks/${encodeURIComponent(taskId)}/reassign`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), assignee, expected_version: expectedVersion }) });
     const task = normalizeTask(payload);

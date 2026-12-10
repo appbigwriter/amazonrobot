@@ -942,6 +942,27 @@ class CaseTransitionPayload(BaseModel):
     follow_up: dict[str, Any] | None = None
 
 
+class CasePriorityPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected_version: int = Field(ge=1)
+    impact: float = Field(ge=0, le=1)
+    urgency: float = Field(ge=0, le=1)
+    confidence: float = Field(ge=0, le=1)
+    cost: float = Field(ge=0, le=1)
+    effort: float = Field(ge=0, le=1)
+    criticality: float = Field(default=0, ge=0, le=1)
+
+
+class CaseRecurrencePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    recurrence_key: str = Field(min_length=1, max_length=160)
+    reason: str = Field(min_length=1, max_length=1000)
+    evidence_refs: list[str] = Field(min_length=1, max_length=50)
+    expected_version: int = Field(ge=1)
+
+
 class ExperimentDraftPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -3336,6 +3357,24 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="case:transition",
                                  object_type="case", object_id=case_id, result=res["case"]["status"])
         return res
+
+    @application.post("/api/cases/{case_id}/tasks/{task_id}/prioritize")
+    def prioritize_case_task_route(case_id: str, task_id: str, body: CasePriorityPayload,
+                                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.prioritize_case_task(body.context, case_id, task_id=task_id, expected_version=body.expected_version,
+                                          impact=body.impact, urgency=body.urgency, confidence=body.confidence,
+                                          cost=body.cost, effort=body.effort, criticality=body.criticality,
+                                          actor_id=actor, correlation_id=f"priority-{case_id}-{task_id}-v{body.expected_version}")
+
+    @application.post("/api/cases/{case_id}/recurrences")
+    def record_case_recurrence_route(case_id: str, body: CaseRecurrencePayload,
+                                     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.record_case_recurrence(body.context, case_id, recurrence_key=body.recurrence_key,
+                                            reason=body.reason, evidence_refs=body.evidence_refs,
+                                            expected_version=body.expected_version, actor_id=actor,
+                                            correlation_id=f"recurrence-{case_id}-{body.recurrence_key}")
 
     @application.post("/api/experiments/draft", status_code=201)
     def draft_experiment_route(body: ExperimentDraftPayload,

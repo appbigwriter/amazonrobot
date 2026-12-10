@@ -431,17 +431,19 @@
       "id": "US-06-04",
       "spec": "SPEC-06",
       "title": "Priorizar e tratar recorrência",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion"
+        "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
+        "tests/test_case_lifecycle.py::test_task_prioritization_is_bounded_auditable_and_does_not_dispatch",
+        "tests/test_case_lifecycle.py::test_recurrence_is_evidence_bound_idempotent_and_does_not_auto_reopen",
+        "tests/test_task_http_integration.py::test_case_priority_and_recurrence_are_persisted_and_idempotent"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Priority inputs are bounded and persisted with an auditable score without dispatching work.",
+        "Recurrence requires evidence, persists a workflow event, and duplicate keys are idempotent without reopening the case."
       ],
-      "remaining": [
-        "Persistent dependency graph and workflow event integration need API acceptance."
-      ]
+      "remaining": []
     },
     {
       "id": "US-07-01",
