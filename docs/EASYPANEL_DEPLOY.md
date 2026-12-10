@@ -17,7 +17,7 @@ Se o Easypanel representar API e worker como serviços separados, replique as me
 
 1. Crie ou abra o projeto do **Team Amazon** no Easypanel.
 2. Adicione o repositório `https://github.com/appbigwriter/amazonrobot.git`.
-3. Selecione implantação por Docker Compose e informe `compose.team-amazon.yml`.
+3. Selecione implantação por Docker Compose e informe `compose.easypanel.yml`.
 4. Na aba **Environment / Env Variables**, cadastre as variáveis do ambiente. Não cole segredos no YAML nem no repositório.
 5. Configure no mínimo `DATABASE_URL`, `CONTROL_TOWER_SCHEMA_NAME=custom_amazonrobot`, `CONTROL_TOWER_PROJECT_ID`, credenciais SP-API/LWA, seller, marketplace e tokens `AUTHORITY_*`.
 6. Para liberar Listings Write de forma controlada, adicione também:
@@ -38,6 +38,7 @@ Se o Easypanel representar API e worker como serviços separados, replique as me
 GET /api/health
 GET /api/integrations/capabilities
 GET /api/ops/posture
+GET /api/ops/preflight
 ```
 
 Na matriz de capacidades, Listings Write só pode aparecer como `controlled` quando política, credenciais, seller/marketplace e assinatura AWS estiverem presentes. Mesmo assim, cada envio exige permissão `execute`, `execute_external=true`, aprovação e reconciliação.
