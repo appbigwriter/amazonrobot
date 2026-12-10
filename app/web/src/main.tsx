@@ -81,7 +81,9 @@ function App() {
     setConnectionState('connecting'); setConnectionNotice('Validando a chave de acesso…'); setDemoEnabled(false); setIntegrationStale(false);
     try {
       const nextSession = await api.login(authorityToken);
-      const nextContexts = nextSession.contexts.length ? nextSession.contexts : await api.contexts();
+      const seededContexts = nextSession.contexts.length ? nextSession.contexts : await api.contexts();
+      const discoveredContexts = seededContexts[0] ? await api.availableContexts(seededContexts[0]).catch(() => []) : [];
+      const nextContexts = [...seededContexts, ...discoveredContexts.filter((candidate) => !seededContexts.some((existing) => contextKey(existing) === contextKey(candidate)))];
       if (!nextContexts.length) throw new ApiError('Sessão autenticada, mas nenhum contexto autorizado foi retornado.', 403, 'no_context');
       setSession(nextSession); setAvailableContexts(nextContexts); setActive(nextContexts[0]); setConnectionState('connected'); setConnectionNotice(`Conectado como ${nextSession.displayName}. A chave não foi persistida.`);
     } catch (error) { api.clearSession(); setSession(null); setAvailableContexts([]); setActive(null); setData(emptyOperationalData()); setIntegrationStatus(null); setIntegrationStale(false); setIntegrationForbidden(false); setDataState('empty'); setConnectionState('error'); setConnectionNotice(error instanceof ApiError ? error.message : 'Não foi possível conectar.'); }

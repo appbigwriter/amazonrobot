@@ -2961,6 +2961,15 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                  object_type="operation_context", object_id=body.context.marketplace_id, result="recorded")
         return saved
 
+    @application.get("/api/contexts/available")
+    def available_operation_contexts(operation_id: str, account_id: str, marketplace_id: str,
+                                     limit: int = Query(default=100, ge=1, le=500),
+                                     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        actor, _access = context_auth(context, None, "read", credentials)
+        return {"items": store.list_operation_contexts(context, limit=limit),
+                "actor": actor, "external_mutation": False}
+
     @application.post("/api/executions/autonomous-run", status_code=201)
     def autonomous_execute_route(body: AutonomousExecutePayload,
                                  credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

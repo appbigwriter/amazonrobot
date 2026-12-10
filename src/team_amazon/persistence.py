@@ -2287,6 +2287,25 @@ class PostgresPersistence:
             ).fetchone()
             return self._response(row) if row else None
 
+    def list_operation_contexts(self, context: Any, *, limit: int = 100) -> list[dict[str, Any]]:
+        """Discover active contexts inside the authenticated operation.
+
+        Migration 006 grants SELECT-only operation-level discovery; all
+        mutations and normal domain reads remain exact account/marketplace
+        scoped through the existing RLS policy.
+        """
+        operation_id, _account_id, _marketplace_id = _context_values(context)
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
+            raise DomainError("context_limit_invalid", "Limite de contextos inválido.")
+        with self._scoped(context) as cur:
+            rows = cur.execute(
+                f"SELECT operation_id,account_id,marketplace_id,account_name,marketplace_name,currency,timezone,language,active "
+                f"FROM {SCHEMA}.operation_contexts WHERE operation_id=%s AND active=true "
+                f"ORDER BY account_name,marketplace_name,account_id,marketplace_id LIMIT %s",
+                (operation_id, limit),
+            ).fetchall()
+            return [self._response(row) for row in rows]
+
     def upsert_connection(self, context: Any, *, provider: str, read_mode: str, write_mode: str,
                           status: str, secret_ref: str | None = None, metadata: Mapping[str, Any] | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)

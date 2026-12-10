@@ -391,6 +391,7 @@ export class ApiClient {
   }
 
   async contexts(): Promise<OperationContext[]> { const payload = record(await this.request<unknown>('/context')); return array(payload.contexts ?? payload.items ?? payload).map(normalizeContext).filter((item): item is OperationContext => Boolean(item)); }
+  async availableContexts(context: OperationContext): Promise<OperationContext[]> { const payload = record(await this.request<unknown>(`/contexts/available${this.scope(context)}`)); return array(payload.items ?? payload.contexts ?? payload).map(normalizeContext).filter((item): item is OperationContext => Boolean(item)); }
 
   private scope(context: OperationContext): string { return `?account_id=${encodeURIComponent(context.accountId)}&marketplace_id=${encodeURIComponent(context.marketplaceId)}&operation_id=${encodeURIComponent(context.id)}`; }
 

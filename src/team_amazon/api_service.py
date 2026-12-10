@@ -2894,6 +2894,11 @@ class WorkerPlatform:
         return {'operation_id': context.operation_id, 'account_id': context.account_id, 'marketplace_id': context.marketplace_id,
                 'account_name': account_name, 'marketplace_name': marketplace_name}
 
+    def list_operation_contexts(self, context: Any, *, limit: int = 100) -> list[dict[str, Any]]:
+        if hasattr(self._db(), 'list_operation_contexts'):
+            return self._db().list_operation_contexts(context, limit=limit)
+        return []
+
     def list_catalog_and_offers(self, context: Any) -> dict[str, list[dict[str, Any]]]:
         if hasattr(self._db(), 'list_catalog_and_offers'):
             return self._db().list_catalog_and_offers(context)
