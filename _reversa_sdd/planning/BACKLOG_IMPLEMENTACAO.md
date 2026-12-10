@@ -36,6 +36,7 @@
 - **Exportação PDF real:** `/api/exports/{id}/download?format=pdf` agora gera um PDF válido, com checksum e JSON autorizado do export; CSV, XLSX e HTML permanecem disponíveis.
 - **Postura do worker:** `/api/ops/posture` agora distingue daemon presente de heartbeat recente e sinaliza `worker_heartbeat_stale` quando o marcador está obsoleto.
 - **PDF no dashboard:** o histórico de relatórios oferece a ação explícita `Baixar PDF autorizado` após uma exportação validada pelo servidor.
+- **Métricas estratégicas no dashboard:** o gráfico temporal agora permite consultar também conversão, margem, ACoS e ROAS, mantendo estado vazio quando não há observação persistida.
 - As stories continuam marcadas como `partial`/`pending_review` quando ainda dependem de credenciais externas, validação humana ou ensaio de produção; a implementação local não é confundida com autorização real da Amazon.
 
 ---

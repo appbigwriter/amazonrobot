@@ -72,6 +72,10 @@ export function MetricsChartPanel({
             <option value="page_views">Visualizações</option>
             <option value="orders">Pedidos</option>
             <option value="revenue">Receita</option>
+            <option value="conversion_rate">Conversão</option>
+            <option value="margin">Margem</option>
+            <option value="acos">ACoS</option>
+            <option value="roas">ROAS</option>
           </select>
         </label>
       </div>
