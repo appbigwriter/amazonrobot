@@ -1,0 +1,36 @@
+from team_amazon.preflight import assess_environment
+
+
+def test_preflight_reports_names_only_and_readiness():
+    env = {
+        "DATABASE_URL": "postgres://redacted",
+        "CONTROL_TOWER_SCHEMA_NAME": "custom_amazonrobot",
+        "CONTROL_TOWER_PROJECT_ID": "op-1",
+        "AMAZON_SP_API_CLIENT_ID": "client",
+        "AMAZON_SP_API_CLIENT_SECRET": "secret",
+        "AMAZON_SP_API_REFRESH_TOKEN": "refresh",
+        "AMAZON_SP_API_SELLER_ID": "seller",
+        "AMAZON_MARKETPLACE_ID": "market",
+        "AUTHORITY_ADMIN_TOKEN": "token",
+        "AMAZON_SP_API_WRITE_ENABLED": "true",
+    }
+    result = assess_environment(env)
+    assert result["status"] == "ready_read_write_blocked"
+    assert result["missing_write"] == ["AMAZON_SP_API_AWS_ACCESS_KEY", "AMAZON_SP_API_AWS_SECRET_KEY"]
+    assert result["secrets_exposed"] is False
+    assert "postgres://redacted" not in str(result)
+    assert "refresh" not in str(result)
+
+
+def test_preflight_marks_controlled_write_ready_without_returning_values():
+    env = {name: "configured" for name in (
+        "DATABASE_URL", "CONTROL_TOWER_SCHEMA_NAME", "CONTROL_TOWER_PROJECT_ID",
+        "AMAZON_SP_API_CLIENT_ID", "AMAZON_SP_API_CLIENT_SECRET", "AMAZON_SP_API_REFRESH_TOKEN",
+        "AMAZON_SP_API_SELLER_ID", "AMAZON_MARKETPLACE_ID", "AUTHORITY_ADMIN_TOKEN",
+        "AMAZON_SP_API_AWS_ACCESS_KEY", "AMAZON_SP_API_AWS_SECRET_KEY",
+    )}
+    env["AMAZON_SP_API_WRITE_ENABLED"] = "true"
+    result = assess_environment(env)
+    assert result["status"] == "ready_controlled_write"
+    assert result["secrets_exposed"] is False
+    assert "configured" not in str(result)

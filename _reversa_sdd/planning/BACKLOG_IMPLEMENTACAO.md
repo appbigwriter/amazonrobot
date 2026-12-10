@@ -9,6 +9,7 @@
 - **Notificações externas:** e-mail/webhook agora exigem `execute_external=true` e `authorization_ref`; sem isso o servidor retorna `eligible_for_review` e não chama o provider. Quiet hours continuam suprimindo sem mutação. Evidência: commit `1241d9f`, `tests/test_conceptual_alignment_api.py`.
 - **Easypanel:** criado [EASYPANEL_DEPLOY.md](../../docs/EASYPANEL_DEPLOY.md) com a separação API/worker, ambiente compartilhado e diagnóstico para não configurar o Supabase errado. Evidência: commit `169babf`.
 - **Compose Easypanel:** adicionado [`compose.easypanel.yml`](../../compose.easypanel.yml), sem dependência de `.env` no checkout; o painel injeta o ambiente nos serviços. Evidência: commit `96decb4`; `docker compose ... config --quiet` validado.
+- **Preflight seguro:** `python -m team_amazon.preflight` verifica ambiente de leitura, autoridade e chaves SigV4 sem imprimir valores. Evidência: `tests/test_preflight.py` (2 passed) e commit desta atualização.
 - **Verificação mais recente:** `python -m pytest -q -m "not integration"` — 773 passed, 37 deselected; `npm test -- --run` — 78 passed; `npm run build` — concluído.
 - As stories continuam marcadas como `partial`/`pending_review` quando ainda dependem de credenciais externas, validação humana ou ensaio de produção; a implementação local não é confundida com autorização real da Amazon.
 

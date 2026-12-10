@@ -58,6 +58,14 @@ docker compose -f compose.team-amazon.yml up -d --build
 
 Ele cria serviços separados para a API e para o worker persistente (`team_amazon.worker`). O worker descobre contextos ativos em `operation_contexts`, reivindica jobs com `FOR UPDATE SKIP LOCKED` e respeita a barreira global de pausa.
 
+Antes do Deploy no Easypanel, execute no console do serviço (sem revelar valores):
+
+```sh
+python -m team_amazon.preflight
+```
+
+O comando retorna apenas nomes de variáveis ausentes e o estado `ready_read_only`, `ready_read_write_blocked` ou `ready_controlled_write`.
+
 ## Verificação e acompanhamento
 
 Instale as dependências de desenvolvimento para executar os testes:
