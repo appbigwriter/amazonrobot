@@ -9,7 +9,7 @@ No Easypanel, o arquivo padrão [`docker-compose.yml`](../docker-compose.yml) j�
 O Compose de Easypanel cria dois serviços:
 
 - `team-amazon-api`: API e dashboard na porta interna `8000` (sem publicar uma porta fixa no host);
-- `team-amazon-worker`: processamento persistente de jobs e sincronizações opt-in.
+- `team-amazon-worker`: processamento persistente de jobs e sincronizações opt-in, com healthcheck que confirma o processo `team_amazon.worker`.
 
 Se o Easypanel representar API e worker como serviços separados, replique as mesmas variáveis nos dois serviços.
 
@@ -30,7 +30,7 @@ Se o Easypanel representar API e worker como serviços separados, replique as me
    ```
 
    O token de sessão só é necessário para credenciais temporárias.
-7. Clique em **Deploy/Rebuild**. A API deve ficar saudável em `/api/health`; o worker deve permanecer em execução contínua.
+7. Clique em **Deploy/Rebuild**. A API deve ficar saudável em `/api/health`; o worker deve permanecer em execução contínua e aparecer como saudável pelo healthcheck do Compose.
 
 No serviço `team-amazon-api`, configure o domínio/roteamento do Easypanel para a porta interna `8000`. Não adicione um binding de host como `8000:8000`, pois o host pode já estar sendo usado por outro serviço.
 
