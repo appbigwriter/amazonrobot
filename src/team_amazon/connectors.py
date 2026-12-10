@@ -28,6 +28,14 @@ from .security import Redactor
 from .amazon_read import AmazonReadClient, AmazonReadError, AmazonSettings
 
 
+def _read_opt_in(environ: Mapping[str, str], specific_key: str, combined_key: str) -> bool:
+    """Read a specific opt-in, falling back to the documented combined gate."""
+    specific = str(environ.get(specific_key, "")).strip()
+    if specific:
+        return specific.lower() == "true"
+    return str(environ.get(combined_key, "")).strip().lower() == "true"
+
+
 @dataclass(frozen=True)
 class ExternalConnectorSpec:
     id: str
@@ -620,7 +628,7 @@ class SpApiCatalogPricingClient(BaseAmazonExternalConnector):
     provider = "amazon_sp_api_pricing"
 
     def fetch_competitive_pricing(self, *, asin: str, marketplace_id: str) -> dict[str, Any]:
-        enabled = str(self.vault.environ.get("AMAZON_SP_API_PRICING_ENABLED", "")).strip().lower() == "true"
+        enabled = _read_opt_in(self.vault.environ, "AMAZON_SP_API_PRICING_ENABLED", "AMAZON_SP_API_CATALOG_PRICING_ENABLED")
         if not enabled:
             return self._blocked("pricing_connector_not_configured", "Conector SP-API Pricing/Catalog Search não habilitado neste ambiente.", extra={"asin": asin, "marketplace_id": marketplace_id})
         endpoint = str(self.vault.environ.get("AMAZON_SP_API_PRICING_ENDPOINT", "")).strip()
@@ -644,7 +652,7 @@ class SpApiCatalogPricingClient(BaseAmazonExternalConnector):
 
     def fetch_catalog_item(self, *, asin: str, marketplace_id: str) -> dict[str, Any]:
         """Read the official Catalog Items representation for one ASIN."""
-        enabled = str(self.vault.environ.get("AMAZON_SP_API_CATALOG_ENABLED", "")).strip().lower() == "true"
+        enabled = _read_opt_in(self.vault.environ, "AMAZON_SP_API_CATALOG_ENABLED", "AMAZON_SP_API_CATALOG_PRICING_ENABLED")
         if not enabled:
             return self._blocked("catalog_connector_not_configured", "Conector SP-API Catalog não habilitado.", extra={"asin": asin})
         client = self._sp_api()

@@ -83,3 +83,17 @@ def test_preflight_exposes_redacted_amazon_capability_states():
     assert result["capabilities"]["ads"]["status"] == "missing"
     assert "AMAZON_ADS_CLIENT_SECRET" in result["capabilities"]["ads"]["missing"]
     assert "configured" not in str(result["capabilities"]["ads"])
+
+
+def test_preflight_combined_catalog_pricing_gate_enables_both_reads():
+    env = {name: "configured" for name in (
+        "DATABASE_URL", "CONTROL_TOWER_SCHEMA_NAME", "CONTROL_TOWER_PROJECT_ID",
+        "AMAZON_SP_API_CLIENT_ID", "AMAZON_SP_API_CLIENT_SECRET", "AMAZON_SP_API_REFRESH_TOKEN",
+        "AMAZON_SP_API_SELLER_ID", "AMAZON_MARKETPLACE_ID", "AUTHORITY_ADMIN_TOKEN",
+    )}
+    env["AMAZON_SP_API_CATALOG_PRICING_ENABLED"] = "true"
+    result = assess_environment(env)
+    assert result["capabilities"]["catalog"]["status"] == "ready"
+    assert result["capabilities"]["pricing"]["status"] == "ready"
+    assert "enable_amazon_catalog_read" not in result["next_actions"]
+    assert "enable_amazon_pricing_read" not in result["next_actions"]

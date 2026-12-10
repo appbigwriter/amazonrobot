@@ -31,6 +31,13 @@ def _present(environ: Mapping[str, str], name: str) -> bool:
     return bool(str(environ.get(name, "")).strip())
 
 
+def _read_opt_in(environ: Mapping[str, str], specific_key: str, combined_key: str) -> bool:
+    specific = str(environ.get(specific_key, "")).strip()
+    if specific:
+        return specific.lower() == "true"
+    return str(environ.get(combined_key, "")).strip().lower() == "true"
+
+
 def assess_environment(environ: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Return a redacted readiness report for the Team Amazon service."""
     env = environ or os.environ
@@ -43,8 +50,8 @@ def assess_environment(environ: Mapping[str, str] | None = None) -> dict[str, An
     llm_cost_configured = _present(env, "TEAM_AMAZON_LLM_INPUT_USD_PER_1K") and _present(env, "TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K")
     amazon_read_ready = not missing_read
     ads_missing = [name for name in ADS_REQUIRED if not _present(env, name)]
-    catalog_enabled = str(env.get("AMAZON_SP_API_CATALOG_ENABLED", "")).strip().lower() == "true"
-    pricing_enabled = str(env.get("AMAZON_SP_API_PRICING_ENABLED", "")).strip().lower() == "true"
+    catalog_enabled = _read_opt_in(env, "AMAZON_SP_API_CATALOG_ENABLED", "AMAZON_SP_API_CATALOG_PRICING_ENABLED")
+    pricing_enabled = _read_opt_in(env, "AMAZON_SP_API_PRICING_ENABLED", "AMAZON_SP_API_CATALOG_PRICING_ENABLED")
     reports_enabled = str(env.get("AMAZON_SP_API_REPORTS_ENABLED", "")).strip().lower() == "true"
     ads_enabled = str(env.get("AMAZON_ADS_SYNC_ENABLED", "")).strip().lower() == "true"
     capabilities = {

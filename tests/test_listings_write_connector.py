@@ -50,6 +50,19 @@ def test_catalog_connector_uses_official_catalog_items_endpoint(monkeypatch):
     assert fake.calls[0][1] == "/catalog/2022-04-01/items/B0%2FASIN"
 
 
+def test_combined_catalog_pricing_gate_enables_pricing_connector():
+    env = {"AMAZON_SP_API_CATALOG_PRICING_ENABLED": "true"}
+    class PricingFake:
+        def request_json(self, method, path, *, params=None):
+            assert method == "GET"
+            assert path == "/products/pricing/v0/items/B000123456"
+            return {"offers": []}
+    connector = SpApiCatalogPricingClient(SecretVaultProvider(env))
+    connector._sp_api = lambda: PricingFake()
+    result = connector.fetch_competitive_pricing(asin="B000123456", marketplace_id="market")
+    assert result["status"] == "observed"
+
+
 def test_sp_api_client_resolves_credentials_from_vault_provider():
     values = {
         "AMAZON_SP_API_CLIENT_ID": "id",
