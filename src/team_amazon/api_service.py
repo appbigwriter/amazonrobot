@@ -2942,9 +2942,10 @@ class WorkerPlatform:
                         'items_seen': 0, 'external_mutation': False}
             if provider != 'amazon_sp_api':
                 if provider == 'amazon_sp_api_reports':
+                    report_type = str(os.getenv('AMAZON_SP_API_REPORT_TYPE', '')).strip() or None
                     result = SpApiReportsClient(SecretVaultProvider()).fetch_latest_report_rows(
                         marketplace_id=marketplace_id,
-                        report_type=str(os.getenv('AMAZON_SP_API_REPORT_TYPE', '')).strip() or None,
+                        report_type=report_type,
                     )
                     if result.get('status') == 'completed':
                         status = 'verified'
@@ -2952,11 +2953,18 @@ class WorkerPlatform:
                         status = 'waiting_data'
                     else:
                         status = 'failed'
-                    return {'status': status, 'provider': provider,
+                    response = {'status': status, 'provider': provider,
                             'error_code': result.get('status') if status == 'failed' else None,
                             'http_status': result.get('provider_status'),
                             'items_seen': len(result.get('items', [])) if isinstance(result.get('items'), list) else 0,
                             'external_mutation': False}
+                    if status == 'failed' and result.get('provider_status') == 400 and not report_type:
+                        response['resolution_hint'] = {
+                            'code': 'report_type_required',
+                            'required_env': 'AMAZON_SP_API_REPORT_TYPE',
+                            'next_action': 'Configure a permitted SP-API report type before retrying Reports verification.',
+                        }
+                    return response
                 products = self.list_products(context)
                 asin = next((str(item.get('asin')).strip().upper() for item in products
                              if isinstance(item, Mapping) and item.get('asin')), '')

@@ -42,6 +42,10 @@ Execução padrão mais recente: Listings Items `verified` (15 itens); Catalog
 Reports `amazon_request_failed` (HTTP 400, sem tipo de relatório configurado);
 Ads `ads_credentials_missing`.
 
+Quando Reports retorna HTTP 400 sem tipo configurado, a saída agora inclui a
+orientação redigida `code=report_type_required` e a variável necessária
+`AMAZON_SP_API_REPORT_TYPE`, sem repetir o corpo da resposta Amazon.
+
 Execução mais recente com os opt-ins locais acima: Listings Items `verified`
 (15 itens); Catalog `verified` (1 ASIN); Pricing `amazon_access_denied` (HTTP
 403); Reports `waiting_data` (nenhum relatório concluído); Ads
