@@ -74,6 +74,7 @@ def test_preflight_exposes_redacted_amazon_capability_states():
         "AMAZON_MARKETPLACE_ID": "configured",
         "AUTHORITY_ADMIN_TOKEN": "configured",
         "AMAZON_SP_API_REPORTS_ENABLED": "true",
+        "AMAZON_SP_API_REPORT_TYPE": "GET_MERCHANT_LISTINGS_ALL_DATA",
         "AMAZON_ADS_SYNC_ENABLED": "true",
     }
     result = assess_environment(env)
@@ -83,6 +84,19 @@ def test_preflight_exposes_redacted_amazon_capability_states():
     assert result["capabilities"]["ads"]["status"] == "missing"
     assert "AMAZON_ADS_CLIENT_SECRET" in result["capabilities"]["ads"]["missing"]
     assert "configured" not in str(result["capabilities"]["ads"])
+
+
+def test_preflight_requires_report_type_when_reports_are_enabled():
+    env = {name: "configured" for name in (
+        "DATABASE_URL", "CONTROL_TOWER_SCHEMA_NAME", "CONTROL_TOWER_PROJECT_ID",
+        "AMAZON_SP_API_CLIENT_ID", "AMAZON_SP_API_CLIENT_SECRET", "AMAZON_SP_API_REFRESH_TOKEN",
+        "AMAZON_SP_API_SELLER_ID", "AMAZON_MARKETPLACE_ID", "AUTHORITY_ADMIN_TOKEN",
+    )}
+    env["AMAZON_SP_API_REPORTS_ENABLED"] = "true"
+    result = assess_environment(env)
+    assert result["capabilities"]["reports"]["status"] == "missing"
+    assert result["capabilities"]["reports"]["missing"] == ["AMAZON_SP_API_REPORT_TYPE"]
+    assert "configure_amazon_report_type" in result["next_actions"]
 
 
 def test_preflight_combined_catalog_pricing_gate_enables_both_reads():

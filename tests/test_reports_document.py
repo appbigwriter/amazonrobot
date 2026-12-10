@@ -3,6 +3,7 @@ import gzip
 import io
 import zipfile
 
+from team_amazon.amazon_read import AmazonReadError
 from team_amazon.connectors import SpApiReportsClient
 
 
@@ -56,4 +57,18 @@ def test_fetch_latest_report_rows_downloads_and_normalizes_sku(monkeypatch):
     result = client.fetch_latest_report_rows(marketplace_id="market")
     assert result["status"] == "completed"
     assert result["items"] == [{"seller-sku": "SKU-1", "status": "ACTIVE", "sku": "SKU-1"}]
+
+
+def test_reports_error_exposes_only_provider_status(monkeypatch):
+    class FailingApi:
+        def request_json(self, method, path, *, params=None):
+            raise AmazonReadError("amazon_access_denied", 403)
+
+    client = SpApiReportsClient()
+    monkeypatch.setattr(client, "_sp_api", lambda: FailingApi())
+    result = client.list_reports(marketplace_id="market")
+    assert result == {
+        "status": "amazon_access_denied", "reason": "SP-API Reports não respondeu.",
+        "external_mutation": False, "observed_at": None, "provider_status": 403,
+    }
 

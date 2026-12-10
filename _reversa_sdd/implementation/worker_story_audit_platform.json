@@ -178,7 +178,7 @@
         "At least one positive/negative local invariant is executable."
       ],
       "remaining": [
-        "Read-only Listings Items and Catalog Items are verified in the configured Amazon context; Pricing is blocked by amazon_access_denied, while Reports coverage, cursor resume and write permissions remain pending."
+        "Read-only Listings Items and Catalog Items are verified in the configured Amazon context; Reports listing is verified when a report type is configured but currently returns waiting_data, Pricing is blocked by amazon_access_denied, and write permissions remain pending."
       ]
     },
     {
@@ -1089,7 +1089,7 @@
     }
   },
   "remaining_global": [
-    "Listings Items e Catalog Items read-only foram verificados no contexto Amazon configurado; Pricing foi bloqueado por autorização; Ads foi diagnosticado como bloqueado por credenciais ausentes; Reports foi diagnosticado como falha fechada de request; escrita e reconciliação de produção permanecem pendentes.",
+    "Listings Items e Catalog Items read-only foram verificados no contexto Amazon configurado; Reports listing foi verificado com tipo configurado, mas está em waiting_data; Pricing foi bloqueado por autorização; Ads foi diagnosticado como bloqueado por credenciais ausentes; escrita e reconciliação de produção permanecem pendentes.",
     "Supabase não foi usado nesta auditoria; persistência PostgreSQL foi verificada apenas no schema custom_amazonrobot.",
     "API/service deve consumir contexto completo e pool de conexões futuro; lock atual evita sobreposição imediata."
   ]

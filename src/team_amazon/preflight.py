@@ -53,12 +53,13 @@ def assess_environment(environ: Mapping[str, str] | None = None) -> dict[str, An
     catalog_enabled = _read_opt_in(env, "AMAZON_SP_API_CATALOG_ENABLED", "AMAZON_SP_API_CATALOG_PRICING_ENABLED")
     pricing_enabled = _read_opt_in(env, "AMAZON_SP_API_PRICING_ENABLED", "AMAZON_SP_API_CATALOG_PRICING_ENABLED")
     reports_enabled = str(env.get("AMAZON_SP_API_REPORTS_ENABLED", "")).strip().lower() == "true"
+    report_type_configured = _present(env, "AMAZON_SP_API_REPORT_TYPE")
     ads_enabled = str(env.get("AMAZON_ADS_SYNC_ENABLED", "")).strip().lower() == "true"
     capabilities = {
         "amazon_sp_api": {"status": "ready" if amazon_read_ready else "missing", "read": amazon_read_ready},
         "catalog": {"status": "ready" if catalog_enabled and amazon_read_ready else ("disabled" if not catalog_enabled else "missing"), "enabled": catalog_enabled},
         "pricing": {"status": "ready" if pricing_enabled and amazon_read_ready else ("disabled" if not pricing_enabled else "missing"), "enabled": pricing_enabled},
-        "reports": {"status": "ready" if reports_enabled and amazon_read_ready else ("disabled" if not reports_enabled else "missing"), "enabled": reports_enabled},
+        "reports": {"status": "ready" if reports_enabled and amazon_read_ready and report_type_configured else ("disabled" if not reports_enabled else "missing"), "enabled": reports_enabled, "missing": [] if report_type_configured else ["AMAZON_SP_API_REPORT_TYPE"]},
         "ads": {"status": "ready" if ads_enabled and not ads_missing else ("disabled" if not ads_enabled else "missing"), "enabled": ads_enabled, "missing": ads_missing},
         "write": {"status": "ready" if write_enabled and not missing_write else ("disabled" if not write_enabled else "missing"), "enabled": write_enabled},
     }
@@ -83,6 +84,7 @@ def assess_environment(environ: Mapping[str, str] | None = None) -> dict[str, An
             + (["enable_amazon_catalog_read"] if amazon_read_ready and not catalog_enabled else [])
             + (["enable_amazon_pricing_read"] if amazon_read_ready and not pricing_enabled else [])
             + (["enable_amazon_reports_read"] if amazon_read_ready and not reports_enabled else [])
+            + (["configure_amazon_report_type"] if reports_enabled and not report_type_configured else [])
             + (["configure_amazon_ads_credentials"] if ads_missing else [])
             + (["verify_capabilities_and_request_approval"] if status == "ready_controlled_write" else []),
         "llm_enabled_by_policy": llm_enabled,

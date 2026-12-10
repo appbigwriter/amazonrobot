@@ -435,6 +435,11 @@ class BaseAmazonExternalConnector:
             **dict(extra or {}),
         }
 
+    @staticmethod
+    def _provider_status(error: AmazonReadError) -> dict[str, int]:
+        """Expose only the numeric provider status, never response content."""
+        return {"provider_status": error.status} if isinstance(error.status, int) else {}
+
 
 class SpApiReportsClient(BaseAmazonExternalConnector):
     provider = "amazon_sp_api_reports"
@@ -490,7 +495,7 @@ class SpApiReportsClient(BaseAmazonExternalConnector):
             return {"status": "observed", "reports": data.get("reports", []),
                     "next_token": data.get("nextToken"), "external_mutation": False}
         except AmazonReadError as exc:
-            return self._blocked(exc.code, "SP-API Reports não respondeu.")
+            return self._blocked(exc.code, "SP-API Reports não respondeu.", extra=self._provider_status(exc))
 
     def get_report(self, *, report_id: str) -> dict[str, Any]:
         client = self._sp_api()
@@ -500,7 +505,7 @@ class SpApiReportsClient(BaseAmazonExternalConnector):
             data = client.request_json("GET", f"/reports/2021-06-30/reports/{urllib.parse.quote(report_id, safe='')}")
             return {"status": "observed", "report": data, "external_mutation": False}
         except AmazonReadError as exc:
-            return self._blocked(exc.code, "SP-API Reports não respondeu.", extra={"report_id": report_id})
+            return self._blocked(exc.code, "SP-API Reports não respondeu.", extra={"report_id": report_id, **self._provider_status(exc)})
 
     def download_report_document(self, *, report_document_id: str, max_bytes: int = 50 * 1024 * 1024) -> dict[str, Any]:
         client = self._sp_api()
@@ -642,7 +647,7 @@ class SpApiCatalogPricingClient(BaseAmazonExternalConnector):
                 return {"status": "observed", "external_mutation": False, "payload": data,
                         "source": "amazon_sp_api_pricing"}
             except AmazonReadError as exc:
-                return self._blocked(exc.code, "SP-API Pricing não respondeu.", extra={"asin": asin})
+                return self._blocked(exc.code, "SP-API Pricing não respondeu.", extra={"asin": asin, **self._provider_status(exc)})
         req = urllib.request.Request(f"{endpoint.rstrip('/')}?asin={asin}&marketplaceId={marketplace_id}", headers={"Accept": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=6) as resp:
@@ -666,7 +671,7 @@ class SpApiCatalogPricingClient(BaseAmazonExternalConnector):
             return {"status": "observed", "external_mutation": False, "asin": asin,
                     "payload": data, "source": "amazon_sp_api_catalog"}
         except AmazonReadError as exc:
-            return self._blocked(exc.code, "SP-API Catalog não respondeu.", extra={"asin": asin})
+            return self._blocked(exc.code, "SP-API Catalog não respondeu.", extra={"asin": asin, **self._provider_status(exc)})
 
 
 class SpApiListingsWriteClient(BaseAmazonExternalConnector):
