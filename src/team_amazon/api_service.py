@@ -1623,11 +1623,16 @@ class WorkerPlatform:
                 if r.get('status') == 'active':
                     memory_entries.append({'specialty': 'rules', 'summary': r.get('title') or r.get('rule_ref', ''), 'status': 'active'})
         orchestrator = Orchestrator()
+        # A contextual conversation may omit product_id when the authenticated
+        # scope contains a single product; resolve it from the server snapshot
+        # instead of surfacing an internal planner ValueError.
+        product_id = snapshot['products'][0].get('id') if len(snapshot['products']) == 1 else None
         plan = orchestrator.plan(
             {
                 'command_id': kwargs['command_id'],
                 'objective': kwargs['message'],
-                'context': {'operation_id': scope.operation_id, 'account_id': scope.account_id, 'marketplace_id': scope.marketplace_id},
+                'context': {'operation_id': scope.operation_id, 'account_id': scope.account_id,
+                            'marketplace_id': scope.marketplace_id, **({'product_id': product_id} if product_id else {})},
                 'memory': memory_entries,
             },
             memory=memory_entries,

@@ -208,7 +208,7 @@ def test_onboarding_and_dossier_postgres_roundtrip(monkeypatch):
                 assert got.json()["session"]["revision"] == 2
                 dossier = reloaded.get(f"/api/products/{prod_id}/dossier", params=scope, headers=operator)
                 assert dossier.status_code == 200
-                assert dossier.json()["modules"]["custom"]["state"] == "disabled"
+                assert dossier.json()["modules"]["custom"]["state"] == "waiting_data"
     finally:
         with PostgresPersistence(dsn) as cleanup:
             with cleanup._scoped(scope) as cur:

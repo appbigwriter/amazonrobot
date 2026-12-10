@@ -128,8 +128,9 @@ def test_ads_monitoring_api_blocks_spend_when_stop_rule_or_budget_is_triggered()
                 actor_id="finance-1")
         with TestClient(create_app(WorkerPlatform(db))) as client:
             headers = {"Authorization": "Bearer ads-monitor-token"}
+            observed_at = datetime.now(timezone.utc).isoformat()
             body = {"context": scope, "test_id": "ads-test-monitor", "currency": "USD",
-                    "observed_spend": "10", "observed_at": "2026-12-09T12:00:00Z", "limit": "100", "reserved": "5",
+                    "observed_spend": "10", "observed_at": observed_at, "limit": "100", "reserved": "5",
                     "tolerance_seconds": 86400, "policy_revision": "p1", "current_policy_revision": "p1",
                     "idempotency_key": "ads-monitor-current-once",
                     "increase": "10", "metrics": {"acos": "20", "stock": "10"}}
@@ -151,7 +152,7 @@ def test_ads_monitoring_api_blocks_spend_when_stop_rule_or_budget_is_triggered()
             assert result["external_mutation"] is False
             persisted = client.post("/api/ads/limited-tests/ads-test-monitor/monitor", json={**body,
                 "idempotency_key": None, "limit": "999", "reserved": "0",
-                "observed_spend": "1", "observed_at": "2026-12-09T12:00:00Z", "increase": "10",
+                "observed_spend": "1", "observed_at": observed_at, "increase": "10",
                 "budget_envelope_ref": "ads-daily", "budget_period_start": "2026-12-09",
                 "budget_period_end": "2026-12-09", "metrics": {"acos": "20", "stock": "10"}}, headers=headers)
             assert persisted.status_code == 200, persisted.text
