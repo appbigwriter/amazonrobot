@@ -6,6 +6,8 @@ Este serviço é separado do projeto Supabase. As variáveis do Team Amazon não
 
 No Easypanel, o arquivo padrão [`docker-compose.yml`](../docker-compose.yml) já está na raiz do repositório para painéis que procuram exatamente esse nome. Ele é equivalente à variante explícita [`compose.easypanel.yml`](../compose.easypanel.yml). Se a tela permitir informar o nome do arquivo, use `docker-compose.yml`; se oferecer seleção customizada, use `compose.easypanel.yml`. Nenhum deles depende de um `.env` no checkout: todas as variáveis vêm da aba **Environment / Env Variables**. Para execução local com arquivo `.env`, use [`compose.team-amazon.yml`](../compose.team-amazon.yml).
 
+Para verificar uma cópia local do ambiente antes de subir o serviço, execute `PYTHONPATH=src python -m team_amazon.preflight`; o comando carrega `.env` apenas quando as variáveis ainda não existem no processo, nunca imprime valores e mantém a política de escrita externa desativada por padrão.
+
 O Compose de Easypanel cria dois serviços:
 
 - `team-amazon-api`: API e dashboard na porta interna `8000` (sem publicar uma porta fixa no host);

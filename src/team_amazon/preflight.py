@@ -9,7 +9,10 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
+
+from dotenv import load_dotenv
 
 
 READ_REQUIRED = (
@@ -63,6 +66,10 @@ def assess_environment(environ: Mapping[str, str] | None = None) -> dict[str, An
 
 
 def main() -> int:
+    # Local CLI convenience only: Easypanel/systemd should inject variables
+    # directly. Existing process variables always win and values are never
+    # included in the report.
+    load_dotenv(Path.cwd() / ".env", override=False)
     print(json.dumps(assess_environment(), ensure_ascii=False, sort_keys=True))
     return 0 if assess_environment()["status"] != "blocked_read" else 1
 
