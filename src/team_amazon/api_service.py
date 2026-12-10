@@ -1599,7 +1599,14 @@ class WorkerPlatform:
     def list_executions(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
         return self._db().list_executions(context, proposal_id=proposal_id)
     def list_in_flight_executions(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
-        return self._db().list_in_flight_executions(context, proposal_id=proposal_id)
+        repository = self._db()
+        # Keep the service contract compatible with lightweight adapters used
+        # by browser/integration tests and older deployments while the
+        # persisted repository rolls out the indexed query.
+        if hasattr(repository, 'list_in_flight_executions'):
+            return repository.list_in_flight_executions(context, proposal_id=proposal_id)
+        return [item for item in repository.list_executions(context, proposal_id=proposal_id)
+                if item.get('status') in {'sent_assisted', 'unknown', 'partial'}]
     def prepare_publication_attempt(self, context: Any, *, proposal_id: str, revision_id: str,
                                     payload: Mapping[str, Any], idempotency_key: str,
                                     actor_id: str) -> dict[str, Any]:
