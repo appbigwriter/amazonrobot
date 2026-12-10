@@ -227,7 +227,7 @@
         "tests/test_worker_contexts.py::test_worker_reports_invalid_persisted_asin_without_calling_amazon"
       ],
       "remaining": [
-        "Read-only Listings Items is verified; Catalog/Pricing is diagnostically blocked by invalid persisted ASINs, while Reports coverage, cursor resume and write permissions remain pending."
+        "Read-only Listings Items and Catalog Items are verified in the configured Amazon context; Pricing is blocked by amazon_access_denied, while Reports coverage, cursor resume and write permissions remain pending."
       ]
     },
     {
@@ -263,7 +263,7 @@
         "tests/test_worker_contexts.py::test_worker_reports_invalid_persisted_asin_without_calling_amazon"
       ],
       "remaining": [
-        "Read-only Listings Items access is verified; Catalog/Pricing source coverage is blocked by invalid persisted ASINs, and explicit write approval remains pending."
+        "Read-only Listings Items and Catalog source coverage are verified in the configured Amazon context; Pricing authorization and explicit write approval remain pending."
       ]
     },
     {

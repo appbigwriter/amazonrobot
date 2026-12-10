@@ -88,6 +88,14 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             evidence = persistence.create_evidence(context, source_type="text/csv", source_ref="fixture.csv", checksum="fixture-checksum", classification="report", observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), idempotency_key="evidence-once")
             assert persistence.list_evidences(context)[0]["id"] == evidence["id"]
             assert persistence.list_evidences(other_context) == []
+            snapshot = persistence.persist_external_snapshot(
+                context, provider="fixture-provider", snapshot_ref="fixture-snapshot",
+                checksum="fixture-snapshot-checksum", payload={"rows": [{"sku": "SKU-1"}]},
+                row_count=1, status="observed", observed_at=datetime.now(timezone.utc),
+                evidence_id=evidence["id"],
+            )
+            assert snapshot["provider"] == "fixture-provider"
+            assert persistence.list_external_snapshots(context, provider="fixture-provider")[0]["id"] == snapshot["id"]
             report_one = persistence.create_evidence(context, source_type="manual:business_report", source_ref="report-one.csv", checksum=f"report-one-{uuid4()}", classification="report", observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), metadata={"rows": [{"sku": "SKU-1"}], "warnings": []})
             report_two = persistence.create_evidence(context, source_type="manual:business_report", source_ref="report-two.csv", checksum=f"report-two-{uuid4()}", classification="report", observed_at=datetime.now(timezone.utc), collected_at=datetime.now(timezone.utc), metadata={"rows": [{"sku": "SKU-2"}], "warnings": ["delayed"]})
             report_page = persistence.list_evidences_page(context, source_type="manual:business_report", limit=1)
@@ -190,7 +198,7 @@ def test_postgres_contextual_roundtrip_and_idempotency():
             cleanup_contexts = [context] + locals().get("concurrent_contexts", [])
             for cleanup_context in cleanup_contexts:
                 with cleanup._scoped(cleanup_context) as cur:
-                    for table in ("audit_events", "idempotency_keys", "export_jobs", "executions", "pause_barriers", "approval_decisions", "proposals", "evidences", "tasks", "cases", "products"):
+                    for table in ("audit_events", "idempotency_keys", "external_snapshots", "export_jobs", "executions", "pause_barriers", "approval_decisions", "proposals", "evidences", "tasks", "cases", "products"):
                         cur.execute(f"DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s", (cleanup_context["operation_id"],))
 
 

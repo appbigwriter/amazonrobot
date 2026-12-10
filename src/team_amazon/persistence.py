@@ -514,7 +514,7 @@ class PostgresPersistence:
             row = cur.execute(
                 f"""INSERT INTO {SCHEMA}.external_snapshots
                 (id,operation_id,account_id,marketplace_id,provider,snapshot_ref,checksum,payload,row_count,status,evidence_id,observed_at)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                 ON CONFLICT (operation_id,account_id,marketplace_id,provider,snapshot_ref) DO UPDATE
                 SET checksum=EXCLUDED.checksum,payload=EXCLUDED.payload,row_count=EXCLUDED.row_count,
                     status=EXCLUDED.status,evidence_id=EXCLUDED.evidence_id,observed_at=EXCLUDED.observed_at
