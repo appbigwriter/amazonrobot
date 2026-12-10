@@ -340,6 +340,8 @@ class PublicationSendPayload(BaseModel):
     context: ContextPayload
     expected_version: int = Field(ge=1)
     idempotency_key: str = Field(min_length=1, max_length=200)
+    execute_external: StrictBool = False
+    authorized_reference: str | None = Field(default=None, max_length=300)
 
 
 class PublicationReconcilePayload(BaseModel):
@@ -2183,13 +2185,18 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     @application.post("/api/publications/{attempt_id}/send")
     def send_publication(attempt_id: str, body: PublicationSendPayload,
                          credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
-        actor, _access = context_auth(body.context, None, "prepare", credentials)
-        attempt = store.send_publication_attempt(body.context, attempt_id,
-                                                 expected_version=body.expected_version,
-                                                 idempotency_key=body.idempotency_key)
+        actor, _access = context_auth(body.context, None, "execute" if body.execute_external else "prepare", credentials)
+        attempt = store.send_publication_attempt(
+            body.context, attempt_id,
+            expected_version=body.expected_version,
+            idempotency_key=body.idempotency_key,
+            execute_external=body.execute_external,
+            authorized_reference=body.authorized_reference,
+        )
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='publication:send_assisted',
                                  object_type='publication_attempt', object_id=attempt_id, result=attempt['status'],
-                                 metadata={'version': attempt['version'], 'external_mutation': False})
+                                 metadata={'version': attempt.get('version'), 'external_mutation': attempt.get('external_mutation', False),
+                                           'provider_reference': attempt.get('provider_reference')})
         return attempt
 
     @application.post("/api/publications/{attempt_id}/reconcile")

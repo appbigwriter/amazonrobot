@@ -1484,7 +1484,40 @@ class WorkerPlatform:
     def list_publication_attempts(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
         return self._db().list_publication_attempts(context, proposal_id=proposal_id)
     def send_publication_attempt(self, context: Any, attempt_id: str, *, expected_version: int,
-                                 idempotency_key: str) -> dict[str, Any]:
+                                 idempotency_key: str, execute_external: bool = False,
+                                 authorized_reference: str | None = None) -> dict[str, Any]:
+        if execute_external:
+            # The database remains the source of truth for the approved payload;
+            # the external connector is called only after the route has required
+            # the execute permission and the caller supplied the approval ref.
+            if not authorized_reference or not str(authorized_reference).strip():
+                raise DomainError('publication_authorization_required', 'Escrita externa exige referência de aprovação.')
+            attempt = self._db().get_publication_attempt(context, attempt_id)
+            if not attempt:
+                raise DomainError('publication_attempt_not_found', 'Tentativa de publicação não encontrada.')
+            payload = attempt.get('payload') or {}
+            if not isinstance(payload, Mapping):
+                raise DomainError('publication_payload_invalid', 'Payload de publicação inválido.')
+            sku = str(payload.get('sku') or payload.get('seller_sku') or '').strip()
+            patch_payload = payload.get('sp_api_payload') or payload.get('patch_payload')
+            if patch_payload is None and {'productType', 'patches'} <= set(payload):
+                patch_payload = {'productType': payload['productType'], 'patches': payload['patches']}
+            if not sku or not isinstance(patch_payload, Mapping):
+                raise DomainError('publication_sp_api_payload_required', 'Escrita exige sku e payload SP-API (productType/patches).')
+            provider = SpApiListingsWriteClient()
+            result = provider.submit_listing_patch(
+                seller_id=str(getattr(context, 'account_id', '') or context['account_id']),
+                marketplace_id=str(getattr(context, 'marketplace_id', '') or context['marketplace_id']),
+                sku=sku, payload=patch_payload, authorized_reference=str(authorized_reference).strip(),
+            )
+            if result.get('status') != 'submitted':
+                return {**attempt, **result, 'status': 'blocked', 'external_mutation': False}
+            sent = self._db().send_publication_attempt(
+                context, attempt_id, expected_version=expected_version,
+                idempotency_key=idempotency_key,
+            )
+            return {**sent, **result, 'status': 'awaiting_confirmation', 'external_mutation': True,
+                    'next_action': 'read_listing_and_reconcile'}
         result = self._db().send_publication_attempt(context, attempt_id,
                                                      expected_version=expected_version,
                                                      idempotency_key=idempotency_key)
