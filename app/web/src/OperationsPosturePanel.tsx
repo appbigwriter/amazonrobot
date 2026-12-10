@@ -116,6 +116,7 @@ export function OperationsPosturePanel({ active, api, connected }: { active: Ope
             <strong>Preflight do ambiente: {preflight.status}</strong>
             <p className="muted">Segredos expostos pela resposta: {preflight.secretsExposed ? 'sim — investigar imediatamente' : 'não'}.</p>
             <p className="muted">LLM: {preflight.llmEnabledByPolicy ? (preflight.llmConfigured ? 'chave disponível' : 'habilitado, chave ausente') : 'não habilitado'} · tarifas: {preflight.llmCostPricingConfigured ? 'configuradas' : 'desconhecidas'}.</p>
+            {Object.keys(preflight.capabilities).length > 0 && <p className="muted">Capacidades Amazon: {Object.entries(preflight.capabilities).map(([name, capability]) => `${name}=${capability.status}`).join(' · ')}</p>}
             {(preflight.missingRead.length > 0 || preflight.missingWrite.length > 0 || preflight.missingAuthority.length > 0) && <p className="muted">Variáveis ausentes: {[...preflight.missingRead, ...preflight.missingWrite, ...preflight.missingAuthority].join(' · ')}</p>}
             {preflight.nextActions.length > 0 && <p className="muted">Próximas ações: {preflight.nextActions.join(' · ')}</p>}
           </article>}

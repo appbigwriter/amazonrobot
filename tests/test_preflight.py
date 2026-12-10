@@ -56,3 +56,26 @@ def test_preflight_reports_opt_in_llm_gates_without_blocking_amazon_read():
     assert result["llm_cost_pricing_configured"] is False
     assert "configure_llm_provider" in result["next_actions"]
     assert "configure_llm_cost_rates" in result["next_actions"]
+
+
+def test_preflight_exposes_redacted_amazon_capability_states():
+    env = {
+        "DATABASE_URL": "configured",
+        "CONTROL_TOWER_SCHEMA_NAME": "custom_amazonrobot",
+        "CONTROL_TOWER_PROJECT_ID": "op-capabilities",
+        "AMAZON_SP_API_CLIENT_ID": "configured",
+        "AMAZON_SP_API_CLIENT_SECRET": "configured",
+        "AMAZON_SP_API_REFRESH_TOKEN": "configured",
+        "AMAZON_SP_API_SELLER_ID": "configured",
+        "AMAZON_MARKETPLACE_ID": "configured",
+        "AUTHORITY_ADMIN_TOKEN": "configured",
+        "AMAZON_SP_API_REPORTS_ENABLED": "true",
+        "AMAZON_ADS_SYNC_ENABLED": "true",
+    }
+    result = assess_environment(env)
+    assert result["capabilities"]["amazon_sp_api"]["status"] == "ready"
+    assert result["capabilities"]["reports"]["status"] == "ready"
+    assert result["capabilities"]["catalog"]["status"] == "disabled"
+    assert result["capabilities"]["ads"]["status"] == "missing"
+    assert "AMAZON_ADS_CLIENT_SECRET" in result["capabilities"]["ads"]["missing"]
+    assert "configured" not in str(result["capabilities"]["ads"])

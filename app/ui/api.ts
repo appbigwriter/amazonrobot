@@ -107,7 +107,8 @@ export interface AgentJob { id: string; caseId: string | null; taskId: string | 
 export interface AccessGrant { id: string; userId: string; displayName: string; role: string; active: boolean; permissionsVersion: number; createdBy: string | null; revokedBy: string | null; revokedAt: string | null; version: number; issuedTokenOnce?: string; }
 export interface AutonomyRuleItem { id: string; ruleRef: string; actionClass: string; minAmount: string; maxAmount: string; currency: string; status: string; revision: number; version: number; }
 export interface OpsPosture { secretProvider: string; databaseConfigured: boolean; backupRestoreScriptReady: boolean; opsRunbookReady: boolean; workerDaemonReady: boolean; workerHeartbeatExists: boolean; workerHeartbeatFresh: boolean; agentLlmEnabled: boolean; llmCostPricingConfigured: boolean; spApiWritePolicyEnabled: boolean; a11yManualChecklistReady: boolean; auditRedactionActive: boolean; quarantineDownloadBlocked: boolean; rlsIsolationEnforced: boolean; pendingInfraItems: string[]; }
-export interface DeploymentPreflight { status: string; missingRead: string[]; missingAuthority: string[]; writeEnabledByPolicy: boolean; missingWrite: string[]; secretsExposed: boolean; nextActions: string[]; llmEnabledByPolicy: boolean; llmConfigured: boolean; llmCostPricingConfigured: boolean; }
+export interface DeploymentCapability { status: string; enabled?: boolean; read?: boolean; missing?: string[]; }
+export interface DeploymentPreflight { status: string; missingRead: string[]; missingAuthority: string[]; writeEnabledByPolicy: boolean; missingWrite: string[]; secretsExposed: boolean; nextActions: string[]; llmEnabledByPolicy: boolean; llmConfigured: boolean; llmCostPricingConfigured: boolean; capabilities: Record<string, DeploymentCapability>; }
 export interface OpsIncident { id: string; incidentId: string; severity: string; source: string; route: string; status: string; summary: string; escalationRequired: boolean; missingData: string[]; }
 export interface OpsRestoreGate { id: string; backupRef: string; gateStatus: string; auditPreserved: boolean; blockers: string[]; }
 
@@ -995,7 +996,11 @@ export class ApiClient {
 
   async opsPreflight(context: OperationContext): Promise<DeploymentPreflight> {
     const payload = record(await this.request<unknown>(`/ops/preflight${this.scope(context)}`));
-    return { status: stringValue(payload.status, 'unknown'), missingRead: array(payload.missing_read).map(String), missingAuthority: array(payload.missing_authority).map(String), writeEnabledByPolicy: Boolean(payload.write_enabled_by_policy), missingWrite: array(payload.missing_write).map(String), secretsExposed: Boolean(payload.secrets_exposed), nextActions: array(payload.next_actions).map(String), llmEnabledByPolicy: Boolean(payload.llm_enabled_by_policy), llmConfigured: Boolean(payload.llm_configured), llmCostPricingConfigured: Boolean(payload.llm_cost_pricing_configured) };
+    const capabilities = Object.fromEntries(Object.entries(record(payload.capabilities)).map(([key, value]) => {
+      const item = record(value);
+      return [key, { status: stringValue(item.status, 'unknown'), enabled: item.enabled == null ? undefined : Boolean(item.enabled), read: item.read == null ? undefined : Boolean(item.read), missing: array(item.missing).map(String) }];
+    }));
+    return { status: stringValue(payload.status, 'unknown'), missingRead: array(payload.missing_read).map(String), missingAuthority: array(payload.missing_authority).map(String), writeEnabledByPolicy: Boolean(payload.write_enabled_by_policy), missingWrite: array(payload.missing_write).map(String), secretsExposed: Boolean(payload.secrets_exposed), nextActions: array(payload.next_actions).map(String), llmEnabledByPolicy: Boolean(payload.llm_enabled_by_policy), llmConfigured: Boolean(payload.llm_configured), llmCostPricingConfigured: Boolean(payload.llm_cost_pricing_configured), capabilities };
   }
 
   async opsIncidentsAndGates(context: OperationContext): Promise<{ incidents: OpsIncident[]; restoreGates: OpsRestoreGate[] }> {

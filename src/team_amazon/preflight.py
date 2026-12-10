@@ -24,6 +24,7 @@ WRITE_REQUIRED = (
     "AMAZON_SP_API_AWS_ACCESS_KEY", "AMAZON_SP_API_AWS_SECRET_KEY",
 )
 AUTHORITY_KEYS = ("AUTHORITY_ADMIN_TOKEN", "AUTHORITY_OPERATOR_TOKEN", "AUTHORITY_VIEWER_TOKEN")
+ADS_REQUIRED = ("AMAZON_ADS_CLIENT_ID", "AMAZON_ADS_CLIENT_SECRET", "AMAZON_ADS_REFRESH_TOKEN", "AMAZON_ADS_PROFILE_ID")
 
 
 def _present(environ: Mapping[str, str], name: str) -> bool:
@@ -40,6 +41,20 @@ def assess_environment(environ: Mapping[str, str] | None = None) -> dict[str, An
     llm_enabled = str(env.get("TEAM_AMAZON_AGENT_LLM_ENABLED", "")).strip().lower() == "true"
     llm_configured = _present(env, "OPENAI_API_KEY")
     llm_cost_configured = _present(env, "TEAM_AMAZON_LLM_INPUT_USD_PER_1K") and _present(env, "TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K")
+    amazon_read_ready = not missing_read
+    ads_missing = [name for name in ADS_REQUIRED if not _present(env, name)]
+    catalog_enabled = str(env.get("AMAZON_SP_API_CATALOG_ENABLED", "")).strip().lower() == "true"
+    pricing_enabled = str(env.get("AMAZON_SP_API_PRICING_ENABLED", "")).strip().lower() == "true"
+    reports_enabled = str(env.get("AMAZON_SP_API_REPORTS_ENABLED", "")).strip().lower() == "true"
+    ads_enabled = str(env.get("AMAZON_ADS_SYNC_ENABLED", "")).strip().lower() == "true"
+    capabilities = {
+        "amazon_sp_api": {"status": "ready" if amazon_read_ready else "missing", "read": amazon_read_ready},
+        "catalog": {"status": "ready" if catalog_enabled and amazon_read_ready else ("disabled" if not catalog_enabled else "missing"), "enabled": catalog_enabled},
+        "pricing": {"status": "ready" if pricing_enabled and amazon_read_ready else ("disabled" if not pricing_enabled else "missing"), "enabled": pricing_enabled},
+        "reports": {"status": "ready" if reports_enabled and amazon_read_ready else ("disabled" if not reports_enabled else "missing"), "enabled": reports_enabled},
+        "ads": {"status": "ready" if ads_enabled and not ads_missing else ("disabled" if not ads_enabled else "missing"), "enabled": ads_enabled, "missing": ads_missing},
+        "write": {"status": "ready" if write_enabled and not missing_write else ("disabled" if not write_enabled else "missing"), "enabled": write_enabled},
+    }
     if missing_read:
         status = "blocked_read"
     elif write_enabled and missing_write:
@@ -58,10 +73,12 @@ def assess_environment(environ: Mapping[str, str] | None = None) -> dict[str, An
             + (["configure_aws_sigv4_keys"] if missing_write else [])
             + (["configure_llm_provider"] if llm_enabled and not llm_configured else [])
             + (["configure_llm_cost_rates"] if llm_enabled and not llm_cost_configured else [])
+            + (["configure_amazon_ads_credentials"] if ads_enabled and ads_missing else [])
             + (["verify_capabilities_and_request_approval"] if status == "ready_controlled_write" else []),
         "llm_enabled_by_policy": llm_enabled,
         "llm_configured": llm_configured,
         "llm_cost_pricing_configured": llm_cost_configured,
+        "capabilities": capabilities,
     }
 
 
