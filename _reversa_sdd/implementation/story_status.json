@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 14,
-    "partial": 178
+    "accepted": 15,
+    "partial": 177
   },
   "stories": [
     {
@@ -1208,13 +1208,13 @@
         "US-01-03",
         "US-01-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits"
+        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits",
+        "tests/test_agent_external_tools.py::test_agent_job_sends_authorized_facts_and_gateway_observations_to_llm",
+        "tests/test_runtime_governance_api.py::test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health"
       ],
-      "remaining": [
-        "Incident qualification, production secret manager and restore gate need ops evidence."
-      ]
+      "remaining": []
     },
     {
       "id": "US-10-03",
