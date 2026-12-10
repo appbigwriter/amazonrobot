@@ -234,7 +234,7 @@
         "At least one positive/negative local invariant is executable."
       ],
       "remaining": [
-        "Official Amazon access, cursor resume and real source coverage are pending."
+        "A preview and official read path are implemented; a completed Amazon report with real rows is still required for source-coverage acceptance."
       ]
     },
     {
@@ -258,7 +258,7 @@
         "SKUs repetidos na mesma página não são persistidos duas vezes."
       ],
       "remaining": [
-        "Official Amazon access, cursor resume and real source coverage are pending."
+        "Official cursor resume and checkpoint ordering are implemented; a production-like completed report run is still required for full acceptance."
       ]
     },
     {
