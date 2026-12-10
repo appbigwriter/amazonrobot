@@ -505,21 +505,22 @@
       "id": "US-07-04",
       "spec": "SPEC-07",
       "title": "Revogar regra e revalidar despacho",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope",
         "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
-        "tests/test_approval_service.py::test_dispatch_precondition_rejects_revoked_approval"
+        "tests/test_approval_service.py::test_dispatch_precondition_rejects_revoked_approval",
+        "tests/test_publication_attempts.py::test_external_publication_rechecks_revocation_before_connector"
       ],
       "criteria_tested": [
         "Revocation is recorded as an immutable decision with actor and reason.",
         "Revoked approval changes proposal state and is isolated by context.",
-        "Dispatch precondition rejects a revoked or stale approval."
+        "Dispatch precondition rejects a revoked or stale approval.",
+        "The external publication worker revalidates approval immediately before the connector and never calls it after revocation.",
+        "Already sent attempts remain reconcilable without claiming external cancellation."
       ],
-      "remaining": [
-        "Dispatch worker revalidation and external action reconciliation remain pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-08-01",

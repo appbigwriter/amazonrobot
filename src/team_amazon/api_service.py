@@ -1619,6 +1619,12 @@ class WorkerPlatform:
             payload = attempt.get('payload') or {}
             if not isinstance(payload, Mapping):
                 raise DomainError('publication_payload_invalid', 'Payload de publicação inválido.')
+            # Re-read the immutable approval immediately before the connector
+            # call. A proposal may have been revoked after preparation; the
+            # worker must fail closed and must not send a stale attempt.
+            ApprovalService(self._db()).applicable_for_dispatch(
+                context, str(attempt.get('proposal_id')), revision=int(attempt.get('revision') or 0), payload=payload,
+            )
             sku = str(payload.get('sku') or payload.get('seller_sku') or '').strip()
             patch_payload = payload.get('sp_api_payload') or payload.get('patch_payload')
             if patch_payload is None and {'productType', 'patches'} <= set(payload):

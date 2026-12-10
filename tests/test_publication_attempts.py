@@ -67,3 +67,50 @@ def test_publication_attempt_is_approved_idempotent_scoped_and_reconciled():
                 cur.execute("DELETE FROM custom_amazonrobot.cases WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
                 cur.execute("DELETE FROM custom_amazonrobot.audit_events WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
         db.close()
+
+
+@pytest.mark.integration
+def test_external_publication_rechecks_revocation_before_connector(monkeypatch):
+    dsn = _dsn()
+    if not dsn:
+        pytest.skip("DATABASE_URL not configured")
+    scope = {"operation_id": "publication-recheck-" + str(uuid4()), "account_id": "publication-account", "marketplace_id": "publication-market"}
+    db = PostgresPersistence(dsn)
+    calls: list[bool] = []
+    class Provider:
+        def __init__(self): pass
+        def submit_listing_patch(self, **_kwargs):
+            calls.append(True)
+            return {"status": "submitted", "provider_reference": "should-not-happen"}
+    monkeypatch.setattr("team_amazon.api_service.SpApiListingsWriteClient", Provider)
+    monkeypatch.setenv("DATABASE_URL", dsn)
+    monkeypatch.setenv("CONTROL_TOWER_PROJECT_ID", scope["operation_id"])
+    monkeypatch.setenv("AMAZON_SP_API_SELLER_ID", scope["account_id"])
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", scope["marketplace_id"])
+    monkeypatch.setenv("AUTHORITY_OPERATOR_TOKEN", "publication-execute")
+    monkeypatch.setenv("AUTHORITY_OPERATOR_OPERATIONS", scope["operation_id"])
+    monkeypatch.setenv("AUTHORITY_OPERATOR_ACCOUNTS", scope["account_id"])
+    monkeypatch.setenv("AUTHORITY_OPERATOR_MARKETPLACES", scope["marketplace_id"])
+    monkeypatch.setenv("AUTHORITY_REVIEWER_TOKEN", "publication-reviewer")
+    monkeypatch.setenv("AUTHORITY_REVIEWER_OPERATIONS", scope["operation_id"])
+    monkeypatch.setenv("AUTHORITY_REVIEWER_ACCOUNTS", scope["account_id"])
+    monkeypatch.setenv("AUTHORITY_REVIEWER_MARKETPLACES", scope["marketplace_id"])
+    try:
+        with db:
+            db.migrate()
+            case = db.create_case(scope, report="publish", hypothesis="recheck", idempotency_key="recheck-case")
+            payload = {"sku": "SKU-RECHECK", "sp_api_payload": {"productType": "PRODUCT", "patches": []}}
+            proposal = db.create_proposal(scope, case_id=case["id"], offer_ref="product-recheck", revision=1, payload=payload, idempotency_key="recheck-proposal")
+            db.record_approval(scope, proposal["id"], revision=1, payload=payload, actor_id="reviewer", decision="approved", reason="reviewed", idempotency_key="recheck-approval")
+            attempt = db.prepare_publication_attempt(scope, proposal_id=proposal["id"], revision=1, payload=payload, idempotency_key="recheck-attempt", actor_id="operator")
+            db.revoke_approval(scope, proposal["id"], revision=1, actor_id="reviewer", reason="policy changed")
+            platform = WorkerPlatform(db)
+            with pytest.raises(Exception, match="Proposta"):
+                platform.send_publication_attempt(scope, attempt["id"], expected_version=1, idempotency_key="recheck-send", execute_external=True, authorized_reference="approval-ref")
+            assert calls == []
+    finally:
+        with db:
+            with db._scoped(scope) as cur:
+                for table in ("publication_attempts", "approval_decisions", "proposals", "cases", "audit_events", "idempotency_keys"):
+                    cur.execute(f"DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+        db.close()
