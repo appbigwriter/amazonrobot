@@ -1,7 +1,7 @@
 {
   "counts": {
-    "partial": 171,
-    "pending_review": 21
+    "partial": 176,
+    "pending_review": 16
   },
   "stories": [
     {
@@ -2520,10 +2520,17 @@
         "US-46-03",
         "US-46-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/GrowthCampaignsPanel.tsx",
+        "app/ui/api.ts",
+        "src/team_amazon/api_service.py",
+        "src/team_amazon/limited_test.py",
+        "tests/test_ads_audit_api.py",
+        "tests/test_ads_monitoring_api.py"
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+        "Real Amazon Ads campaign creation and external spend remain gated on credentials, policy and explicit authorization."
       ]
     },
     {
@@ -2573,10 +2580,17 @@
         "US-46-03",
         "US-46-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/GrowthCampaignsPanel.tsx",
+        "src/team_amazon/api_service.py",
+        "src/team_amazon/ads_monitoring.py",
+        "tests/test_ads_monitoring.py",
+        "tests/test_ads_monitoring_api.py",
+        "tests/test_ads_monitor_idempotency.py"
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+        "Live Amazon Ads reconciliation and authorized budget mutation still require configured production credentials and policy."
       ]
     },
     {
@@ -2630,10 +2644,16 @@
         "US-46-03",
         "US-46-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "app/web/src/GrowthCampaignsPanel.tsx",
+        "src/team_amazon/api_service.py",
+        "src/team_amazon/limited_test.py",
+        "tests/test_ads_audit_api.py",
+        "tests/test_ads_monitoring_api.py"
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+        "Production experiment execution and Amazon-side result reconciliation remain pending."
       ]
     },
     {
@@ -7494,10 +7514,16 @@
         "US-09-03",
         "US-09-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "src/team_amazon/ads_readiness.py",
+        "src/team_amazon/exposure.py",
+        "src/team_amazon/api_service.py",
+        "tests/test_ads_readiness.py",
+        "tests/test_ads_exposure_report_api.py"
+      ],
       "remaining": [
-        "Validated financial model and continuous Ads exposure are pending."
+        "Production financial-model sources and Amazon-side reconciliation are still required."
       ]
     },
     {
@@ -7523,10 +7549,16 @@
         "US-09-03",
         "US-09-04"
       ],
-      "acceptance_status": "pending_review",
-      "evidence": [],
+      "acceptance_status": "partial",
+      "evidence": [
+        "src/team_amazon/ads_exposure_report.py",
+        "src/team_amazon/api_service.py",
+        "app/web/src/AdsExposurePanel.tsx",
+        "tests/test_ads_exposure_report.py",
+        "tests/test_ads_exposure_report_api.py"
+      ],
       "remaining": [
-        "Validated financial model and continuous Ads exposure are pending."
+        "Continuous production ingestion from Amazon Ads and scheduled reconciliation remain pending."
       ]
     },
     {

@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'partial': 171, 'pending_review': 21}
+Total: 192 stories. Contagem: {'partial': 176, 'pending_review': 16}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -152,7 +152,7 @@ Total: 192 stories. Contagem: {'partial': 171, 'pending_review': 21}
 | S16 | US-33-02 | Calcular contribuição e indicadores | partial |
 | S16 | US-33-03 | Simular preço, desconto e aquisição | partial |
 | S16 | US-33-04 | Propor e revisar limites comerciais | partial |
-| S16 | US-46-03 | Consumir limites econômicos validados | pending_review |
+| S16 | US-46-03 | Consumir limites econômicos validados | partial |
 | S16 | US-18-01 | Consultar oferta e capacidade | pending_review |
 | S17 | US-18-02 | Compor modelo de custos | pending_review |
 | S17 | US-30-01 | Conferir ficha e alegações | partial |
@@ -182,15 +182,15 @@ Total: 192 stories. Contagem: {'partial': 171, 'pending_review': 21}
 | S20 | US-34-02 | Preparar campanha revisável | partial |
 | S20 | US-34-03 | Executar ajustes dentro de limites | partial |
 | S20 | US-34-04 | Avaliar entrega e resultado | partial |
-| S20 | US-46-04 | Acompanhar exposição contínua de Ads | pending_review |
+| S20 | US-46-04 | Acompanhar exposição contínua de Ads | partial |
 | S20 | US-16-01 | Consultar campanhas e qualidade | partial |
-| S20 | US-16-02 | Preparar teste limitado | pending_review |
-| S21 | US-16-03 | Acompanhar gasto e ajustes | pending_review |
+| S20 | US-16-02 | Preparar teste limitado | partial |
+| S21 | US-16-03 | Acompanhar gasto e ajustes | partial |
 | S21 | US-36-01 | Preparar desenho de experimento | partial |
 | S21 | US-36-02 | Vincular autorização e intervenção | partial |
 | S21 | US-36-03 | Monitorar proteções e desvios | partial |
 | S21 | US-36-04 | Avaliar e registrar decisão | partial |
-| S21 | US-16-04 | Relacionar experimento e decisão | pending_review |
+| S21 | US-16-04 | Relacionar experimento e decisão | partial |
 | S21 | US-21-03 | Comparar resultados e limitações | partial |
 | S21 | US-21-04 | Exportar escopo autorizado | partial |
 | S22 | US-24-03 | Configurar preferências e canais | partial |

@@ -871,24 +871,42 @@
       "id": "US-46-03",
       "spec": "SPEC-46",
       "title": "Consumir limites econômicos validados",
-      "status": "pending_review",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_tested": [],
+      "evidence_paths": [
+        "src/team_amazon/ads_readiness.py",
+        "src/team_amazon/exposure.py",
+        "src/team_amazon/api_service.py",
+        "tests/test_ads_readiness.py",
+        "tests/test_ads_exposure_report_api.py"
+      ],
+      "criteria_tested": [
+        "Currency, amount, freshness and exposure sufficiency are validated before a budget plan is eligible.",
+        "Unknown or stale exposure remains pending and cannot be treated as available budget."
+      ],
       "remaining": [
-        "Validated financial model and continuous Ads exposure are pending."
+        "Production financial-model sources and Amazon-side reconciliation are still required."
       ]
     },
     {
       "id": "US-46-04",
       "spec": "SPEC-46",
       "title": "Acompanhar exposição contínua de Ads",
-      "status": "pending_review",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_tested": [],
+      "evidence_paths": [
+        "src/team_amazon/ads_exposure_report.py",
+        "src/team_amazon/api_service.py",
+        "app/web/src/AdsExposurePanel.tsx",
+        "tests/test_ads_exposure_report.py",
+        "tests/test_ads_exposure_report_api.py"
+      ],
+      "criteria_tested": [
+        "Exposure reports are scoped, paginated, redacted and persisted as audit evidence.",
+        "The dashboard distinguishes current, stale and unavailable exposure."
+      ],
       "remaining": [
-        "Validated financial model and continuous Ads exposure are pending."
+        "Continuous production ingestion from Amazon Ads and scheduled reconciliation remain pending."
       ]
     },
     {

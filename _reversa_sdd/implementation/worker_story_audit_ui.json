@@ -546,12 +546,22 @@
       "spec": "SPEC-16",
       "title": "Preparar teste limitado",
       "sprint": "S20",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/web/src/GrowthCampaignsPanel.tsx",
+        "app/ui/api.ts",
+        "src/team_amazon/api_service.py",
+        "src/team_amazon/limited_test.py",
+        "tests/test_ads_audit_api.py",
+        "tests/test_ads_monitoring_api.py"
+      ],
+      "criteria_checked": [
+        "A limited-test preparation flow is exposed through the API and dashboard.",
+        "The server validates context, readiness and exposure before returning a plan."
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+        "Real Amazon Ads campaign creation and external spend remain gated on credentials, policy and explicit authorization."
       ]
     },
     {
@@ -559,12 +569,22 @@
       "spec": "SPEC-16",
       "title": "Acompanhar gasto e ajustes",
       "sprint": "S21",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/web/src/GrowthCampaignsPanel.tsx",
+        "src/team_amazon/api_service.py",
+        "src/team_amazon/ads_monitoring.py",
+        "tests/test_ads_monitoring.py",
+        "tests/test_ads_monitoring_api.py",
+        "tests/test_ads_monitor_idempotency.py"
+      ],
+      "criteria_checked": [
+        "Monitoring returns exposure, stop-evaluation and adjustment guidance.",
+        "Repeated monitoring is idempotent and does not silently mutate external campaigns."
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+        "Live Amazon Ads reconciliation and authorized budget mutation still require configured production credentials and policy."
       ]
     },
     {
@@ -572,12 +592,21 @@
       "spec": "SPEC-16",
       "title": "Relacionar experimento e decisão",
       "sprint": "S21",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
-      "evidence_paths": [],
-      "criteria_checked": [],
+      "evidence_paths": [
+        "app/web/src/GrowthCampaignsPanel.tsx",
+        "src/team_amazon/api_service.py",
+        "src/team_amazon/limited_test.py",
+        "tests/test_ads_audit_api.py",
+        "tests/test_ads_monitoring_api.py"
+      ],
+      "criteria_checked": [
+        "A limited test can be evaluated with an explicit decision and persisted audit evidence.",
+        "Underpowered or stale evidence remains inconclusive instead of producing an automatic decision."
+      ],
       "remaining": [
-        "Only read-only recommendation guidance is present; campaign setup, spend and experiment flows remain."
+        "Production experiment execution and Amazon-side result reconciliation remain pending."
       ]
     },
     {
