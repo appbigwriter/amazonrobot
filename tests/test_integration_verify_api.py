@@ -67,3 +67,20 @@ def test_verify_catalog_provider_uses_persisted_asin_and_never_mutates(monkeypat
     assert response.status_code == 200, response.text
     assert response.json() == {"status": "verified", "provider": "amazon_sp_api_catalog", "error_code": None, "http_status": None, "items_seen": 1, "external_mutation": False}
 
+
+def test_verify_ads_provider_reports_missing_credentials_without_mutation(monkeypatch):
+    auth_headers = auth(monkeypatch); amazon_env(monkeypatch)
+
+    class FakeAds:
+        def __init__(self, _vault): pass
+        def fetch_campaigns(self, *, marketplace_id):
+            assert marketplace_id == SCOPE["marketplace_id"]
+            return {"status": "ads_credentials_missing", "external_mutation": False}
+
+    monkeypatch.setattr("team_amazon.api_service.AmazonAdsApiClient", FakeAds)
+    backend = Backend()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.post("/api/integrations/verify", json={"context": SCOPE, "provider": "amazon_ads_api"}, headers=auth_headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"status": "failed", "provider": "amazon_ads_api", "error_code": "ads_credentials_missing", "http_status": None, "items_seen": 0, "external_mutation": False}
+

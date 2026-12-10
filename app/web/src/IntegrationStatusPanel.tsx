@@ -124,7 +124,7 @@ export function IntegrationStatusPanel({
       );
     }
   }
-  async function verifyIntegration(provider: 'amazon_sp_api' | 'amazon_sp_api_catalog' | 'amazon_sp_api_pricing' | 'amazon_sp_api_reports' = 'amazon_sp_api') {
+  async function verifyIntegration(provider: 'amazon_sp_api' | 'amazon_sp_api_catalog' | 'amazon_sp_api_pricing' | 'amazon_sp_api_reports' | 'amazon_ads_api' = 'amazon_sp_api') {
     if (!active || !connected) return;
     setState("saving");
     setMessage(`Verificando ${provider} em modo somente leitura…`);
@@ -202,7 +202,7 @@ export function IntegrationStatusPanel({
           >
             Testar Listings (leitura)
           </button>
-          {connected && ([['amazon_sp_api_catalog', 'Testar Catalog'], ['amazon_sp_api_pricing', 'Testar Pricing'], ['amazon_sp_api_reports', 'Testar Reports']] as const).map(([provider, label]) => <button key={provider} className="button button-subtle" onClick={() => void verifyIntegration(provider)} disabled={state === "loading" || state === "saving"}>{label}</button>)}
+          {connected && ([['amazon_sp_api_catalog', 'Testar Catalog'], ['amazon_sp_api_pricing', 'Testar Pricing'], ['amazon_sp_api_reports', 'Testar Reports'], ['amazon_ads_api', 'Testar Ads']] as const).map(([provider, label]) => <button key={provider} className="button button-subtle" onClick={() => void verifyIntegration(provider)} disabled={state === "loading" || state === "saving"}>{label}</button>)}
         </div>
       </div>
       {!connected ? (

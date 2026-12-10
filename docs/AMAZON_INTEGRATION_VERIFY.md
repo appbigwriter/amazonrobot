@@ -13,6 +13,7 @@ definido, foi executada uma rodada real:
 | Catalog | `verified` | 1 ASIN observado |
 | Pricing | `failed` | `amazon_access_denied` / HTTP 403 |
 | Reports | `waiting_data` | nenhum relatório concluído disponível |
+| Amazon Ads | `failed` | `ads_credentials_missing` |
 
 Cada chamada HTTP foi autorizada pelo contexto, auditada e não alterou dados na
 Amazon. Catalog/Pricing continua tendo um endpoint de sincronização próprio

@@ -2802,13 +2802,21 @@ class WorkerPlatform:
 
     def verify_integration(self, context: Any, *, provider: str = 'amazon_sp_api') -> dict[str, Any]:
         """Perform one bounded read-only smoke test against a configured provider."""
-        supported = {'amazon_sp_api', 'amazon_sp_api_catalog', 'amazon_sp_api_pricing', 'amazon_sp_api_reports'}
+        supported = {'amazon_sp_api', 'amazon_sp_api_catalog', 'amazon_sp_api_pricing', 'amazon_sp_api_reports', 'amazon_ads_api'}
         if provider not in supported:
             raise DomainError('integration_provider_not_supported', 'Provider de verificação não suportado.')
         account_id = str(getattr(context, 'account_id', '') or context['account_id'])
         marketplace_id = str(getattr(context, 'marketplace_id', '') or context['marketplace_id'])
         try:
             marketplace_defaults(marketplace_id)
+            if provider == 'amazon_ads_api':
+                result = AmazonAdsApiClient(SecretVaultProvider()).fetch_campaigns(marketplace_id=marketplace_id)
+                observed = result.get('status') == 'observed'
+                return {'status': 'verified' if observed else 'failed', 'provider': provider,
+                        'error_code': None if observed else result.get('status'),
+                        'http_status': result.get('provider_status'),
+                        'items_seen': len(result.get('campaigns', [])) if isinstance(result.get('campaigns'), list) else 0,
+                        'external_mutation': False}
             settings = AmazonSettings.from_env(self._amazon_runtime_env())
             if settings.seller_id != account_id or settings.marketplace_id != marketplace_id:
                 return {'status': 'blocked', 'provider': provider, 'error_code': 'context_credentials_mismatch',

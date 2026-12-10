@@ -1024,7 +1024,7 @@ class ContextRegisterPayload(BaseModel):
 class IntegrationVerifyPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
-    provider: Literal["amazon_sp_api", "amazon_sp_api_catalog", "amazon_sp_api_pricing", "amazon_sp_api_reports"] = "amazon_sp_api"
+    provider: Literal["amazon_sp_api", "amazon_sp_api_catalog", "amazon_sp_api_pricing", "amazon_sp_api_reports", "amazon_ads_api"] = "amazon_sp_api"
 
 
 class AssetPayload(BaseModel):
