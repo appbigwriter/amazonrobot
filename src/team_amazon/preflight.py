@@ -73,7 +73,10 @@ def assess_environment(environ: Mapping[str, str] | None = None) -> dict[str, An
             + (["configure_aws_sigv4_keys"] if missing_write else [])
             + (["configure_llm_provider"] if llm_enabled and not llm_configured else [])
             + (["configure_llm_cost_rates"] if llm_enabled and not llm_cost_configured else [])
-            + (["configure_amazon_ads_credentials"] if ads_enabled and ads_missing else [])
+            + (["enable_amazon_catalog_read"] if amazon_read_ready and not catalog_enabled else [])
+            + (["enable_amazon_pricing_read"] if amazon_read_ready and not pricing_enabled else [])
+            + (["enable_amazon_reports_read"] if amazon_read_ready and not reports_enabled else [])
+            + (["configure_amazon_ads_credentials"] if ads_missing else [])
             + (["verify_capabilities_and_request_approval"] if status == "ready_controlled_write" else []),
         "llm_enabled_by_policy": llm_enabled,
         "llm_configured": llm_configured,

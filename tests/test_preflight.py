@@ -56,6 +56,10 @@ def test_preflight_reports_opt_in_llm_gates_without_blocking_amazon_read():
     assert result["llm_cost_pricing_configured"] is False
     assert "configure_llm_provider" in result["next_actions"]
     assert "configure_llm_cost_rates" in result["next_actions"]
+    assert "enable_amazon_catalog_read" in result["next_actions"]
+    assert "enable_amazon_pricing_read" in result["next_actions"]
+    assert "enable_amazon_reports_read" in result["next_actions"]
+    assert "configure_amazon_ads_credentials" in result["next_actions"]
 
 
 def test_preflight_exposes_redacted_amazon_capability_states():
