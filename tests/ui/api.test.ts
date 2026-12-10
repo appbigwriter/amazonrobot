@@ -602,6 +602,18 @@ describe('cliente API da UI', () => {
     expect(dossier.modules?.ads.metrics).toBeNull();
   });
 
+  it('envia escopo explícito ao criar um caso manual', async () => {
+    let body: Record<string, unknown> = {};
+    const client = new ApiClient('/api', async (_input: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(JSON.stringify({ id: 'case-scope', report: 'Queda', hypothesis: 'Buy box', scope: { product_ids: ['p1'], period: { from: '2026-12-01', to: '2026-12-10' } }, evidence_refs: ['ev1'], status: 'detected', version: 1, verified: false }), { status: 201 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const created = await client.createCase(context, { report: 'Queda', hypothesis: 'Buy box', productIds: ['p1'], period: { from: '2026-12-01', to: '2026-12-10' }, evidenceIds: ['ev1'], idempotencyKey: 'case-request-1' });
+    expect(created.id).toBe('case-scope');
+    expect(body).toMatchObject({ product_ids: ['p1'], period: { from: '2026-12-01', to: '2026-12-10' }, evidence_ids: ['ev1'], idempotency_key: 'case-request-1' });
+  });
+
   it('cobre casos manuais, tarefas, reatribuição, revisão de proposta, upload/download e regras', async () => {
     const requests: Array<{ url: string; method: string; body: string | null }> = [];
     const client = new ApiClient('/api', async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -30,8 +30,8 @@
       "id": "US-01-01",
       "spec": "SPEC-01",
       "title": "Estabelecer sessão e operação",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_platform_runtime.py::ContextTests::test_session_and_role_boundary",
         "tests/test_platform_runtime.py::ContextTests::test_revocation_blocks_existing_session"
@@ -372,12 +372,13 @@
       "id": "US-06-01",
       "spec": "SPEC-06",
       "title": "Abrir caso com hipótese e escopo",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
         "tests/test_task_http_integration.py::test_human_verification_and_task_completion_are_contextual_and_audited",
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/ui/api.test.ts::envia escopo explícito ao criar um caso manual"
       ],
       "criteria_tested": [
         "Case scope persists product IDs, period and evidence references.",
@@ -385,7 +386,6 @@
         "Invalid periods and inactive or foreign evidence are rejected before persistence."
       ],
       "remaining": [
-        "Browser case-scope editing and full case timeline acceptance remain pending."
       ]
     },
     {

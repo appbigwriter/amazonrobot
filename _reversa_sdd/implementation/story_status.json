@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 6,
-    "partial": 186
+    "accepted": 8,
+    "partial": 184
   },
   "stories": [
     {
@@ -16,7 +16,7 @@
       "phase": 1,
       "order": 2,
       "capability_dependencies": [],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "tests/test_platform_runtime.py::ContextTests::test_session_and_role_boundary",
         "tests/test_platform_runtime.py::ContextTests::test_revocation_blocks_existing_session"
@@ -624,15 +624,14 @@
         "US-04-03",
         "US-04-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
         "tests/test_task_http_integration.py::test_human_verification_and_task_completion_are_contextual_and_audited",
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/ui/api.test.ts::envia escopo explícito ao criar um caso manual"
       ],
-      "remaining": [
-        "Browser case-scope editing and full case timeline acceptance remain pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-06-02",
