@@ -45,9 +45,12 @@ Ads `ads_credentials_missing`.
 Execução mais recente com os opt-ins locais acima: Listings Items `verified`
 (15 itens); Catalog `verified` (1 ASIN); Pricing `amazon_access_denied` (HTTP
 403); Reports `waiting_data` (nenhum relatório concluído); Ads
-`ads_credentials_missing`. O resultado confirma que Catalog está autorizado
-para leitura, enquanto Pricing ainda exige a permissão correspondente na conta
-Amazon. Nenhuma mutação externa foi executada em nenhuma das rodadas.
+`ads_credentials_missing`. No caso do Pricing, a resposta redigida inclui a
+orientação segura `required_roles=["Pricing"]` e recomenda revisar o papel da
+aplicação, a autorização do seller e o escopo do marketplace. O resultado
+confirma que Catalog está autorizado para leitura, enquanto Pricing ainda exige
+a permissão correspondente na conta Amazon. Nenhuma mutação externa foi
+executada em nenhuma das rodadas.
 
 Cada chamada HTTP foi autorizada pelo contexto, auditada e, quando o backend
 PostgreSQL está disponível, persiste uma evidência redigida com `evidence_id`.

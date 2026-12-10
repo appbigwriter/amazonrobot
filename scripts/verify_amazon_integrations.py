@@ -91,14 +91,17 @@ def main() -> int:
                 result = platform.verify_integration(scope, provider=provider)
             except Exception as exc:  # redacted operational result; never expose payloads
                 result = {"status": "failed", "provider": provider, "error_code": type(exc).__name__}
-            results.append({
+            summary = {
                 "provider": provider,
                 "status": result.get("status"),
                 "error_code": result.get("error_code"),
                 "http_status": result.get("http_status"),
                 "items_seen": result.get("items_seen", 0),
                 "external_mutation": False,
-            })
+            }
+            if result.get("resolution_hint"):
+                summary["resolution_hint"] = result["resolution_hint"]
+            results.append(summary)
         print(json.dumps({"scope": "configured_context", "results": results}, indent=2 if args.pretty else None))
         return 0 if all(item["status"] in {"verified", "waiting_data", "blocked", "failed"} for item in results) else 1
     finally:

@@ -1,6 +1,7 @@
 import json
 
 from team_amazon import connectors
+from team_amazon.amazon_read import AmazonReadError
 from team_amazon.connectors import AmazonAdsApiClient, SpApiCatalogPricingClient, SpApiListingsWriteClient, SecretVaultProvider
 
 
@@ -61,6 +62,26 @@ def test_combined_catalog_pricing_gate_enables_pricing_connector():
     connector._sp_api = lambda: PricingFake()
     result = connector.fetch_competitive_pricing(asin="B000123456", marketplace_id="market")
     assert result["status"] == "observed"
+
+
+def test_pricing_forbidden_response_exposes_safe_role_remediation_hint():
+    env = {"AMAZON_SP_API_PRICING_ENABLED": "true"}
+
+    class PricingForbidden:
+        def request_json(self, method, path, *, params=None):
+            raise AmazonReadError("amazon_access_denied", 403)
+
+    connector = SpApiCatalogPricingClient(SecretVaultProvider(env))
+    connector._sp_api = lambda: PricingForbidden()
+    result = connector.fetch_competitive_pricing(asin="B000123456", marketplace_id="market")
+    assert result["status"] == "amazon_access_denied"
+    assert result["provider_status"] == 403
+    assert result["resolution_hint"] == {
+        "code": "amazon_role_or_scope_required",
+        "provider": "amazon_sp_api_pricing",
+        "required_roles": ["Pricing"],
+        "next_action": "Review the SP-API app role, seller authorization, and marketplace scope before retrying.",
+    }
 
 
 def test_sp_api_client_resolves_credentials_from_vault_provider():

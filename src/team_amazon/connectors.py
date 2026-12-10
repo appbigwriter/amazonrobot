@@ -435,10 +435,30 @@ class BaseAmazonExternalConnector:
             **dict(extra or {}),
         }
 
-    @staticmethod
-    def _provider_status(error: AmazonReadError) -> dict[str, int]:
-        """Expose only the numeric provider status, never response content."""
-        return {"provider_status": error.status} if isinstance(error.status, int) else {}
+    def _provider_status(self, error: AmazonReadError) -> dict[str, Any]:
+        """Expose status plus a safe remediation hint, never response content.
+
+        Amazon commonly answers a correctly signed request with HTTP 403 when
+        the seller has not granted the SP-API role for that resource. Returning
+        the role/action hint lets the operator fix the account without logging
+        the provider response or any credential material.
+        """
+        result: dict[str, Any] = {}
+        if isinstance(error.status, int):
+            result["provider_status"] = error.status
+        if error.status == 403:
+            roles = {
+                "amazon_sp_api_pricing": ["Pricing"],
+                "amazon_sp_api_catalog": ["Product Listing"],
+                "amazon_sp_api_reports": ["Report"],
+            }.get(self.provider, [])
+            result["resolution_hint"] = {
+                "code": "amazon_role_or_scope_required",
+                "provider": self.provider,
+                "required_roles": roles,
+                "next_action": "Review the SP-API app role, seller authorization, and marketplace scope before retrying.",
+            }
+        return result
 
 
 class SpApiReportsClient(BaseAmazonExternalConnector):

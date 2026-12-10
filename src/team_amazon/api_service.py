@@ -2968,10 +2968,13 @@ class WorkerPlatform:
                           if provider == 'amazon_sp_api_catalog'
                           else client.fetch_competitive_pricing(asin=asin, marketplace_id=marketplace_id))
                 observed = result.get('status') == 'observed'
-                return {'status': 'verified' if observed else 'failed', 'provider': provider,
+                response = {'status': 'verified' if observed else 'failed', 'provider': provider,
                         'error_code': None if observed else result.get('status'),
                         'http_status': result.get('provider_status'), 'items_seen': 1 if observed else 0,
                         'external_mutation': False}
+                if result.get('resolution_hint'):
+                    response['resolution_hint'] = result['resolution_hint']
+                return response
             client = AmazonReadClient(settings)
             try:
                 page = client.search_listings()
