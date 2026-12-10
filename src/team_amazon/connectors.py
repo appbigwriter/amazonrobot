@@ -185,18 +185,26 @@ def assess_ops_posture(environ: Mapping[str, str], *, root_dir: Path | None = No
     backup_script = (base / "scripts" / "ops_backup_restore.ps1").exists()
     a11y_checklist = (base / "docs" / "A11Y_NVDA_VOICEOVER_CHECKLIST.md").exists()
     ops_runbook = (base / "docs" / "OPERACAO_SEGURANCA_RUNBOOK.md").exists()
+    worker_daemon = (base / "src" / "team_amazon" / "worker.py").exists()
     database_configured = bool(str(environ.get("DATABASE_URL", "")).strip())
     tls_or_proxy = str(environ.get("TEAM_AMAZON_TLS_TERMINATION", "not_configured")).strip() or "not_configured"
+    agent_llm_enabled = str(environ.get("TEAM_AMAZON_AGENT_LLM_ENABLED", "")).strip().lower() == "true"
+    sp_api_write_enabled = str(environ.get("AMAZON_SP_API_WRITE_ENABLED", "")).strip().lower() == "true"
     pending_infra = []
     if secret_provider == "env":
         pending_infra.append("external_secret_manager_not_configured")
     if tls_or_proxy == "not_configured":
         pending_infra.append("production_tls_proxy_signoff_pending")
+    if not worker_daemon:
+        pending_infra.append("worker_daemon_entrypoint_missing")
     return {
         "secret_provider": secret_provider,
         "database_configured": database_configured,
         "backup_restore_script_ready": backup_script,
         "ops_runbook_ready": ops_runbook,
+        "worker_daemon_ready": worker_daemon,
+        "agent_llm_enabled": agent_llm_enabled,
+        "sp_api_write_policy_enabled": sp_api_write_enabled,
         "a11y_manual_checklist_ready": a11y_checklist,
         "audit_redaction_active": True,
         "quarantine_download_blocked": True,

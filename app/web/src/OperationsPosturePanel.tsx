@@ -104,6 +104,7 @@ export function OperationsPosturePanel({ active, api, connected }: { active: Ope
               <article className="metric-card"><span>Segredos</span><strong>{posture.secretProvider}</strong><small>{posture.pendingInfraItems.includes('external_secret_manager_not_configured') ? 'Cofre externo pendente' : 'Provedor configurado'}</small></article>
               <article className="metric-card"><span>Script backup/restore</span><strong>{posture.backupRestoreScriptReady ? 'Pronto' : 'Ausente'}</strong><small>scripts/ops_backup_restore.ps1</small></article>
               <article className="metric-card"><span>Checklist A11y</span><strong>{posture.a11yManualChecklistReady ? 'Documentado' : 'Ausente'}</strong><small>NVDA / VoiceOver</small></article>
+              <article className="metric-card"><span>Worker</span><strong>{posture.workerDaemonReady ? 'Pronto' : 'Ausente'}</strong><small>{posture.agentLlmEnabled ? 'LLM opt-in ativo' : 'Modo determinístico'}</small></article>
               <article className="metric-card"><span>RLS + Quarentena</span><strong>{posture.rlsIsolationEnforced && posture.quarantineDownloadBlocked ? 'Ativos' : 'Parcial'}</strong><small>Download em quarentena bloqueado</small></article>
             </div>
           )}
