@@ -601,19 +601,18 @@
       "id": "US-08-04",
       "spec": "SPEC-08",
       "title": "Preparar compensação e fechar verificação",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent",
         "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
         "A confirmed execution can produce a new draft compensation proposal with explicit before/after state.",
-        "Compensation remains authorization-required and does not mutate Amazon externally."
+        "Compensation remains authorization-required and does not mutate Amazon externally.",
+        "An operator can approve, prepare, send assisted and reconcile the compensation through the same governed execution lifecycle."
       ],
-      "remaining": [
-        "Compensation approval and execution remain a subsequent operator-controlled step."
-      ]
+      "remaining": []
     },
     {
       "id": "US-09-01",

@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'accepted': 26, 'partial': 166}
+Total: 192 stories. Contagem: {'accepted': 27, 'partial': 165}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -73,7 +73,7 @@ Total: 192 stories. Contagem: {'accepted': 26, 'partial': 166}
 | S08 | US-46-02 | Expor incerteza e mudança de política | partial |
 | S08 | US-08-02 | Reconciliar timeout e aplicação parcial | partial |
 | S08 | US-08-03 | Pausar e acompanhar ações em voo | partial |
-| S08 | US-08-04 | Preparar compensação e fechar verificação | partial |
+| S08 | US-08-04 | Preparar compensação e fechar verificação | accepted |
 | S08 | US-25-01 | Receber e contextualizar demandas | partial |
 | S08 | US-25-02 | Planejar tarefas e dependências | partial |
 | S08 | US-11-03 | Conduzir entrevista adaptativa | partial |

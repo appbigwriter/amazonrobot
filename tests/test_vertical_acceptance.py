@@ -142,6 +142,32 @@ def test_browser_contract_survives_server_restart_and_denies_foreign_context(mon
         assert compensation.status_code == 201
         assert compensation.json()['status'] == 'draft' and compensation.json()['authorization_required'] is True
         assert compensation.json()['before'] == proposal['payload']
+        compensation_proposal = compensation.json()['proposal']
+        compensation_approval = restarted.post(
+            '/api/proposals/' + compensation_proposal['id'] + '/approve',
+            json={'context': scope, 'revision_id': str(compensation_proposal['revision']),
+                  'payload_hash': compensation_proposal['payload_hash']}, headers=reviewer)
+        assert compensation_approval.status_code == 200
+        compensation_dispatch = restarted.post(
+            '/api/proposals/' + compensation_proposal['id'] + '/dispatch-check',
+            json={'context': scope, 'revision_id': str(compensation_proposal['revision']),
+                  'payload': compensation_proposal['payload']}, headers=operator)
+        assert compensation_dispatch.status_code == 200 and compensation_dispatch.json()['status'] == 'allowed'
+        compensation_execution_response = restarted.post('/api/executions/prepare', json={
+            'context': scope, 'proposal_id': compensation_proposal['id'],
+            'revision_id': str(compensation_proposal['revision']),
+            'payload': compensation_proposal['payload'], 'idempotency_key': 'vertical-compensation-execution'},
+            headers=operator)
+        assert compensation_execution_response.status_code == 201
+        compensation_execution = compensation_execution_response.json()
+        compensation_sent = restarted.post('/api/executions/' + compensation_execution['id'] + '/send', json={
+            'context': scope, 'expected_version': compensation_execution['version'],
+            'idempotency_key': 'vertical-compensation-send'}, headers=operator)
+        assert compensation_sent.status_code == 200 and compensation_sent.json()['status'] == 'sent_assisted'
+        compensation_reconciled = restarted.post('/api/executions/' + compensation_execution['id'] + '/reconcile', json={
+            'context': scope, 'expected_version': compensation_sent.json()['version'], 'outcome': 'confirmed',
+            'external_reference': 'vertical-compensation-ref', 'verification': {'applied': True}}, headers=operator)
+        assert compensation_reconciled.status_code == 200 and compensation_reconciled.json()['status'] == 'confirmed'
         listed_executions = restarted.get('/api/executions', params=scope, headers=operator)
         assert listed_executions.status_code == 200 and listed_executions.json()['items'][0]['status'] == 'confirmed'
         execution_export = restarted.post('/api/exports/executions', json={'context': scope, 'ttl_seconds': 300,

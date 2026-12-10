@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 26,
-    "partial": 166
+    "accepted": 27,
+    "partial": 165
   },
   "stories": [
     {
@@ -1032,14 +1032,12 @@
         "US-10-01",
         "US-10-02"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent",
         "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
-      "remaining": [
-        "Compensation approval and execution remain a subsequent operator-controlled step."
-      ]
+      "remaining": []
     },
     {
       "id": "US-09-01",
