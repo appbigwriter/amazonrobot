@@ -14,7 +14,9 @@ class PersistedContexts:
         }]
 
 
-def test_worker_prefers_active_persisted_contexts():
+def test_worker_prefers_active_persisted_contexts(monkeypatch):
+    for name in ("CONTROL_TOWER_PROJECT_ID", "AMAZON_SP_API_SELLER_ID", "AMAZON_MARKETPLACE_ID"):
+        monkeypatch.delenv(name, raising=False)
     contexts = _default_contexts(PersistedContexts())
     assert len(contexts) == 1
     assert contexts[0].operation_id == "op-1"
