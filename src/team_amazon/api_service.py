@@ -2187,6 +2187,35 @@ class WorkerPlatform:
 
     def _build_tool_gateway(self, context: Any, scope: ContextScope) -> ToolGateway:
         gateway = ToolGateway()
+        def provider_vault() -> SecretVaultProvider:
+            return SecretVaultProvider()
+
+        def assert_provider_scope(vault: SecretVaultProvider, account_id: str, marketplace_id: str) -> None:
+            # A worker may serve several persisted contexts.  Never let an
+            # environment/Vault credential for one seller be used for another
+            # context merely because the tool arguments passed scope checks.
+            if str(vault.resolve("AMAZON_SP_API_SELLER_ID")) != str(account_id):
+                raise DomainError("provider_account_scope_mismatch", "Credencial SP-API não pertence à conta do contexto.")
+            if str(vault.resolve("AMAZON_MARKETPLACE_ID")) != str(marketplace_id):
+                raise DomainError("provider_marketplace_scope_mismatch", "Credencial SP-API não pertence ao marketplace do contexto.")
+
+        def read_listing(*, account_id: str, marketplace_id: str, sku: str, **_kw: Any) -> dict[str, Any]:
+            vault = provider_vault()
+            assert_provider_scope(vault, account_id, marketplace_id)
+            return AmazonReadClient(vault).get_listing(str(sku))
+
+        def read_report_snapshot(*, account_id: str, marketplace_id: str, report_type: str | None = None, **_kw: Any) -> dict[str, Any]:
+            vault = provider_vault()
+            assert_provider_scope(vault, account_id, marketplace_id)
+            return SpApiReportsClient(vault).fetch_latest_report_rows(
+                marketplace_id=str(marketplace_id), report_type=report_type)
+
+        def read_ads_campaigns(*, account_id: str, marketplace_id: str, **_kw: Any) -> dict[str, Any]:
+            # Ads profiles are not seller IDs, but the requested marketplace is
+            # still passed explicitly and all calls remain read-only.
+            return AmazonAdsApiClient(provider_vault()).fetch_campaigns(
+                marketplace_id=str(marketplace_id))
+
         gateway.register(
             ToolSpec("sql_read_products", mode="read", required_fields=("account_id", "marketplace_id"),
                      allowed_specialties=()),
@@ -2209,19 +2238,17 @@ class WorkerPlatform:
         gateway.register(
             ToolSpec("amazon_read_listing", mode="read", required_fields=("account_id", "marketplace_id", "sku"),
                      allowed_specialties=("catalog", "content", "intelligence", "health")),
-            lambda sku, **_kw: AmazonReadClient(SecretVaultProvider()).get_listing(str(sku)),
+            read_listing,
         )
         gateway.register(
             ToolSpec("amazon_read_report_snapshot", mode="read", required_fields=("account_id", "marketplace_id"),
                      allowed_specialties=("market", "intelligence", "ads", "health")),
-            lambda **kw: SpApiReportsClient(SecretVaultProvider()).fetch_latest_report_rows(
-                marketplace_id=str(kw["marketplace_id"]), report_type=kw.get("report_type")),
+            read_report_snapshot,
         )
         gateway.register(
             ToolSpec("amazon_ads_read_campaigns", mode="read", required_fields=("account_id", "marketplace_id"),
                      allowed_specialties=("ads", "finance", "intelligence")),
-            lambda **kw: AmazonAdsApiClient(SecretVaultProvider()).fetch_campaigns(
-                marketplace_id=str(kw["marketplace_id"])),
+            read_ads_campaigns,
         )
         return gateway
 

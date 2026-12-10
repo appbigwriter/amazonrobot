@@ -20,6 +20,10 @@ def test_agent_job_routes_requested_read_tool_through_gateway(monkeypatch):
                     "name": "sql_read_products",
                     "mode": "read",
                     "args": {"account_id": scope["account_id"], "marketplace_id": scope["marketplace_id"]},
+                }, {
+                    "name": "amazon_read_listing",
+                    "mode": "read",
+                    "args": {"account_id": scope["account_id"], "marketplace_id": scope["marketplace_id"], "sku": "SKU-1"},
                 }],
             },
         })
@@ -33,5 +37,7 @@ def test_agent_job_routes_requested_read_tool_through_gateway(monkeypatch):
         requested = stored["result"]["tool_context"]["requested_tools"]
         assert requested[0]["name"] == "sql_read_products"
         assert requested[0]["status"] == "allowed"
+        assert requested[1]["name"] == "amazon_read_listing"
+        assert requested[1]["status"] == "denied"
         assert any(event["tool"] == "sql_read_products" and event["status"] == "allowed"
                    for event in stored["result"]["tool_audit"])
