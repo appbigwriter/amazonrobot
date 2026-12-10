@@ -284,13 +284,14 @@ describe('cliente API da UI', () => {
   });
 
   it('preserva a decisão server-authoritative da proposta', async () => {
-    const client = new ApiClient('/api', async () => new Response(JSON.stringify({ generated_at: '2026-12-09T12:00:00Z', proposals: [{ proposal_id: 'proposal-1', revision: 2, status: 'draft', payload_hash: 'a'.repeat(64), can_decide: false, before: { title: 'Antes' }, after: { title: 'Depois' }, evidence_refs: ['ev-attach-1'] }] }), { status: 200 }));
+    const client = new ApiClient('/api', async () => new Response(JSON.stringify({ generated_at: '2026-12-09T12:00:00Z', evidence: [{ evidence_id: 'ev-attach-1', title: 'Fonte', access: 'available', metadata: { locator: { section: 'A.2', offset: 42, anchor: 'claims/title' } } }], proposals: [{ proposal_id: 'proposal-1', revision: 2, status: 'draft', payload_hash: 'a'.repeat(64), can_decide: false, before: { title: 'Antes' }, after: { title: 'Depois' }, evidence_refs: ['ev-attach-1'] }] }), { status: 200 }));
     const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'admin' as const };
     const dashboard = await client.dashboard(context);
     expect(dashboard.proposals[0].canDecide).toBe(false);
     expect(dashboard.proposals[0].status).toBe('draft');
     expect(dashboard.generatedAt).toBe('2026-12-09T12:00:00Z');
     expect(dashboard.proposals[0].evidence).toMatchObject([{ id: 'ev-attach-1', access: 'unavailable' }]);
+    expect(dashboard.evidence[0].locator).toEqual({ section: 'A.2', offset: 42, anchor: 'claims/title' });
   });
 
   it('consulta e transiciona caso com versão e evidência explícitas', async () => {

@@ -108,7 +108,7 @@ O repositório contém mais de 60 arquivos Python em `src/team_amazon/`, porém 
 
 ## Atualização de verificação — 10 de dezembro de 2026
 
-Desde a redação inicial acima, a `DataTable` foi conectada à paginação por cursor e ao arquivamento em lote governado; a timeline recebeu atualização automática opcional. O único gap visual desses componentes que permanece aberto é o streaming SSE e a ampliação de formatos do `EvidenceViewer`.
+Desde a redação inicial acima, a `DataTable` foi conectada à paginação por cursor e ao arquivamento em lote governado; a timeline recebeu atualização automática opcional e streaming SSE autenticado com encerramento controlado; o `EvidenceViewer` ganhou localizadores ricos (`seção`, `offset` e `âncora`) além de página/linha. Permanecem a ampliação de formatos especializados, o merge visual de conflitos e validações contra renderizações externas.
 
 A auditoria de alinhamento foi revalidada contra o código e os testes atuais. Alguns itens da seção 2.2 já haviam sido implementados depois da redação inicial deste documento:
 
