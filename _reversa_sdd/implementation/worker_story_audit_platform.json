@@ -741,7 +741,7 @@
       "criteria_tested": [
         "Restore dry-run is fail-closed when external action state is unknown.",
         "Backup/restore script emits hashes and never reports external replay as performed.",
-        "Ephemeral PostgreSQL backup/restore roundtrip recovers a schema record without replaying external actions."
+        "Ephemeral PostgreSQL backup/restore roundtrip applies all project migrations, recovers a schema record and does not replay external actions."
       ],
       "remaining": [
         "A production-like homologation dump containing dossiers/history and measured RPO/RTO are still required before pilot release."

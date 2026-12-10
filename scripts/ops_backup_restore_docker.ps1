@@ -3,7 +3,10 @@
   Reproduz um ensaio isolado de backup/restore usando um PostgreSQL efêmero.
   O container é descartável e não acessa o Supabase configurado no .env.
 #>
-param([string]$ContainerName = "amazonrobot-ops-restore-$PID")
+param(
+    [string]$ContainerName = "amazonrobot-ops-restore-$PID",
+    [switch]$ApplyProjectMigrations
+)
 
 $ErrorActionPreference = "Stop"
 $image = "postgres:16-alpine"
@@ -18,6 +21,14 @@ try {
         Start-Sleep -Seconds 1
     }
     if (-not $ready) { throw "POSTGRES_NOT_READY" }
+    if ($ApplyProjectMigrations) {
+        $migrationDir = Join-Path (Split-Path $PSScriptRoot -Parent) "src/team_amazon/migrations"
+        foreach ($migration in Get-ChildItem $migrationDir -Filter "*.sql" | Sort-Object Name) {
+            $remoteSql = "/tmp/$($migration.Name)"
+            docker cp $migration.FullName "\${ContainerName}:$remoteSql" | Out-Null
+            docker exec $ContainerName psql -U postgres -d ops_source -v ON_ERROR_STOP=1 -f $remoteSql | Out-Null
+        }
+    }
     docker exec $ContainerName psql -U postgres -d ops_source -v ON_ERROR_STOP=1 -c "CREATE SCHEMA custom_amazonrobot; CREATE TABLE custom_amazonrobot.restore_probe(id integer primary key, marker text not null); INSERT INTO custom_amazonrobot.restore_probe VALUES (1,'ops-restore-ok');" | Out-Null
     docker exec $ContainerName pg_dump -U postgres -d ops_source --schema=custom_amazonrobot --format=custom --no-owner --no-acl --file=/tmp/ops.dump | Out-Null
     docker exec $ContainerName psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE ops_restore;" | Out-Null

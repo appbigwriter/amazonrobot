@@ -33,7 +33,7 @@ def test_ephemeral_postgres_backup_restore_roundtrip():
         pytest.skip("Docker daemon unavailable")
     script = Path(__file__).resolve().parents[1] / "scripts" / "ops_backup_restore_docker.ps1"
     result = subprocess.run(
-        ["pwsh", "-NoProfile", "-NonInteractive", "-File", str(script)],
+        ["pwsh", "-NoProfile", "-NonInteractive", "-File", str(script), "-ApplyProjectMigrations"],
         capture_output=True, text=True, timeout=90,
     )
     assert result.returncode == 0, result.stderr
