@@ -104,9 +104,11 @@ O repositório contém mais de 60 arquivos Python em `src/team_amazon/`, porém 
 ### P4 — Evolução de UX para Paridade Completa (`SPEC-11`..`24`, `39`..`48`)
 12. **Arquitetura de 8 áreas + deep-links + seletor de período + drawer persistente do Orquestrador (`SPEC-11`, `23`, `39`).**
 13. **Central de Produto completa e Amazon Custom visual (`SPEC-14`, `17`, `15`, `31`):** 12 áreas navegáveis no dossiê, editor PTD guiado por schema, gestão de mídia (imagens/vídeos/A+) e **prévia interativa do comprador** para personalização Amazon Custom (`US-17-04`).
-14. **Métricas adicionais e componentes avançados (`SPEC-12`, `21`, `40`..`48`):** métricas de conversão, margem e Ads, o Kanban governado do `TaskBoard`, o preview contextual do `EvidenceViewer` e a revalidação automática do `VersionComparator` já estão implementados localmente; permanecem paginação no servidor e suporte visual a formatos adicionais. A geração de PDF/XLSX já está implementada.
+14. **Métricas adicionais e componentes avançados (`SPEC-12`, `21`, `40`..`48`):** métricas de conversão, margem e Ads, o Kanban governado do `TaskBoard`, o preview contextual do `EvidenceViewer`, a paginação por cursor da `DataTable`, o arquivamento em lote governado e a revalidação automática do `VersionComparator` já estão implementados localmente; permanecem suporte visual a formatos adicionais e streaming SSE da auditoria. A geração de PDF/XLSX já está implementada.
 
 ## Atualização de verificação — 10 de dezembro de 2026
+
+Desde a redação inicial acima, a `DataTable` foi conectada à paginação por cursor e ao arquivamento em lote governado; a timeline recebeu atualização automática opcional. O único gap visual desses componentes que permanece aberto é o streaming SSE e a ampliação de formatos do `EvidenceViewer`.
 
 A auditoria de alinhamento foi revalidada contra o código e os testes atuais. Alguns itens da seção 2.2 já haviam sido implementados depois da redação inicial deste documento:
 
