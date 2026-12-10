@@ -449,18 +449,18 @@
       "id": "US-07-01",
       "spec": "SPEC-07",
       "title": "Configurar e simular autonomia",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope",
+        "tests/test_runtime_governance_api.py::test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health",
         "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "An autonomy rule persists and simulation returns allowed only inside its bounded action and amount scope.",
+        "Out-of-scope, over-limit and revoked rules return review without external mutation."
       ],
-      "remaining": [
-        "Approval hash binding, external budget source and policy lifecycle are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-07-02",

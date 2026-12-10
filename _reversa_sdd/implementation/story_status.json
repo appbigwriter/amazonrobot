@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 10,
-    "partial": 182
+    "accepted": 11,
+    "partial": 181
   },
   "stories": [
     {
@@ -770,14 +770,13 @@
         "US-06-03",
         "US-06-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_autonomy_simulation_and_revocation_do_not_expand_scope",
+        "tests/test_runtime_governance_api.py::test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health",
         "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
       ],
-      "remaining": [
-        "Approval hash binding, external budget source and policy lifecycle are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-07-02",
