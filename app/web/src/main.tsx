@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../..//ui/styles.css';
-import { ContextSelector, DataTable, DemoDataBanner, EvidenceViewer, MetricCard, PermissionAction, StateView, VersionComparator, useDemoData } from '../../ui/components';
+import { ContextSelector, DataTable, DemoDataBanner, EvidenceDownloadProvider, EvidenceViewer, MetricCard, PermissionAction, StateView, VersionComparator, useDemoData } from '../../ui/components';
 import { ApiClient, ApiError, emptyOperationalData } from '../../ui/api';
 import type { ApiCase, ApiTask, ApiSession, ConversationResult, DiagnosticResult, IntegrationStatus, OperationalData } from '../../ui/api';
 import { contextKey, idempotencyKey, shouldCreateIntent } from '../../ui/domain';
@@ -133,10 +133,10 @@ function App() {
 
   const isConnected = connectionState === 'connected' && Boolean(session) && !demoEnabled;
   const shellStatus = dashboardShellStatus(isConnected, demoEnabled, dataState);
-  return <div className="app-shell">
+  return <EvidenceDownloadProvider api={api} active={active} enabled={isConnected}><div className="app-shell">
     <aside className="sidebar"><div className="brand"><span className="brand-mark">TA</span><span>Team Amazon</span></div><nav aria-label="Navegação principal">{['Operação', 'Catálogo', 'Expansão', 'Governança', 'Sistema'].map((group) => <div key={group}><div className="nav-section">{group}</div>{routes.filter((route) => route.group === group).map((route) => <a key={route.path} href={route.path} aria-current={routeAriaCurrent(path, route.path)} className={`nav-link ${path === route.path ? 'active' : ''}`} onClick={(event) => { event.preventDefault(); navigate(route.path); }}>{route.label}</a>)}</div>)}</nav><div className="sidebar-footer">{shellStatus}</div></aside>
     <div className="main"><header className="topbar"><ContextSelector active={active} options={availableContexts} onChange={changeContext} /><div className="topbar-actions"><label className="period-control" htmlFor="global-period-select">Período<select id="global-period-select" value={String(periodDays)} onChange={(e) => setPeriodDays(e.target.value === 'all' ? 'all' : (Number(e.target.value) as 7 | 30 | 90))}><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option><option value="all">Todo período</option></select></label><button type="button" className="button button-subtle" onClick={() => setDrawerOpen(true)}>Orquestrador</button><ConnectionPanel state={connectionState} notice={connectionNotice} demoEnabled={demoEnabled} connected={isConnected} onConnect={connect} onDemo={optIntoDemo} onLeaveDemo={leaveDemo} onSignOut={signOut} /></div></header><main ref={mainRef} className="main-content"><DemoDataBanner enabled={demoEnabled} connected={isConnected} />{path === '/visao-geral' ? <Dashboard active={active} api={api} periodDays={periodDays} data={data} integrationStatus={integrationStatus} integrationStale={integrationStale} integrationForbidden={integrationForbidden} state={dataState} connected={isConnected} demoEnabled={demoEnabled} onReload={() => void loadData()} onNavigate={navigate} /> : <Page route={activeRoute} deepItemId={deepItemId} selection={search} periodDays={periodDays} active={active} authorizedContexts={availableContexts} data={data} integrationStatus={integrationStatus} state={dataState} api={api} connected={isConnected} demoEnabled={demoEnabled} onReload={() => void loadData()} onNavigate={navigate} onRefreshContexts={() => void refreshContexts()} />}</main><OrchestratorDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} active={active} api={api} connected={isConnected} demoEnabled={demoEnabled} /></div>
-  </div>;
+  </div></EvidenceDownloadProvider>;
 }
 
 function ConnectionPanel({ state, notice, demoEnabled, connected, onConnect, onDemo, onLeaveDemo, onSignOut }: { state: string; notice: string; demoEnabled: boolean; connected: boolean; onConnect: (token: string) => Promise<void>; onDemo: () => void; onLeaveDemo: () => void; onSignOut: () => void }) {

@@ -1,9 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { actionAvailability, contextKey, decisionCanSubmit, decisionFailureState, focusLoopIndex, metricDisplay, nextTableQuery, sortRows } from './domain';
 import type { ContextSwitchState, EvidenceRef, MetricValue, OperationContext, ProductRow, ProposalRevision, TableQuery } from './domain';
 import { contexts, evidence, metrics, products, proposal } from './fixtures';
-import { ApiError } from './api';
+import { ApiClient, ApiError } from './api';
 import type { EvidenceDownloadResult } from './api';
 import { proposalStatusClass, proposalStatusLabel } from './proposal';
 import { contextNoticeLive, contextNoticeRole } from './context';
@@ -96,15 +96,24 @@ export function DataTable({ rows, onSelect }: { rows: ProductRow[]; onSelect?: (
   </section>;
 }
 
+const evidenceDownloadContext = createContext<((evidenceId: string) => Promise<EvidenceDownloadResult>) | null>(null);
+
+export function EvidenceDownloadProvider({ api, active, enabled, children }: { api: ApiClient; active: OperationContext | null; enabled: boolean; children: ReactNode }) {
+  const download = enabled && active ? (evidenceId: string) => api.downloadEvidence(active, evidenceId) : null;
+  return <evidenceDownloadContext.Provider value={download}>{children}</evidenceDownloadContext.Provider>;
+}
+
 export function EvidenceViewer({ item, onDownload }: { item: EvidenceRef; onDownload?: () => Promise<EvidenceDownloadResult> }) {
   const [notice, setNotice] = useState('');
   const [preview, setPreview] = useState<{ url: string; contentType: string; filename: string } | null>(null);
   const [previewStatus, setPreviewStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const contextualDownload = useContext(evidenceDownloadContext);
+  const download = onDownload ?? (contextualDownload ? () => contextualDownload(item.id) : undefined);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
   const accessLabel = { available: 'Disponível', forbidden: 'Sem permissão', unavailable: 'Origem indisponível', quarantined: 'Em quarentena' }[item.access];
-  async function openPreview() { if (!onDownload || item.access !== 'available') return; setPreviewStatus('loading'); setNotice(''); try { const file = await onDownload(); setPreview((current) => { if (current) URL.revokeObjectURL(current.url); return { url: URL.createObjectURL(file.blob), contentType: file.contentType || file.blob.type, filename: file.filename }; }); setPreviewStatus('idle'); } catch { setPreviewStatus('error'); setNotice('Não foi possível carregar a pré-visualização autorizada.'); } }
+  async function openPreview() { if (!download || item.access !== 'available') return; setPreviewStatus('loading'); setNotice(''); try { const file = await download(); setPreview((current) => { if (current) URL.revokeObjectURL(current.url); return { url: URL.createObjectURL(file.blob), contentType: file.contentType || file.blob.type, filename: file.filename }; }); setPreviewStatus('idle'); } catch { setPreviewStatus('error'); setNotice('Não foi possível carregar a pré-visualização autorizada.'); } }
   const canEmbed = Boolean(preview && (preview.contentType.startsWith('image/') || preview.contentType === 'application/pdf' || preview.contentType.startsWith('text/')));
-  return <article className="evidence-card"><div className="evidence-heading"><span className="eyebrow">Evidência · revisão {item.revision}</span><span className={`status-chip status-${item.access}`}>{accessLabel}</span></div><h3>{item.title}</h3><p className="muted">Fonte: {item.source} · observado: {item.observedAt ?? 'não disponível'}</p>{item.access === 'available' && item.excerpt ? <p tabIndex={0}>{item.excerpt}</p> : <StateView state={item.access === 'forbidden' ? 'forbidden' : item.access === 'quarantined' ? 'error' : 'empty'}>{item.access === 'unavailable' && item.observedAt ? `Última observação: ${item.observedAt}.` : undefined}</StateView>}{item.access === 'available' && <><div className="button-row">{onDownload && <button className="button button-subtle" onClick={() => void openPreview()} disabled={previewStatus === 'loading'}>{previewStatus === 'loading' ? 'Carregando…' : 'Pré-visualizar autorizado'}</button>}<button className="button button-subtle" onClick={() => setNotice('Solicitação registrada; o servidor deve revalidar autorização antes do download.')}>Abrir revisão autorizada</button></div>{preview && <div className="evidence-preview" aria-label={`Pré-visualização de ${preview.filename}`}>{canEmbed ? <iframe title={`Pré-visualização de ${preview.filename}`} src={preview.url} /> : <p className="muted">Formato binário não incorporável; use o download autorizado para abrir o arquivo.</p>}</div>}{notice && <p className="muted" role={previewStatus === 'error' ? 'alert' : 'status'}>{notice}</p>}</>}{item.action}</article>;
+  return <article className="evidence-card"><div className="evidence-heading"><span className="eyebrow">Evidência · revisão {item.revision}</span><span className={`status-chip status-${item.access}`}>{accessLabel}</span></div><h3>{item.title}</h3><p className="muted">Fonte: {item.source} · observado: {item.observedAt ?? 'não disponível'}</p>{item.access === 'available' && item.excerpt ? <p tabIndex={0}>{item.excerpt}</p> : <StateView state={item.access === 'forbidden' ? 'forbidden' : item.access === 'quarantined' ? 'error' : 'empty'}>{item.access === 'unavailable' && item.observedAt ? `Última observação: ${item.observedAt}.` : undefined}</StateView>}{item.access === 'available' && <><div className="button-row">{download && <button className="button button-subtle" onClick={() => void openPreview()} disabled={previewStatus === 'loading'}>{previewStatus === 'loading' ? 'Carregando…' : 'Pré-visualizar autorizado'}</button>}<button className="button button-subtle" onClick={() => setNotice('Solicitação registrada; o servidor deve revalidar autorização antes do download.')}>Abrir revisão autorizada</button></div>{preview && <div className="evidence-preview" aria-label={`Pré-visualização de ${preview.filename}`}>{canEmbed ? <iframe title={`Pré-visualização de ${preview.filename}`} src={preview.url} /> : <p className="muted">Formato binário não incorporável; use o download autorizado para abrir o arquivo.</p>}</div>}{notice && <p className="muted" role={previewStatus === 'error' ? 'alert' : 'status'}>{notice}</p>}</>}{item.action}</article>;
 }
 
 function displayComparisonValue(value: unknown): string { if (typeof value === 'string') return value; try { return JSON.stringify(value, null, 2) ?? String(value); } catch { return String(value); } }
