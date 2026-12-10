@@ -9,7 +9,9 @@ import io
 import json
 import os
 import smtplib
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -408,16 +410,54 @@ class SpApiListingsWriteClient(BaseAmazonExternalConnector):
 class AmazonAdsApiClient(BaseAmazonExternalConnector):
     provider = "amazon_ads_api"
 
+    def __init__(self, vault: SecretVaultProvider | None = None) -> None:
+        super().__init__(vault)
+        self._token = ""
+        self._token_expires = 0.0
+
     def is_configured(self) -> bool:
         return all(bool(self.vault.resolve(k)) for k in ("AMAZON_ADS_CLIENT_ID", "AMAZON_ADS_CLIENT_SECRET", "AMAZON_ADS_REFRESH_TOKEN", "AMAZON_ADS_PROFILE_ID"))
+
+    def _access_token(self) -> str:
+        if self._token and time.monotonic() < self._token_expires:
+            return self._token
+        req = urllib.request.Request(
+            "https://api.amazon.com/auth/o2/token",
+            data=(
+                f"grant_type=refresh_token&refresh_token={urllib.parse.quote(self.vault.resolve('AMAZON_ADS_REFRESH_TOKEN'))}"
+                f"&client_id={urllib.parse.quote(self.vault.resolve('AMAZON_ADS_CLIENT_ID'))}"
+                f"&client_secret={urllib.parse.quote(self.vault.resolve('AMAZON_ADS_CLIENT_SECRET'))}"
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            token = str(data.get("access_token") or "").strip()
+            expires = int(data.get("expires_in") or 0)
+            if not token or expires <= 0:
+                raise ValueError
+        except Exception as exc:
+            raise RuntimeError("ads_token_failed") from exc
+        self._token = token
+        self._token_expires = time.monotonic() + max(30, expires - 60)
+        return token
 
     def fetch_campaigns(self, *, marketplace_id: str) -> dict[str, Any]:
         if not self.is_configured():
             return self._blocked("ads_credentials_missing", "Credenciais Amazon Ads API ausentes.", extra={"marketplace_id": marketplace_id})
-        endpoint = str(self.vault.environ.get("AMAZON_ADS_ENDPOINT", "")).strip()
-        if not endpoint:
-            return self._blocked("ads_endpoint_not_configured", "Endpoint de leitura Amazon Ads API não configurado.", extra={"marketplace_id": marketplace_id})
-        req = urllib.request.Request(f"{endpoint.rstrip('/')}/campaigns?marketplaceId={marketplace_id}", headers={"Accept": "application/json"})
+        endpoint = str(self.vault.environ.get("AMAZON_ADS_ENDPOINT", "https://advertising-api.amazon.com")).strip()
+        try:
+            token = self._access_token()
+        except RuntimeError:
+            return self._blocked("ads_token_failed", "Não foi possível obter token OAuth da Amazon Ads.", extra={"marketplace_id": marketplace_id})
+        req = urllib.request.Request(
+            f"{endpoint.rstrip('/')}/sp/campaigns?marketplaceId={marketplace_id}",
+            headers={"Accept": "application/json", "Authorization": f"Bearer {token}",
+                     "Amazon-Advertising-API-ClientId": self.vault.resolve("AMAZON_ADS_CLIENT_ID"),
+                     "Amazon-Advertising-API-Scope": self.vault.resolve("AMAZON_ADS_PROFILE_ID")},
+        )
         try:
             with urllib.request.urlopen(req, timeout=8) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
