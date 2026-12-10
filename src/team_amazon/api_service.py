@@ -2202,6 +2202,27 @@ class WorkerPlatform:
                      allowed_specialties=("catalog", "content", "intelligence")),
             lambda product_id, **_kw: self.inspect_product_catalog(context, product_id, {}),
         )
+        # External provider tools are read-only by construction.  They are
+        # registered in the gateway (rather than called directly by an agent)
+        # so scope checks, specialty allowlists and audit records are applied
+        # uniformly to SP-API and Ads observations.
+        gateway.register(
+            ToolSpec("amazon_read_listing", mode="read", required_fields=("account_id", "marketplace_id", "sku"),
+                     allowed_specialties=("catalog", "content", "intelligence", "health")),
+            lambda sku, **_kw: AmazonReadClient(SecretVaultProvider()).get_listing(str(sku)),
+        )
+        gateway.register(
+            ToolSpec("amazon_read_report_snapshot", mode="read", required_fields=("account_id", "marketplace_id"),
+                     allowed_specialties=("market", "intelligence", "ads", "health")),
+            lambda **kw: SpApiReportsClient(SecretVaultProvider()).fetch_latest_report_rows(
+                marketplace_id=str(kw["marketplace_id"]), report_type=kw.get("report_type")),
+        )
+        gateway.register(
+            ToolSpec("amazon_ads_read_campaigns", mode="read", required_fields=("account_id", "marketplace_id"),
+                     allowed_specialties=("ads", "finance", "intelligence")),
+            lambda **kw: AmazonAdsApiClient(SecretVaultProvider()).fetch_campaigns(
+                marketplace_id=str(kw["marketplace_id"])),
+        )
         return gateway
 
     def run_agent_job(self, context: Any, job_id: str, *, expected_version: int, actor_id: str) -> dict[str, Any]:
@@ -2251,6 +2272,22 @@ class WorkerPlatform:
             tool_ctx["evidences_in_context"] = ev_res.get("evidences_count", 0)
         except Exception:
             pass
+        requested_tools = raw_payload.get("tool_calls") or []
+        if isinstance(requested_tools, list):
+            for requested in requested_tools[:8]:
+                if not isinstance(requested, Mapping):
+                    continue
+                name = str(requested.get("name") or "").strip()
+                args = requested.get("args") if isinstance(requested.get("args"), Mapping) else {}
+                mode = str(requested.get("mode") or "read")
+                if not name:
+                    continue
+                call = ToolCall(name, dict(args), run.run_id, mode)
+                try:
+                    output = gateway.call(call, specialty=specialty, scope=scope)
+                    tool_ctx.setdefault("requested_tools", []).append({"name": name, "status": "allowed", "output": output})
+                except Exception as exc:
+                    tool_ctx.setdefault("requested_tools", []).append({"name": name, "status": "denied", "reason": str(exc)})
         payload = {**raw_payload, 'scope': scope.to_dict(), 'tool_context': tool_ctx}
         result = executor.execute(run.run_id, lambda _r: agent.analyze(payload))
         computed_cost: Decimal | None = None
@@ -2265,7 +2302,8 @@ class WorkerPlatform:
             if total_tok > 0:
                 computed_cost = (Decimal(total_tok) * Decimal('0.000001')).quantize(Decimal('0.000001'))
                 cost_status = 'estimated'
-        result_dict = {**result.to_dict(), 'tool_audit': gateway.audit, 'llm_usage': llm_usage}
+        result_dict = {**result.to_dict(), 'tool_context': tool_ctx,
+                       'tool_audit': gateway.audit, 'llm_usage': llm_usage}
         usage = self.record_usage(
             context,
             task_id=str(job.get('task_id') or job['id']),
