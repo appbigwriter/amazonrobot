@@ -13,6 +13,8 @@ Resultado do contexto Amazon configurado no `.env`:
 - Catalog Items retornou `observed`;
 - Competitive Pricing retornou `amazon_access_denied`;
 - o fluxo de sincronização persistiu uma evidência e um snapshot interno;
+- o endpoint autenticado `POST /api/catalog-pricing/sync` retornou HTTP 200 e
+  registrou a auditoria do fluxo;
 - `external_mutation` permaneceu `false`.
 
 Conclusão: Catalog está verificado em leitura no contexto Amazon atual.
