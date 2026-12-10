@@ -1604,7 +1604,7 @@
         "Evidence access states and safe excerpt rendering exist locally."
       ],
       "remaining": [
-        "Authorized download is not implemented; browser accessibility remains."
+      "Authorized download is implemented in the server/API and TaskBoard; native browser download and screen-reader acceptance remain."
       ]
     },
     {
@@ -1641,7 +1641,7 @@
         "Evidence access states and safe excerpt rendering exist locally."
       ],
       "remaining": [
-        "Authorized download is not implemented; browser accessibility remains."
+      "Authorized download is implemented in the server/API and TaskBoard; native browser download and screen-reader acceptance remain."
       ]
     },
     {
