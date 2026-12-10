@@ -433,6 +433,54 @@ class PostgresPersistence:
             rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,source_type,source_ref,checksum,classification,status,observed_at,collected_at,metadata,version FROM {SCHEMA}.evidences WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY collected_at,id", (operation_id, account_id, marketplace_id)).fetchall()
             return [self._response(row) for row in rows]
 
+    def persist_external_snapshot(self, context: Any, *, provider: str, snapshot_ref: str,
+                                  checksum: str, payload: Mapping[str, Any], row_count: int,
+                                  status: str, observed_at: datetime,
+                                  evidence_id: UUID | str | None = None) -> dict[str, Any]:
+        """Persist a bounded provider snapshot idempotently inside the scope."""
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(provider, str) or not provider.strip() or not isinstance(snapshot_ref, str) or not snapshot_ref.strip():
+            raise DomainError("snapshot_identity_invalid", "Snapshot exige provider e referência.")
+        if not isinstance(checksum, str) or len(checksum) < 16 or not isinstance(row_count, int) or isinstance(row_count, bool) or row_count < 0:
+            raise DomainError("snapshot_metadata_invalid", "Metadados de snapshot inválidos.")
+        if status not in {"observed", "partial", "waiting_data", "failed"}:
+            raise DomainError("snapshot_status_invalid", "Status de snapshot inválido.")
+        if not isinstance(observed_at, datetime):
+            raise DomainError("snapshot_observed_at_invalid", "Data do snapshot inválida.")
+        snapshot_id = uuid4()
+        columns = "id,operation_id,account_id,marketplace_id,provider,snapshot_ref,checksum,payload,row_count,status,evidence_id,observed_at,created_at"
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.external_snapshots
+                (id,operation_id,account_id,marketplace_id,provider,snapshot_ref,checksum,payload,row_count,status,evidence_id,observed_at)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (operation_id,account_id,marketplace_id,provider,snapshot_ref) DO UPDATE
+                SET checksum=EXCLUDED.checksum,payload=EXCLUDED.payload,row_count=EXCLUDED.row_count,
+                    status=EXCLUDED.status,evidence_id=EXCLUDED.evidence_id,observed_at=EXCLUDED.observed_at
+                RETURNING {columns}""",
+                (snapshot_id, operation_id, account_id, marketplace_id, provider.strip(), snapshot_ref.strip(),
+                 checksum, Jsonb(_json(payload)), row_count, status, UUID(str(evidence_id)) if evidence_id else None, observed_at),
+            ).fetchone()
+            assert row is not None
+            return self._response(row)
+
+    def list_external_snapshots(self, context: Any, *, provider: str | None = None,
+                                limit: int = 50) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
+            raise DomainError("snapshot_limit_invalid", "Limite de snapshots inválido.")
+        predicates = ["operation_id=%s", "account_id=%s", "marketplace_id=%s"]
+        params: list[Any] = [operation_id, account_id, marketplace_id]
+        if provider is not None:
+            predicates.append("provider=%s")
+            params.append(provider)
+        with self._scoped(context) as cur:
+            rows = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,provider,snapshot_ref,checksum,payload,row_count,status,evidence_id,observed_at,created_at FROM {SCHEMA}.external_snapshots WHERE {' AND '.join(predicates)} ORDER BY observed_at DESC,id DESC LIMIT %s",
+                (*params, limit),
+            ).fetchall()
+            return [self._response(row) for row in rows]
+
     def list_evidences_page(self, context: Any, *, source_type: str, limit: int = 50,
                             cursor: int = 0) -> dict[str, Any]:
         """Read one bounded, contextual evidence page without loading the collection."""

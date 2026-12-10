@@ -2853,6 +2853,12 @@ class WorkerPlatform:
             return self._db().list_orchestrator_sessions(context)
         return []
 
+    def list_external_snapshots(self, context: Any, *, provider: str | None = None,
+                                limit: int = 50) -> list[dict[str, Any]]:
+        if hasattr(self._db(), 'list_external_snapshots'):
+            return self._db().list_external_snapshots(context, provider=provider, limit=limit)
+        return []
+
     def run_checkpoint_sync(self, context: Any, *, provider: str = 'amazon_sp_api_reports',
                             rows: list[Mapping[str, Any]] | None = None) -> dict[str, Any]:
         client = SpApiReportsClient(SecretVaultProvider())
@@ -2863,8 +2869,29 @@ class WorkerPlatform:
             fetch_page=lambda cursor: client.fetch_page(account_id=context.account_id, marketplace_id=context.marketplace_id, cursor=cursor, rows_override=rows),
             persist_page=lambda batch: collected.extend(dict(item) for item in batch),
         )
+        evidence_id = None
+        snapshot = None
+        if collected and hasattr(self._db(), 'create_evidence'):
+            encoded = json.dumps(collected, sort_keys=True, ensure_ascii=False, default=str).encode('utf-8')
+            checksum = hashlib.sha256(encoded).hexdigest()
+            observed_at = datetime.now(timezone.utc)
+            evidence = self._db().create_evidence(
+                context, source_type=provider, source_ref=f"{provider}:{checksum[:24]}",
+                checksum=checksum, classification='operational', observed_at=observed_at,
+                collected_at=observed_at, metadata={'row_count': len(collected), 'status': result.status},
+                idempotency_key=f"snapshot-evidence:{provider}:{checksum}",
+            )
+            evidence_id = evidence.get('id')
+            if hasattr(self._db(), 'persist_external_snapshot'):
+                snapshot = self._db().persist_external_snapshot(
+                    context, provider=provider, snapshot_ref=checksum[:32], checksum=checksum,
+                    payload={'rows': collected}, row_count=len(collected), status='observed',
+                    observed_at=observed_at, evidence_id=evidence_id,
+                )
         return {'status': result.status, 'items_seen': result.items_seen, 'pages': result.pages,
-                'warnings': list(result.warnings), 'external_mutation': False}
+                'warnings': list(result.warnings), 'evidence_id': evidence_id,
+                'snapshot_id': snapshot.get('id') if snapshot else None,
+                'external_mutation': False}
 
     def dispatch_notification_channel(self, context: Any, *, channel: str, recipient: str, subject: str, body: str,
                                       quiet_hours_active: bool = False) -> dict[str, Any]:

@@ -1250,9 +1250,13 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
         actor, _access, auth_service = context_auth_with_service(context, None, "read", credentials)
         result = store.dashboard(context)
-        principal = auth_service.principals[actor]
+        # The principal may have been resolved dynamically from a persisted
+        # access_grant.  Resolve its roles defensively instead of assuming an
+        # environment-backed principal is present in the in-memory registry.
+        principal = auth_service.principals.get(actor)
+        roles = set(principal.roles) if principal is not None else set()
         for proposal in result['proposals']:
-            proposal['can_decide'] = bool(principal.roles & {'admin', 'approver'}) and proposal['status'] == 'draft'
+            proposal['can_decide'] = bool(roles & {'admin', 'approver', 'reviewer'}) and proposal['status'] == 'draft'
         return result
 
     @application.get("/api/notifications")
@@ -3149,6 +3153,15 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="sync:checkpoint-run",
                                  object_type="sync", object_id=body.provider, result=res["status"])
         return res
+
+    @application.get("/api/integrations/snapshots")
+    def external_snapshots(operation_id: str, account_id: str, marketplace_id: str,
+                           provider: str | None = None, limit: int = 50,
+                           credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_external_snapshots(context, provider=provider, limit=limit),
+                "external_mutation": False}
 
     @application.post("/api/notifications/dispatch")
     def dispatch_notification_route(body: NotificationDispatchPayload,

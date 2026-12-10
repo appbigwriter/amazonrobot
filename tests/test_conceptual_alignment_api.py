@@ -175,7 +175,7 @@ def test_migration_004_conceptual_domain_autonomy_and_orchestrator_rls():
         "AUTHORITY_ADMIN_MARKETPLACES": scope["marketplace_id"],
     })
     with PostgresPersistence(dsn) as db:
-        assert set(db.migrate()).issubset({"001_custom_amazonrobot.sql", "002_onboarding_sessions.sql", "003_runtime_governance.sql", "004_conceptual_domain.sql"})
+        assert set(db.migrate()).issubset({"001_custom_amazonrobot.sql", "002_onboarding_sessions.sql", "003_runtime_governance.sql", "004_conceptual_domain.sql", "005_external_snapshots.sql"})
         app = create_app(WorkerPlatform(db))
         hdr = {"Authorization": "Bearer pg004-admin"}
         with TestClient(app) as client:
