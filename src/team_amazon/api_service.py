@@ -209,7 +209,16 @@ class WorkerPlatform:
 
     def list_products_page(self, context: Any, *, cursor: str | None = None, limit: int = 50,
                            search: str = "") -> dict[str, Any]:
-        page = self._db().list_products_page(context, cursor=cursor, limit=limit, search=search)
+        reader = getattr(self._db(), "list_products_page", None)
+        if reader is None:
+            items = self.list_products(context)
+            term = search.strip().lower()
+            if term:
+                items = [item for item in items if term in " ".join(str(item.get(key) or "") for key in ("name", "asin", "sku")).lower()]
+            start = int(cursor or 0) if cursor and cursor.isdigit() else 0
+            page_items = items[start:start + limit]
+            return {"items": page_items, "next_cursor": str(start + limit) if start + limit < len(items) else None, "total": len(items), "limit": limit}
+        page = reader(context, cursor=cursor, limit=limit, search=search)
         page["items"] = [{**p, 'state': 'observed' if p.get('observed') else 'unknown',
                            'last_observed': (p.get('observed') or {}).get('observed_at')}
                           for p in page["items"]]

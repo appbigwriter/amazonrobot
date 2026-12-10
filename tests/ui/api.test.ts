@@ -32,6 +32,24 @@ describe('cliente API da UI', () => {
     expect(second.metrics[0].id).toBe(first.metrics[0].id);
   });
 
+  it('consulta produtos por cursor sem perder o escopo do contexto', async () => {
+    let requestUrl = '';
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      requestUrl = String(input);
+      return new Response(JSON.stringify({ items: [{ id: 'p1', name: 'Produto', marketplace_id: 'br', state: 'observed' }], next_cursor: 'abc', total: 21, limit: 10 }), { status: 200 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
+    const page = await client.productsPage(context, { cursor: 'prev', limit: 10, search: 'produto' });
+    expect(requestUrl).toContain('/products?');
+    expect(requestUrl).toContain('operation_id=op-1');
+    expect(requestUrl).toContain('cursor=prev');
+    expect(requestUrl).toContain('search=produto');
+    expect(page.nextCursor).toBe('abc');
+    expect(page.total).toBe(21);
+    expect(page.items[0].id).toBe('p1');
+  });
+
   it('registra contexto multi-conta e preserva a permissão do administrador', async () => {
     let body = '';
     const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
