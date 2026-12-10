@@ -2216,6 +2216,17 @@ class WorkerPlatform:
             return AmazonAdsApiClient(provider_vault()).fetch_campaigns(
                 marketplace_id=str(marketplace_id))
 
+        def calculate_financials(*, price: Any, unit_cost: Any, fees: Any, shipping: Any,
+                                 taxes: Any, packaging: Any, currency: str,
+                                 observed_on: Any, valid_until: Any = None,
+                                 missing_costs: Any = (), **_kw: Any) -> dict[str, Any]:
+            return calculate_economics(EconomicInputs(
+                price=price, unit_cost=unit_cost, fees=fees, shipping=shipping,
+                taxes=taxes, packaging=packaging, currency=currency,
+                observed_on=observed_on, valid_until=valid_until,
+                missing_costs=tuple(missing_costs or ()),
+            ))
+
         gateway.register(
             ToolSpec("sql_read_products", mode="read", required_fields=("account_id", "marketplace_id"),
                      allowed_specialties=()),
@@ -2249,6 +2260,13 @@ class WorkerPlatform:
             ToolSpec("amazon_ads_read_campaigns", mode="read", required_fields=("account_id", "marketplace_id"),
                      allowed_specialties=("ads", "finance", "intelligence")),
             read_ads_campaigns,
+        )
+        gateway.register(
+            ToolSpec("calculate_economics", mode="read",
+                     required_fields=("account_id", "marketplace_id", "price", "unit_cost", "fees",
+                                      "shipping", "taxes", "packaging", "currency", "observed_on"),
+                     allowed_specialties=("finance", "ads", "market")),
+            calculate_financials,
         )
         return gateway
 

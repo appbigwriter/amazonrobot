@@ -69,3 +69,30 @@ def test_agent_job_records_llm_provider_failure_without_stranding_job(monkeypatc
         assert body["status"] in {"completed", "waiting_data"}
         assert body["result"]["llm_error"] == "openai_connection_failed"
         assert body["cost_status"] == "unknown"
+
+
+def test_finance_agent_can_use_scoped_economics_tool(monkeypatch):
+    scope = {"operation_id": "op-finance-tool", "account_id": "acct-finance-tool", "marketplace_id": "ATVPDKIKX0DER"}
+    _admin, operator, _viewer = _setup_auth(monkeypatch, scope)
+    platform = WorkerPlatform(InMemoryE2EDB())
+    with TestClient(create_app(platform)) as client:
+        queued = client.post("/api/agents/jobs", headers=operator, json={
+            "context": scope, "specialty": "finance",
+            "payload": {"objective": "calcular margem", "tool_calls": [{
+                "name": "calculate_economics", "mode": "read",
+                "args": {
+                    **scope, "price": "100", "unit_cost": "30", "fees": "10",
+                    "shipping": "5", "taxes": "5", "packaging": "2",
+                    "currency": "USD", "observed_on": "2026-12-10",
+                },
+            }]},
+        })
+        assert queued.status_code == 201, queued.text
+        job = queued.json()
+        result = client.post(f"/api/agents/jobs/{job['id']}/run", headers=operator, json={
+            "context": scope, "expected_version": job["version"],
+        })
+        assert result.status_code == 200, result.text
+        requested = result.json()["result"]["tool_context"]["requested_tools"]
+        assert requested[0]["status"] == "allowed"
+        assert requested[0]["output"]["unit_contribution"] == "48"
