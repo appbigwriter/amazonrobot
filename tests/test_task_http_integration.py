@@ -169,3 +169,38 @@ def test_task_http_creation_is_idempotent(monkeypatch):
             for table in ('audit_events', 'idempotency_keys', 'tasks', 'cases'):
                 cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))
         db.close()
+
+
+@pytest.mark.integration
+def test_task_http_lists_persisted_dependency_graph(monkeypatch):
+    dsn = dotenv_values(Path(__file__).parents[1] / '.env').get('DATABASE_URL')
+    if not dsn:
+        pytest.skip('DATABASE_URL not configured')
+    scope = {'operation_id': 'task-dag-http-' + str(uuid4()), 'account_id': 'test-seller', 'marketplace_id': 'test-market'}
+    for key, value in {'DATABASE_URL': dsn, 'CONTROL_TOWER_PROJECT_ID': scope['operation_id'],
+                       'AMAZON_SP_API_SELLER_ID': scope['account_id'], 'AMAZON_MARKETPLACE_ID': scope['marketplace_id'],
+                       'AUTHORITY_OPERATOR_TOKEN': 'task-dag-operator',
+                       'AUTHORITY_OPERATOR_OPERATIONS': scope['operation_id'],
+                       'AUTHORITY_OPERATOR_ACCOUNTS': scope['account_id'],
+                       'AUTHORITY_OPERATOR_MARKETPLACES': scope['marketplace_id']}.items():
+        monkeypatch.setenv(key, value)
+    headers = {'Authorization': 'Bearer task-dag-operator'}
+    db = PostgresPersistence(dsn)
+    try:
+        with TestClient(create_app(WorkerPlatform(db))) as client:
+            case = client.post('/api/cases', json={'context': scope, 'report': 'DAG', 'hypothesis': 'Dependency order'}, headers=headers)
+            assert case.status_code == 201, case.text
+            base = {'context': scope, 'case_id': case.json()['id'], 'assignee': 'operator', 'criterion': 'Review'}
+            first = client.post('/api/tasks', json={**base, 'title': 'Collect evidence'}, headers=headers)
+            assert first.status_code == 201, first.text
+            second = client.post('/api/tasks', json={**base, 'title': 'Review evidence', 'depends_on': [first.json()['id']]}, headers=headers)
+            assert second.status_code == 201, second.text
+            listed = client.get('/api/tasks', params={**scope, 'case_id': case.json()['id']}, headers=headers)
+            assert listed.status_code == 200, listed.text
+            dependency = next(item for item in listed.json()['items'] if item['id'] == second.json()['id'])
+            assert dependency['depends_on'] == [first.json()['id']]
+    finally:
+        with db._scoped(scope) as cursor:
+            for table in ('audit_events', 'idempotency_keys', 'tasks', 'cases'):
+                cursor.execute(f'DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s', (scope['operation_id'],))
+        db.close()

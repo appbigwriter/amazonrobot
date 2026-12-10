@@ -397,10 +397,12 @@
       "evidence_paths": [
         "tests/test_platform_runtime.py::ComponentTests::test_workflow_rejects_cycle_and_unverified_completion",
         "tests/test_persistence.py::test_task_persistence_rejects_unknown_and_cyclic_dependencies",
-        "tests/test_task_http_integration.py::test_task_http_creation_is_idempotent"
+        "tests/test_task_http_integration.py::test_task_http_creation_is_idempotent",
+        "tests/test_task_http_integration.py::test_task_http_lists_persisted_dependency_graph"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Unknown and cyclic dependencies are rejected before persistence.",
+        "The public task API persists and returns the dependency graph in the authorized case context."
       ],
       "remaining": [
         "Batch DAG acceptance is covered in persistence; browser-level dependency visualization remains pending."
