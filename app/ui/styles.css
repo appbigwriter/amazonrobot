@@ -129,6 +129,7 @@ tr:focus-visible { outline: 3px solid #6ab8bd; outline-offset: -3px; }
 .evidence-preview img { display: block; max-width: 100%; max-height: 520px; margin: 0 auto; object-fit: contain; }
 .evidence-preview video { display: block; width: 100%; max-height: 520px; background: #111; }
 .evidence-preview audio { display: block; width: 100%; }
+.evidence-text-preview { max-height: 24rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .evidence-highlight { background: #ffe58a; color: #111; padding: 0 2px; border-radius: 2px; }
 .evidence-locator { font-size: 0.88rem; color: #425466; }
 .evidence-heading { display: flex; justify-content: space-between; gap: 8px; }

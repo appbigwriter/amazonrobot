@@ -693,6 +693,7 @@ export function EvidenceViewer({
     url: string;
     contentType: string;
     filename: string;
+    text?: string;
   } | null>(null);
   const [previewStatus, setPreviewStatus] = useState<
     "idle" | "loading" | "error"
@@ -719,12 +720,20 @@ export function EvidenceViewer({
     setNotice("");
     try {
       const file = await download();
+      const contentType = file.contentType || file.blob.type;
+      const textual = contentType.startsWith("text/") ||
+        contentType === "application/json" ||
+        contentType === "application/csv" ||
+        contentType === "text/csv" ||
+        /\.(csv|json|txt|log)$/i.test(file.filename);
+      const text = textual ? (await file.blob.text()).slice(0, 100_000) : undefined;
       setPreview((current) => {
         if (current) URL.revokeObjectURL(current.url);
         return {
           url: URL.createObjectURL(file.blob),
-          contentType: file.contentType || file.blob.type,
+          contentType,
           filename: file.filename,
+          text,
         };
       });
       setPreviewStatus("idle");
@@ -805,7 +814,9 @@ export function EvidenceViewer({
               className="evidence-preview"
               aria-label={`Pré-visualização de ${preview.filename}`}
             >
-              {canEmbed && preview.contentType.startsWith("image/") ? (
+              {preview.text !== undefined ? (
+                <pre className="dossier-json evidence-text-preview" tabIndex={0} aria-label={`Conteúdo textual de ${preview.filename}`}>{preview.text}{preview.text.length >= 100_000 ? "\n… conteúdo truncado para pré-visualização segura …" : ""}</pre>
+              ) : canEmbed && preview.contentType.startsWith("image/") ? (
                 <img src={preview.url} alt={`Pré-visualização de ${preview.filename}`} />
               ) : canEmbed && preview.contentType.startsWith("video/") ? (
                 <video controls preload="metadata" src={preview.url} aria-label={`Pré-visualização de ${preview.filename}`} />
