@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
-from team_amazon.components import AuditTimelineEvent, BoardCard, BudgetEnvelope, ContextualListingSchema, DraftStore, PauseController, TaskBoard, TimelineView, ValidatedForm, filter_timeline, paginate_timeline
+from team_amazon.components import AuditTimelineEvent, BoardCard, BudgetEnvelope, ContextualListingSchema, DraftStore, PauseController, TaskBoard, TimelineView, ValidatedForm, filter_timeline, merge_draft_values, paginate_timeline
 from team_amazon.context import AccessContext, AuthorizationService, Principal
 from team_amazon.contracts import AuthorizationError, ConflictError, DomainError
 from team_amazon.evidence import EvidenceStore, Fact
@@ -208,6 +208,21 @@ class ComponentTests(unittest.TestCase):
             drafts.save("d1", {"title": "y"}, expected_revision=0)
         schema = ContextualListingSchema({"title": {"required": True}}, confirmed=False, source="unverified")
         self.assertFalse(schema.validate({"title": "x"})["valid"])
+
+    def test_draft_three_way_merge_preserves_non_conflicting_changes(self):
+        merged = merge_draft_values(
+            {"title": "Base", "color": "blue", "size": "M"},
+            {"title": "Meu título", "color": "blue", "size": "M"},
+            {"title": "Base", "color": "red", "size": "M"},
+        )
+        self.assertEqual(merged, {"status": "merged", "values": {"color": "red", "size": "M", "title": "Meu título"}, "conflicts": []})
+        drafts = DraftStore()
+        drafts.save("merge-1", {"title": "Base", "color": "blue"})
+        drafts.save("merge-1", {"title": "Remote", "color": "blue"}, expected_revision=1)
+        conflict = drafts.merge("merge-1", {"title": "Base", "color": "blue"}, {"title": "Local", "color": "green"})
+        self.assertEqual(conflict["status"], "conflict")
+        self.assertEqual(conflict["conflicts"][0]["field"], "title")
+        self.assertEqual(drafts.read("merge-1")["revision"], 2)
 
     def test_series_averages_only_observed_values_and_isolation(self):
         series = MetricSeries()

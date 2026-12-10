@@ -6,6 +6,35 @@ from typing import Iterable
 from .contracts import DomainError
 
 
+def merge_draft_values(base: dict, local: dict, remote: dict) -> dict:
+    """Three-way merge draft fields without silently choosing a conflict.
+
+    A field changed only on one side is merged automatically. A field changed
+    differently on both sides is returned in ``conflicts`` and omitted from the
+    merged values so a reviewer must choose explicitly.
+    """
+    if not all(isinstance(item, dict) for item in (base, local, remote)):
+        raise DomainError("draft_values_invalid", "Valores de rascunho inválidos.")
+    merged: dict = {}
+    conflicts: list[dict] = []
+    for field in sorted(set(base) | set(local) | set(remote)):
+        ancestor = base.get(field)
+        mine = local.get(field)
+        theirs = remote.get(field)
+        if mine == theirs:
+            if field in local or field in remote:
+                merged[field] = mine
+        elif mine == ancestor:
+            if field in remote:
+                merged[field] = theirs
+        elif theirs == ancestor:
+            if field in local:
+                merged[field] = mine
+        else:
+            conflicts.append({"field": field, "base": ancestor, "local": mine, "remote": theirs})
+    return {"status": "conflict" if conflicts else "merged", "values": merged, "conflicts": conflicts}
+
+
 @dataclass(frozen=True)
 class AuditTimelineEvent:
     event_id: str
@@ -169,6 +198,21 @@ class DraftStore:
     def read(self, draft_id: str) -> dict:
         revision, values = self._drafts[draft_id]
         return {"draft_id": draft_id, "revision": revision, "values": dict(values), "status": "draft"}
+
+    def merge(self, draft_id: str, base_values: dict, local_values: dict) -> dict:
+        """Merge against the latest remote revision, never overwriting conflicts."""
+        if draft_id not in self._drafts:
+            raise DomainError("draft_not_found", "Rascunho não encontrado.")
+        current_revision, remote_values = self._drafts[draft_id]
+        result = merge_draft_values(base_values, local_values, remote_values)
+        if result["conflicts"]:
+            return {"draft_id": draft_id, "revision": current_revision,
+                    "status": "conflict", "values": dict(remote_values),
+                    "merged_values": result["values"], "conflicts": result["conflicts"]}
+        revision = current_revision + 1
+        self._drafts[draft_id] = (revision, dict(result["values"]))
+        return {"draft_id": draft_id, "revision": revision, "status": "merged",
+                "values": dict(result["values"]), "conflicts": []}
 
 
 class ContextualListingSchema:
