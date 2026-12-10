@@ -1261,10 +1261,12 @@
       "evidence": [
         "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits",
         "tests/test_ops_backup_restore.py::test_restore_script_fails_closed_when_external_state_is_unknown",
-        "scripts/ops_backup_restore.ps1"
+        "tests/test_ops_backup_restore.py::test_ephemeral_postgres_backup_restore_roundtrip",
+        "scripts/ops_backup_restore.ps1",
+        "scripts/ops_backup_restore_docker.ps1"
       ],
       "remaining": [
-        "Incident qualification, production secret manager and restore gate need ops evidence."
+        "A production-like homologation dump containing dossiers/history and measured RPO/RTO are still required before pilot release."
       ]
     },
     {
