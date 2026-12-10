@@ -1034,10 +1034,11 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent"
+        "tests/test_platform_runtime.py::ComponentTests::test_execution_is_assisted_and_idempotent",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "remaining": [
-        "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
+        "Compensation approval and execution remain a subsequent operator-controlled step."
       ]
     },
     {
