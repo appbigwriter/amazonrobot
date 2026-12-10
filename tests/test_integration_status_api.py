@@ -58,6 +58,9 @@ def test_integration_status_returns_safe_progress_and_audits_without_cursor(monk
     assert body["amazon"]["sync_status"] == "partial"
     assert body["amazon"]["items_seen"] == 15
     assert body["amazon"]["has_more"] is True
+    assert body["amazon"]["mode"] == "read_only"
+    assert body["amazon"]["write_mode"] == "not_supported"
+    assert "sp_api_write_disabled_by_policy" in body["amazon"]["write_blockers"]
     event = next(item for item in backend.audit if item["action"] == "integration:status")
     assert event["metadata"]["items_seen"] == 15
     assert "opaque-secret-cursor" not in str(event)

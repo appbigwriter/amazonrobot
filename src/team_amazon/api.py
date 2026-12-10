@@ -36,6 +36,7 @@ from .economics import EconomicInputs
 from .security import Redactor
 from .exposure import ExposureError
 from .ads_exposure_report import AdsExposureReportError
+from .connectors import build_capabilities_matrix
 
 
 def _token_matches(candidate: str, provided: str) -> bool:
@@ -2503,8 +2504,17 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                           and amazon_settings.marketplace_id == marketplace_id)
         except (AmazonReadError, UnknownMarketplace):
             configured = False
+        write_capability = next(
+            (item for item in build_capabilities_matrix(
+                account_id, marketplace_id, os.environ, listings_read_configured=configured)
+             if item.get('id') == 'amazon:listings-write'),
+            {},
+        )
         result = {'amazon': {'configured': configured,
-                    'mode': 'read_only', 'last_import_at': last_import,
+                    'mode': 'controlled_write' if write_capability.get('configured') else 'read_only',
+                    'write_mode': write_capability.get('write_mode', 'not_supported'),
+                    'write_blockers': list(write_capability.get('limitations') or []),
+                    'last_import_at': last_import,
                     'sync_status': sync_status,
                     'has_more': has_more,
                     'items_seen': items_seen,
@@ -2521,6 +2531,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             result=result['amazon']['sync_status'],
             metadata={
                 'amazon_configured': result['amazon']['configured'],
+                'write_mode': result['amazon']['write_mode'],
+                'write_blockers': result['amazon']['write_blockers'],
                 'sync_status': result['amazon']['sync_status'],
                 'has_more': result['amazon']['has_more'],
                 'items_seen': result['amazon']['items_seen'],
