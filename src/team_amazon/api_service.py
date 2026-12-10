@@ -2318,21 +2318,41 @@ class WorkerPlatform:
         except Exception:
             pass
         requested_tools = raw_payload.get("tool_calls") or []
-        if isinstance(requested_tools, list):
-            for requested in requested_tools[:8]:
-                if not isinstance(requested, Mapping):
-                    continue
-                name = str(requested.get("name") or "").strip()
-                args = requested.get("args") if isinstance(requested.get("args"), Mapping) else {}
-                mode = str(requested.get("mode") or "read")
-                if not name:
-                    continue
-                call = ToolCall(name, dict(args), run.run_id, mode)
-                try:
-                    output = gateway.call(call, specialty=specialty, scope=scope)
-                    tool_ctx.setdefault("requested_tools", []).append({"name": name, "status": "allowed", "output": output})
-                except Exception as exc:
-                    tool_ctx.setdefault("requested_tools", []).append({"name": name, "status": "denied", "reason": str(exc)})
+        if not isinstance(requested_tools, list):
+            requested_tools = []
+        # Specialists get a bounded, read-only default tool plan.  Callers can
+        # request additional tools, but they cannot opt out of the contextual
+        # snapshot that grounds external-facing analysis.
+        default_tool_names = {
+            "market": "amazon_read_report_snapshot",
+            "intelligence": "amazon_read_report_snapshot",
+            "ads": "amazon_read_report_snapshot",
+            "health": "amazon_read_report_snapshot",
+        }
+        default_tool = default_tool_names.get(specialty)
+        if default_tool and not any(isinstance(item, Mapping) and str(item.get("name")) == default_tool for item in requested_tools):
+            requested_tools = [*requested_tools, {"name": default_tool, "mode": "read", "args": {
+                "account_id": scope.account_id, "marketplace_id": scope.marketplace_id,
+            }}]
+        if isinstance(raw_payload.get("sku"), str) and raw_payload.get("sku") and specialty in {"catalog", "content", "intelligence", "health"}:
+            if not any(isinstance(item, Mapping) and str(item.get("name")) == "amazon_read_listing" for item in requested_tools):
+                requested_tools = [*requested_tools, {"name": "amazon_read_listing", "mode": "read", "args": {
+                    "account_id": scope.account_id, "marketplace_id": scope.marketplace_id, "sku": raw_payload["sku"],
+                }}]
+        for requested in requested_tools[:8]:
+            if not isinstance(requested, Mapping):
+                continue
+            name = str(requested.get("name") or "").strip()
+            args = requested.get("args") if isinstance(requested.get("args"), Mapping) else {}
+            mode = str(requested.get("mode") or "read")
+            if not name:
+                continue
+            call = ToolCall(name, dict(args), run.run_id, mode)
+            try:
+                output = gateway.call(call, specialty=specialty, scope=scope)
+                tool_ctx.setdefault("requested_tools", []).append({"name": name, "status": "allowed", "output": output})
+            except Exception as exc:
+                tool_ctx.setdefault("requested_tools", []).append({"name": name, "status": "denied", "reason": str(exc)})
         payload = {**raw_payload, 'scope': scope.to_dict(), 'tool_context': tool_ctx}
         result = executor.execute(run.run_id, lambda _r: agent.analyze(payload))
         computed_cost: Decimal | None = None

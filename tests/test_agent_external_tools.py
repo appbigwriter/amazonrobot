@@ -98,6 +98,32 @@ def test_finance_agent_can_use_scoped_economics_tool(monkeypatch):
         assert requested[0]["output"]["unit_contribution"] == "48"
 
 
+def test_market_agent_gets_default_report_snapshot_tool(monkeypatch):
+    scope = {"operation_id": "op-market-default", "account_id": "acct-market-default", "marketplace_id": "ATVPDKIKX0DER"}
+    _admin, operator, _viewer = _setup_auth(monkeypatch, scope)
+    for name in ("AMAZON_SP_API_CLIENT_ID", "AMAZON_SP_API_CLIENT_SECRET", "AMAZON_SP_API_REFRESH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(api_service.SpApiReportsClient, "fetch_latest_report_rows", lambda *_args, **_kwargs: {
+        "status": "reports_credentials_missing", "external_mutation": False,
+    })
+    platform = WorkerPlatform(InMemoryE2EDB())
+    with TestClient(create_app(platform)) as client:
+        queued = client.post("/api/agents/jobs", headers=operator, json={
+            "context": scope, "specialty": "market", "payload": {"objective": "avaliar descoberta"},
+        })
+        assert queued.status_code == 201, queued.text
+        job = queued.json()
+        result = client.post(f"/api/agents/jobs/{job['id']}/run", headers=operator, json={
+            "context": scope, "expected_version": job["version"],
+        })
+        assert result.status_code == 200, result.text
+        requested = result.json()["result"]["tool_context"]["requested_tools"]
+        report = next(item for item in requested if item["name"] == "amazon_read_report_snapshot")
+        assert report["status"] == "allowed"
+        assert report["output"]["external_mutation"] is False
+        assert report["output"]["status"] == "reports_credentials_missing"
+
+
 def test_agent_job_uses_explicit_llm_token_rates_for_usage_cost(monkeypatch):
     scope = {"operation_id": "op-llm-cost", "account_id": "acct-llm-cost", "marketplace_id": "ATVPDKIKX0DER"}
     _admin, operator, _viewer = _setup_auth(monkeypatch, scope)
