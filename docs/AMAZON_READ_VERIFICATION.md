@@ -6,6 +6,12 @@ Foi executada uma sondagem somente leitura com as credenciais carregadas pelo
 runtime atual e, em seguida, o endpoint autenticado
 `POST /api/integrations/verify` para `amazon_sp_api`.
 
+A mesma verificação pode ser repetida sem expor credenciais com:
+
+```powershell
+python scripts/verify_amazon_read.py
+```
+
 Resultado observado:
 
 - `status`: `verified`
