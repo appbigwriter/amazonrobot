@@ -11,6 +11,7 @@
 - **Compose Easypanel:** adicionado [`compose.easypanel.yml`](../../compose.easypanel.yml), sem dependência de `.env` no checkout; o painel injeta o ambiente nos serviços. Evidência: commit `96decb4`; `docker compose ... config --quiet` validado.
 - **Preflight seguro:** `python -m team_amazon.preflight` verifica ambiente de leitura, autoridade e chaves SigV4 sem imprimir valores. Evidência: `tests/test_preflight.py` (2 passed) e commit desta atualização.
 - **Ledger de publicação corrigido:** `US-15-03` e `US-15-04` agora refletem `partial`, com evidências do fluxo de publicação/reconciliação e pendências reais de credenciais/readback; `scripts/story_status.py` regenerou `STORY_STATUS.md` e as contagens (`171 partial`, `21 pending_review`).
+- **Verificação integrada pós-alterações:** `python -m pytest -q -m "not integration"` — **775 passed, 37 deselected**; `npm test -- --run` — **78 passed**; `npm run build` — concluído.
 - **Verificação mais recente:** `python -m pytest -q -m "not integration"` — 773 passed, 37 deselected; `npm test -- --run` — 78 passed; `npm run build` — concluído.
 - As stories continuam marcadas como `partial`/`pending_review` quando ainda dependem de credenciais externas, validação humana ou ensaio de produção; a implementação local não é confundida com autorização real da Amazon.
 
