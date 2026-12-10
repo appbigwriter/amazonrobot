@@ -580,17 +580,9 @@ class SpApiReportsClient(BaseAmazonExternalConnector):
                 result.append(normalized)
         return result
 
-    def fetch_latest_report_rows(self, *, marketplace_id: str, report_type: str | None = None) -> dict[str, Any]:
-        """Fetch the newest completed report and expose normalized SKU rows."""
-        listing = self.list_reports(marketplace_id=marketplace_id, report_type=report_type)
-        if listing.get("status") != "observed":
-            return listing
-        reports = listing.get("reports") or []
-        completed = [item for item in reports if isinstance(item, Mapping) and item.get("processingStatus") == "DONE"]
-        if not completed:
-            return {"status": "waiting_data", "reason": "completed_report_not_found", "items": [], "external_mutation": False}
-        latest = sorted(completed, key=lambda item: str(item.get("processingEndTime") or item.get("createdTime") or ""), reverse=True)[0]
-        report_id = str(latest.get("reportId") or "").strip()
+    def _rows_from_report(self, report_meta: Mapping[str, Any]) -> dict[str, Any]:
+        """Resolve one completed report into normalized rows."""
+        report_id = str(report_meta.get("reportId") or "").strip()
         if not report_id:
             return self._blocked("report_id_missing", "Relatório concluído sem reportId.")
         detail = self.get_report(report_id=report_id)
@@ -609,8 +601,22 @@ class SpApiReportsClient(BaseAmazonExternalConnector):
         except (UnicodeDecodeError, csv.Error, ValueError):
             return self._blocked("report_rows_invalid", "Documento de relatório não possui linhas tabulares válidas.")
         return {"status": "completed", "report_id": report_id, "report_document_id": document_id,
-                "items": items, "next_token": None, "source": "amazon_sp_api_reports",
-                "external_mutation": False}
+                "items": items, "source": "amazon_sp_api_reports", "external_mutation": False}
+
+    def fetch_latest_report_rows(self, *, marketplace_id: str, report_type: str | None = None) -> dict[str, Any]:
+        """Fetch the newest completed report and expose normalized SKU rows."""
+        listing = self.list_reports(marketplace_id=marketplace_id, report_type=report_type)
+        if listing.get("status") != "observed":
+            return listing
+        reports = listing.get("reports") or []
+        completed = [item for item in reports if isinstance(item, Mapping) and item.get("processingStatus") == "DONE"]
+        if not completed:
+            return {"status": "waiting_data", "reason": "completed_report_not_found", "items": [], "external_mutation": False}
+        latest = sorted(completed, key=lambda item: str(item.get("processingEndTime") or item.get("createdTime") or ""), reverse=True)[0]
+        result = self._rows_from_report(latest)
+        if result.get("status") == "completed":
+            result["next_token"] = None
+        return result
 
     def fetch_page(self, *, account_id: str, marketplace_id: str, cursor: str | None = None,
                    rows_override: list[Mapping[str, Any]] | None = None) -> dict[str, Any]:
@@ -626,17 +632,29 @@ class SpApiReportsClient(BaseAmazonExternalConnector):
                     "next_token": None,
                     "blocked": self._blocked("reports_sync_disabled_or_unconfigured", "SP-API Reports sync exige opt-in e credenciais SP-API válidas."),
                 }
-            if cursor:
-                return {"items": [], "next_token": None, "source": "amazon_sp_api_reports",
-                        "warning": "report_document_sync_is_single_snapshot"}
             report_type = str(self.vault.environ.get("AMAZON_SP_API_REPORT_TYPE", "")).strip() or None
-            latest = self.fetch_latest_report_rows(marketplace_id=marketplace_id, report_type=report_type)
-            if latest.get("status") in {"completed", "waiting_data"}:
-                return {"items": latest.get("items", []), "next_token": latest.get("next_token"),
-                        "source": latest.get("source", "amazon_sp_api_reports"),
-                        "warning": latest.get("reason")}
-            return {"items": [], "next_token": None,
-                    "blocked": latest}
+            listing = self.list_reports(marketplace_id=marketplace_id, report_type=report_type, next_token=cursor)
+            if listing.get("status") != "observed":
+                return {"items": [], "next_token": None, "blocked": listing}
+            reports = listing.get("reports") or []
+            completed = [item for item in reports if isinstance(item, Mapping) and item.get("processingStatus") == "DONE"]
+            if not completed:
+                next_token = listing.get("next_token")
+                if next_token:
+                    return {"items": [], "next_token": next_token, "source": "amazon_sp_api_reports",
+                            "warning": "completed_report_not_found_on_page"}
+                return {"status": "waiting_data", "items": [], "next_token": None,
+                        "source": "amazon_sp_api_reports", "warning": "completed_report_not_found"}
+            latest = sorted(completed, key=lambda item: str(item.get("processingEndTime") or item.get("createdTime") or ""), reverse=True)[0]
+            result = self._rows_from_report(latest)
+            if result.get("status") == "completed":
+                return {"items": result.get("items", []), "next_token": listing.get("next_token"),
+                        "source": result.get("source", "amazon_sp_api_reports"),
+                        "report_id": result.get("report_id")}
+            if result.get("status") == "waiting_data" and listing.get("next_token"):
+                return {"items": [], "next_token": listing.get("next_token"),
+                        "source": "amazon_sp_api_reports", "warning": result.get("reason")}
+            return {"items": [], "next_token": None, "blocked": result}
         req = urllib.request.Request(
             f"{endpoint.rstrip('/')}?sellerId={account_id}&marketplaceId={marketplace_id}" + (f"&nextToken={cursor}" if cursor else ""),
             headers={"Accept": "application/json"},

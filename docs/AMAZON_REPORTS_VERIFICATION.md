@@ -21,5 +21,10 @@ mas a sincronização contínua depende de um tipo configurado e de um relatóri
 concluído. O readiness agora aponta a ausência do tipo de relatório antes do
 worker ser habilitado.
 
+A sincronização oficial encaminha `nextToken` entre páginas de Reports, baixa
+cada relatório concluído da página atual e devolve o cursor ao `CheckpointSync`;
+falhas preservam o último cursor persistido. A cobertura real continua
+condicionada à existência de relatórios concluídos na conta.
+
 Nenhum token, identificador de conta, marketplace, URL de documento ou payload
 foi registrado.

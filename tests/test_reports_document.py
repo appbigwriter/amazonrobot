@@ -5,6 +5,7 @@ import zipfile
 
 from team_amazon.amazon_read import AmazonReadError
 from team_amazon.connectors import SpApiReportsClient
+from team_amazon.connectors import SecretVaultProvider
 
 
 def test_report_document_gzip_and_zip_decoding():
@@ -70,5 +71,34 @@ def test_reports_error_exposes_only_provider_status(monkeypatch):
     assert result == {
         "status": "amazon_access_denied", "reason": "SP-API Reports não respondeu.",
         "external_mutation": False, "observed_at": None, "provider_status": 403,
+        "resolution_hint": {
+            "code": "amazon_role_or_scope_required", "provider": "amazon_sp_api_reports",
+            "required_roles": ["Report"],
+            "next_action": "Review the SP-API app role, seller authorization, and marketplace scope before retrying.",
+        },
     }
+
+
+def test_reports_fetch_page_resumes_official_cursor_and_downloads_each_report(monkeypatch):
+    class FakeApi:
+        def request_json(self, method, path, *, params=None):
+            assert method == "GET" and path.endswith("/reports")
+            if params.get("nextToken") == "cursor-2":
+                return {"reports": [{"reportId": "r2", "processingStatus": "DONE"}]}
+            return {"reports": [{"reportId": "r1", "processingStatus": "DONE"}], "nextToken": "cursor-2"}
+
+    client = SpApiReportsClient(SecretVaultProvider({
+        "AMAZON_SP_API_REPORTS_ENABLED": "true",
+        "AMAZON_SP_API_REPORT_TYPE": "GET_MERCHANT_LISTINGS_ALL_DATA",
+    }))
+    monkeypatch.setattr(client, "_sp_api", lambda: FakeApi())
+    monkeypatch.setattr(client, "_rows_from_report", lambda report: {
+        "status": "completed", "report_id": report["reportId"], "items": [{"sku": report["reportId"]}],
+        "source": "amazon_sp_api_reports",
+    })
+
+    first = client.fetch_page(account_id="seller", marketplace_id="market")
+    second = client.fetch_page(account_id="seller", marketplace_id="market", cursor=first["next_token"])
+    assert first == {"items": [{"sku": "r1"}], "next_token": "cursor-2", "source": "amazon_sp_api_reports", "report_id": "r1"}
+    assert second == {"items": [{"sku": "r2"}], "next_token": None, "source": "amazon_sp_api_reports", "report_id": "r2"}
 

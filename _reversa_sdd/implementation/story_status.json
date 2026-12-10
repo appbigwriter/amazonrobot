@@ -296,7 +296,9 @@
       "acceptance_status": "partial",
       "evidence": [
         "tests/test_platform_runtime.py::DomainTests::test_import_preview_rejects_duplicate_and_preserves_provenance",
-        "scripts/verify_amazon_integrations.py (Reports read-only probe reached waiting_data with configured report type)"
+        "tests/test_reports_document.py::test_fetch_latest_report_rows_downloads_and_normalizes_sku",
+        "scripts/verify_amazon_integrations.py (Reports read-only probe reached waiting_data with configured report type)",
+        "docs/AMAZON_REPORTS_VERIFICATION.md"
       ],
       "remaining": [
         "Official Amazon access, cursor resume and real source coverage are pending."
@@ -332,7 +334,9 @@
         "tests/test_sync_service.py::test_sync_resumes_failed_checkpoint_and_preserves_cursor_on_failure",
         "tests/test_sync_service.py::test_sync_persists_before_advancing_and_deduplicates_page_skus",
         "tests/test_sync_checkpoint.py::test_checkpoint_is_scoped_and_failure_preserves_cursor",
-        "scripts/verify_amazon_integrations.py (Listings/Catalog read-only source probe)"
+        "tests/test_reports_document.py::test_reports_fetch_page_resumes_official_cursor_and_downloads_each_report",
+        "scripts/verify_amazon_integrations.py (Listings/Catalog read-only source probe)",
+        "docs/AMAZON_REPORTS_VERIFICATION.md"
       ],
       "remaining": [
         "Official Amazon access, cursor resume and real source coverage are pending."
