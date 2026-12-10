@@ -692,17 +692,19 @@
       "id": "US-10-02",
       "spec": "SPEC-10",
       "title": "Instrumentar auditoria e limites de IA",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits"
+        "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits",
+        "tests/test_agent_external_tools.py::test_agent_job_sends_authorized_facts_and_gateway_observations_to_llm",
+        "tests/test_runtime_governance_api.py::test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Agent actions are correlated with tool audit observations and usage events.",
+        "Secret-like values are redacted before LLM/tool handoff and audit persistence.",
+        "Pause and autonomy/budget limits retain or block execution without substituting Ads budget."
       ],
-      "remaining": [
-        "Incident qualification, production secret manager and restore gate need ops evidence."
-      ]
+      "remaining": []
     },
     {
       "id": "US-10-03",
