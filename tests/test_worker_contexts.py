@@ -43,6 +43,27 @@ def test_worker_skips_reports_sync_when_opt_in_is_missing(monkeypatch):
     assert daemon.sync_reports_if_due([context], force=True) == []
 
 
+class AdsSyncPlatform:
+    def run_ads_sync(self, context):
+        return {"status": "completed", "items_seen": 3, "external_mutation": False}
+
+
+def test_worker_runs_ads_sync_only_when_explicitly_enabled(monkeypatch):
+    context = WorkerContext("op-ads", "seller-ads", "ATVPDKIKX0DER")
+    daemon = AgentWorkerDaemon(AdsSyncPlatform(), ads_sync_interval_seconds=60)
+    monkeypatch.setenv("AMAZON_ADS_SYNC_ENABLED", "true")
+    results = daemon.sync_ads_if_due([context], force=True)
+    assert results[0]["status"] == "completed"
+    assert results[0]["items_seen"] == 3
+
+
+def test_worker_skips_ads_sync_when_opt_in_is_missing(monkeypatch):
+    context = WorkerContext("op-ads-off", "seller-ads", "ATVPDKIKX0DER")
+    daemon = AgentWorkerDaemon(AdsSyncPlatform(), ads_sync_interval_seconds=60)
+    monkeypatch.delenv("AMAZON_ADS_SYNC_ENABLED", raising=False)
+    assert daemon.sync_ads_if_due([context], force=True) == []
+
+
 class FailingJobPlatform:
     def __init__(self):
         self.failed = []

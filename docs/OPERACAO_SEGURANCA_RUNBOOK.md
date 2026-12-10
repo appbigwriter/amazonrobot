@@ -37,6 +37,7 @@ As duas tarifas são obrigatórias para marcar o custo como `estimated`; sem ela
 - O claim usa `FOR UPDATE SKIP LOCKED`, impedindo execução duplicada em múltiplos workers.
 - Se um processo morrer com um job em `running`, ele pode ser retomado após `TEAM_AMAZON_WORKER_STALE_SECONDS` (padrão 900 segundos, mínimo 30). Ajuste somente após observar a duração máxima real dos jobs.
 - Exceções de um especialista são registradas como `failed` e não interrompem o consumo dos demais jobs; investigar o erro e reenfileirar conscientemente, respeitando idempotência.
+- A sincronização de campanhas Amazon Ads é somente leitura e opt-in: defina `AMAZON_ADS_SYNC_ENABLED=true` e, se necessário, `TEAM_AMAZON_ADS_SYNC_INTERVAL_SECONDS` (mínimo 60s). Cada execução grava evidência e snapshot contextual; nenhuma campanha ou verba é alterada pelo worker.
 
 ## 3. Protocolo de Backup e Restore (`US-10-04`)
 1. **Gerar backup isolado do schema `custom_amazonrobot`:**

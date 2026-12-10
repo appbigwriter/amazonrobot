@@ -3059,6 +3059,42 @@ class WorkerPlatform:
                 'snapshot_id': snapshot.get('id') if snapshot else None,
                 'external_mutation': False}
 
+    def run_ads_sync(self, context: Any) -> dict[str, Any]:
+        """Fetch and persist a bounded, read-only Amazon Ads campaign snapshot."""
+        client = AmazonAdsApiClient(SecretVaultProvider())
+        result = client.fetch_campaigns(marketplace_id=str(context.marketplace_id))
+        if result.get('status') != 'observed':
+            return {**result, 'provider': client.provider, 'external_mutation': False}
+        campaigns = result.get('campaigns')
+        if not isinstance(campaigns, list):
+            return {'status': 'ads_invalid_payload', 'provider': client.provider,
+                    'external_mutation': False, 'campaigns': []}
+        bounded = [dict(item) for item in campaigns[:500] if isinstance(item, Mapping)]
+        encoded = json.dumps(bounded, sort_keys=True, ensure_ascii=False, default=str).encode('utf-8')
+        checksum = hashlib.sha256(encoded).hexdigest()
+        observed_at = datetime.now(timezone.utc)
+        evidence_id = None
+        snapshot_id = None
+        if hasattr(self._db(), 'create_evidence'):
+            evidence = self._db().create_evidence(
+                context, source_type='amazon:ads-campaigns',
+                source_ref=f'amazon_ads_api_campaigns:{checksum[:24]}', checksum=checksum,
+                classification='operational', observed_at=observed_at, collected_at=observed_at,
+                metadata={'row_count': len(bounded), 'campaigns': bounded},
+                idempotency_key=f'ads-snapshot-evidence:{checksum}',
+            )
+            evidence_id = evidence.get('id')
+            if hasattr(self._db(), 'persist_external_snapshot'):
+                snapshot = self._db().persist_external_snapshot(
+                    context, provider='amazon_ads_api_campaigns', snapshot_ref=checksum[:32],
+                    checksum=checksum, payload={'campaigns': bounded}, row_count=len(bounded),
+                    status='observed', observed_at=observed_at, evidence_id=evidence_id,
+                )
+                snapshot_id = snapshot.get('id') if snapshot else None
+        return {'status': 'completed', 'provider': client.provider, 'items_seen': len(bounded),
+                'campaigns': bounded, 'evidence_id': evidence_id, 'snapshot_id': snapshot_id,
+                'observed_at': observed_at.isoformat(), 'external_mutation': False}
+
     def dispatch_notification_channel(self, context: Any, *, channel: str, recipient: str, subject: str, body: str,
                                       quiet_hours_active: bool = False) -> dict[str, Any]:
         return NotificationDispatcher(SecretVaultProvider()).dispatch(
