@@ -1,4 +1,7 @@
-from team_amazon.connectors import SpApiCatalogPricingClient, SpApiListingsWriteClient, SecretVaultProvider
+import json
+
+from team_amazon import connectors
+from team_amazon.connectors import AmazonAdsApiClient, SpApiCatalogPricingClient, SpApiListingsWriteClient, SecretVaultProvider
 
 
 class FakeClient:
@@ -71,4 +74,48 @@ def test_sp_api_client_resolves_credentials_from_vault_provider():
     assert client.settings.seller_id == "seller"
     assert client.settings.aws_access_key == "akid"
     client.close()
+
+
+def test_ads_budget_write_requires_policy_and_uses_sp_v3_contract(monkeypatch):
+    env = {
+        "AMAZON_ADS_WRITE_ENABLED": "true",
+        "AMAZON_ADS_CLIENT_ID": "client",
+        "AMAZON_ADS_CLIENT_SECRET": "secret",
+        "AMAZON_ADS_REFRESH_TOKEN": "refresh",
+        "AMAZON_ADS_PROFILE_ID": "profile",
+        "AMAZON_ADS_ENDPOINT": "https://ads.example.test",
+    }
+    connector = AmazonAdsApiClient(SecretVaultProvider(env))
+    connector._access_token = lambda: "access-token"
+    seen = {}
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read(self): return b'{"requestId":"req-1"}'
+
+    def fake_urlopen(request, timeout):
+        seen["request"] = request
+        seen["timeout"] = timeout
+        return Response()
+
+    monkeypatch.setattr(connectors.urllib.request, "urlopen", fake_urlopen)
+    result = connector.update_campaign_budget(campaign_id="camp-1", daily_budget="12.50", authorization_ref="approval-1")
+    assert result["status"] == "submitted"
+    assert result["external_mutation"] is True
+    request = seen["request"]
+    assert request.get_method() == "PUT"
+    assert request.full_url == "https://ads.example.test/sp/campaigns"
+    assert request.get_header("Content-type") == "application/vnd.spCampaign.v3+json"
+    assert json.loads(request.data) == {"campaigns": [{"campaignId": "camp-1", "budget": {"budget": 12.5, "budgetType": "DAILY"}}]}
+
+
+def test_ads_budget_write_is_fail_closed_without_policy():
+    connector = AmazonAdsApiClient(SecretVaultProvider({
+        "AMAZON_ADS_CLIENT_ID": "client", "AMAZON_ADS_CLIENT_SECRET": "secret",
+        "AMAZON_ADS_REFRESH_TOKEN": "refresh", "AMAZON_ADS_PROFILE_ID": "profile",
+    }))
+    result = connector.update_campaign_budget(campaign_id="camp-1", daily_budget="12.50", authorization_ref="approval-1")
+    assert result["status"] == "ads_write_disabled_by_policy"
+    assert result["external_mutation"] is False
 

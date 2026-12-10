@@ -18,6 +18,7 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, Mapping
@@ -92,6 +93,8 @@ def build_capabilities_matrix(
         bool(str(environ.get(key, "")).strip())
         for key in ("AMAZON_ADS_CLIENT_ID", "AMAZON_ADS_CLIENT_SECRET", "AMAZON_ADS_REFRESH_TOKEN", "AMAZON_ADS_PROFILE_ID")
     )
+    ads_write_enabled = str(environ.get("AMAZON_ADS_WRITE_ENABLED", "")).strip().lower() == "true"
+    ads_write_configured = ads_configured and ads_write_enabled
     webhook_configured = bool(str(environ.get("TEAM_AMAZON_WEBHOOK_URL", "")).strip())
     smtp_configured = bool(str(environ.get("TEAM_AMAZON_SMTP_HOST", "")).strip())
     notify_configured = webhook_configured or smtp_configured
@@ -151,14 +154,17 @@ def build_capabilities_matrix(
             "object_type": "campaigns",
             "scope": {"account_id": account_id, "marketplace_id": marketplace_id},
             "source": "amazon_ads_api",
-            "requirements": ["AMAZON_ADS_CLIENT_ID", "AMAZON_ADS_CLIENT_SECRET", "AMAZON_ADS_REFRESH_TOKEN", "AMAZON_ADS_PROFILE_ID"],
+            "requirements": ["AMAZON_ADS_CLIENT_ID", "AMAZON_ADS_CLIENT_SECRET", "AMAZON_ADS_REFRESH_TOKEN", "AMAZON_ADS_PROFILE_ID", "ads_write_policy", "approval_reference"],
             "read_mode": "read_only" if ads_configured else "unavailable",
-            "write_mode": "not_supported",
-            "verification_mode": "configuration_only",
+            "write_mode": "controlled" if ads_write_configured else ("credentials_missing" if ads_write_enabled else "not_supported"),
+            "verification_mode": "approval_and_reconciliation" if ads_write_configured else "configuration_only",
             "validated_at": None,
             "evidence_id": None,
-            "limitations": ["ads_api_write_blocked", "external_connection_not_tested"] if ads_configured else ["ads_api_credentials_missing", "external_write_not_supported"],
-            "constraints": {"external_mutation": False},
+            "limitations": (["approval_reference_required", "human_reconciliation_required"] if ads_write_configured else
+                            (["ads_write_credentials_missing"] if ads_write_enabled and not ads_configured else
+                             (["ads_api_write_blocked", "external_connection_not_tested"] if ads_configured else ["ads_api_credentials_missing", "external_write_not_supported"]))),
+            "blockers": [] if ads_write_configured else (["ads_write_credentials_missing"] if ads_write_enabled and not ads_configured else (["ads_api_write_blocked"] if ads_configured else ["ads_api_credentials_missing"])),
+            "constraints": {"external_mutation": ads_write_configured, "requires_execute_external": True},
             "alternative": "ads_exposure_preview_and_limited_tests",
             "configured": ads_configured,
         },
@@ -696,6 +702,57 @@ class AmazonAdsApiClient(BaseAmazonExternalConnector):
                 return {"status": "observed", "external_mutation": False, "campaigns": data.get("campaigns", [])}
         except Exception as exc:
             return self._blocked("ads_fetch_failed", Redactor.text(str(exc)))
+
+    def update_campaign_budget(self, *, campaign_id: str, daily_budget: Any,
+                               authorization_ref: str | None) -> dict[str, Any]:
+        """Update one Sponsored Products daily budget under an explicit gate.
+
+        The default contract is the documented SP v3 ``PUT /sp/campaigns``
+        operation. An endpoint override is supported for accounts migrated to
+        Amazon's unified Ads API, but the authorization and idempotent service
+        gates remain mandatory in either case.
+        """
+        write_enabled = str(self.vault.resolve("AMAZON_ADS_WRITE_ENABLED") or self.vault.environ.get("AMAZON_ADS_WRITE_ENABLED", "")).strip().lower() == "true"
+        if not write_enabled:
+            return self._blocked("ads_write_disabled_by_policy", "Escrita Amazon Ads desativada por política.", extra={"campaign_id": campaign_id})
+        if not authorization_ref or not str(authorization_ref).strip():
+            return self._blocked("ads_authorization_required", "Alteração de orçamento exige referência de aprovação.", extra={"campaign_id": campaign_id})
+        if not isinstance(campaign_id, str) or not campaign_id.strip() or len(campaign_id.strip()) > 120:
+            return self._blocked("ads_campaign_id_invalid", "Campanha Ads inválida.")
+        try:
+            budget = Decimal(str(daily_budget))
+        except (InvalidOperation, TypeError, ValueError):
+            return self._blocked("ads_budget_invalid", "Orçamento diário inválido.", extra={"campaign_id": campaign_id})
+        if not budget.is_finite() or budget <= 0:
+            return self._blocked("ads_budget_invalid", "Orçamento diário deve ser positivo.", extra={"campaign_id": campaign_id})
+        if not self.is_configured():
+            return self._blocked("ads_credentials_missing", "Credenciais Amazon Ads API ausentes.", extra={"campaign_id": campaign_id})
+        try:
+            token = self._access_token()
+        except RuntimeError:
+            return self._blocked("ads_token_failed", "Não foi possível obter token OAuth da Amazon Ads.", extra={"campaign_id": campaign_id})
+        endpoint = str(self.vault.environ.get("AMAZON_ADS_WRITE_ENDPOINT", "")).strip() or str(self.vault.environ.get("AMAZON_ADS_ENDPOINT", "https://advertising-api.amazon.com")).strip().rstrip("/") + "/sp/campaigns"
+        payload = {"campaigns": [{"campaignId": campaign_id.strip(), "budget": {"budget": float(budget), "budgetType": "DAILY"}}]}
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Accept": "application/json", "Content-Type": str(self.vault.environ.get("AMAZON_ADS_WRITE_CONTENT_TYPE", "application/vnd.spCampaign.v3+json")),
+                     "Authorization": f"Bearer {token}",
+                     "Amazon-Advertising-API-ClientId": self.vault.resolve("AMAZON_ADS_CLIENT_ID"),
+                     "Amazon-Advertising-API-Scope": self.vault.resolve("AMAZON_ADS_PROFILE_ID"),
+                     "X-Auth-Ref": str(authorization_ref).strip()},
+            method="PUT",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                raw = resp.read().decode("utf-8")
+                data = json.loads(raw) if raw else {}
+            return {"status": "submitted", "external_mutation": True,
+                    "campaign_id": campaign_id.strip(), "daily_budget": str(budget),
+                    "provider_reference": data.get("campaignId") or data.get("requestId"),
+                    "payload": data}
+        except Exception as exc:
+            return self._blocked("ads_write_failed", Redactor.text(str(exc)), extra={"campaign_id": campaign_id})
 
 
 class SellerCentralSupportClient(BaseAmazonExternalConnector):

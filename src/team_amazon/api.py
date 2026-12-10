@@ -491,6 +491,26 @@ class AdsMonitoringPayload(BaseModel):
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
+class AdsBudgetUpdatePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    campaign_id: str = Field(min_length=1, max_length=120)
+    current_budget: Decimal = Field(gt=0)
+    daily_budget: Decimal = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+    observed_spend: Decimal | None = Field(default=None, ge=0)
+    observed_at: str | None = Field(default=None, max_length=80)
+    limit: Decimal = Field(ge=0)
+    reserved: Decimal = Field(ge=0)
+    tolerance_seconds: int = Field(ge=0, le=31_536_000)
+    policy_revision: str = Field(min_length=1, max_length=200)
+    current_policy_revision: str = Field(min_length=1, max_length=200)
+    authorization_ref: str = Field(min_length=1, max_length=300)
+    native_limit_verified: bool = False
+    execute_external: StrictBool = False
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class LimitedTestEvaluationPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -1486,6 +1506,28 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                            'stop_status': result.get('stop_evaluation', {}).get('status'),
                                            'budget_source': result.get('budget_source'),
                                            'budget_envelope_ref': (result.get('budget_envelope') or {}).get('envelope_ref')})
+        return result
+
+    @application.post("/api/ads/campaigns/budget", status_code=201)
+    def update_ads_campaign_budget(body: AdsBudgetUpdatePayload,
+                                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "execute" if body.execute_external else "prepare", credentials)
+        result = store.update_ads_campaign_budget(
+            body.context, campaign_id=body.campaign_id, current_budget=body.current_budget,
+            daily_budget=body.daily_budget, currency=body.currency,
+            observed_spend=body.observed_spend, observed_at=body.observed_at,
+            limit=body.limit, reserved=body.reserved, tolerance_seconds=body.tolerance_seconds,
+            policy_revision=body.policy_revision, current_policy_revision=body.current_policy_revision,
+            authorization_ref=body.authorization_ref, native_limit_verified=body.native_limit_verified,
+            execute_external=body.execute_external, actor=actor,
+            idempotency_key=body.idempotency_key,
+        )
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type='human', action='ads:campaign-budget-update',
+            object_type='ads_campaign', object_id=body.campaign_id, result=str(result.get('status', 'recorded')),
+            metadata={'evidence_id': result.get('evidence_id'), 'external_mutation': result.get('external_mutation', False),
+                      'execute_external': body.execute_external},
+        )
         return result
 
     @application.post("/api/ads/limited-tests/{test_id}/evaluate")

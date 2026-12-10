@@ -477,6 +477,66 @@ class WorkerPlatform:
                                 idempotency_key=idempotency_key)
         return {**payload, 'evidence_id': evidence['id']}
 
+    def update_ads_campaign_budget(self, context: Any, *, campaign_id: str,
+                                   current_budget: Any, daily_budget: Any, currency: str,
+                                   observed_spend: Any, observed_at: str | None,
+                                   limit: Any, reserved: Any, tolerance_seconds: int,
+                                   policy_revision: str, current_policy_revision: str,
+                                   authorization_ref: str, native_limit_verified: bool,
+                                   execute_external: bool, actor: str,
+                                   idempotency_key: str | None = None) -> dict[str, Any]:
+        """Prepare or execute one guarded Ads budget change."""
+        try:
+            before = Decimal(str(current_budget))
+            after = Decimal(str(daily_budget))
+            if not before.is_finite() or before <= 0 or not after.is_finite() or after <= 0:
+                raise ValueError
+            delta = after - before
+            monitor = monitor_ads_budget(
+                scope={'operation_id': context.operation_id, 'account_id': context.account_id,
+                       'marketplace_id': context.marketplace_id},
+                currency=currency, observed_spend=observed_spend, observed_at=observed_at,
+                limit=limit, reserved=reserved, tolerance_seconds=tolerance_seconds,
+                policy_revision=policy_revision, current_policy_revision=current_policy_revision,
+                native_limit_verified=native_limit_verified,
+            )
+            adjustment = assess_ads_adjustment(
+                monitor, increase=max(delta, Decimal('0')), authorization_ref=authorization_ref,
+            )
+        except (ValueError, InvalidOperation, AdsMonitoringError) as exc:
+            raise DomainError('ads_budget_update_invalid', 'Parâmetros de orçamento Ads inválidos.') from exc
+        if delta <= 0 and adjustment.get('status') in {'blocked', 'pending'}:
+            adjustment = {'status': 'eligible_for_review', 'increase': Decimal('0'),
+                          'authorization_ref': authorization_ref,
+                          'external_mutation': 'not_executed'}
+        payload = {'campaign_id': campaign_id, 'before_budget': before, 'daily_budget': after,
+                   'currency': currency.upper(), 'monitor': _serialize_exposure(monitor),
+                   'adjustment': _serialize_exposure(adjustment), 'authorization_ref': authorization_ref,
+                   'executed_by': actor, 'external_mutation': False}
+        if adjustment.get('status') != 'eligible_for_review':
+            return {**payload, 'status': adjustment.get('status', 'blocked'), 'evidence_id': None}
+        key = idempotency_key or f'ads-budget:{campaign_id}:{after}:{policy_revision}'
+        existing = next((e for e in self._db().list_evidences(context)
+                         if e.get('source_type') == 'operator:ads-budget-update'
+                         and (e.get('metadata') or {}).get('idempotency_key') == key), None)
+        if existing:
+            return {**(existing.get('metadata') or {}), 'status': 'deduplicated',
+                    'evidence_id': existing.get('id'), 'external_mutation': bool((existing.get('metadata') or {}).get('external_mutation'))}
+        if execute_external:
+            result = AmazonAdsApiClient(SecretVaultProvider()).update_campaign_budget(
+                campaign_id=campaign_id, daily_budget=after, authorization_ref=authorization_ref,
+            )
+            if result.get('status') != 'submitted':
+                payload.update({'status': 'blocked', 'provider': result, 'external_mutation': False})
+            else:
+                payload.update({'status': 'awaiting_confirmation', 'provider': result,
+                                'external_mutation': True, 'next_action': 'read_campaign_and_reconcile'})
+        else:
+            payload.update({'status': 'eligible_for_review', 'external_mutation': False})
+        evidence = self._record(context, 'operator:ads-budget-update',
+                                {**payload, 'idempotency_key': key}, idempotency_key=key)
+        return {**payload, 'evidence_id': evidence['id']}
+
     def evaluate_limited_test(self, context: Any, *, test_id: str, version: str,
                               design: str, minimum_samples: int, sample_count: int,
                               evidence_refs: list[str], observed_effect: str | None,

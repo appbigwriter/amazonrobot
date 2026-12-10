@@ -173,6 +173,33 @@ def test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health(monkeypat
         assert "[REDACTED]" in ps["support_dossier"]["body"]
 
 
+def test_ads_budget_update_is_prepare_only_without_execute_permission(monkeypatch):
+    scope = {"operation_id": "op-ads-budget", "account_id": "acct-ads-budget", "marketplace_id": "ATVPDKIKX0DER"}
+    admin, operator, _viewer = _setup_auth(monkeypatch, scope)
+    db = InMemoryE2EDB()
+    with TestClient(create_app(WorkerPlatform(db))) as client:
+        prepared = client.post("/api/ads/campaigns/budget", json={
+            "context": scope, "campaign_id": "camp-1", "current_budget": "10",
+            "daily_budget": "12", "currency": "USD", "observed_spend": "10",
+            "observed_at": "2026-12-10T10:00:00Z", "limit": "100", "reserved": "0",
+            "tolerance_seconds": 31536000, "policy_revision": "p1", "current_policy_revision": "p1",
+            "authorization_ref": "approval-1", "native_limit_verified": True,
+            "execute_external": False, "idempotency_key": "ads-budget-prep-1",
+        }, headers=operator)
+        assert prepared.status_code == 201, prepared.text
+        assert prepared.json()["status"] == "eligible_for_review"
+        assert prepared.json()["external_mutation"] is False
+        blocked = client.post("/api/ads/campaigns/budget", json={
+            "context": scope, "campaign_id": "camp-1", "current_budget": "10",
+            "daily_budget": "12", "currency": "USD", "observed_spend": "10",
+            "observed_at": "2026-12-10T10:00:00Z", "limit": "100", "reserved": "0",
+            "tolerance_seconds": 31536000, "policy_revision": "p1", "current_policy_revision": "p1",
+            "authorization_ref": "approval-1", "native_limit_verified": True,
+            "execute_external": True, "idempotency_key": "ads-budget-exec-1",
+        }, headers=operator)
+        assert blocked.status_code == 403
+
+
 @pytest.mark.integration
 def test_runtime_governance_postgres_rls_roundtrip():
     dsn = os.getenv("DATABASE_URL")

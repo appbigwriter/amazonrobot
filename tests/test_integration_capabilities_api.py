@@ -147,6 +147,27 @@ def test_capabilities_matrix_uses_resolved_vault_environment(monkeypatch):
     assert write_capability["write_mode"] == "controlled"
 
 
+def test_capabilities_exposes_controlled_ads_write_gate(monkeypatch):
+    headers = _auth(monkeypatch)
+    _amazon_env(monkeypatch)
+    for key, value in {
+        "AMAZON_ADS_CLIENT_ID": "client",
+        "AMAZON_ADS_CLIENT_SECRET": "secret",
+        "AMAZON_ADS_REFRESH_TOKEN": "refresh",
+        "AMAZON_ADS_PROFILE_ID": "profile",
+        "AMAZON_ADS_WRITE_ENABLED": "true",
+    }.items():
+        monkeypatch.setenv(key, value)
+    backend = CapabilitiesBackend()
+    with TestClient(create_app(WorkerPlatform(backend))) as client:
+        response = client.get("/api/integrations/capabilities", params=SCOPE, headers=headers)
+    assert response.status_code == 200, response.text
+    ads = next(item for item in response.json()["items"] if item["id"] == "amazon:ads-api")
+    assert ads["configured"] is True
+    assert ads["write_mode"] == "controlled"
+    assert ads["constraints"]["requires_execute_external"] is True
+
+
 def test_capabilities_denies_foreign_context_before_audit(monkeypatch):
     headers = _auth(monkeypatch)
     _amazon_env(monkeypatch)

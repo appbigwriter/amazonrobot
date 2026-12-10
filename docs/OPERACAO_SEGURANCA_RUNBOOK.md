@@ -39,6 +39,11 @@ As duas tarifas são obrigatórias para marcar o custo como `estimated`; sem ela
 - Exceções de um especialista são registradas como `failed` e não interrompem o consumo dos demais jobs; investigar o erro e reenfileirar conscientemente, respeitando idempotência.
 - A sincronização de campanhas Amazon Ads é somente leitura e opt-in: defina `AMAZON_ADS_SYNC_ENABLED=true` e, se necessário, `TEAM_AMAZON_ADS_SYNC_INTERVAL_SECONDS` (mínimo 60s). Cada execução grava evidência e snapshot contextual; nenhuma campanha ou verba é alterada pelo worker.
 
+## 2.4 Mutação controlada de orçamento Amazon Ads
+- A escrita de orçamento permanece bloqueada por padrão. Para habilitá-la, configure `AMAZON_ADS_WRITE_ENABLED=true` no cofre, além das quatro credenciais Ads (`AMAZON_ADS_CLIENT_ID`, `AMAZON_ADS_CLIENT_SECRET`, `AMAZON_ADS_REFRESH_TOKEN` e `AMAZON_ADS_PROFILE_ID`).
+- A chamada operacional usa `POST /api/ads/campaigns/budget`, exige permissão `execute`, `authorization_ref`, guardrails de limite/reserva e política vigente. Sem `execute_external=true`, o resultado é apenas `eligible_for_review`.
+- Com `execute_external=true`, o serviço envia a alteração ao contrato SP v3 (`PUT /sp/campaigns`), registra `awaiting_confirmation` e exige nova leitura/reconciliação antes de considerar o orçamento confirmado. Falha, timeout ou resposta ambígua nunca é interpretada como sucesso.
+
 ## 3. Protocolo de Backup e Restore (`US-10-04`)
 1. **Gerar backup isolado do schema `custom_amazonrobot`:**
    ```powershell
