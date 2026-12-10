@@ -48,6 +48,7 @@ export interface EvidenceRef {
   access: 'available' | 'forbidden' | 'unavailable' | 'quarantined';
   observedAt: string | null;
   excerpt?: string;
+  excerptHighlight?: string;
   caseId?: string;
   verificationResult?: string;
   action?: ReactNode;

@@ -645,6 +645,16 @@ const evidenceDownloadContext = createContext<
 >(null);
 const contextRefreshContext = createContext<(() => void) | null>(null);
 
+function renderEvidenceExcerpt(text: string, highlight?: string): ReactNode {
+  if (!highlight?.trim()) return text;
+  const normalized = highlight.trim();
+  const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = text.split(new RegExp(`(${escaped})`, "ig"));
+  return parts.map((part, index) => part.toLocaleLowerCase() === normalized.toLocaleLowerCase()
+    ? <mark key={`${part}-${index}`} className="evidence-highlight">{part}</mark>
+    : <span key={`${part}-${index}`}>{part}</span>);
+}
+
 export function EvidenceDownloadProvider({
   api,
   active,
@@ -744,7 +754,7 @@ export function EvidenceViewer({
         Fonte: {item.source} · observado: {item.observedAt ?? "não disponível"}
       </p>
       {item.access === "available" && item.excerpt ? (
-        <p tabIndex={0}>{item.excerpt}</p>
+        <p tabIndex={0}>{renderEvidenceExcerpt(item.excerpt, item.excerptHighlight)}</p>
       ) : (
         <StateView
           state={
