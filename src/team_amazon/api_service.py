@@ -2655,12 +2655,24 @@ class WorkerPlatform:
         prop = next((p for p in proposals if str(p.get('id')) == str(proposal_id)), None)
         if not prop:
             raise DomainError('proposal_not_found', 'Proposta não encontrada.')
+        proposal_payload = prop.get('payload')
+        if not isinstance(proposal_payload, Mapping):
+            raise DomainError('proposal_payload_invalid', 'Payload da proposta não é válido para autonomia.')
+        if proposal_hash(proposal_payload) != p_hash:
+            raise ConflictError('O payload autônomo diverge do conteúdo da proposta atual.')
         if prop.get('status') == 'draft':
             self._db().record_approval(
-                context, proposal_id, revision=int(revision_id), payload=prop['payload'],
+                context, proposal_id, revision=int(revision_id), payload=proposal_payload,
                 actor_id=f"autonomy:{rule_ref}", decision='approved',
                 reason=f"Aprovação autônoma autorizada pela regra {rule_ref}",
                 idempotency_key=f"auto-approve:{idempotency_key}",
+            )
+        else:
+            # Non-draft proposals must still carry an active, persisted
+            # approval for the exact revision and payload hash. An autonomy
+            # rule cannot silently revive a revoked or changed approval.
+            ApprovalService(self._db()).applicable_for_dispatch(
+                context, proposal_id, revision=int(revision_id), payload=payload,
             )
         prepared = self.prepare_execution(
             context, proposal_id=proposal_id, revision_id=revision_id, payload=payload,

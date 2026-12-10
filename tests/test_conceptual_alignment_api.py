@@ -216,3 +216,12 @@ def test_migration_004_conceptual_domain_autonomy_and_orchestrator_rls():
             assert auto_exec.status_code == 201, auto_exec.text
             assert auto_exec.json()["execution"]["mode"] == "autonomous"
             assert str(auto_exec.json()["autonomy_rule_id"]) == str(rule["id"])
+
+            # The autonomy rule cannot authorize a payload different from the
+            # proposal that was evaluated.
+            mismatch = client.post("/api/executions/autonomous-run", json={
+                "context": scope, "proposal_id": prop["id"], "revision_id": "1",
+                "payload": {"price": "16.00"}, "rule_ref": "auto-cap-1",
+                "action_class": "price_adjust", "amount": "20.00", "idempotency_key": f"auto-mismatch-{uuid4()}",
+            }, headers=hdr)
+            assert mismatch.status_code == 409, mismatch.text

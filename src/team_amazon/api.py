@@ -2980,7 +2980,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     @application.post("/api/executions/autonomous-run", status_code=201)
     def autonomous_execute_route(body: AutonomousExecutePayload,
                                  credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
-        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        actor, _access = context_auth(body.context, None, "execute", credentials)
         result = store.execute_with_autonomy(
             body.context, proposal_id=body.proposal_id, revision_id=body.revision_id,
             payload=body.payload, rule_ref=body.rule_ref, action_class=body.action_class,

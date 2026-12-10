@@ -64,7 +64,7 @@ O repositório contém mais de 60 arquivos Python em `src/team_amazon/`, porém 
 - **Módulos ainda congelados no Dossiê:** em [api_service.py](../src/team_amazon/api_service.py#L946-L948), `get_product_dossier()` continua retornando `"state": "disabled"` e `"explanation": "module_frozen_until_phase_2_3"` para `custom`, `logistics` e `ads`.
 
 #### F. Motor de autonomia e conectores externos em estado parcial/simulado (`SPEC-03`, `07`, `08`, `10`, `24`)
-- **Autonomia (`SPEC-07`):** `autonomy_rules` hoje persiste regras e oferece simulação, mas `ApprovalService`, `prepare_execution` e `send_execution` ainda exigem modo `'assisted' | 'simulated'` e aprovação humana manual — nunca executam aprovação ou envio automático mesmo quando há regra autônoma elegível e sem bloqueios.
+- **Autonomia (`SPEC-07`):** regras persistentes elegíveis atravessam `ApprovalService`, preparação e envio no endpoint autônomo, com barreira de pausa, teto financeiro, hash exato do payload e `autonomy_rule_id` auditável. A regra não concede por si só capacidade externa: Listings Write continua submetido ao gate SP-API, `execute_external`, aprovação e reconciliação.
 - **Conectores externos reais:** existem clientes HTTP reais apenas para LWA + SP-API Listings read (`amazon_read.py`), Product Type Definitions schema (`amazon_schema.py`) e OpenAI Responses (`listing_ai.py`, `interview_ai.py`). Faltam clientes reais e agendadores para:
   - SP-API Reports API (sessões, page views, Buy Box, pedidos) + `CheckpointSync` em daemon;
   - SP-API Catalog Search / Product Pricing (concorrentes, preços e Buy Box);
@@ -93,7 +93,7 @@ O repositório contém mais de 60 arquivos Python em `src/team_amazon/`, porém 
 ### P1 — Modelo Relacional Completo, Multi-Contexto Real e Autonomia Executável
 4. **Migration `004` — Normalização das entidades conceituais (`SPEC-01`, `02`, `14`, `28`..`36`):** criar tabelas RLS dedicadas para `operations`, `accounts`, `marketplaces`, `connections`, `catalog_items` (ASIN), `seller_offers` (SKU por conta/marketplace), `listing_versions` (4 estados explícitos), `assets`, `product_facts`, `hypotheses`, `verification_records`, `cost_models`, `campaigns`, `experiments` e `metric_series`, migrando leituras críticas de `evidences` JSONB.
 5. **Gestão Multi-Conta / Multi-Marketplace dinâmica (`SPEC-01`, `SPEC-22`):** substituir contexto fixo de env por CRUD e seleção multi-contexto autenticada no Postgres.
-6. **Motor real de Autonomia (`SPEC-07`):** conectar `autonomy_rules` ao `ApprovalService` e `prepare_execution`/`send_execution`, suportando modo autônomo restrito por domínio, teto financeiro, pausa global e registro obrigatório de `autonomy_rule_id` na auditoria.
+6. **Motor real de Autonomia (`SPEC-07`) — implementado localmente:** `autonomy_rules` conectado ao `ApprovalService` e `prepare_execution`/`send_execution`, com modo autônomo restrito por domínio, teto financeiro, pausa global, hash exato do payload e registro obrigatório de `autonomy_rule_id` na auditoria; execução externa permanece sujeita aos gates do conector.
 
 ### P2 — Orquestrador Persistente, IA com Ferramentas e Worker em Background
 7. **Orquestrador persistente e planejador DAG (`SPEC-25`):** persistir sessões, planos, passos e conflitos inter-áreas no PostgreSQL, integrando LLM no planejamento com consulta prévia à memória de regras/decisões.
