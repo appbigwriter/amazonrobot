@@ -1025,6 +1025,14 @@ class SyncRunPayload(BaseModel):
     rows: list[dict[str, Any]] | None = None
 
 
+class CatalogPricingSyncPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    asin: str = Field(min_length=10, max_length=20)
+    include_catalog: StrictBool = True
+    include_pricing: StrictBool = True
+
+
 class NotificationDispatchPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -3238,6 +3246,20 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         res = store.run_checkpoint_sync(body.context, provider=body.provider, rows=body.rows)
         store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="sync:checkpoint-run",
                                  object_type="sync", object_id=body.provider, result=res["status"])
+        return res
+
+    @application.post("/api/catalog-pricing/sync")
+    def catalog_pricing_sync_route(body: CatalogPricingSyncPayload,
+                                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "read", credentials)
+        res = store.sync_catalog_pricing(body.context, asin=body.asin,
+                                         include_catalog=body.include_catalog,
+                                         include_pricing=body.include_pricing)
+        store._db().append_audit(body.context, actor_id=actor, actor_type="human",
+                                 action="sync:catalog-pricing", object_type="catalog-pricing",
+                                 object_id=body.asin, result=res["status"],
+                                 metadata={"evidence_id": res.get("evidence_id"),
+                                           "snapshot_id": res.get("snapshot_id")})
         return res
 
     @application.get("/api/integrations/snapshots")

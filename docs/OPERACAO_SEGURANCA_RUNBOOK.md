@@ -38,6 +38,7 @@ As duas tarifas são obrigatórias para marcar o custo como `estimated`; sem ela
 - Se um processo morrer com um job em `running`, ele pode ser retomado após `TEAM_AMAZON_WORKER_STALE_SECONDS` (padrão 900 segundos, mínimo 30). Ajuste somente após observar a duração máxima real dos jobs.
 - Exceções de um especialista são registradas como `failed` e não interrompem o consumo dos demais jobs; investigar o erro e reenfileirar conscientemente, respeitando idempotência.
 - A sincronização de campanhas Amazon Ads é somente leitura e opt-in: defina `AMAZON_ADS_SYNC_ENABLED=true` e, se necessário, `TEAM_AMAZON_ADS_SYNC_INTERVAL_SECONDS` (mínimo 60s). Cada execução grava evidência e snapshot contextual; nenhuma campanha ou verba é alterada pelo worker.
+- A sincronização Catalog/Pricing é somente leitura e opt-in: defina `AMAZON_SP_API_CATALOG_PRICING_ENABLED=true` e, se necessário, `TEAM_AMAZON_CATALOG_PRICING_SYNC_INTERVAL_SECONDS`/`TEAM_AMAZON_CATALOG_PRICING_MAX_ITEMS`. Cada ASIN observado grava evidência e snapshot contextual; o endpoint manual é `POST /api/catalog-pricing/sync`.
 
 ## 2.4 Mutação controlada de orçamento Amazon Ads
 - A escrita de orçamento permanece bloqueada por padrão. Para habilitá-la, configure `AMAZON_ADS_WRITE_ENABLED=true` no cofre, além das quatro credenciais Ads (`AMAZON_ADS_CLIENT_ID`, `AMAZON_ADS_CLIENT_SECRET`, `AMAZON_ADS_REFRESH_TOKEN` e `AMAZON_ADS_PROFILE_ID`).

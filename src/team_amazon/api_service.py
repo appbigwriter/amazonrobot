@@ -3125,6 +3125,51 @@ class WorkerPlatform:
                 'snapshot_id': snapshot.get('id') if snapshot else None,
                 'external_mutation': False}
 
+    def sync_catalog_pricing(self, context: Any, *, asin: str,
+                             include_catalog: bool = True,
+                             include_pricing: bool = True) -> dict[str, Any]:
+        """Fetch bounded Catalog/Pricing observations and persist one snapshot."""
+        clean_asin = str(asin).strip().upper()
+        if not clean_asin or not (10 <= len(clean_asin) <= 20):
+            raise DomainError('asin_invalid', 'ASIN inválido para sincronização Catalog/Pricing.')
+        if not include_catalog and not include_pricing:
+            raise DomainError('sync_sources_required', 'Selecione Catalog, Pricing ou ambos.')
+        client = SpApiCatalogPricingClient(SecretVaultProvider())
+        observations: dict[str, Any] = {'asin': clean_asin, 'marketplace_id': str(context.marketplace_id)}
+        if include_catalog:
+            observations['catalog'] = client.fetch_catalog_item(
+                asin=clean_asin, marketplace_id=str(context.marketplace_id))
+        if include_pricing:
+            observations['pricing'] = client.fetch_competitive_pricing(
+                asin=clean_asin, marketplace_id=str(context.marketplace_id))
+        statuses = [str(item.get('status')) for item in observations.values()
+                    if isinstance(item, Mapping) and item.get('status')]
+        status = 'observed' if any(item == 'observed' for item in statuses) else 'blocked'
+        encoded = json.dumps(observations, sort_keys=True, ensure_ascii=False, default=str).encode('utf-8')
+        checksum = hashlib.sha256(encoded).hexdigest()
+        observed_at = datetime.now(timezone.utc)
+        evidence_id = None
+        snapshot_id = None
+        if hasattr(self._db(), 'create_evidence'):
+            evidence = self._db().create_evidence(
+                context, source_type='amazon:catalog-pricing',
+                source_ref=f'amazon:catalog-pricing:{clean_asin}:{checksum[:16]}',
+                checksum=checksum, classification='operational', observed_at=observed_at,
+                collected_at=observed_at, metadata={'asin': clean_asin, 'observations': observations,
+                                                     'status': status},
+                idempotency_key=f'catalog-pricing:{clean_asin}:{checksum}',
+            )
+            evidence_id = evidence.get('id')
+            if hasattr(self._db(), 'persist_external_snapshot'):
+                snapshot = self._db().persist_external_snapshot(
+                    context, provider='amazon_sp_api_catalog_pricing', snapshot_ref=checksum[:32],
+                    checksum=checksum, payload=observations, row_count=1, status=status,
+                    observed_at=observed_at, evidence_id=evidence_id)
+                snapshot_id = snapshot.get('id') if snapshot else None
+        return {'status': status, 'asin': clean_asin, 'observations': observations,
+                'evidence_id': evidence_id, 'snapshot_id': snapshot_id,
+                'external_mutation': False, 'observed_at': observed_at.isoformat()}
+
     def run_ads_sync(self, context: Any) -> dict[str, Any]:
         """Fetch and persist a bounded, read-only Amazon Ads campaign snapshot."""
         client = AmazonAdsApiClient(SecretVaultProvider())

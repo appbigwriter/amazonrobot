@@ -64,6 +64,32 @@ def test_worker_skips_ads_sync_when_opt_in_is_missing(monkeypatch):
     assert daemon.sync_ads_if_due([context], force=True) == []
 
 
+class CatalogPricingSyncPlatform:
+    def list_products(self, _context):
+        return [{"asin": "b000123456"}, {"asin": "B000123456"}, {"asin": None}]
+
+    def sync_catalog_pricing(self, context, *, asin, include_catalog, include_pricing):
+        assert context.operation_id == "op-catalog"
+        assert asin == "B000123456"
+        assert include_catalog is True and include_pricing is True
+        return {"status": "observed", "asin": asin, "external_mutation": False}
+
+
+def test_worker_runs_catalog_pricing_sync_bounded_and_opt_in(monkeypatch):
+    context = WorkerContext("op-catalog", "seller-catalog", "ATVPDKIKX0DER")
+    daemon = AgentWorkerDaemon(CatalogPricingSyncPlatform(), catalog_pricing_sync_interval_seconds=120)
+    monkeypatch.setenv("AMAZON_SP_API_CATALOG_PRICING_ENABLED", "true")
+    results = daemon.sync_catalog_pricing_if_due([context], force=True)
+    assert results == [{"context": "op-catalog", "status": "observed", "asin": "B000123456", "external_mutation": False}]
+
+
+def test_worker_skips_catalog_pricing_without_opt_in(monkeypatch):
+    context = WorkerContext("op-catalog-off", "seller-catalog", "ATVPDKIKX0DER")
+    daemon = AgentWorkerDaemon(CatalogPricingSyncPlatform(), catalog_pricing_sync_interval_seconds=120)
+    monkeypatch.delenv("AMAZON_SP_API_CATALOG_PRICING_ENABLED", raising=False)
+    assert daemon.sync_catalog_pricing_if_due([context], force=True) == []
+
+
 class FailingJobPlatform:
     def __init__(self):
         self.failed = []
@@ -82,6 +108,7 @@ class FailingJobPlatform:
 
 def test_worker_persists_failure_and_continues_after_job_exception(monkeypatch):
     monkeypatch.delenv("AMAZON_SP_API_REPORTS_ENABLED", raising=False)
+    monkeypatch.delenv("AMAZON_SP_API_CATALOG_PRICING_ENABLED", raising=False)
     platform = FailingJobPlatform()
     daemon = AgentWorkerDaemon(platform, report_sync_interval_seconds=30)
     result = daemon.run_once([WorkerContext("op-1", "seller-1", "market-1")])
@@ -108,6 +135,7 @@ class ClaimPlatform:
 
 def test_worker_uses_atomic_claim_path_until_queue_is_empty(monkeypatch):
     monkeypatch.delenv("AMAZON_SP_API_REPORTS_ENABLED", raising=False)
+    monkeypatch.delenv("AMAZON_SP_API_CATALOG_PRICING_ENABLED", raising=False)
     platform = ClaimPlatform()
     daemon = AgentWorkerDaemon(platform, report_sync_interval_seconds=30)
     result = daemon.run_once([WorkerContext("op-claim", "seller-claim", "market-claim")])

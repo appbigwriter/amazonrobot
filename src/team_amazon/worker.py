@@ -34,7 +34,8 @@ class AgentWorkerDaemon:
 
     def __init__(self, platform: WorkerPlatform, *, poll_interval_seconds: float = 5.0,
                  report_sync_interval_seconds: float | None = None,
-                 ads_sync_interval_seconds: float | None = None) -> None:
+                 ads_sync_interval_seconds: float | None = None,
+                 catalog_pricing_sync_interval_seconds: float | None = None) -> None:
         self.platform = platform
         self.poll_interval_seconds = max(0.5, float(poll_interval_seconds))
         configured_sync = report_sync_interval_seconds if report_sync_interval_seconds is not None else float(
@@ -45,10 +46,16 @@ class AgentWorkerDaemon:
             os.getenv("TEAM_AMAZON_ADS_SYNC_INTERVAL_SECONDS", "900") or "900"
         )
         self.ads_sync_interval_seconds = max(60.0, configured_ads_sync)
+        configured_catalog_sync = catalog_pricing_sync_interval_seconds if catalog_pricing_sync_interval_seconds is not None else float(
+            os.getenv("TEAM_AMAZON_CATALOG_PRICING_SYNC_INTERVAL_SECONDS", "1800") or "1800"
+        )
+        self.catalog_pricing_sync_interval_seconds = max(120.0, configured_catalog_sync)
         self._last_report_sync = 0.0
         self._last_ads_sync = 0.0
+        self._last_catalog_pricing_sync = 0.0
         self.last_sync_results: list[dict[str, Any]] = []
         self.last_ads_sync_results: list[dict[str, Any]] = []
+        self.last_catalog_pricing_sync_results: list[dict[str, Any]] = []
         self._stop = False
 
     def stop(self) -> None:
@@ -57,6 +64,7 @@ class AgentWorkerDaemon:
     def run_once(self, contexts: list[Any]) -> list[dict[str, Any]]:
         self.sync_reports_if_due(contexts)
         self.sync_ads_if_due(contexts)
+        self.sync_catalog_pricing_if_due(contexts)
         processed: list[dict[str, Any]] = []
         for context in contexts:
             # Claim atomically in the database so multiple worker processes
@@ -141,6 +149,38 @@ class AgentWorkerDaemon:
         self.last_ads_sync_results = results
         return results
 
+    def sync_catalog_pricing_if_due(self, contexts: list[Any], *, force: bool = False) -> list[dict[str, Any]]:
+        """Run opt-in, bounded Catalog/Pricing reads for persisted products."""
+        enabled = os.getenv("AMAZON_SP_API_CATALOG_PRICING_ENABLED", "").strip().lower() == "true"
+        now = time.monotonic()
+        if not enabled or (not force and now - self._last_catalog_pricing_sync < self.catalog_pricing_sync_interval_seconds):
+            return []
+        self._last_catalog_pricing_sync = now
+        try:
+            max_items = max(1, min(500, int(os.getenv("TEAM_AMAZON_CATALOG_PRICING_MAX_ITEMS", "50") or "50")))
+        except ValueError:
+            max_items = 50
+        results: list[dict[str, Any]] = []
+        for context in contexts:
+            try:
+                products = self.platform.list_products(context)
+                asins = list(dict.fromkeys(str(item.get("asin")).strip().upper()
+                                           for item in products
+                                           if isinstance(item, dict) and item.get("asin")))[:max_items]
+                for asin in asins:
+                    result = self.platform.sync_catalog_pricing(
+                        context, asin=asin, include_catalog=True, include_pricing=True)
+                    results.append({"context": context.operation_id if hasattr(context, "operation_id") else str(context),
+                                    "asin": asin, **dict(result)})
+            except Exception as exc:
+                results.append({
+                    "context": context.operation_id if hasattr(context, "operation_id") else str(context),
+                    "status": "failed", "error_code": str(getattr(exc, "code", "catalog_pricing_sync_failed")),
+                    "external_mutation": False,
+                })
+        self.last_catalog_pricing_sync_results = results
+        return results
+
     def run_forever(self, contexts: list[Any]) -> None:
         while not self._stop:
             self.run_once(contexts)
@@ -192,7 +232,8 @@ def main() -> int:
             items = daemon.run_once(contexts)
             print(json.dumps({"status": "ok", "processed": len(items), "jobs": items,
                               "report_sync": daemon.last_sync_results,
-                              "ads_sync": daemon.last_ads_sync_results}, default=str))
+                              "ads_sync": daemon.last_ads_sync_results,
+                              "catalog_pricing_sync": daemon.last_catalog_pricing_sync_results}, default=str))
             return 0
         daemon.run_forever(contexts)
         return 0
