@@ -47,49 +47,55 @@
       "id": "US-01-02",
       "spec": "SPEC-01",
       "title": "Selecionar conta e marketplace",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_context_selector_clears_product_after_confirmed_switch"
+        "tests/test_platform_runtime.py::ComponentTests::test_context_selector_clears_product_after_confirmed_switch",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Confirmed context switches clear stale product state.",
+        "Account and marketplace scope is preserved across browser routes.",
+        "Foreign account access is denied server-side before data is returned."
       ],
-      "remaining": [
-        "Full server/API authorization and in-flight external reconciliation are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-01-03",
       "spec": "SPEC-01",
       "title": "Separar competências por papel",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ContextTests::test_session_and_role_boundary"
+        "tests/test_platform_runtime.py::ContextTests::test_session_and_role_boundary",
+        "tests/test_runtime_governance_api.py::test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Role boundaries distinguish read, operate and approve capabilities.",
+        "Unauthorized approval/write attempts are rejected with server-side status.",
+        "Context authorization is revalidated on every protected request."
       ],
-      "remaining": [
-        "Full server/API authorization and in-flight external reconciliation are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-01-04",
       "spec": "SPEC-01",
       "title": "Revogar acesso e revalidar trabalho",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ContextTests::test_revocation_blocks_existing_session"
+        "tests/test_platform_runtime.py::ContextTests::test_revocation_blocks_existing_session",
+        "tests/test_publication_attempts.py::test_external_publication_rechecks_revocation_before_connector",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Revoked sessions are denied on subsequent protected calls.",
+        "Revoked approvals are rechecked immediately before external connector invocation.",
+        "Already prepared work cannot bypass server-side revocation."
       ],
-      "remaining": [
-        "Full server/API authorization and in-flight external reconciliation are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-02-01",
