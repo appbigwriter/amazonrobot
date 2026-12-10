@@ -623,6 +623,7 @@ describe('cliente API da UI', () => {
     expect((await client.publications(context, 'p1'))[0].id).toBe('pub-1');
     expect((await client.preparePublication(context, 'p1', 1, { title: 'A' })).status).toBe('prepared');
     expect((await client.sendPublication(context, 'pub-1', 1)).id).toBe('pub-1');
+    expect((await client.sendPublication(context, 'pub-1', 1, 'idem-write', { executeExternal: true, authorizedReference: 'approval-1' })).id).toBe('pub-1');
     expect((await client.reconcilePublication(context, 'pub-1', 1, 'confirmed')).id).toBe('pub-1');
     expect((await client.offerReadiness(context, 'prod-1', 'US')).status).toBe('pending');
     expect((await client.pricingScenarios(context, 'prod-1', { scenarios: [{}, {}] })).scenarios).toHaveLength(2);

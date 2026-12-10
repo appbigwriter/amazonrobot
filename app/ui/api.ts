@@ -655,8 +655,8 @@ export class ApiClient {
     return item;
   }
 
-  async sendPublication(context: OperationContext, attemptId: string, expectedVersion: number, idempotencyKey: string = crypto.randomUUID()): Promise<PublicationAttempt> {
-    const payload = await this.request<unknown>(`/publications/${encodeURIComponent(attemptId)}/send`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_version: expectedVersion, idempotency_key: idempotencyKey }) });
+  async sendPublication(context: OperationContext, attemptId: string, expectedVersion: number, idempotencyKey: string = crypto.randomUUID(), options: { executeExternal?: boolean; authorizedReference?: string } = {}): Promise<PublicationAttempt> {
+    const payload = await this.request<unknown>(`/publications/${encodeURIComponent(attemptId)}/send`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), expected_version: expectedVersion, idempotency_key: idempotencyKey, execute_external: options.executeExternal ?? false, authorized_reference: options.authorizedReference?.trim() || null }) });
     const item = this.normalizePublication(payload);
     if (!item) throw new ApiError('O serviço não retornou o envio assistido de publicação.', 502, 'invalid_response');
     return item;

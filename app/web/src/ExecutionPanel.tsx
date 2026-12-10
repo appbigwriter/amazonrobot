@@ -23,6 +23,8 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
   const [pubBusy, setPubBusy] = useState(false);
   const [pubOutcome, setPubOutcome] = useState<'confirmed' | 'partial' | 'unknown' | 'failed'>('unknown');
   const [pubExtRef, setPubExtRef] = useState('');
+  const [pubExecuteExternal, setPubExecuteExternal] = useState(false);
+  const [pubAuthorizationRef, setPubAuthorizationRef] = useState('');
   const requestRef = useRef<{ prepare?: { key: string; id: string }; send?: { key: string; id: string } }>({});
   const exportKeyRef = useRef<string | undefined>(undefined);
   const loadRequestRef = useRef(0);
@@ -101,9 +103,13 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
   }
   async function sendPublication() {
     if (!active || !pubCurrent || !canOperate) return;
+    if (pubExecuteExternal && (!active || active.permission !== 'admin' || !pubAuthorizationRef.trim())) {
+      setMessage('Escrita externa exige perfil admin e referência de aprovação.');
+      return;
+    }
     setPubBusy(true); setMessage('Registrando envio assistido de publicação…');
     try {
-      const attempt = await api.sendPublication(active, pubCurrent.id, pubCurrent.version);
+      const attempt = await api.sendPublication(active, pubCurrent.id, pubCurrent.version, crypto.randomUUID(), { executeExternal: pubExecuteExternal, authorizedReference: pubAuthorizationRef });
       setPubItems((c) => c.map((i) => i.id === attempt.id ? attempt : i));
       setMessage('Envio assistido de publicação registrado; aguardando reconciliação.');
       onReload();
@@ -136,7 +142,7 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
       <div className="panel-heading"><div><h3>Publicação assistida</h3><p className="muted">Ciclo dedicado de preparo, envio assistido e reconciliação de publicação de listing sem escrita automática na Amazon.</p></div><span className="status-chip status-empty">{pubCurrent ? pubCurrent.status : 'Nenhuma tentativa'}</span></div>
       <div className="button-row">
         {!pubCurrent && <button type="button" className="button button-primary" disabled={!canOperate || proposal.status !== 'approved' || pubBusy} onClick={() => void preparePublication()}>Preparar publicação assistida</button>}
-        {pubCurrent && pubCurrent.status === 'prepared' && <button type="button" className="button button-primary" disabled={!canOperate || pubBusy} onClick={() => void sendPublication()}>Enviar publicação assistida</button>}
+        {pubCurrent && pubCurrent.status === 'prepared' && <><label className="inline-check"><input type="checkbox" checked={pubExecuteExternal} onChange={(event) => setPubExecuteExternal(event.target.checked)} disabled={!canOperate || pubBusy || active?.permission !== 'admin'} /> Enviar para a Amazon agora</label>{pubExecuteExternal && <label>Referência de aprovação<input value={pubAuthorizationRef} onChange={(event) => setPubAuthorizationRef(event.target.value)} placeholder="ID da aprovação" required /></label>}<button type="button" className="button button-primary" disabled={!canOperate || pubBusy || (pubExecuteExternal && active?.permission !== 'admin')} onClick={() => void sendPublication()}>{pubExecuteExternal ? 'Enviar à Amazon' : 'Enviar publicação assistida'}</button></>}
         {pubCurrent && ['sent_assisted', 'unknown', 'partial'].includes(pubCurrent.status) && <>
           <label>Retorno publicação<select value={pubOutcome} onChange={(e) => setPubOutcome(e.target.value as typeof pubOutcome)}><option value="unknown">Desconhecido</option><option value="confirmed">Confirmado</option><option value="partial">Parcial</option><option value="failed">Falhou</option></select></label>
           <label>Ref externa<input value={pubExtRef} onChange={(e) => setPubExtRef(e.target.value)} /></label>
