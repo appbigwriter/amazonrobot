@@ -63,10 +63,10 @@ COMPOSE_DISABLE_ENV_FILE=1 docker compose -f compose.team-amazon.yml up -d --bui
 No PowerShell:
 
 ```powershell
-$env:COMPOSE_DISABLE_ENV_FILE = '1'
-docker compose -f compose.team-amazon.yml up -d --build
-Remove-Item Env:COMPOSE_DISABLE_ENV_FILE
+.\scripts\compose.ps1 -f compose.team-amazon.yml up -d --build
 ```
+
+Em Linux/macOS, use `./scripts/compose.sh -f compose.team-amazon.yml up -d --build`.
 
 Essa variável só desativa a interpolação automática do `.env`; o `env_file` do
 serviço continua carregando o arquivo com `format: raw`, preservando os valores
