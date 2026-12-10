@@ -1686,9 +1686,18 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
 
     @application.get("/api/products")
     def products(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                 cursor: str | None = None, search: str = "", limit: int = Query(default=50, ge=1, le=100),
                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
-        context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "read", credentials)
-        return {"items": store.list_products(query_context(operation_id, account_id, marketplace_id, currency, timezone))}
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        page_reader = getattr(store, "list_products_page", None)
+        if page_reader is None:
+            # Keep lightweight contract harnesses and older adapters compatible
+            # while production persistence exposes the bounded page contract.
+            items = store.list_products(context)
+            return {"items": items, "next_cursor": None,
+                    "total": len(items), "limit": limit}
+        return page_reader(context, cursor=cursor, limit=limit, search=search)
 
     @application.post("/api/products", status_code=201)
     def create_product(body: ProductPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

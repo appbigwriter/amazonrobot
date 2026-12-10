@@ -437,6 +437,14 @@ export class ApiClient {
   async resumePause(context: OperationContext, expectedVersion: number): Promise<PauseBarrier> { return normalizePause(await this.request<unknown>('/pause/resume', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, expected_version: expectedVersion }) }), context); }
 
   async products(context: OperationContext, search = ''): Promise<ProductRow[]> { const payload = record(await this.request<unknown>(`/products${this.scope(context)}&search=${encodeURIComponent(search)}`)); return array(payload.items ?? payload.products ?? payload).map(normalizeProduct).filter((item): item is ProductRow => Boolean(item)); }
+  async productsPage(context: OperationContext, options: { cursor?: string; limit?: number; search?: string } = {}): Promise<{ items: ProductRow[]; nextCursor: string | null; total: number }> {
+    const query = new URLSearchParams(this.scope(context).slice(1));
+    if (options.cursor) query.set('cursor', options.cursor);
+    if (options.search) query.set('search', options.search);
+    query.set('limit', String(options.limit ?? 50));
+    const payload = record(await this.request<unknown>(`/products?${query.toString()}`));
+    return { items: array(payload.items).map(normalizeProduct).filter((item): item is ProductRow => Boolean(item)), nextCursor: typeof payload.next_cursor === 'string' ? payload.next_cursor : null, total: Number(payload.total ?? 0) };
+  }
 
   async caseDetail(context: OperationContext, caseId: string): Promise<ApiCase> { const payload = await this.request<unknown>(`/cases/${encodeURIComponent(caseId)}${this.scope(context)}`); const item = normalizeCase(payload); if (!item) throw new ApiError('O serviço não retornou um caso válido.', 502, 'invalid_response'); return item; }
 

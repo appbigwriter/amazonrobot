@@ -207,6 +207,14 @@ class WorkerPlatform:
                  'last_observed': (p.get('observed') or {}).get('observed_at')}
                 for p in self._db().list_products(context)]
 
+    def list_products_page(self, context: Any, *, cursor: str | None = None, limit: int = 50,
+                           search: str = "") -> dict[str, Any]:
+        page = self._db().list_products_page(context, cursor=cursor, limit=limit, search=search)
+        page["items"] = [{**p, 'state': 'observed' if p.get('observed') else 'unknown',
+                           'last_observed': (p.get('observed') or {}).get('observed_at')}
+                          for p in page["items"]]
+        return page
+
     def ads_exposure_preview(self, context: Any, *, period: Mapping[str, Any], limit: Any,
                              observed_spend: Any, pending_estimates: list[Mapping[str, Any]],
                              reservations: list[Mapping[str, Any]], safety_margin: Any,

@@ -78,6 +78,7 @@ def test_products_crud_is_context_scoped_and_requires_role(client):
     product_id = created.json()["product"]["id"]
     listed = client.get("/api/products", params=context(), headers=headers("reader-secret"))
     assert listed.status_code == 200 and len(listed.json()["items"]) == 1
+    assert listed.json()["next_cursor"] is None and listed.json()["total"] == 1
     denied = client.get("/api/products", params={**context(), "account_id": "other"}, headers=headers("reader-secret"))
     assert denied.status_code == 403
     archived = client.delete(f"/api/products/{product_id}", params=context(), headers=headers("operator-secret"))

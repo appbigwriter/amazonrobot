@@ -286,6 +286,42 @@ class PostgresPersistence:
             query = f"SELECT id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,archived,version,created_at,updated_at FROM {SCHEMA}.products WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND (%s OR NOT archived) ORDER BY created_at,id"
             return [self._response(row) for row in cur.execute(query, (operation_id, account_id, marketplace_id, include_archived)).fetchall()]
 
+    def list_products_page(self, context: Any, *, cursor: str | None = None, limit: int = 50,
+                           search: str = "", include_archived: bool = False) -> dict[str, Any]:
+        """Return a bounded product page with an opaque offset cursor.
+
+        The cursor is deliberately opaque to clients while remaining stateless for
+        the API.  The deterministic created_at/id ordering makes repeated reads
+        stable enough for the dashboard; the scope predicates keep tenant data
+        isolated before any search is applied.
+        """
+        operation_id, account_id, marketplace_id = _context_values(context)
+        limit = max(1, min(int(limit), 100))
+        try:
+            offset = int(base64.urlsafe_b64decode((cursor or "").encode() + b"=" * (-len(cursor or "") % 4)).decode() or "0") if cursor else 0
+        except (ValueError, UnicodeDecodeError, base64.binascii.Error) as exc:
+            raise DomainError("invalid_cursor", "Cursor de produtos inválido.") from exc
+        offset = max(0, offset)
+        term = (search or "").strip()
+        with self._scoped(context) as cur:
+            where = "operation_id=%s AND account_id=%s AND marketplace_id=%s AND (%s OR NOT archived)"
+            params: list[Any] = [operation_id, account_id, marketplace_id, include_archived]
+            if term:
+                where += " AND (name ILIKE %s OR COALESCE(asin,'') ILIKE %s OR COALESCE(sku,'') ILIKE %s)"
+                like = f"%{term}%"
+                params.extend([like, like, like])
+            total = cur.execute(f"SELECT COUNT(*) FROM {SCHEMA}.products WHERE {where}", params).fetchone()[0]
+            rows = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,archived,version,created_at,updated_at FROM {SCHEMA}.products WHERE {where} ORDER BY created_at,id LIMIT %s OFFSET %s",
+                [*params, limit + 1, offset],
+            ).fetchall()
+            has_more = len(rows) > limit
+            items = [self._response(row) for row in rows[:limit]]
+        next_cursor = None
+        if has_more:
+            next_cursor = base64.urlsafe_b64encode(str(offset + limit).encode()).decode().rstrip("=")
+        return {"items": items, "next_cursor": next_cursor, "total": int(total), "limit": limit}
+
     def update_product(self, context: Any, product_id: UUID | str, *, expected_version: int, name: str | None = None, archived: bool | None = None, asin: str | None = None, sku: str | None = None, currency: str | None = None, attributes: Mapping[str, Any] | None = None, observed: Mapping[str, Any] | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         changes = [("name", name), ("archived", archived), ("asin", asin), ("sku", sku), ("currency", currency), ("attributes", Jsonb(attributes) if attributes is not None else None), ("observed", Jsonb(observed) if observed is not None else None)]
