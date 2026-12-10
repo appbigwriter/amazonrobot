@@ -2298,6 +2298,17 @@ class WorkerPlatform:
             return AmazonAdsApiClient(provider_vault()).fetch_campaigns(
                 marketplace_id=str(marketplace_id))
 
+        def read_catalog_pricing(*, account_id: str, marketplace_id: str, asin: str, **_kw: Any) -> dict[str, Any]:
+            vault = provider_vault()
+            assert_provider_scope(vault, account_id, marketplace_id)
+            client = SpApiCatalogPricingClient(vault)
+            return {
+                "asin": str(asin),
+                "catalog": client.fetch_catalog_item(asin=str(asin), marketplace_id=str(marketplace_id)),
+                "pricing": client.fetch_competitive_pricing(asin=str(asin), marketplace_id=str(marketplace_id)),
+                "external_mutation": False,
+            }
+
         def calculate_financials(*, price: Any, unit_cost: Any, fees: Any, shipping: Any,
                                  taxes: Any, packaging: Any, currency: str,
                                  observed_on: Any, valid_until: Any = None,
@@ -2342,6 +2353,11 @@ class WorkerPlatform:
             ToolSpec("amazon_ads_read_campaigns", mode="read", required_fields=("account_id", "marketplace_id"),
                      allowed_specialties=("ads", "finance", "intelligence")),
             read_ads_campaigns,
+        )
+        gateway.register(
+            ToolSpec("amazon_read_catalog_pricing", mode="read", required_fields=("account_id", "marketplace_id", "asin"),
+                     allowed_specialties=("catalog", "market", "finance", "logistics", "intelligence")),
+            read_catalog_pricing,
         )
         gateway.register(
             ToolSpec("calculate_economics", mode="read",
@@ -2420,6 +2436,11 @@ class WorkerPlatform:
             if not any(isinstance(item, Mapping) and str(item.get("name")) == "amazon_read_listing" for item in requested_tools):
                 requested_tools = [*requested_tools, {"name": "amazon_read_listing", "mode": "read", "args": {
                     "account_id": scope.account_id, "marketplace_id": scope.marketplace_id, "sku": raw_payload["sku"],
+                }}]
+        if isinstance(raw_payload.get("asin"), str) and raw_payload.get("asin") and specialty in {"catalog", "market", "finance", "logistics", "intelligence"}:
+            if not any(isinstance(item, Mapping) and str(item.get("name")) == "amazon_read_catalog_pricing" for item in requested_tools):
+                requested_tools = [*requested_tools, {"name": "amazon_read_catalog_pricing", "mode": "read", "args": {
+                    "account_id": scope.account_id, "marketplace_id": scope.marketplace_id, "asin": raw_payload["asin"],
                 }}]
         for requested in requested_tools[:8]:
             if not isinstance(requested, Mapping):

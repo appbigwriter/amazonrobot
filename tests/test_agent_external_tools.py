@@ -124,6 +124,41 @@ def test_market_agent_gets_default_report_snapshot_tool(monkeypatch):
         assert report["output"]["status"] == "reports_credentials_missing"
 
 
+def test_catalog_agent_gets_scoped_catalog_pricing_tool_for_asin(monkeypatch):
+    scope = {"operation_id": "op-catalog-tool", "account_id": "acct-catalog-tool", "marketplace_id": "ATVPDKIKX0DER"}
+    _admin, operator, _viewer = _setup_auth(monkeypatch, scope)
+
+    class FakeCatalogPricing:
+        def __init__(self, _vault):
+            pass
+
+        def fetch_catalog_item(self, *, asin, marketplace_id):
+            return {"status": "observed", "asin": asin, "marketplace_id": marketplace_id}
+
+        def fetch_competitive_pricing(self, *, asin, marketplace_id):
+            return {"status": "observed", "asin": asin, "marketplace_id": marketplace_id}
+
+    monkeypatch.setattr(api_service, "SpApiCatalogPricingClient", FakeCatalogPricing)
+    monkeypatch.setenv("AMAZON_SP_API_SELLER_ID", scope["account_id"])
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", scope["marketplace_id"])
+    platform = WorkerPlatform(InMemoryE2EDB())
+    with TestClient(create_app(platform)) as client:
+        queued = client.post("/api/agents/jobs", headers=operator, json={
+            "context": scope, "specialty": "catalog",
+            "payload": {"objective": "avaliar preço", "asin": "B000123456"},
+        })
+        assert queued.status_code == 201, queued.text
+        job = queued.json()
+        result = client.post(f"/api/agents/jobs/{job['id']}/run", headers=operator, json={
+            "context": scope, "expected_version": job["version"],
+        })
+        assert result.status_code == 200, result.text
+        requested = result.json()["result"]["tool_context"]["requested_tools"]
+        pricing = next(item for item in requested if item["name"] == "amazon_read_catalog_pricing")
+        assert pricing["status"] == "allowed"
+        assert pricing["output"]["external_mutation"] is False
+
+
 def test_agent_job_uses_explicit_llm_token_rates_for_usage_cost(monkeypatch):
     scope = {"operation_id": "op-llm-cost", "account_id": "acct-llm-cost", "marketplace_id": "ATVPDKIKX0DER"}
     _admin, operator, _viewer = _setup_auth(monkeypatch, scope)
