@@ -124,9 +124,14 @@ def test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health(monkeypat
         assert rev_rule.json()["status"] == "revoked"
 
         # GAP-12: Ops posture, incident triage, fail-closed restore gate, retention dry-run
+        monkeypatch.setenv("TEAM_AMAZON_AGENT_LLM_ENABLED", "true")
+        monkeypatch.delenv("TEAM_AMAZON_LLM_INPUT_USD_PER_1K", raising=False)
+        monkeypatch.delenv("TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K", raising=False)
         posture = client.get("/api/ops/posture", params=scope, headers=viewer).json()
         assert posture["audit_redaction_active"] is True
         assert posture["rls_isolation_enforced"] is True
+        assert posture["llm_cost_pricing_configured"] is False
+        assert "llm_cost_pricing_not_configured" in posture["pending_infra_items"]
 
         inc = client.post("/api/ops/incidents/triage", json={
             "context": scope, "incident_id": "inc-1", "observed_at": "2026-12-10T10:00:00Z",

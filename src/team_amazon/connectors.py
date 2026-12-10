@@ -189,6 +189,7 @@ def assess_ops_posture(environ: Mapping[str, str], *, root_dir: Path | None = No
     database_configured = bool(str(environ.get("DATABASE_URL", "")).strip())
     tls_or_proxy = str(environ.get("TEAM_AMAZON_TLS_TERMINATION", "not_configured")).strip() or "not_configured"
     agent_llm_enabled = str(environ.get("TEAM_AMAZON_AGENT_LLM_ENABLED", "")).strip().lower() == "true"
+    llm_cost_pricing_configured = bool(str(environ.get("TEAM_AMAZON_LLM_INPUT_USD_PER_1K", "")).strip()) and bool(str(environ.get("TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K", "")).strip())
     sp_api_write_enabled = str(environ.get("AMAZON_SP_API_WRITE_ENABLED", "")).strip().lower() == "true"
     pending_infra = []
     if secret_provider == "env":
@@ -197,6 +198,8 @@ def assess_ops_posture(environ: Mapping[str, str], *, root_dir: Path | None = No
         pending_infra.append("production_tls_proxy_signoff_pending")
     if not worker_daemon:
         pending_infra.append("worker_daemon_entrypoint_missing")
+    if agent_llm_enabled and not llm_cost_pricing_configured:
+        pending_infra.append("llm_cost_pricing_not_configured")
     return {
         "secret_provider": secret_provider,
         "database_configured": database_configured,
@@ -204,6 +207,7 @@ def assess_ops_posture(environ: Mapping[str, str], *, root_dir: Path | None = No
         "ops_runbook_ready": ops_runbook,
         "worker_daemon_ready": worker_daemon,
         "agent_llm_enabled": agent_llm_enabled,
+        "llm_cost_pricing_configured": llm_cost_pricing_configured,
         "sp_api_write_policy_enabled": sp_api_write_enabled,
         "a11y_manual_checklist_ready": a11y_checklist,
         "audit_redaction_active": True,
