@@ -86,6 +86,11 @@ def build_capabilities_matrix(
         "AMAZON_MARKETPLACE_ID",
     )
     sp_api_credentials_missing = any(not str(environ.get(key, "")).strip() for key in sp_api_required)
+    catalog_pricing_enabled = (
+        listings_read_configured
+        and str(environ.get("AMAZON_SP_API_CATALOG_PRICING_ENABLED", "")).strip().lower() == "true"
+        and not sp_api_credentials_missing
+    )
     seller_context_matches = str(environ.get("AMAZON_SP_API_SELLER_ID", "")).strip() == str(account_id).strip()
     marketplace_context_matches = str(environ.get("AMAZON_MARKETPLACE_ID", "")).strip() == str(marketplace_id).strip()
     write_configured = listings_read_configured and write_policy_enabled and write_signing_configured
@@ -147,6 +152,26 @@ def build_capabilities_matrix(
             "constraints": {"external_mutation": False},
             "alternative": "manual_csv_import",
             "configured": reports_enabled,
+        },
+        {
+            "id": "amazon:catalog-pricing",
+            "provider": "amazon_sp_api",
+            "object_type": "catalog_pricing",
+            "scope": {"account_id": account_id, "marketplace_id": marketplace_id},
+            "source": "amazon_sp_api",
+            "requirements": ["seller_id", "marketplace_id", "sp_api_catalog_pricing_role"],
+            "read_mode": "read_only" if catalog_pricing_enabled else "unavailable",
+            "write_mode": "not_supported",
+            "verification_mode": "configuration_only",
+            "validated_at": None,
+            "evidence_id": None,
+            "limitations": ["catalog_pricing_sync_requires_opt_in", "external_write_not_supported"],
+            "blockers": [] if catalog_pricing_enabled else [
+                "catalog_pricing_sync_disabled_or_credentials_missing"
+            ],
+            "constraints": {"external_mutation": False, "max_items_per_context": 500},
+            "alternative": "manual_catalog_and_pricing_observation",
+            "configured": catalog_pricing_enabled,
         },
         {
             "id": "amazon:ads-api",
