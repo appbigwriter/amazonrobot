@@ -108,3 +108,16 @@ O repositório contém mais de 60 arquivos Python em `src/team_amazon/`, porém 
 12. **Arquitetura de 8 áreas + deep-links + seletor de período + drawer persistente do Orquestrador (`SPEC-11`, `23`, `39`).**
 13. **Central de Produto completa e Amazon Custom visual (`SPEC-14`, `17`, `15`, `31`):** 12 áreas navegáveis no dossiê, editor PTD guiado por schema, gestão de mídia (imagens/vídeos/A+) e **prévia interativa do comprador** para personalização Amazon Custom (`US-17-04`).
 14. **Gráficos temporais, exportação PDF/XLSX e componentes avançados (`SPEC-12`, `21`, `40`..`48`):** adicionar gráficos na Visão Geral/Relatórios, geração real de PDF/XLSX via `report_exports.py`, Kanban interativo no `TaskBoard`, diff campo-a-campo com alerta de staleness no `VersionComparator`, paginação no servidor e pré-visualização binária em `EvidenceViewer`.
+
+## Atualização de verificação — 10 de dezembro de 2026
+
+A auditoria de alinhamento foi revalidada contra o código e os testes atuais. Alguns itens da seção 2.2 já haviam sido implementados depois da redação inicial deste documento:
+
+- **Autenticação do dashboard:** `GET /api/dashboard` usa o `AuthorizationService` devolvido por `context_auth_with_service` e resolve as roles do ator dinamicamente; grants persistidos em `access_grants` não dependem de `authorities.load().principals`. Evidência: `src/team_amazon/api.py` e `tests/test_runtime_governance_api.py`.
+- **Especialidades:** `UsagePanel.tsx` expõe as 12 especialidades (`catalog`, `content`, `market`, `custom`, `logistics`, `finance`, `ads`, `health`, `programs`, `intelligence`, `experiments`, `rules`), e o `AgentRegistry`/`run_agent_job` mantém seleção versionada e escopada.
+- **Módulos do dossiê:** `get_product_dossier()` agora informa `available`/`waiting_data` para `custom`, `logistics` e `ads`; o texto `module_frozen_until_phase_2_3` não existe mais no runtime.
+- **Modelo relacional:** a migration `004_conceptual_domain.sql` já cria as entidades conceituais principais; `005_external_snapshots.sql` e `006_context_discovery.sql` complementam snapshots externos e descoberta contextual.
+- **Orquestração persistente:** sessões/planos são gravados em `orchestrator_sessions`/`orchestrator_plans`, exibidos pelo `OrchestratorDrawer` e ligados ao fluxo de conversa.
+- **Conectores:** há clientes reais ou controlados para Reports, Catalog/Pricing, Listings Write, Ads, notificações e suporte; todos permanecem protegidos por credenciais, contexto, política e autorização explícita.
+
+As lacunas que continuam verdadeiramente abertas são as de ambiente externo: credenciais/papéis de produção Amazon, execução humana NVDA/VoiceOver, cofre KMS/Vault/TLS real e ensaios de backup/restore em janela operacional. O ledger de stories é mantido separadamente em [`STORY_STATUS.md`](../_reversa_sdd/implementation/STORY_STATUS.md), atualmente com `192 partial` e nenhuma story sem auditoria de evidência.
