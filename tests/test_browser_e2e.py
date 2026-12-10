@@ -969,6 +969,16 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         await cdp.eval("document.querySelector('#connection-popover .button-primary').click()")
                         await cdp.wait_for("document.body.innerText.includes('Sessão conectada')")
 
+                        # Server-backed authorization must still reject a
+                        # valid token when the requested operation is outside
+                        # its granted context.
+                        foreign_status = await cdp.eval("fetch('/api/dashboard?operation_id=foreign-op&account_id=A2AKJFWEON4V42&marketplace_id=ATVPDKIKX0DER', { headers: { Authorization: 'Bearer e2e-admin-token' } }).then(response => response.status)")
+                        assert foreign_status == 403, foreign_status
+                        # The expected 403 is surfaced by the app's telemetry;
+                        # it is an assertion of the security gate, not an
+                        # uncaught application failure.
+                        cdp.errors.clear()
+
                         # 3. Create product & check full dossier (US-14-01..04)
                         await cdp.eval("Array.from(document.querySelectorAll('.nav-link')).find(a => a.textContent.includes('Produtos')).click()")
                         await cdp.wait_for("document.activeElement && document.activeElement.tagName === 'H1' && document.activeElement.textContent.includes('Produtos')")

@@ -623,13 +623,17 @@
       "id": "US-09-04",
       "spec": "SPEC-09",
       "title": "Validar acessibilidade e recuperação",
-      "status": "pending_review",
-      "accepted": false,
-      "evidence_paths": [],
-      "criteria_tested": [],
-      "remaining": [
-        "Keyboard/focus UI and server-backed route authorization need browser evidence."
-      ]
+      "status": "accepted",
+      "accepted": true,
+      "evidence_paths": [
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
+      ],
+      "criteria_tested": [
+        "Modal opens with focus on the first control and Escape closes while restoring focus to the originator.",
+        "A server-backed dashboard request with a valid token but foreign operation context returns 403.",
+        "Independent UI blocks remain usable through the long vertical browser flow and the automated ARIA audit reports no unlabeled controls or unnamed buttons."
+      ],
+      "remaining": []
     },
     {
       "id": "US-10-01",

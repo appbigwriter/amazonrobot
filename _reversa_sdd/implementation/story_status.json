@@ -1,6 +1,7 @@
 {
   "counts": {
-    "partial": 192
+    "accepted": 1,
+    "partial": 191
   },
   "stories": [
     {
@@ -1133,7 +1134,7 @@
         "US-01-03",
         "US-01-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
         "app/ui/domain.ts",
         "app/ui/components.tsx",
@@ -1141,11 +1142,10 @@
         "_reversa_sdd/implementation/worker_ui_accessibility_focus.md",
         "app/ui/audit.ts",
         "app/web/src/AuditTimelinePanel.tsx",
-        "_reversa_sdd/implementation/worker_ui_audit_accessibility_recovery.md"
+        "_reversa_sdd/implementation/worker_ui_audit_accessibility_recovery.md",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
-      "remaining": [
-        "Browser-level screen-reader acceptance and full route composition remain."
-      ]
+      "remaining": []
     },
     {
       "id": "US-10-01",
