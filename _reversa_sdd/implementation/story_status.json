@@ -225,6 +225,7 @@
         "docs/AMAZON_REPORTS_VERIFICATION.md",
         "docs/AMAZON_IMPORT_PREVIEW.md",
         "docs/AMAZON_INTEGRATION_VERIFY.md",
+        "scripts/verify_amazon_integrations.py (default and explicit read-only opt-in runs: Listings 15; Catalog 1; Pricing 403; Reports waiting_data)",
         "tests/test_worker_contexts.py::test_worker_reports_invalid_persisted_asin_without_calling_amazon"
       ],
       "remaining": [
@@ -261,6 +262,7 @@
         "docs/AMAZON_READ_VERIFICATION.md",
         "docs/AMAZON_CATALOG_PRICING_VERIFICATION.md",
         "docs/AMAZON_REPORTS_VERIFICATION.md",
+        "scripts/verify_amazon_integrations.py --enable-catalog --enable-pricing --enable-reports --report-type GET_MERCHANT_LISTINGS_ALL_DATA",
         "tests/test_worker_contexts.py::test_worker_reports_invalid_persisted_asin_without_calling_amazon"
       ],
       "remaining": [
@@ -293,7 +295,8 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_platform_runtime.py::DomainTests::test_import_preview_rejects_duplicate_and_preserves_provenance"
+        "tests/test_platform_runtime.py::DomainTests::test_import_preview_rejects_duplicate_and_preserves_provenance",
+        "scripts/verify_amazon_integrations.py (Reports read-only probe reached waiting_data with configured report type)"
       ],
       "remaining": [
         "Official Amazon access, cursor resume and real source coverage are pending."
@@ -328,7 +331,8 @@
       "evidence": [
         "tests/test_sync_service.py::test_sync_resumes_failed_checkpoint_and_preserves_cursor_on_failure",
         "tests/test_sync_service.py::test_sync_persists_before_advancing_and_deduplicates_page_skus",
-        "tests/test_sync_checkpoint.py::test_checkpoint_is_scoped_and_failure_preserves_cursor"
+        "tests/test_sync_checkpoint.py::test_checkpoint_is_scoped_and_failure_preserves_cursor",
+        "scripts/verify_amazon_integrations.py (Listings/Catalog read-only source probe)"
       ],
       "remaining": [
         "Official Amazon access, cursor resume and real source coverage are pending."
@@ -1178,7 +1182,8 @@
         "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits",
         "tests/test_api.py::test_readiness_fails_closed_on_missing_read_config_and_reports_redacted_status",
         "compose.team-amazon.yml",
-        "compose.easypanel.yml"
+        "compose.easypanel.yml",
+        "python -m team_amazon.preflight (configured environment: ready_read_only; no secret values exposed)"
       ],
       "remaining": [
         "Incident qualification, production secret manager and restore gate need ops evidence."
@@ -1264,7 +1269,8 @@
         "tests/test_ops_backup_restore.py::test_restore_script_fails_closed_when_external_state_is_unknown",
         "tests/test_ops_backup_restore.py::test_ephemeral_postgres_backup_restore_roundtrip",
         "scripts/ops_backup_restore.ps1",
-        "scripts/ops_backup_restore_docker.ps1"
+        "scripts/ops_backup_restore_docker.ps1",
+        "pwsh scripts/ops_backup_restore_docker.ps1 -ApplyProjectMigrations (real run: consistent, marker ops-restore-ok, 8.077s, external_actions_replayed=false)"
       ],
       "remaining": [
         "A production-like homologation dump containing dossiers/history and measured RPO/RTO are still required before pilot release."

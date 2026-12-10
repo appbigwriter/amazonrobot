@@ -716,7 +716,8 @@
         "tests/test_platform_runtime.py::ComponentTests::test_security_sanitizes_and_limits",
         "tests/test_api.py::test_readiness_fails_closed_on_missing_read_config_and_reports_redacted_status",
         "compose.team-amazon.yml",
-        "compose.easypanel.yml"
+      "compose.easypanel.yml",
+      "python -m team_amazon.preflight (configured environment: ready_read_only; no secret values exposed)"
       ],
       "criteria_tested": [
         "Readiness fails closed on missing database/Amazon read configuration without exposing secret values.",
@@ -773,7 +774,8 @@
         "tests/test_ops_backup_restore.py::test_restore_script_fails_closed_when_external_state_is_unknown",
         "tests/test_ops_backup_restore.py::test_ephemeral_postgres_backup_restore_roundtrip",
         "scripts/ops_backup_restore.ps1",
-        "scripts/ops_backup_restore_docker.ps1"
+      "scripts/ops_backup_restore_docker.ps1",
+      "pwsh scripts/ops_backup_restore_docker.ps1 -ApplyProjectMigrations (real run: consistent, marker ops-restore-ok, 8.077s, external_actions_replayed=false)"
       ],
       "criteria_tested": [
         "Restore dry-run is fail-closed when external action state is unknown.",
