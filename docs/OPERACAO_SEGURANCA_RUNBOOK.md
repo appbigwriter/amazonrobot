@@ -64,3 +64,15 @@ As duas tarifas são obrigatórias para marcar o custo como `estimated`; sem ela
    python -m team_amazon.persistence health
    ```
 5. **Registrar o Restore Release Gate** na UI (`/configuracoes`) ou via `POST /api/ops/restore-gate` para liberar retorno operacional com trilha auditável.
+
+### Ensaio isolado automatizado
+
+Para validar as migrations e o ciclo `pg_dump`/`pg_restore` sem tocar no Supabase de produção:
+
+```powershell
+pwsh -NoProfile -NonInteractive -File .\scripts\ops_backup_restore_docker.ps1 -ApplyProjectMigrations
+```
+
+O comando cria um PostgreSQL efêmero, aplica as migrations de `custom_amazonrobot`, restaura em um segundo banco, verifica um registro e remove o container. O resultado inclui `elapsed_seconds` e `external_actions_replayed=false`. O mesmo gate é executado automaticamente pelo workflow `Team Amazon isolated restore gate`.
+
+Esse ensaio não substitui a janela de homologação: para liberar piloto, anexe um dump real com dossiês/histórico, registre RPO/RTO observado e avalie o gate com `external_state_known=true`.
