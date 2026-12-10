@@ -10,6 +10,7 @@ const labels: Record<string, string> = { prepared: 'Preparada', sent_assisted: '
 
 export function ExecutionPanel({ active, proposal, api, connected, onReload }: { active: OperationContext | null; proposal: ProposalRevision | null; api: ApiClient; connected: boolean; onReload: () => void }) {
   const [items, setItems] = useState<ApiExecution[]>([]);
+  const [inFlightItems, setInFlightItems] = useState<ApiExecution[]>([]);
   const [status, setStatus] = useState<'idle' | 'loading' | 'saving' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const [historyStale, setHistoryStale] = useState(false);
@@ -40,10 +41,10 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
     const requestId = ++loadRequestRef.current;
     if (!active || !proposal || !connected) return;
     setStatus('loading'); setMessage('');
-    try { const [value, pubs] = await Promise.all([api.executions(active, proposal.proposalId), api.publications(active, proposal.proposalId).catch(() => [])]); if (requestId !== loadRequestRef.current) return; setItems(value); setPubItems(pubs); setSelectedId(value.find((item) => item.id === selectedId)?.id ?? value[value.length - 1]?.id ?? ''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); setMessage(''); }
+    try { const [value, pubs, inFlight] = await Promise.all([api.executions(active, proposal.proposalId), api.publications(active, proposal.proposalId).catch(() => []), api.inFlightExecutions(active, proposal.proposalId).catch(() => [])]); if (requestId !== loadRequestRef.current) return; setItems(value); setPubItems(pubs); setInFlightItems(inFlight); setSelectedId(value.find((item) => item.id === selectedId)?.id ?? value[value.length - 1]?.id ?? ''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); setMessage(''); }
     catch (error) { if (requestId !== loadRequestRef.current) return; if (items.length > 0) { setStatus('idle'); setHistoryStale(true); setMessage(error instanceof ApiError ? `A leitura mais recente falhou: ${error.message}. O histórico exibido pode estar desatualizado.` : 'A leitura mais recente falhou. O histórico exibido pode estar desatualizado.'); } else { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar execuções.'); } }
   }
-  useEffect(() => { loadRequestRef.current += 1; exportRequestRef.current += 1; exportKeyRef.current = undefined; setItems([]); setPubItems([]); setSelectedId(''); setStatusFilter('all'); setMessage(''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); requestRef.current = {}; void reloadHistory(); }, [scopeKey, connected, proposal?.proposalId, api]);
+  useEffect(() => { loadRequestRef.current += 1; exportRequestRef.current += 1; exportKeyRef.current = undefined; setItems([]); setInFlightItems([]); setPubItems([]); setSelectedId(''); setStatusFilter('all'); setMessage(''); setStatus('idle'); setHistoryStale(false); setReconcileBlocked(false); requestRef.current = {}; void reloadHistory(); }, [scopeKey, connected, proposal?.proposalId, api]);
 
   async function prepare() {
     if (!active || !proposal || !canOperate || proposal.status !== 'approved') return;
@@ -131,7 +132,7 @@ export function ExecutionPanel({ active, proposal, api, connected, onReload }: {
   if (!proposal) return <section className="panel"><h2>Execução assistida</h2><StateView state="empty">Selecione uma proposta aprovada para consultar execuções.</StateView></section>;
   const currentStatusClass = executionStatusClass(current?.status, historyStale);
   return <section className="panel" aria-busy={status === 'loading' || status === 'saving'}>
-    <div className="panel-heading"><div><h2>Execução assistida</h2><p className="muted">{proposal.proposalId} · revisão {proposal.revision}. Preparar/enviar não publica automaticamente na Amazon.</p></div><div className="button-row"><span className={`status-chip ${currentStatusClass}`}>{current ? labels[current.status] ?? current.status : 'Sem execução'}</span><button className="button button-subtle" onClick={() => void reloadHistory()} disabled={!connected || status === 'loading' || status === 'saving'}>{status === 'loading' ? 'Atualizando…' : 'Atualizar status'}</button></div></div>
+    <div className="panel-heading"><div><h2>Execução assistida</h2><p className="muted">{proposal.proposalId} · revisão {proposal.revision}. Preparar/enviar não publica automaticamente na Amazon.</p></div><div className="button-row"><span className={`status-chip ${currentStatusClass}`}>{current ? labels[current.status] ?? current.status : 'Sem execução'}</span>{inFlightItems.length > 0 && <span className="status-chip status-stale" title="Ações enviadas que ainda exigem leitura e reconciliação">{inFlightItems.length} em voo</span>}<button className="button button-subtle" onClick={() => void reloadHistory()} disabled={!connected || status === 'loading' || status === 'saving'}>{status === 'loading' ? 'Atualizando…' : 'Atualizar status'}</button></div></div>
     {status === 'loading' && <StateView state="loading">Consultando execuções persistidas…</StateView>}
     {status === 'error' && <StateView state="error" onRetry={() => void reloadHistory()}>{message}</StateView>}
     {historyStale && status !== 'error' && <StateView state="stale" onRetry={() => void reloadHistory()}>A leitura exibida pode estar desatualizada. Confirme o status no servidor antes de repetir uma ação.</StateView>}
