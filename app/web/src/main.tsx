@@ -203,7 +203,7 @@ function Page({ route, deepItemId, selection, periodDays, active, authorizedCont
   useEffect(() => {
     if (!selectedProposal) return;
     const refreshed = data.proposals.find((item) => item.proposalId === selectedProposal.proposalId && item.revision === selectedProposal.revision);
-    if (refreshed && (refreshed.status !== selectedProposal.status || refreshed.canDecide !== selectedProposal.canDecide)) {
+    if (refreshed && (refreshed.status !== selectedProposal.status || refreshed.canDecide !== selectedProposal.canDecide || refreshed.payloadHash !== selectedProposal.payloadHash || JSON.stringify(refreshed.before) !== JSON.stringify(selectedProposal.before) || JSON.stringify(refreshed.after) !== JSON.stringify(selectedProposal.after))) {
       setSelectedProposal(refreshed);
     }
   }, [data.proposals, selectedProposal]);
