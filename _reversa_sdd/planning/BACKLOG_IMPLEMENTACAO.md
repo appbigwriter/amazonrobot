@@ -29,6 +29,7 @@
 - **Catalog/Pricing no Team de agentes:** `amazon_read_catalog_pricing` foi registrado no `ToolGateway` com escopo seller/marketplace, allowlist de especialidades e mutação externa impossível; jobs de catálogo com ASIN recebem a ferramenta automaticamente. Evidência: `tests/test_agent_external_tools.py` (`6 passed`).
 - **Guia Easypanel corrigido:** o passo de implantação agora aponta explicitamente para `compose.easypanel.yml` e inclui `/api/ops/preflight`; evidência: commit `f63cd62`.
 - **Verificação mais recente:** `python -m pytest -q -m "not integration"` — 773 passed, 37 deselected; `npm test -- --run` — 78 passed; `npm run build` — concluído.
+- **Liveness do worker:** heartbeat verificável e healthcheck dedicado (`python -m team_amazon.worker --healthcheck`) substituem a checagem superficial de existência do processo nos três Compose; cobertura adicionada em `tests/test_worker_contexts.py`.
 - As stories continuam marcadas como `partial`/`pending_review` quando ainda dependem de credenciais externas, validação humana ou ensaio de produção; a implementação local não é confundida com autorização real da Amazon.
 
 ---

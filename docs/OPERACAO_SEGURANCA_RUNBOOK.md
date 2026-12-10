@@ -34,6 +34,7 @@ As duas tarifas são obrigatórias para marcar o custo como `estimated`; sem ela
 
 ## 2.3 Worker assíncrono e recuperação de jobs
 - Execute `team_amazon.worker` como serviço dedicado (o serviço `team-amazon-worker` do compose já usa modo contínuo); a API apenas enfileira jobs persistidos.
+- O worker grava um heartbeat em `TEAM_AMAZON_WORKER_HEARTBEAT_PATH` (padrão `/tmp/team-amazon-worker.heartbeat`); o healthcheck do Compose usa `python -m team_amazon.worker --healthcheck` e considera obsoleto um marcador mais antigo que `TEAM_AMAZON_WORKER_HEARTBEAT_MAX_AGE_SECONDS` (padrão 120s).
 - O claim usa `FOR UPDATE SKIP LOCKED`, impedindo execução duplicada em múltiplos workers.
 - Se um processo morrer com um job em `running`, ele pode ser retomado após `TEAM_AMAZON_WORKER_STALE_SECONDS` (padrão 900 segundos, mínimo 30). Ajuste somente após observar a duração máxima real dos jobs.
 - Exceções de um especialista são registradas como `failed` e não interrompem o consumo dos demais jobs; investigar o erro e reenfileirar conscientemente, respeitando idempotência.

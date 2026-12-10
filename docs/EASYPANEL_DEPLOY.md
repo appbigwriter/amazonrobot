@@ -9,7 +9,7 @@ No Easypanel, o arquivo padrão [`docker-compose.yml`](../docker-compose.yml) j�
 O Compose de Easypanel cria dois serviços:
 
 - `team-amazon-api`: API e dashboard na porta interna `8000` (sem publicar uma porta fixa no host);
-- `team-amazon-worker`: processamento persistente de jobs e sincronizações opt-in, com healthcheck que confirma o processo `team_amazon.worker`.
+- `team-amazon-worker`: processamento persistente de jobs e sincronizações opt-in, com healthcheck baseado no heartbeat atualizado pelo loop do worker.
 
 Se o Easypanel representar API e worker como serviços separados, replique as mesmas variáveis nos dois serviços.
 

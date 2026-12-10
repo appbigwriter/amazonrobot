@@ -14,6 +14,8 @@ import os
 import signal
 import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from .api_service import WorkerPlatform
@@ -35,7 +37,8 @@ class AgentWorkerDaemon:
     def __init__(self, platform: WorkerPlatform, *, poll_interval_seconds: float = 5.0,
                  report_sync_interval_seconds: float | None = None,
                  ads_sync_interval_seconds: float | None = None,
-                 catalog_pricing_sync_interval_seconds: float | None = None) -> None:
+                 catalog_pricing_sync_interval_seconds: float | None = None,
+                 heartbeat_path: str | Path | None = None) -> None:
         self.platform = platform
         self.poll_interval_seconds = max(0.5, float(poll_interval_seconds))
         configured_sync = report_sync_interval_seconds if report_sync_interval_seconds is not None else float(
@@ -56,12 +59,28 @@ class AgentWorkerDaemon:
         self.last_sync_results: list[dict[str, Any]] = []
         self.last_ads_sync_results: list[dict[str, Any]] = []
         self.last_catalog_pricing_sync_results: list[dict[str, Any]] = []
+        self.heartbeat_path = Path(heartbeat_path or os.getenv(
+            "TEAM_AMAZON_WORKER_HEARTBEAT_PATH", "/tmp/team-amazon-worker.heartbeat"))
         self._stop = False
+        self._write_heartbeat()
+
+    def _write_heartbeat(self) -> None:
+        """Write a non-secret liveness marker for the container healthcheck."""
+        try:
+            self.heartbeat_path.parent.mkdir(parents=True, exist_ok=True)
+            self.heartbeat_path.write_text(
+                json.dumps({"pid": os.getpid(), "updated_at": datetime.now(timezone.utc).isoformat()}),
+                encoding="utf-8")
+        except OSError:
+            # A read-only filesystem must not stop the worker; process-level
+            # supervision remains the fallback in that environment.
+            return
 
     def stop(self) -> None:
         self._stop = True
 
     def run_once(self, contexts: list[Any]) -> list[dict[str, Any]]:
+        self._write_heartbeat()
         self.sync_reports_if_due(contexts)
         self.sync_ads_if_due(contexts)
         self.sync_catalog_pricing_if_due(contexts)
@@ -213,7 +232,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Team Amazon background agent job worker")
     parser.add_argument("--once", action="store_true", help="Process queued jobs once and exit")
     parser.add_argument("--poll-seconds", type=float, default=5.0, help="Polling interval in seconds")
+    parser.add_argument("--healthcheck", action="store_true", help="Validate the worker heartbeat and exit")
     args = parser.parse_args()
+
+    if args.healthcheck:
+        heartbeat = Path(os.getenv(
+            "TEAM_AMAZON_WORKER_HEARTBEAT_PATH", "/tmp/team-amazon-worker.heartbeat"))
+        try:
+            max_age = max(5.0, float(os.getenv("TEAM_AMAZON_WORKER_HEARTBEAT_MAX_AGE_SECONDS", "120") or "120"))
+            age = time.time() - heartbeat.stat().st_mtime
+            return 0 if age <= max_age else 1
+        except (OSError, ValueError):
+            return 1
 
     dsn = os.getenv("DATABASE_URL", "").strip()
     if not dsn:

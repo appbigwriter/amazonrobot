@@ -1,4 +1,8 @@
-from team_amazon.worker import AgentWorkerDaemon, WorkerContext, _default_contexts
+import os
+import sys
+import time
+
+from team_amazon.worker import AgentWorkerDaemon, WorkerContext, _default_contexts, main
 
 
 class PersistedContexts:
@@ -16,6 +20,22 @@ def test_worker_prefers_active_persisted_contexts():
     assert contexts[0].operation_id == "op-1"
     assert contexts[0].currency == "BRL"
     assert contexts[0].timezone == "America/Sao_Paulo"
+
+
+def test_worker_writes_heartbeat_and_healthcheck_rejects_stale_marker(tmp_path, monkeypatch):
+    heartbeat = tmp_path / "worker.heartbeat"
+    daemon = AgentWorkerDaemon(object(), heartbeat_path=heartbeat)
+    assert heartbeat.exists()
+    assert '"pid"' in heartbeat.read_text(encoding="utf-8")
+
+    monkeypatch.setenv("TEAM_AMAZON_WORKER_HEARTBEAT_PATH", str(heartbeat))
+    monkeypatch.setenv("TEAM_AMAZON_WORKER_HEARTBEAT_MAX_AGE_SECONDS", "5")
+    monkeypatch.setattr(sys, "argv", ["team_amazon.worker", "--healthcheck"])
+    assert main() == 0
+
+    old = time.time() - 30
+    os.utime(heartbeat, (old, old))
+    assert main() == 1
 
 
 class SyncPlatform:
