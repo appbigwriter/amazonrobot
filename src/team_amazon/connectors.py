@@ -307,7 +307,23 @@ class SecretVaultProvider:
                 try:
                     with urllib.request.urlopen(req, timeout=4) as resp:
                         data = json.loads(resp.read().decode("utf-8"))
-                        return str(data.get("value") or "").strip()
+                        if not isinstance(data, Mapping):
+                            return ""
+                        # Accept the simple hook contract plus common Vault KV
+                        # v2/AWS-compatible wrappers without logging or
+                        # interpreting any other response fields.
+                        candidates: list[Any] = [data.get("value")]
+                        nested = data.get("data")
+                        if isinstance(nested, Mapping):
+                            candidates.append(nested.get("value"))
+                            nested_data = nested.get("data")
+                            if isinstance(nested_data, Mapping):
+                                candidates.append(nested_data.get("value"))
+                                candidates.append(nested_data.get(key))
+                            candidates.append(nested.get(key))
+                        candidates.append(data.get(key))
+                        return next((str(value).strip() for value in candidates
+                                     if isinstance(value, str) and value.strip()), "")
                 except Exception:
                     return ""
         return ""

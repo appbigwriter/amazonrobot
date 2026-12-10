@@ -76,6 +76,21 @@ def test_sp_api_client_resolves_credentials_from_vault_provider():
     client.close()
 
 
+def test_http_vault_provider_accepts_vault_kv_v2_shape(monkeypatch):
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read(self): return b'{"data":{"data":{"OPENAI_API_KEY":"vault-key"}}}'
+
+    monkeypatch.setattr(connectors.urllib.request, "urlopen", lambda *_args, **_kwargs: Response())
+    provider = SecretVaultProvider({
+        "TEAM_AMAZON_SECRET_PROVIDER": "vault",
+        "TEAM_AMAZON_VAULT_URL": "https://vault.example.test/v1/secret",
+        "TEAM_AMAZON_VAULT_TOKEN": "token",
+    })
+    assert provider.resolve("OPENAI_API_KEY") == "vault-key"
+
+
 def test_ads_budget_write_requires_policy_and_uses_sp_v3_contract(monkeypatch):
     env = {
         "AMAZON_ADS_WRITE_ENABLED": "true",

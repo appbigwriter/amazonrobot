@@ -8,6 +8,7 @@
   3. Confirmar via `GET /api/ops/posture` ou painel **Configurações → Operação, incidentes, backup/restore e retenção** que `pending_infra_items` está vazio.
   4. Nunca logar segredos em stdout; manter `Redactor` ativo nas trilhas de auditoria e exportações.
 - Quando `TEAM_AMAZON_SECRET_PROVIDER` não for `env`, o `SecretVaultProvider` resolve as credenciais SP-API em memória e as injeta somente nos conectores e no pré-flight; a matriz de capacidades deve refletir o estado do cofre sem expor valores.
+- O hook aceita o contrato simples `{ "value": "..." }` e o formato comum do Vault KV v2 (`data.data.<chave>`); respostas inválidas ou indisponíveis permanecem bloqueadas (fail-closed).
 - A mesma resolução é usada para `OPENAI_API_KEY`/`OPENAI_MODEL` nos fluxos de conversa, geração de listing e jobs de agentes; não é necessário expor a chave do LLM diretamente no processo quando o cofre estiver configurado.
 
 ## 2. Política de Retenção e Descarte (`AB-14` / `US-04-04`)
