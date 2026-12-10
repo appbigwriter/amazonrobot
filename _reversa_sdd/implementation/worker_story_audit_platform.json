@@ -167,13 +167,14 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_viability_and_assisted_mode"
+        "tests/test_platform_runtime.py::ComponentTests::test_viability_and_assisted_mode",
+        "docs/AMAZON_READ_VERIFICATION.md"
       ],
       "criteria_tested": [
         "At least one positive/negative local invariant is executable."
       ],
       "remaining": [
-        "Official Amazon access, cursor resume and real source coverage are pending."
+        "Read-only Listings Items is verified; Reports/Catalog/Pricing coverage, cursor resume and write permissions remain pending."
       ]
     },
     {
@@ -183,13 +184,14 @@
       "status": "partial",
       "accepted": false,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_connector_requires_grant_and_never_enables_external_write"
+        "tests/test_platform_runtime.py::ComponentTests::test_connector_requires_grant_and_never_enables_external_write",
+        "docs/AMAZON_READ_VERIFICATION.md"
       ],
       "criteria_tested": [
         "At least one positive/negative local invariant is executable."
       ],
       "remaining": [
-        "Official Amazon access, cursor resume and real source coverage are pending."
+        "Read-only Listings Items access is verified; Reports/Catalog/Pricing source coverage and explicit write approval remain pending."
       ]
     },
     {
@@ -1079,7 +1081,7 @@
     }
   },
   "remaining_global": [
-    "Nenhuma integração Amazon real foi aceita; adapters permanecem mock/assisted.",
+    "Listings Items read-only foi verificado no ambiente atual; Reports/Catalog/Pricing, Ads, escrita e reconciliação de produção permanecem pendentes.",
     "Supabase não foi usado nesta auditoria; persistência PostgreSQL foi verificada apenas no schema custom_amazonrobot.",
     "API/service deve consumir contexto completo e pool de conexões futuro; lock atual evita sobreposição imediata."
   ]

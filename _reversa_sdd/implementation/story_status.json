@@ -219,10 +219,11 @@
       "capability_dependencies": [],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_viability_and_assisted_mode"
+        "tests/test_platform_runtime.py::ComponentTests::test_viability_and_assisted_mode",
+        "docs/AMAZON_READ_VERIFICATION.md"
       ],
       "remaining": [
-        "Official Amazon access, cursor resume and real source coverage are pending."
+        "Read-only Listings Items is verified; Reports/Catalog/Pricing coverage, cursor resume and write permissions remain pending."
       ]
     },
     {
@@ -251,10 +252,11 @@
       ],
       "acceptance_status": "partial",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_connector_requires_grant_and_never_enables_external_write"
+        "tests/test_platform_runtime.py::ComponentTests::test_connector_requires_grant_and_never_enables_external_write",
+        "docs/AMAZON_READ_VERIFICATION.md"
       ],
       "remaining": [
-        "Official Amazon access, cursor resume and real source coverage are pending."
+        "Read-only Listings Items access is verified; Reports/Catalog/Pricing source coverage and explicit write approval remain pending."
       ]
     },
     {
