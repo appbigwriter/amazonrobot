@@ -147,6 +147,7 @@ mark { background: #c9f1dc; border-radius: 4px; padding: 2px 4px; }
 .kanban-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .kanban-col { background: #f4f7fa; border: 1px solid #dce5ee; border-radius: 10px; padding: 10px; display: grid; gap: 8px; align-content: start; }
 .kanban-col h3 { margin: 0 0 4px; font-size: .92rem; }
+.kanban-drop-target { outline: 2px dashed #6ab8bd; outline-offset: 2px; }
 .task-meta { display: flex; flex-wrap: wrap; gap: 8px; color: #64798f; font-size: .78rem; }
 .custom-preview-stage { border: 1px solid #dce5ee; border-radius: 12px; background: #fbfcfd; padding: 16px; display: grid; gap: 10px; }
 .chart-svg { width: 100%; height: 180px; display: block; background: #fbfcfd; border: 1px solid #e4ebf1; border-radius: 10px; }
