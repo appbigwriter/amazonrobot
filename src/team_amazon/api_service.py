@@ -75,7 +75,7 @@ from .workflow import Workflow
 from .marketplace import UnknownMarketplace, listing_language, marketplace_defaults
 from .report_import import parse_business_report
 from .result_reports import ResultReportError, build_comparison_report
-from .interview_ai import advise_operation
+from .interview_ai import InterviewAIError, advise_operation
 from .amazon_schema import get_product_type_definition
 from .economics import EconomicInputs, calculate_economics
 from .security import Redactor
@@ -2320,17 +2320,25 @@ class WorkerPlatform:
         computed_cost: Decimal | None = None
         cost_status = 'unknown'
         llm_usage: dict[str, Any] = {}
+        llm_error: str | None = None
         if raw_payload.get('use_llm') and os.getenv('OPENAI_API_KEY', '').strip():
-            advice = advise_operation({'product': [], 'evidence': [], 'tool_context': tool_ctx, 'marketplace_id': scope.marketplace_id},
-                                      str(raw_payload.get('objective') or f'Analisar {specialty}'),
-                                      api_key=os.getenv('OPENAI_API_KEY', ''), model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'))
-            llm_usage = dict(advice.get('usage') or {})
-            total_tok = int(llm_usage.get('total_tokens') or 0)
-            if total_tok > 0:
-                computed_cost = (Decimal(total_tok) * Decimal('0.000001')).quantize(Decimal('0.000001'))
-                cost_status = 'estimated'
+            try:
+                advice = advise_operation({'product': [], 'evidence': [], 'tool_context': tool_ctx, 'marketplace_id': scope.marketplace_id},
+                                          str(raw_payload.get('objective') or f'Analisar {specialty}'),
+                                          api_key=os.getenv('OPENAI_API_KEY', ''), model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'))
+                llm_usage = dict(advice.get('usage') or {})
+                total_tok = int(llm_usage.get('total_tokens') or 0)
+                if total_tok > 0:
+                    computed_cost = (Decimal(total_tok) * Decimal('0.000001')).quantize(Decimal('0.000001'))
+                    cost_status = 'estimated'
+            except InterviewAIError as exc:
+                # Provider failure must not strand a claimed job in running;
+                # the deterministic specialist result remains auditable and
+                # the usage ledger records unknown cost without fabricating it.
+                llm_error = str(exc)
         result_dict = {**result.to_dict(), 'tool_context': tool_ctx,
-                       'tool_audit': gateway.audit, 'llm_usage': llm_usage}
+                       'tool_audit': gateway.audit, 'llm_usage': llm_usage,
+                       **({'llm_error': llm_error} if llm_error else {})}
         usage = self.record_usage(
             context,
             task_id=str(job.get('task_id') or job['id']),
