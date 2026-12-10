@@ -2467,7 +2467,24 @@ class WorkerPlatform:
         ).strip().lower() == 'true'
         if llm_requested and os.getenv('OPENAI_API_KEY', '').strip():
             try:
-                advice = advise_operation({'product': [], 'evidence': [], 'tool_context': tool_ctx, 'marketplace_id': scope.marketplace_id},
+                # Pass only the documented fact surface to the provider. Job
+                # controls (use_llm/tool_calls) and arbitrary keys never enter
+                # the prompt, while the specialist receives the actual product
+                # facts and read-only observations gathered by the gateway.
+                llm_fact_keys = {
+                    'product', 'listing', 'metrics', 'inventory', 'offer', 'costs',
+                    'financial', 'custom', 'ads', 'rules', 'evidence', 'evidence_refs',
+                    'case', 'tasks', 'observed_at', 'period', 'currency', 'timezone',
+                }
+                llm_facts = {key: raw_payload[key] for key in llm_fact_keys if key in raw_payload}
+                llm_facts.update({
+                    'operation_id': scope.operation_id,
+                    'account_id': scope.account_id,
+                    'marketplace_id': scope.marketplace_id,
+                    'specialty': specialty,
+                    'tool_context': tool_ctx,
+                })
+                advice = advise_operation(llm_facts,
                                           str(raw_payload.get('objective') or f'Analisar {specialty}'),
                                           api_key=os.getenv('OPENAI_API_KEY', ''), model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'))
                 llm_usage = dict(advice.get('usage') or {})

@@ -71,6 +71,39 @@ def test_agent_job_records_llm_provider_failure_without_stranding_job(monkeypatc
         assert body["cost_status"] == "unknown"
 
 
+def test_agent_job_sends_authorized_facts_and_gateway_observations_to_llm(monkeypatch):
+    scope = {"operation_id": "op-llm-facts", "account_id": "acct-llm-facts", "marketplace_id": "ATVPDKIKX0DER"}
+    _admin, operator, _viewer = _setup_auth(monkeypatch, scope)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    captured = {}
+
+    def capture_facts(facts, message, **_kwargs):
+        captured.update(facts)
+        assert message == "avaliar produto"
+        return {"status": "advice", "provider": "openai", "usage": {}, "answer": "ok",
+                "questions": [], "facts": [], "hypotheses": [], "missing_data": [], "evidence_refs": []}
+
+    monkeypatch.setattr(api_service, "advise_operation", capture_facts)
+    platform = WorkerPlatform(InMemoryE2EDB())
+    with TestClient(create_app(platform)) as client:
+        queued = client.post("/api/agents/jobs", headers=operator, json={
+            "context": scope, "specialty": "catalog",
+            "payload": {"objective": "avaliar produto", "use_llm": True,
+                        "product": {"id": "p-1"}, "evidence": [{"ref": "ev-1"}],
+                        "secret_like_control": "must-not-be-forwarded"},
+        })
+        assert queued.status_code == 201, queued.text
+        job = queued.json()
+        result = client.post(f"/api/agents/jobs/{job['id']}/run", headers=operator, json={
+            "context": scope, "expected_version": job["version"],
+        })
+        assert result.status_code == 200, result.text
+        assert captured["product"] == {"id": "p-1"}
+        assert captured["evidence"] == [{"ref": "ev-1"}]
+        assert captured["tool_context"]["products_in_context"] >= 0
+        assert "secret_like_control" not in captured
+
+
 def test_finance_agent_can_use_scoped_economics_tool(monkeypatch):
     scope = {"operation_id": "op-finance-tool", "account_id": "acct-finance-tool", "marketplace_id": "ATVPDKIKX0DER"}
     _admin, operator, _viewer = _setup_auth(monkeypatch, scope)

@@ -32,7 +32,7 @@ FACT_KEYS = frozenset({
     "operation_id", "account_id", "marketplace_id", "product_id", "product",
     "listing", "metrics", "inventory", "offer", "costs", "financial",
     "custom", "ads", "rules", "evidence", "evidence_refs", "case", "tasks",
-    "observed_at", "period", "currency", "timezone",
+    "observed_at", "period", "currency", "timezone", "tool_context", "specialty",
 })
 
 
