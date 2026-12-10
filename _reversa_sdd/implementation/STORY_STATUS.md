@@ -2,7 +2,7 @@
 
 Status de execução do agente não equivale ao aceite da story. Testes locais não comprovam integração externa.
 
-Total: 192 stories. Contagem: {'accepted': 13, 'partial': 179}
+Total: 192 stories. Contagem: {'accepted': 14, 'partial': 178}
 
 | Sprint | Story | Título | Aceite |
 |---|---|---|---|
@@ -59,7 +59,7 @@ Total: 192 stories. Contagem: {'accepted': 13, 'partial': 179}
 | S06 | US-07-01 | Configurar e simular autonomia | accepted |
 | S06 | US-07-02 | Vincular aprovação à revisão | accepted |
 | S06 | US-07-03 | Reservar orçamento sob concorrência | accepted |
-| S06 | US-07-04 | Revogar regra e revalidar despacho | partial |
+| S06 | US-07-04 | Revogar regra e revalidar despacho | accepted |
 | S06 | US-10-02 | Instrumentar auditoria e limites de IA | partial |
 | S07 | US-08-01 | Despachar com pré-condições | partial |
 | S07 | US-26-01 | Registrar versões e contratos dos agentes | partial |
