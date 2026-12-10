@@ -622,18 +622,19 @@
       "id": "US-09-02",
       "spec": "SPEC-09",
       "title": "Registrar contratos de indicadores e tabelas",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_platform_runtime.py::ComponentTests::test_shared_contract_bridge_is_serializable",
-        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero"
+        "tests/test_platform_runtime.py::ComponentTests::test_metrics_do_not_turn_missing_data_into_zero",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Metric and table contracts preserve source, period, freshness and quality state.",
+        "Missing observations render unavailable/not-calculable rather than zero or fabricated decline.",
+        "Connected dashboard blocks remain usable in the real browser flow."
       ],
-      "remaining": [
-        "Keyboard/focus UI and server-backed route authorization need browser evidence."
-      ]
+      "remaining": []
     },
     {
       "id": "US-09-03",
