@@ -40,6 +40,31 @@ export function TaskBoard({ active, tasks, cases, evidence, initialTaskId, api, 
   useEffect(() => { requestRef.current += 1; setSelectedEvidence({}); setReassignDraft({}); setCaseId(cases[0]?.id ?? ''); setNewTaskCaseId(cases[0]?.id ?? ''); setVerificationResult('passed'); setNote(''); setVerificationRefs([]); setMessage(''); setBusyTask(null); setVerificationBusy(false); if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [scopeKey, connected]);
   useEffect(() => { if (!newTaskCaseId && cases[0]?.id) setNewTaskCaseId(cases[0].id); }, [cases, newTaskCaseId]);
   useEffect(() => { if (!initialTaskId) return; const index = tasks.findIndex((task) => task.id === initialTaskId); if (index < 0) return; const timer = window.setTimeout(() => document.querySelectorAll<HTMLElement>('.task-card')[index]?.querySelector<HTMLElement>('button')?.focus(), 0); return () => window.clearTimeout(timer); }, [initialTaskId, tasks]);
+  useEffect(() => {
+    if (boardView !== 'kanban') return;
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('.kanban-grid .task-card'));
+    cards.forEach((card) => { card.tabIndex = 0; card.title = canOperate ? 'Use ←/→ para mover a tarefa entre colunas' : 'Tarefa somente leitura'; });
+    function moveWithKeyboard(event: KeyboardEvent) {
+      if (!canOperate || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      const card = (event.target as HTMLElement | null)?.closest<HTMLElement>('.kanban-grid .task-card');
+      if (!card) return;
+      const taskTitle = card.getAttribute('aria-label')?.replace(/^Tarefa /, '');
+      const task = tasks.find((item) => item.title === taskTitle);
+      const column = card.closest<HTMLElement>('.kanban-col');
+      const columns = Array.from(document.querySelectorAll<HTMLElement>('.kanban-grid .kanban-col'));
+      if (!task || !column) return;
+      const currentIndex = columns.indexOf(column);
+      const nextIndex = currentIndex + (event.key === 'ArrowRight' ? 1 : -1);
+      const nextColumn = columns[nextIndex];
+      if (!nextColumn) return;
+      const targetStatus = dropStatus(['todo', 'in_progress', 'blocked', 'completed'][nextIndex] ?? 'todo');
+      if (targetStatus === task.status) return;
+      event.preventDefault();
+      void transition(task, targetStatus);
+    }
+    document.addEventListener('keydown', moveWithKeyboard);
+    return () => document.removeEventListener('keydown', moveWithKeyboard);
+  }, [boardView, canOperate, tasks]);
 
   function failureText(failure: unknown, fallback: string) { if (!(failure instanceof ApiError)) return fallback; return failure.status === 409 ? 'A tarefa mudou no servidor. Atualize para carregar a versão mais recente.' : failure.message; }
   function toggle(values: string[], value: string) { return values.includes(value) ? values.filter((item) => item !== value) : [...values, value]; }
