@@ -118,36 +118,40 @@
       "id": "US-02-02",
       "spec": "SPEC-02",
       "title": "Relacionar investigação e decisão",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
         "tests/test_approval_service.py::test_decide_requires_approver_and_binds_revision_and_hash",
-        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision"
+        "tests/test_approval_service.py::test_reader_cannot_record_or_revoke_decision",
+        "tests/test_proposal_revision_api.py::test_proposal_revision_route_is_idempotent_and_context_bound",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Execution preparation requires the exact approved proposal revision and payload.",
+        "Stale or foreign approval attempts are rejected before linkage.",
+        "Case, proposal, approval and execution remain context-scoped and idempotent."
       ],
-      "remaining": [
-        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
-      ]
+      "remaining": []
     },
     {
       "id": "US-02-03",
       "spec": "SPEC-02",
       "title": "Versionar os quatro estados",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
         "tests/test_platform_runtime.py::DomainTests::test_offer_identity_and_optimistic_conflict",
-        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency"
+        "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
+        "tests/test_proposal_revision_persistence.py::test_proposal_revision_links_predecessor_and_rejects_stale_context",
+        "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Observed payload remains immutable while desired revisions are linked by predecessor.",
+        "Sent and confirmed execution states retain revision, hash and verification history.",
+        "Concurrent stale revisions fail without overwriting the current proposal."
       ],
-      "remaining": [
-        "Offer/catalog dossie persistence and immutable proposal linkage need API acceptance."
-      ]
+      "remaining": []
     },
     {
       "id": "US-02-04",
