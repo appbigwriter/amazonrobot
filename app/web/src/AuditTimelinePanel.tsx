@@ -21,6 +21,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   const [resultFilter, setResultFilter] = useState('');
   const [objectType, setObjectType] = useState('');
   const [correlationId, setCorrelationId] = useState('');
+  const [autoRefresh, setAutoRefresh] = useState(false);
   const [status, setStatus] = useState<LoadStatus>('idle');
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState<AuditEvent | null>(null);
@@ -62,6 +63,11 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
     void load(true, { result: '', objectType: '', correlationId: '' });
   }, [scopeKey, connected]);
   useEffect(() => { if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [connected]);
+  useEffect(() => {
+    if (!connected || !autoRefresh) return;
+    const timer = window.setInterval(() => { void load(true); }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [scopeKey, connected, autoRefresh]);
 
   useEffect(() => {
     if (selected && detailStatus === 'idle') detailRef.current?.focus();
@@ -97,7 +103,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   const showItems = status !== 'error' && status !== 'forbidden';
 
   return <section className="panel" aria-busy={status === 'loading' || detailStatus === 'loading'}>
-    <div className="panel-heading"><div><h2>Timeline de auditoria</h2><p className="muted">Eventos do contexto autorizado, com filtros server-side e cursor opaco.</p></div><span className={`status-chip ${auditCoverageClass(page.coverage)}`}>{auditCoverageLabel(page.coverage)}</span></div>
+    <div className="panel-heading"><div><h2>Timeline de auditoria</h2><p className="muted">Eventos do contexto autorizado, com filtros server-side e cursor opaco.</p></div><div className="button-row"><label className="inline-toggle"><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} /> Atualização automática (30s)</label><span className={`status-chip ${auditCoverageClass(page.coverage)}`}>{auditCoverageLabel(page.coverage)}</span></div></div>
     {!connected ? <div ref={offlineRef} tabIndex={-1}><StateView state="empty">Conecte uma chave de acesso para consultar a auditoria.</StateView></div> : <>
       <form className="filter-row" onSubmit={applyFilters}><label htmlFor="audit-result-filter">Resultado<input id="audit-result-filter" value={resultFilter} onChange={(event) => setResultFilter(event.target.value)} placeholder="recorded, failed…" /></label><label htmlFor="audit-object-filter">Tipo de objeto<input id="audit-object-filter" value={objectType} onChange={(event) => setObjectType(event.target.value)} placeholder="proposal, task…" /></label><label htmlFor="audit-correlation-filter">Correlação<input id="audit-correlation-filter" value={correlationId} onChange={(event) => setCorrelationId(event.target.value)} placeholder="ID da requisição" /></label><button className="button button-subtle" disabled={status === 'loading'}>Filtrar</button></form>
       {status === 'loading' && page.items.length === 0 && <StateView state="loading">Consultando eventos…</StateView>}
