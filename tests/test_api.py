@@ -71,6 +71,20 @@ def test_health_is_public_and_unknown_api_is_json(client):
     assert missing.json()["error"]["code"] == "not_found"
 
 
+def test_health_remains_live_when_database_is_unavailable(monkeypatch):
+    class UnavailableDb:
+        def health(self):
+            return False
+
+    class Store(HttpContractHarness):
+        def _db(self):
+            return UnavailableDb()
+
+    response = TestClient(create_app(Store())).get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
 def test_readiness_fails_closed_on_missing_read_config_and_reports_redacted_status(client, monkeypatch):
     required = (
         "DATABASE_URL", "CONTROL_TOWER_SCHEMA_NAME", "CONTROL_TOWER_PROJECT_ID",

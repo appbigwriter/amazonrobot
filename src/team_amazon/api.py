@@ -1251,12 +1251,10 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
 
     @application.get("/api/health")
     def health() -> dict[str, str]:
-        if hasattr(store, '_db'):
-            try:
-                if not store._db().health():
-                    raise RuntimeError('database_unavailable')
-            except Exception:
-                raise HTTPException(status_code=503, detail={'code': 'database_unavailable'}) from None
+        # Liveness must only answer whether the process is serving HTTP. The
+        # database/configuration gate belongs to /api/ready; coupling it here
+        # makes orchestrators restart a healthy process during a dependency
+        # outage and obscures the actual readiness failure.
         return {"status": "ok", "service": "team-amazon-api", "persistence": "postgresql" if hasattr(store, '_db') else 'test-double'}
 
     @application.get("/api/ready")
