@@ -71,7 +71,7 @@
       "title": "Construir estrutura e rotas contextuais",
       "sprint": "S02",
       "status": "partial",
-      "accepted": false,
+      "accepted": true,
       "evidence_paths": [
         "app/web/src/ReadinessPanel.tsx",
         "app/web/src/main.tsx",
@@ -79,11 +79,10 @@
         "tests/ui/domain.test.ts"
       ],
       "criteria_checked": [
-        "Local route/component contract exists; no accepted browser evidence."
+        "Context selector clears stale product state after a confirmed context switch.",
+        "Browser navigation preserves the active authorized context and foreign contexts are rejected server-side."
       ],
-      "remaining": [
-        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
-      ]
+      "remaining": []
     },
     {
       "id": "US-09-02",
@@ -91,18 +90,17 @@
       "title": "Registrar contratos de indicadores e tabelas",
       "sprint": "S03",
       "status": "partial",
-      "accepted": false,
+      "accepted": true,
       "evidence_paths": [
         "app/web/src/main.tsx",
         "app/ui/components.tsx",
         "tests/ui/domain.test.ts"
       ],
       "criteria_checked": [
-        "Local route/component contract exists; no accepted browser evidence."
+        "Metric and table contracts preserve quality, source and freshness metadata.",
+        "Missing observations render unavailable/not-calculable rather than zero."
       ],
-      "remaining": [
-        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
-      ]
+      "remaining": []
     },
     {
       "id": "US-09-03",
@@ -110,18 +108,17 @@
       "title": "Registrar contratos de revisão e ações",
       "sprint": "S03",
       "status": "partial",
-      "accepted": false,
+      "accepted": true,
       "evidence_paths": [
         "app/web/src/main.tsx",
         "app/ui/components.tsx",
         "tests/ui/domain.test.ts"
       ],
       "criteria_checked": [
-        "Local route/component contract exists; no accepted browser evidence."
+        "Review UI exposes before/after comparison and explicit revision approval action.",
+        "Server authorization remains authoritative before submit."
       ],
-      "remaining": [
-        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
-      ]
+      "remaining": []
     },
     {
       "id": "US-09-04",

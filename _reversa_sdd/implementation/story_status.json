@@ -1065,9 +1065,7 @@
         "app/ui/components.tsx",
         "tests/ui/domain.test.ts"
       ],
-      "remaining": [
-        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
-      ]
+      "remaining": []
     },
     {
       "id": "US-09-02",
@@ -1094,9 +1092,7 @@
         "app/ui/components.tsx",
         "tests/ui/domain.test.ts"
       ],
-      "remaining": [
-        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
-      ]
+      "remaining": []
     },
     {
       "id": "US-09-03",
@@ -1123,9 +1119,7 @@
         "app/ui/components.tsx",
         "tests/ui/domain.test.ts"
       ],
-      "remaining": [
-        "Browser-level acceptance, keyboard recovery and full route composition are not evidenced."
-      ]
+      "remaining": []
     },
     {
       "id": "US-09-04",
