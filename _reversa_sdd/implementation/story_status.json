@@ -6688,7 +6688,8 @@
       "evidence": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "tests/ui/data_table.test.tsx"
       ],
       "remaining": [
         "Browser concurrency, revocation and keyboard acceptance remain."
@@ -6718,7 +6719,8 @@
       "evidence": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "tests/ui/data_table.test.tsx"
       ],
       "remaining": [
         "Browser concurrency, revocation and keyboard acceptance remain."
@@ -6751,7 +6753,8 @@
       "evidence": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "tests/ui/data_table.test.tsx"
       ],
       "remaining": [
         "Browser concurrency, revocation and keyboard acceptance remain."
@@ -6935,7 +6938,8 @@
       "evidence": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "tests/ui/data_table.test.tsx"
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."

@@ -1345,7 +1345,8 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+      "tests/ui/domain.test.ts",
+      "tests/ui/data_table.test.tsx"
       ],
       "criteria_checked": [
         "Context selector waits for server confirmation before accepting a switch."
@@ -1364,7 +1365,8 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+      "tests/ui/domain.test.ts",
+      "tests/ui/data_table.test.tsx"
       ],
       "criteria_checked": [
         "Context selector waits for server confirmation before accepting a switch."
@@ -1383,7 +1385,8 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+      "tests/ui/domain.test.ts",
+      "tests/ui/data_table.test.tsx"
       ],
       "criteria_checked": [
         "Context selector waits for server confirmation before accepting a switch."
@@ -1501,10 +1504,12 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+      "tests/ui/domain.test.ts",
+      "tests/ui/data_table.test.tsx"
       ],
       "criteria_checked": [
-        "Table supports search, sort, pagination and keyboard selection locally."
+        "Table supports search, sort, pagination and keyboard selection locally.",
+        "Server-mode cursor pagination resets on filter changes and discards stale responses."
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
@@ -1523,7 +1528,8 @@
         "tests/ui/domain.test.ts"
       ],
       "criteria_checked": [
-        "Table supports search, sort, pagination and keyboard selection locally."
+        "Table supports search, sort, pagination and keyboard selection locally.",
+        "Server-mode cursor pagination resets on filter changes and discards stale responses."
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
@@ -1542,7 +1548,8 @@
         "tests/ui/domain.test.ts"
       ],
       "criteria_checked": [
-        "Table supports search, sort, pagination and keyboard selection locally."
+        "Table supports search, sort, pagination and keyboard selection locally.",
+        "Server-mode cursor pagination resets on filter changes and discards stale responses."
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
@@ -1561,7 +1568,8 @@
         "tests/ui/domain.test.ts"
       ],
       "criteria_checked": [
-        "Table supports search, sort, pagination and keyboard selection locally."
+        "Table supports search, sort, pagination and keyboard selection locally.",
+        "Server-mode cursor pagination resets on filter changes and discards stale responses."
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
