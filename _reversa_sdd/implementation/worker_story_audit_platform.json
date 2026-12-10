@@ -535,7 +535,8 @@
       "criteria_tested": [
         "Dispatch-check endpoint admits exact approved revision/payload without external execution.",
         "Revoked approval is retained and dispatch-check returns a conflict.",
-        "Prepared execution is linked to the approved proposal and context."
+        "Prepared execution is linked to the approved proposal and context.",
+        "Persisted pause barrier blocks dispatch-check before a new action can be prepared."
       ],
       "remaining": [
         "External dispatch, timeout reconciliation and action-in-flight tracking are pending."
