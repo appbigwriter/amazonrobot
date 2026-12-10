@@ -93,6 +93,7 @@ def test_agent_jobs_pause_usage_and_dynamic_access_autonomy_ops_health(monkeypat
         assert sess.json()["user_id"] == "alice"
 
         alice_hdrs = {"Authorization": f"Bearer {alice_token}"}
+        assert client.get("/api/dashboard", params=scope, headers=alice_hdrs).status_code == 200
         assert client.get("/api/cases", params=scope, headers=alice_hdrs).status_code == 200
         assert client.get("/api/cases", params={**scope, "account_id": "other-acct"}, headers=alice_hdrs).status_code == 403
 
@@ -197,6 +198,7 @@ def test_runtime_governance_postgres_rls_roundtrip():
             grant = client.post("/api/access/grants", json={
                 "context": scope, "user_id": "pg-user", "display_name": "PG User", "role": "operator",
             }, headers=headers).json()
+            assert client.get("/api/dashboard", params=scope, headers={"Authorization": f"Bearer {grant['issued_token_once']}"}).status_code == 200
             assert client.get("/api/cases", params=scope, headers={"Authorization": f"Bearer {grant['issued_token_once']}"}).status_code == 200
             rule = client.post("/api/autonomy/rules", json={
                 "context": scope, "rule_ref": "pg-rule", "action_class": "price", "min_amount": "1", "max_amount": "10", "currency": "USD",

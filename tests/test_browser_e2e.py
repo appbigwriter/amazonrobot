@@ -948,7 +948,7 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         await cdp.wait_for("document.body.innerText.includes('Produto salvo com sucesso') && document.body.innerText.includes('SKU-E2E-01')")
                         await cdp.wait_for("document.querySelector('tbody button.link-button') !== null")
                         await cdp.eval("document.querySelector('tbody button.link-button').click()")
-                        await cdp.wait_for("document.body.innerText.includes('Módulos do dossiê') && document.body.innerText.includes('module_frozen_until_phase_2_3')")
+                        await cdp.wait_for("document.body.innerText.includes('Módulos do dossiê') && document.body.innerText.includes('custom_readiness_or_proposal_pending')")
 
                         # 4. Onboarding persisted flow (US-11-01..04)
                         await cdp.eval("Array.from(document.querySelectorAll('.nav-link')).find(a => a.textContent.includes('Onboarding')).click()")

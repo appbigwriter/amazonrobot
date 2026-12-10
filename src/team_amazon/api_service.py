@@ -937,15 +937,34 @@ class WorkerPlatform:
         reports = [ev for ev in evidences if ev.get("source_type") == "manual:business_report"]
         sku_rows = [r for rep in reports for r in (rep.get("metadata") or {}).get("rows", []) if product.get("sku") and r.get("sku") == product.get("sku")]
         econ = [ev for ev in evidences if ev.get("source_type") == "operator:economics" and (ev.get("metadata") or {}).get("product_id") == product_id]
+        custom_ev = [
+            ev for ev in evidences
+            if str(ev.get("source_type", "")).startswith("operator:custom_")
+            and ((ev.get("metadata") or {}).get("product_id") == product_id or (ev.get("metadata") or {}).get("sku") == product.get("sku"))
+        ]
+        logistics_ev = [
+            ev for ev in evidences
+            if str(ev.get("source_type", "")) in {"operator:offer_readiness", "operator:logistics"}
+            and ((ev.get("metadata") or {}).get("product_id") == product_id or (ev.get("metadata") or {}).get("sku") == product.get("sku"))
+        ]
+        ads_tests = [
+            item for item in (self._db().list_ads_limited_tests(context) if hasattr(self._db(), "list_ads_limited_tests") else [])
+            if item.get("product_id") == product_id or item.get("sku") == product.get("sku")
+        ]
+        ads_reports = [
+            item for item in (self._db().list_ads_exposure_reports(context) if hasattr(self._db(), "list_ads_exposure_reports") else [])
+            if item.get("product_id") == product_id or item.get("sku") == product.get("sku")
+        ]
+        budgets = self._db().list_budgets(context) if hasattr(self._db(), "list_budgets") else []
         modules = {
             "listing": {"state": "available", "metrics": {"proposals": len(proposals), "has_observed_snapshot": bool(observed)}} if (observed or proposals) else {"state": "waiting_data", "explanation": "listing_snapshot_or_draft_pending"},
             "discovery": {"state": "available", "metrics": {"report_rows": len(sku_rows)}} if sku_rows else {"state": "waiting_data", "explanation": "business_report_for_sku_pending"},
             "economics": {"state": "available", "metrics": {"revisions": len(econ)}} if econ else {"state": "waiting_data", "explanation": "cost_model_not_declared"},
             "cases": {"state": "available", "metrics": {"count": len(related_cases)}} if related_cases else {"state": "waiting_data", "explanation": "no_cases_linked_to_product"},
             "history": {"state": "available", "metrics": {"events": len(history)}} if history else {"state": "waiting_data", "explanation": "no_history_events_recorded"},
-            "custom": {"state": "disabled", "explanation": "module_frozen_until_phase_2_3"},
-            "logistics": {"state": "disabled", "explanation": "module_frozen_until_phase_2_3"},
-            "ads": {"state": "disabled", "explanation": "module_frozen_until_phase_2_3"},
+            "custom": {"state": "available", "metrics": {"records": len(custom_ev)}} if custom_ev else {"state": "waiting_data", "explanation": "custom_readiness_or_proposal_pending"},
+            "logistics": {"state": "available", "metrics": {"assessments": len(logistics_ev)}} if logistics_ev else {"state": "waiting_data", "explanation": "offer_readiness_or_logistics_pending"},
+            "ads": {"state": "available", "metrics": {"tests": len(ads_tests), "reports": len(ads_reports), "budgets": len(budgets)}} if (ads_tests or ads_reports) else {"state": "waiting_data", "explanation": "ads_limited_test_or_exposure_pending"},
         }
         try:
             dossier = build_product_dossier(

@@ -43,7 +43,7 @@ def test_ads_limited_history_roundtrip_is_scoped_and_paginated():
     )
     try:
         with db:
-            assert set(db.migrate()).issubset({"001_custom_amazonrobot.sql", "002_onboarding_sessions.sql", "003_runtime_governance.sql"})
+            assert set(db.migrate()).issubset({"001_custom_amazonrobot.sql", "002_onboarding_sessions.sql", "003_runtime_governance.sql", "004_conceptual_domain.sql"})
             for index, (source_type, details) in enumerate(phases):
                 db.create_evidence(
                     scope, source_type=source_type, source_ref=f"phase-{index}",

@@ -35,7 +35,7 @@ def test_notifications_and_preferences_are_scoped_and_versioned():
     db = PostgresPersistence(dsn)
     try:
         with db:
-            assert set(db.migrate()).issubset({"001_custom_amazonrobot.sql", "002_onboarding_sessions.sql", "003_runtime_governance.sql"})
+            assert set(db.migrate()).issubset({"001_custom_amazonrobot.sql", "002_onboarding_sessions.sql", "003_runtime_governance.sql", "004_conceptual_domain.sql"})
             event = {"event_id": "approval-1", "event_type": "approval_pending", "severity": "warning",
                      "title": "Review required", "object_ref": "case-1", "occurred_at": "2026-12-09T10:00:00Z",
                      "evidence_refs": ["ev-1"], "group_key": "approval:case-1"}

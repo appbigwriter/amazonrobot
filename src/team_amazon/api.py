@@ -902,7 +902,7 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     authorities = authority or AuthorityStore()
     application = FastAPI(title="Team Amazon API", version="0.1.0")
 
-    def context_auth(context: ContextPayload, request: Request, action: str, credentials: HTTPAuthorizationCredentials | None) -> tuple[str, AccessContext]:
+    def context_auth_with_service(context: ContextPayload, request: Request, action: str, credentials: HTTPAuthorizationCredentials | None) -> tuple[str, AccessContext, AuthorizationService]:
         if credentials is None or credentials.scheme.lower() != "bearer":
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail={"code": "authentication_required"})
         try:
@@ -911,10 +911,14 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         except UnknownMarketplace:
             context.currency = os.getenv('AMAZON_CURRENCY', 'XXX')
             context.timezone = os.getenv('AMAZON_TIMEZONE', 'UTC')
-        actor, access, _service = authorities.authenticate(credentials.credentials, context, action, repo=store._db() if hasattr(store, '_db') else None)
+        actor, access, auth_service = authorities.authenticate(credentials.credentials, context, action, repo=store._db() if hasattr(store, '_db') else None)
         if action != 'read' and hasattr(store, '_db'):
             store._db().append_audit(access, actor_id=actor, actor_type='human', action='authorize:' + action,
                 object_type='authorization', object_id='context', result='allowed')
+        return actor, access, auth_service
+
+    def context_auth(context: ContextPayload, request: Request, action: str, credentials: HTTPAuthorizationCredentials | None) -> tuple[str, AccessContext]:
+        actor, access, _service = context_auth_with_service(context, request, action, credentials)
         return actor, access
 
     def query_context(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC") -> ContextPayload:
@@ -1035,9 +1039,9 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def dashboard(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
                          credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
-        actor, _access = context_auth(context, None, "read", credentials)
+        actor, _access, auth_service = context_auth_with_service(context, None, "read", credentials)
         result = store.dashboard(context)
-        principal = authorities.load().principals[actor]
+        principal = auth_service.principals[actor]
         for proposal in result['proposals']:
             proposal['can_decide'] = bool(principal.roles & {'admin', 'approver'}) and proposal['status'] == 'draft'
         return result
