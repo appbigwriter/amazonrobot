@@ -163,7 +163,10 @@ class InMemoryE2EDB:
         scope = self._scope(context)
         return [p for p in self.products if self._scope(p) == scope and (include_archived or not p["archived"])]
 
-    def create_case(self, context: Any, *, report: str, hypothesis: str, idempotency_key: str | None = None) -> dict[str, Any]:
+    def create_case(self, context: Any, *, report: str, hypothesis: str,
+                    scope: Mapping[str, Any] | None = None,
+                    evidence_refs: list[str] | None = None,
+                    idempotency_key: str | None = None) -> dict[str, Any]:
         op, acc, mkt = self._scope(context)
         with self._lock:
             if idempotency_key and (op, idempotency_key) in self.idempotency:
@@ -171,7 +174,9 @@ class InMemoryE2EDB:
             now = datetime.now(timezone.utc).isoformat()
             row = {
                 "id": str(uuid4()), "operation_id": op, "account_id": acc, "marketplace_id": mkt,
-                "report": report, "hypothesis": hypothesis, "status": "detected",
+                "report": report, "hypothesis": hypothesis,
+                "scope": dict(scope or {}), "evidence_refs": list(evidence_refs or []),
+                "status": "detected",
                 "verified": False, "version": 1, "created_at": now, "updated_at": now,
             }
             self.cases.append(row)
