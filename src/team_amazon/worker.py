@@ -227,13 +227,13 @@ class AgentWorkerDaemon:
 
 
 def _default_contexts(db: PostgresPersistence | None = None) -> list[WorkerContext]:
+    contexts: list[WorkerContext] = []
     if db is not None and hasattr(db, "list_worker_contexts"):
         try:
             persisted = db.list_worker_contexts()
         except Exception:
             persisted = []
-        if persisted:
-            return [WorkerContext(
+        contexts = [WorkerContext(
                 operation_id=str(row["operation_id"]),
                 account_id=str(row["account_id"]),
                 marketplace_id=str(row["marketplace_id"]),
@@ -243,9 +243,12 @@ def _default_contexts(db: PostgresPersistence | None = None) -> list[WorkerConte
     operation_id = os.getenv("CONTROL_TOWER_PROJECT_ID", "").strip()
     account_id = os.getenv("AMAZON_SP_API_SELLER_ID", "").strip()
     marketplace_id = os.getenv("AMAZON_MARKETPLACE_ID", "").strip()
-    if not (operation_id and account_id and marketplace_id):
-        return []
-    return [WorkerContext(operation_id=operation_id, account_id=account_id, marketplace_id=marketplace_id)]
+    if operation_id and account_id and marketplace_id and not any(
+        item.operation_id == operation_id and item.account_id == account_id and item.marketplace_id == marketplace_id
+        for item in contexts
+    ):
+        contexts.append(WorkerContext(operation_id=operation_id, account_id=account_id, marketplace_id=marketplace_id))
+    return contexts
 
 
 def main() -> int:

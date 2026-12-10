@@ -22,6 +22,16 @@ def test_worker_prefers_active_persisted_contexts():
     assert contexts[0].timezone == "America/Sao_Paulo"
 
 
+def test_worker_adds_configured_context_when_persisted_contexts_do_not_include_it(monkeypatch):
+    monkeypatch.setenv("CONTROL_TOWER_PROJECT_ID", "env-op")
+    monkeypatch.setenv("AMAZON_SP_API_SELLER_ID", "env-seller")
+    monkeypatch.setenv("AMAZON_MARKETPLACE_ID", "env-market")
+    contexts = _default_contexts(PersistedContexts())
+    assert [(item.operation_id, item.account_id, item.marketplace_id) for item in contexts] == [
+        ("op-1", "seller-1", "A2Q3Y263D00KWC"), ("env-op", "env-seller", "env-market")
+    ]
+
+
 def test_worker_writes_heartbeat_and_healthcheck_rejects_stale_marker(tmp_path, monkeypatch):
     heartbeat = tmp_path / "worker.heartbeat"
     daemon = AgentWorkerDaemon(object(), heartbeat_path=heartbeat)
