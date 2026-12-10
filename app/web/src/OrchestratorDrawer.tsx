@@ -101,6 +101,11 @@ export function OrchestratorDrawer({
           <div className={`state ${result.status === 'error' ? 'state-error' : 'state-pending'}`} role="status">
             <strong>{result.status}:</strong> {result.message}
             {result.caseId ? ` (Caso ${result.caseId})` : ''}
+            {result.agentJobs?.length ? (
+              <div className="muted" style={{ marginTop: 8 }}>
+                {result.agentJobs.length} tarefa(s) despachada(s) para a fila persistente: {result.agentJobs.map((job) => `${job.specialty} (${job.status})`).join(', ')}.
+              </div>
+            ) : null}
           </div>
         )}
         <div>

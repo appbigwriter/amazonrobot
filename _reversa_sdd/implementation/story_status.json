@@ -4373,10 +4373,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/orchestrator/core.py",
-        "tests/test_orchestrator.py"
+        "src/team_amazon/api_service.py",
+        "tests/test_orchestrator.py",
+        "tests/test_orchestrator_dispatch.py"
       ],
       "remaining": [
-        "persistent queue",
         "remote specialist dispatch"
       ]
     },
@@ -4410,10 +4411,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/orchestrator/core.py",
-        "tests/test_orchestrator.py"
+        "src/team_amazon/api_service.py",
+        "tests/test_orchestrator.py",
+        "tests/test_orchestrator_dispatch.py"
       ],
       "remaining": [
-        "persistent queue",
         "remote specialist dispatch"
       ]
     },
@@ -4447,10 +4449,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/orchestrator/core.py",
-        "tests/test_orchestrator.py"
+        "src/team_amazon/api_service.py",
+        "tests/test_orchestrator.py",
+        "tests/test_orchestrator_dispatch.py"
       ],
       "remaining": [
-        "persistent queue",
         "remote specialist dispatch"
       ]
     },
@@ -4484,10 +4487,11 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/orchestrator/core.py",
-        "tests/test_orchestrator.py"
+        "src/team_amazon/api_service.py",
+        "tests/test_orchestrator.py",
+        "tests/test_orchestrator_dispatch.py"
       ],
       "remaining": [
-        "persistent queue",
         "remote specialist dispatch"
       ]
     },

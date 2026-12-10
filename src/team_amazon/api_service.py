@@ -1737,6 +1737,46 @@ class WorkerPlatform:
         with self._generation_lock:
             return self._converse_locked(scope, **kwargs)
 
+    def dispatch_orchestrator_tasks(self, scope: ContextScope, *, case_id: str,
+                                    command_id: str, tasks: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        """Materialize planned specialist work in the durable agent queue.
+
+        Planning remains advisory until its tasks are persisted as jobs.  The
+        idempotency key is derived from the conversation and task identity, so
+        retries after a request timeout cannot duplicate specialist work.
+        Lightweight test backends may omit the queue method; in that case the
+        planner still returns its durable session/plan response unchanged.
+        """
+        enqueue = getattr(self._db(), "enqueue_agent_job", None)
+        if not callable(enqueue):
+            return []
+        jobs: list[dict[str, Any]] = []
+        for item in tasks:
+            specialty = str(item.get("specialty") or "").strip().lower()
+            task_id = str(item.get("task_id") or "").strip()
+            if not specialty or specialty == "orchestrator" or not task_id:
+                continue
+            stable_task_id = str(uuid5(NAMESPACE_URL, f"team-amazon:{command_id}:{task_id}"))
+            payload = {
+                "objective": str(item.get("goal") or ""),
+                "completion": str(item.get("completion") or "evidence reviewed"),
+                "depends_on": [str(dep) for dep in (item.get("depends_on") or [])],
+                "orchestrator_command_id": command_id,
+                "orchestrator_task_id": task_id,
+                "read_only": True,
+            }
+            jobs.append(enqueue(
+                scope,
+                specialty=specialty,
+                payload=payload,
+                case_id=case_id,
+                task_id=stable_task_id,
+                agent_version="v1",
+                currency="USD",
+                idempotency_key=f"orchestrator:{command_id}:{task_id}",
+            ))
+        return jobs
+
     def _converse_locked(self, scope: ContextScope, **kwargs: Any) -> dict[str, Any]:
         snapshot = self._db().dashboard_snapshot(scope)
         source = 'conversation:' + kwargs['command_id']
@@ -1792,6 +1832,13 @@ class WorkerPlatform:
         response['references'] = [{'id': e['id'], 'source': e['source_type'], 'title': e['source_ref'],
                                   'revision': str(e['version']), 'observed_at': e['observed_at'], 'access': 'available'}
                                  for e in snapshot['evidences'] if e['id'] in advice['evidence_refs']]
+        jobs = self.dispatch_orchestrator_tasks(
+            scope, case_id=str(case['id']), command_id=str(kwargs['command_id']), tasks=plan_tasks,
+        )
+        response['agent_jobs'] = [
+            {key: job.get(key) for key in ('id', 'task_id', 'specialty', 'status', 'version')}
+            for job in jobs
+        ]
         if hasattr(self._db(), 'save_orchestrator_session_plan'):
             self._db().save_orchestrator_session_plan(
                 scope, command_id=kwargs['command_id'], objective=kwargs['message'],
