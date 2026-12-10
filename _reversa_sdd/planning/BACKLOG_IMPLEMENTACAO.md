@@ -3,6 +3,12 @@
 **Data:** 10 de dezembro de 2026  
 **Base auditada:** [story_status.json](../implementation/story_status.json), [FASE_0_PILOTO.md](FASE_0_PILOTO.md), `src/team_amazon/api.py`, `app/ui/api.ts` e `app/web/src/`.
 
+### Atualização de execução — 10/12/2026
+- **Listings Write controlado:** `GET /api/integrations/capabilities` agora detalha os bloqueadores de política, credenciais, contexto e assinatura SigV4; a UI de execução permite solicitar envio externo somente com `execute_external`, perfil `admin` e `authorized_reference`. O resultado permanece `awaiting_confirmation` até leitura externa e reconciliação. Evidência: commits `f11eb62`, `4588cb3`, `tests/test_listings_write_connector.py`, `tests/test_runtime_governance_api.py`, `tests/ui/api.test.ts`.
+- **Amazon Ads:** sincronização de campanhas é opt-in e somente leitura; orçamento possui rota de mutação controlada, guardrails, idempotência, aprovação e reconciliação. Evidência: commits `14848d7`, `a606d2c`, `tests/test_listings_write_connector.py`, `tests/test_runtime_governance_api.py`.
+- **Verificação mais recente:** `python -m pytest -q -m "not integration"` — 773 passed, 37 deselected; `npm test -- --run` — 78 passed; `npm run build` — concluído.
+- As stories continuam marcadas como `partial`/`pending_review` quando ainda dependem de credenciais externas, validação humana ou ensaio de produção; a implementação local não é confundida com autorização real da Amazon.
+
 ---
 
 ## 1. Report Executivo: O que ainda falta implementar
