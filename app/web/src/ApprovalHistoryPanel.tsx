@@ -34,7 +34,7 @@ export function ApprovalHistoryPanel({ active, proposal, api, connected, onReloa
     setStatus('loading');
     void api.proposalApprovals(active, proposal.proposalId).then((value) => { if (!cancelled && requestId === historyRequestRef.current) { setItems(value); setStatus('idle'); } }).catch((error) => { if (!cancelled && requestId === historyRequestRef.current) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o histórico da decisão.'); } });
     return () => { cancelled = true; };
-  }, [scopeKey, connected, proposal?.proposalId, proposal?.revision, api]);
+  }, [scopeKey, connected, proposal?.proposalId, proposal?.revision, proposal?.status, api]);
   useEffect(() => { if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [connected]);
 
   async function retryHistory() {

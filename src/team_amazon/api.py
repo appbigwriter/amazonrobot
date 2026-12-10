@@ -154,6 +154,54 @@ class ProposalRevisionPayload(BaseModel):
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
 
+class OnboardingAnswerPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    field: str = Field(min_length=1, max_length=100)
+    value: Any = None
+    source_type: Literal["provided", "observed", "imported", "assisted"] = "provided"
+    source_ref: str = Field(default="operator_ui", min_length=1, max_length=200)
+    expected_revision: int = Field(ge=1)
+
+
+class OnboardingProductPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    product_id: str = Field(min_length=1, max_length=200)
+    asin: str | None = None
+    sku: str | None = None
+    source_ref: str = Field(default="manual:onboarding", min_length=1, max_length=200)
+    expected_revision: int = Field(ge=1)
+
+
+class OnboardingSourcePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    source_ref: str = Field(min_length=1, max_length=200)
+    mode: Literal["provided", "observed", "imported", "assisted"]
+    label: str | None = Field(default=None, max_length=200)
+    scope: str | None = Field(default=None, max_length=200)
+    status: Literal["available", "unavailable"] = "available"
+    expected_revision: int = Field(ge=1)
+
+
+class OnboardingResolvePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    field: str = Field(min_length=1, max_length=100)
+    value: Any = None
+    source_type: Literal["provided", "observed", "imported", "assisted"]
+    source_ref: str = Field(min_length=1, max_length=200)
+    expected_revision: int = Field(ge=1)
+
+
+class OnboardingPreparePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    command_id: str = Field(min_length=1, max_length=200)
+    expected_revision: int = Field(ge=1)
+
+
 class KnowledgeRulePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: ContextPayload
@@ -1228,11 +1276,71 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
                                     asin=body.asin, sku=body.sku, currency=context.currency, attributes=body.attributes,
                                     observed=body.observed, idempotency_key=body.idempotency_key)
 
+    @application.get("/api/onboarding")
+    def onboarding(operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
+                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        return store.get_onboarding(context)
+
+    @application.post("/api/onboarding/answer")
+    def onboarding_answer(body: OnboardingAnswerPayload,
+                          credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.save_onboarding_answer(
+            body.context, field=body.field, value=body.value, source_type=body.source_type,
+            source_ref=body.source_ref, expected_revision=body.expected_revision, actor_id=actor,
+        )
+
+    @application.post("/api/onboarding/products")
+    def onboarding_products(body: OnboardingProductPayload,
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.add_onboarding_product(
+            body.context, product_id=body.product_id, asin=body.asin, sku=body.sku,
+            source_ref=body.source_ref, expected_revision=body.expected_revision, actor_id=actor,
+        )
+
+    @application.post("/api/onboarding/sources")
+    def onboarding_sources(body: OnboardingSourcePayload,
+                           credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.add_onboarding_source(
+            body.context, source_ref=body.source_ref, mode=body.mode, label=body.label,
+            scope=body.scope, status=body.status, expected_revision=body.expected_revision, actor_id=actor,
+        )
+
+    @application.post("/api/onboarding/resolve")
+    def onboarding_resolve(body: OnboardingResolvePayload,
+                           credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.resolve_onboarding_contradiction(
+            body.context, field=body.field, value=body.value, source_type=body.source_type,
+            source_ref=body.source_ref, expected_revision=body.expected_revision, actor_id=actor,
+        )
+
+    @application.post("/api/onboarding/prepare-diagnostic")
+    def onboarding_prepare(body: OnboardingPreparePayload,
+                           credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.prepare_onboarding_diagnostic(
+            body.context, command_id=body.command_id,
+            expected_revision=body.expected_revision, actor_id=actor,
+        )
+
     @application.get("/api/products/{product_id}")
     def product(product_id: str, operation_id: str, account_id: str, marketplace_id: str, currency: str = "USD", timezone: str = "UTC",
                       credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "read", credentials)
         return store.get_product(query_context(operation_id, account_id, marketplace_id, currency, timezone), product_id)
+
+    @application.get("/api/products/{product_id}/dossier")
+    def product_dossier(product_id: str, operation_id: str, account_id: str, marketplace_id: str,
+                        currency: str = "USD", timezone: str = "UTC",
+                        credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+        return store.get_product_dossier(context, product_id)
 
     @application.get("/api/products/{product_id}/offer-readiness")
     def offer_readiness(product_id: str, operation_id: str, account_id: str, marketplace_id: str,

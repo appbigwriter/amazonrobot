@@ -507,4 +507,43 @@ describe('cliente API da UI', () => {
     const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'read' as const };
     await client.auditPage(context, { correlationId: 'req-1' });
   });
+
+  it('normaliza onboarding versionado e dossiê completo do produto', async () => {
+    const client = new ApiClient('/api', async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/onboarding/prepare-diagnostic')) {
+        return new Response(JSON.stringify({
+          session: { session_id: 'default', status: 'ready_to_start', revision: 3, missing_data: [], answers: {}, products: [], sources: [], contradictions: [] },
+          questions: { status: 'complete', questions: [], missing_data: [] },
+          persisted: true,
+          available_products: [],
+          prepared_diagnostic: { status: 'ready_to_start', command_id: 'cmd-1', missing_data: [], blocking_reasons: [], tasks_created: false },
+        }), { status: 200 });
+      }
+      if (url.includes('/onboarding')) {
+        return new Response(JSON.stringify({
+          session: { session_id: 'default', status: 'waiting_data', revision: 1, missing_data: ['objective'], answers: {}, products: [], sources: [], contradictions: [] },
+          questions: { status: 'questions_required', questions: [{ question_id: 'missing:objective', field: 'objective', purpose: 'fill_missing_data', question: 'Qual objetivo?' }], missing_data: ['objective'] },
+          persisted: false,
+          available_products: [{ id: 'p1', name: 'Produto 1', asin: 'B1', sku: 'S1', marketplace_id: 'br' }],
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        product: { id: 'p1', name: 'Produto 1', asin: 'B1', sku: 'S1', marketplace_id: 'br', version: 2, attributes: {}, observed: {} },
+        plan: { state: 'available', owner: 'operator', next_action: 'Revisar dimensões', status: 'todo', missing_data: [] },
+        cases: [{ case_id: 'c1', status: 'investigating', owner: 'operator', next_action: 'Revisar dimensões', evidence_refs: [] }],
+        history: { state: 'available', events: [{ event_id: 'ev1', kind: 'audit:create', occurred_at: '2026-12-09T00:00:00Z', actor: 'op', status: 'allowed' }] },
+        modules: { listing: { state: 'available', metrics: { proposals: 1 }, missing_data: [] }, ads: { state: 'disabled', explanation: 'module_frozen_until_phase_2_3', metrics: null, missing_data: ['module:ads'] } },
+      }), { status: 200 });
+    });
+    const context = { id: 'op-1', accountId: 'a1', accountName: 'Conta', marketplaceId: 'br', marketplaceName: 'Brasil', currency: 'BRL', timezone: 'UTC', permission: 'operate' as const };
+    const onb = await client.onboarding(context);
+    expect(onb.questions.questions[0].field).toBe('objective');
+    const prep = await client.prepareOnboardingDiagnostic(context, { commandId: 'cmd-1', expectedRevision: 2 });
+    expect(prep.preparedDiagnostic?.status).toBe('ready_to_start');
+    const dossier = await client.productDossier(context, 'p1');
+    expect(dossier.plan?.nextAction).toBe('Revisar dimensões');
+    expect(dossier.modules?.ads.state).toBe('disabled');
+    expect(dossier.modules?.ads.metrics).toBeNull();
+  });
 });

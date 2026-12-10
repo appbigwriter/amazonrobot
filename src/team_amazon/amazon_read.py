@@ -199,10 +199,19 @@ class AmazonReadClient:
             raise AmazonReadError('amazon_listing_identity_mismatch')
         return _validate_listing_item(body, self.settings.marketplace_id, expected_sku=sku)
 
+    @staticmethod
+    def _is_valid_page_token(value: Any, *, allow_empty: bool = False) -> bool:
+        if not isinstance(value, str) or len(value) > 2000:
+            return False
+        if not allow_empty and not value.strip():
+            return False
+        if value and not value.strip():
+            return False
+        return not any(ord(char) < 32 or ord(char) == 127 for char in value)
+
     def search_listings(self, page_token: str | None = None) -> dict:
         """Fetch a bounded page of actual seller listings; never changes Amazon data."""
-        if page_token is not None and (not isinstance(page_token, str) or
-                                       (page_token and not page_token.strip()) or len(page_token) > 2000):
+        if page_token is not None and not self._is_valid_page_token(page_token, allow_empty=True):
             raise AmazonReadError('amazon_invalid_page_token')
         params = {'marketplaceIds': self.settings.marketplace_id, 'pageSize': '20',
                   'includedData': 'summaries,issues,fulfillmentAvailability'}
@@ -231,8 +240,7 @@ class AmazonReadClient:
             if not isinstance(pagination, dict):
                 raise AmazonReadError('amazon_invalid_search_response')
             next_token = pagination.get('nextToken')
-            if next_token is not None and (not isinstance(next_token, str) or
-                                           not next_token.strip() or len(next_token) > 2000):
+            if next_token is not None and not self._is_valid_page_token(next_token, allow_empty=False):
                 raise AmazonReadError('amazon_invalid_page_token')
         seen_skus: set[str] = set()
         validated_items = []

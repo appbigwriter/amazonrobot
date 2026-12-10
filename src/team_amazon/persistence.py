@@ -67,6 +67,11 @@ def _period_values(period_start: str, period_end: str) -> tuple[str, str]:
     return start.isoformat(), end.isoformat()
 
 
+def _migration_paths() -> list[Path]:
+    migrations_dir = Path(__file__).with_name("migrations")
+    return sorted(migrations_dir.glob("*.sql"))
+
+
 def _migration_path() -> Path:
     return Path(__file__).with_name("migrations") / MIGRATION
 
@@ -176,25 +181,30 @@ class PostgresPersistence:
                     return bool(row and row["ok"] == 1)
 
     def migrate(self) -> list[str]:
-        """Apply the packaged migration only when its checksum is new/changed."""
+        """Apply packaged migrations only when their checksums are new/changed."""
+        applied: list[str] = []
         with self._lock:
             self.connect()
             assert self.conn is not None
-            sql = _migration_path().read_text(encoding="utf-8")
-            checksum = hashlib.sha256(sql.encode("utf-8")).hexdigest()
+            paths = _migration_paths()
             with self.conn.transaction():
                 with self.conn.cursor() as cur:
-                    # Bootstrap touches only the migration ledger. The full
-                    # migration is skipped when this exact payload is known.
+                    # Bootstrap touches only the migration ledger. Already-applied
+                    # migrations with matching checksums are skipped.
                     cur.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
                     cur.execute(f"CREATE TABLE IF NOT EXISTS {SCHEMA}.schema_migrations (version text PRIMARY KEY, checksum text, applied_at timestamptz NOT NULL DEFAULT now())")
                     cur.execute(f"ALTER TABLE {SCHEMA}.schema_migrations ADD COLUMN IF NOT EXISTS checksum text")
-                    current = cur.execute(f"SELECT checksum FROM {SCHEMA}.schema_migrations WHERE version=%s", (MIGRATION,)).fetchone()
-                    if current and current["checksum"] == checksum:
-                        return []
-                    cur.execute(sql)
-                    cur.execute(f"INSERT INTO {SCHEMA}.schema_migrations(version,checksum,applied_at) VALUES (%s,%s,now()) ON CONFLICT (version) DO UPDATE SET checksum=EXCLUDED.checksum,applied_at=EXCLUDED.applied_at", (MIGRATION, checksum))
-        return [MIGRATION]
+                    for path in paths:
+                        version = path.name
+                        sql = path.read_text(encoding="utf-8")
+                        checksum = hashlib.sha256(sql.encode("utf-8")).hexdigest()
+                        current = cur.execute(f"SELECT checksum FROM {SCHEMA}.schema_migrations WHERE version=%s", (version,)).fetchone()
+                        if current and current["checksum"] == checksum:
+                            continue
+                        cur.execute(sql)
+                        cur.execute(f"INSERT INTO {SCHEMA}.schema_migrations(version,checksum,applied_at) VALUES (%s,%s,now()) ON CONFLICT (version) DO UPDATE SET checksum=EXCLUDED.checksum,applied_at=EXCLUDED.applied_at", (version, checksum))
+                        applied.append(version)
+        return applied
 
     @contextmanager
     def _scoped(self, context: Any) -> Iterator[Any]:
@@ -1807,6 +1817,41 @@ class PostgresPersistence:
             finally:
                 for cursor in cursors + ([scope_cursor] if scope_cursor is not None else []):
                     cursor.close()
+
+    def get_onboarding_session(self, context: Any, *, session_id: str = "default") -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"SELECT operation_id,account_id,marketplace_id,session_id,state,revision,status,updated_by,created_at,updated_at FROM {SCHEMA}.onboarding_sessions WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND session_id=%s",
+                (operation_id, account_id, marketplace_id, session_id),
+            ).fetchone()
+            return self._response(row) if row else None
+
+    def save_onboarding_session(self, context: Any, *, session_id: str = "default",
+                                state: Mapping[str, Any], expected_revision: int | None,
+                                actor_id: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise DomainError("actor_required", "A sessão de onboarding exige ator autenticado.")
+        next_revision = int(state.get("revision", 1))
+        next_status = str(state.get("status", "draft"))
+        safe_state = _json(state)
+        with self._scoped(context) as cur:
+            if expected_revision is None:
+                row = cur.execute(
+                    f"INSERT INTO {SCHEMA}.onboarding_sessions(operation_id,account_id,marketplace_id,session_id,state,revision,status,updated_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (operation_id,account_id,marketplace_id,session_id) DO NOTHING RETURNING operation_id,account_id,marketplace_id,session_id,state,revision,status,updated_by,created_at,updated_at",
+                    (operation_id, account_id, marketplace_id, session_id, Jsonb(safe_state), next_revision, next_status, actor_id.strip()),
+                ).fetchone()
+                if not row:
+                    raise ConflictError("A sessão de onboarding já foi iniciada; recarregue antes de continuar.")
+                return self._response(row)
+            row = cur.execute(
+                f"UPDATE {SCHEMA}.onboarding_sessions SET state=%s,revision=%s,status=%s,updated_by=%s,updated_at=now() WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND session_id=%s AND revision=%s RETURNING operation_id,account_id,marketplace_id,session_id,state,revision,status,updated_by,created_at,updated_at",
+                (Jsonb(safe_state), next_revision, next_status, actor_id.strip(), operation_id, account_id, marketplace_id, session_id, expected_revision),
+            ).fetchone()
+            if not row:
+                raise ConflictError("A sessão de onboarding mudou no servidor; atualize antes de continuar.")
+            return self._response(row)
 
 
 def _cli() -> int:

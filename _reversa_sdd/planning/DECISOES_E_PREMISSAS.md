@@ -1,7 +1,7 @@
 # Team Amazon — Decisões, premissas e bloqueios
 
-**Status:** 🟡 PLANEJADO  
-**Data:** 8 de dezembro de 2026
+**Status:** 🟡 FASE 0 PARAMETRIZADA PARA PILOTO (ver [FASE_0_PILOTO.md](FASE_0_PILOTO.md))
+**Data:** 9 de dezembro de 2026
 
 ## 1. Uso do registro
 

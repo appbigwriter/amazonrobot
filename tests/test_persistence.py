@@ -194,6 +194,7 @@ def test_postgres_contextual_roundtrip_and_idempotency():
                         cur.execute(f"DELETE FROM custom_amazonrobot.{table} WHERE operation_id=%s", (cleanup_context["operation_id"],))
 
 
+@pytest.mark.integration
 def test_postgres_connection_timeouts_and_reconnect_after_closed_connection():
     dsn = _dsn()
     if not dsn:
@@ -215,6 +216,7 @@ def test_postgres_connection_timeouts_and_reconnect_after_closed_connection():
         persistence.close()
 
 
+@pytest.mark.integration
 def test_postgres_connection_replaces_a_broken_connection_without_retrying_work():
     dsn = _dsn()
     if not dsn:

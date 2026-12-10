@@ -44,7 +44,14 @@ export interface VerificationResult { status: string; evidenceId: string | null;
 export interface DiagnosticResult { status: string; caseId?: string; facts: string[]; hypotheses: string[]; missingData: string[]; proposals: ProposalRevision[]; tasks: ApiTask[]; evidenceIds: string[]; message?: string; }
 export interface ConversationResult { status: string; message: string; caseId?: string; taskId?: string; proposalId?: string; references?: EvidenceRef[]; missingData?: string[]; }
 export interface AmazonImportResult { status: string; importedCount: number; hasMore: boolean; products: ProductRow[]; message?: string; }
-export interface ProductDossier { product: ProductRow; operationId: string | null; accountId: string | null; marketplaceId: string | null; currency: string | null; attributes: Record<string, unknown>; observed: Record<string, unknown>; archived: boolean; version: number; createdAt: string | null; updatedAt: string | null; }
+export interface ProductDossierModule { name: string; state: 'available' | 'enabled' | 'disabled' | 'waiting_data' | 'unavailable' | string; explanation: string | null; metrics: Record<string, unknown> | null; missingData: string[]; }
+export interface ProductDossierPlan { state: string; owner: string | null; nextAction: string | null; status: string | null; missingData: string[]; }
+export interface ProductDossierCase { caseId: string; status: string | null; owner: string | null; nextAction: string | null; evidenceRefs: string[]; }
+export interface ProductDossierEvent { eventId: string; kind: string; occurredAt: string | null; actor: string | null; status: string | null; }
+export interface ProductDossier { product: ProductRow; operationId: string | null; accountId: string | null; marketplaceId: string | null; currency: string | null; attributes: Record<string, unknown>; observed: Record<string, unknown>; archived: boolean; version: number; createdAt: string | null; updatedAt: string | null; plan?: ProductDossierPlan | null; cases?: ProductDossierCase[]; historyEvents?: ProductDossierEvent[]; modules?: Record<string, ProductDossierModule>; missingData?: string[]; }
+export interface OnboardingQuestion { questionId: string; field: string; purpose: string; question: string; }
+export interface OnboardingSessionState { sessionId: string; status: string; revision: number; missingData: string[]; answers: Record<string, { value: unknown; known: boolean; sourceType: string; sourceRef: string }>; products: Array<{ productId: string; asin: string | null; sku: string | null; sourceRef: string }>; sources: Array<{ sourceRef: string; mode: string; label: string | null; status: string }>; contradictions: Array<{ field: string; previous: Record<string, unknown>; current: Record<string, unknown> }>; }
+export interface OnboardingPayload { session: OnboardingSessionState; questions: { status: string; questions: OnboardingQuestion[]; missingData: string[] }; persisted: boolean; availableProducts: ProductRow[]; preparedDiagnostic?: { status: string; commandId: string; missingData: string[]; blockingReasons: string[]; alternative?: string; tasksCreated: boolean } | null; }
 export interface ListingDraft { productId: string; title: string; bulletPoints: string[]; description: string; backendSearchTerms: string; missingData: string[]; reviewWarnings: string[]; }
 export interface ProductRequirements { status: string; productId: string; productType: string | null; requiredFields: string[]; missingFields: string[]; schemaVersion: string | null; evidenceId: string | null; checkedAt: string | null; validationScope: string | null; warnings: string[]; }
 export interface EconomicInputs { price: string; unitCost: string; fees: string; shipping: string; taxes: string; packaging: string; currency: 'USD' | 'BRL'; observedOn: string; unit: 'per_item'; }
@@ -135,7 +142,139 @@ function normalizeProductDossier(value: unknown): ProductDossier | null {
   const item = record(value);
   const product = normalizeProduct(item.product ?? item);
   if (!product) return null;
-  return { product, operationId: typeof item.operation_id === 'string' ? item.operation_id : null, accountId: typeof item.account_id === 'string' ? item.account_id : null, marketplaceId: typeof item.marketplace_id === 'string' ? item.marketplace_id : null, currency: typeof item.currency === 'string' ? item.currency : null, attributes: record(item.attributes), observed: record(item.observed), archived: Boolean(item.archived), version: Number(item.version ?? 1), createdAt: typeof item.created_at === 'string' ? item.created_at : null, updatedAt: typeof item.updated_at === 'string' ? item.updated_at : null };
+  const rawPlan = item.plan ? record(item.plan) : null;
+  const plan: ProductDossierPlan | null = rawPlan ? {
+    state: stringValue(rawPlan.state, 'unavailable'),
+    owner: typeof rawPlan.owner === 'string' ? rawPlan.owner : null,
+    nextAction: typeof rawPlan.next_action === 'string' ? rawPlan.next_action : typeof rawPlan.nextAction === 'string' ? rawPlan.nextAction : null,
+    status: typeof rawPlan.status === 'string' ? rawPlan.status : null,
+    missingData: array(rawPlan.missing_data ?? rawPlan.missingData).map(String),
+  } : null;
+  const cases: ProductDossierCase[] = array(item.cases).map((entry) => {
+    const c = record(entry);
+    return {
+      caseId: stringValue(c.case_id ?? c.caseId),
+      status: typeof c.status === 'string' ? c.status : null,
+      owner: typeof c.owner === 'string' ? c.owner : null,
+      nextAction: typeof c.next_action === 'string' ? c.next_action : typeof c.nextAction === 'string' ? c.nextAction : null,
+      evidenceRefs: array(c.evidence_refs ?? c.evidenceRefs).map(String),
+    };
+  }).filter((entry) => Boolean(entry.caseId));
+  const rawHistory = record(item.history);
+  const historyEvents: ProductDossierEvent[] = array(rawHistory.events).map((entry) => {
+    const ev = record(entry);
+    return {
+      eventId: stringValue(ev.event_id ?? ev.eventId),
+      kind: stringValue(ev.kind, 'unknown'),
+      occurredAt: typeof ev.occurred_at === 'string' ? ev.occurred_at : null,
+      actor: typeof ev.actor === 'string' ? ev.actor : null,
+      status: typeof ev.status === 'string' ? ev.status : null,
+    };
+  }).filter((entry) => Boolean(entry.eventId));
+  const rawModules = record(item.modules);
+  const modules: Record<string, ProductDossierModule> = {};
+  for (const [key, modVal] of Object.entries(rawModules)) {
+    const mod = record(modVal);
+    modules[key] = {
+      name: stringValue(mod.name, key),
+      state: stringValue(mod.state, 'unavailable'),
+      explanation: typeof mod.explanation === 'string' ? mod.explanation : null,
+      metrics: mod.metrics && typeof mod.metrics === 'object' ? record(mod.metrics) : null,
+      missingData: array(mod.missing_data ?? mod.missingData).map(String),
+    };
+  }
+  const prodRecord = record(item.product);
+  const ctxRecord = record(item.context);
+  return {
+    product,
+    operationId: typeof item.operation_id === 'string' ? item.operation_id : typeof ctxRecord.operation_id === 'string' ? ctxRecord.operation_id : null,
+    accountId: typeof item.account_id === 'string' ? item.account_id : typeof ctxRecord.account_id === 'string' ? ctxRecord.account_id : null,
+    marketplaceId: typeof item.marketplace_id === 'string' ? item.marketplace_id : typeof ctxRecord.marketplace_id === 'string' ? ctxRecord.marketplace_id : null,
+    currency: typeof item.currency === 'string' ? item.currency : typeof prodRecord.currency === 'string' ? prodRecord.currency : null,
+    attributes: Object.keys(record(item.attributes)).length ? record(item.attributes) : record(prodRecord.attributes),
+    observed: Object.keys(record(item.observed)).length ? record(item.observed) : record(prodRecord.observed),
+    archived: Boolean(item.archived ?? prodRecord.archived),
+    version: Number(item.version ?? prodRecord.version ?? 1),
+    createdAt: typeof item.created_at === 'string' ? item.created_at : typeof prodRecord.created_at === 'string' ? prodRecord.created_at : null,
+    updatedAt: typeof item.updated_at === 'string' ? item.updated_at : typeof prodRecord.updated_at === 'string' ? prodRecord.updated_at : null,
+    plan,
+    cases,
+    historyEvents,
+    modules: Object.keys(modules).length ? modules : undefined,
+    missingData: array(item.missing_data ?? item.missingData).map(String),
+  };
+}
+
+function normalizeOnboarding(value: unknown): OnboardingPayload {
+  const item = record(value);
+  const rawSession = record(item.session);
+  const rawQuestions = record(item.questions);
+  const rawAnswers = record(rawSession.answers);
+  const answers: OnboardingSessionState['answers'] = {};
+  for (const [k, v] of Object.entries(rawAnswers)) {
+    const a = record(v);
+    answers[k] = {
+      value: a.value ?? null,
+      known: Boolean(a.known),
+      sourceType: stringValue(a.source_type ?? a.sourceType, 'provided'),
+      sourceRef: stringValue(a.source_ref ?? a.sourceRef, 'operator_ui'),
+    };
+  }
+  const rawPrepared = item.prepared_diagnostic ? record(item.prepared_diagnostic) : null;
+  return {
+    session: {
+      sessionId: stringValue(rawSession.session_id ?? rawSession.sessionId, 'default'),
+      status: stringValue(rawSession.status, 'draft'),
+      revision: Number(rawSession.revision ?? 1),
+      missingData: array(rawSession.missing_data ?? rawSession.missingData).map(String),
+      answers,
+      products: array(rawSession.products).map((entry) => {
+        const p = record(entry);
+        return {
+          productId: stringValue(p.product_id ?? p.productId),
+          asin: typeof p.asin === 'string' ? p.asin : null,
+          sku: typeof p.sku === 'string' ? p.sku : null,
+          sourceRef: stringValue(p.source_ref ?? p.sourceRef),
+        };
+      }).filter((p) => Boolean(p.productId)),
+      sources: array(rawSession.sources).map((entry) => {
+        const s = record(entry);
+        return {
+          sourceRef: stringValue(s.source_ref ?? s.sourceRef),
+          mode: stringValue(s.mode, 'assisted'),
+          label: typeof s.label === 'string' ? s.label : null,
+          status: stringValue(s.status, 'available'),
+        };
+      }).filter((s) => Boolean(s.sourceRef)),
+      contradictions: array(rawSession.contradictions).map((entry) => {
+        const c = record(entry);
+        return { field: stringValue(c.field), previous: record(c.previous), current: record(c.current) };
+      }).filter((c) => Boolean(c.field)),
+    },
+    questions: {
+      status: stringValue(rawQuestions.status, 'questions_required'),
+      questions: array(rawQuestions.questions).map((entry) => {
+        const q = record(entry);
+        return {
+          questionId: stringValue(q.question_id ?? q.questionId),
+          field: stringValue(q.field),
+          purpose: stringValue(q.purpose, 'fill_missing_data'),
+          question: stringValue(q.question),
+        };
+      }).filter((q) => Boolean(q.field)),
+      missingData: array(rawQuestions.missing_data ?? rawQuestions.missingData).map(String),
+    },
+    persisted: Boolean(item.persisted),
+    availableProducts: array(item.available_products ?? item.availableProducts).map(normalizeProduct).filter((p): p is ProductRow => Boolean(p)),
+    preparedDiagnostic: rawPrepared ? {
+      status: stringValue(rawPrepared.status, 'waiting_data'),
+      commandId: stringValue(rawPrepared.command_id ?? rawPrepared.commandId),
+      missingData: array(rawPrepared.missing_data ?? rawPrepared.missingData).map(String),
+      blockingReasons: array(rawPrepared.blocking_reasons ?? rawPrepared.blockingReasons).map(String),
+      alternative: typeof rawPrepared.alternative === 'string' ? rawPrepared.alternative : undefined,
+      tasksCreated: Boolean(rawPrepared.tasks_created ?? rawPrepared.tasksCreated),
+    } : null,
+  };
 }
 
 function normalizeEvidence(value: unknown): EvidenceRef | null {
@@ -198,7 +337,7 @@ export class ApiClient {
   private readonly fetcher: FetchLike;
   private token: string | null = null;
 
-  constructor(baseUrl = '/api', fetcher: FetchLike = fetch) { this.baseUrl = baseUrl.replace(/\/$/, ''); this.fetcher = fetcher; }
+  constructor(baseUrl = '/api', fetcher: FetchLike = (input, init) => globalThis.fetch(input, init)) { this.baseUrl = baseUrl.replace(/\/$/, ''); this.fetcher = fetcher; }
 
   clearSession() { this.token = null; }
 
@@ -208,7 +347,8 @@ export class ApiClient {
     if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     if (this.token) headers.set('Authorization', `Bearer ${this.token}`);
     let response: Response;
-    try { response = await this.fetcher(`${this.baseUrl}${path}`, { ...init, headers }); }
+    const fetcher = this.fetcher;
+    try { response = await fetcher(`${this.baseUrl}${path}`, { ...init, headers }); }
     catch { throw new ApiError('Serviço indisponível. Nenhum dado foi alterado.', 0, 'offline'); }
     let payload: unknown = null;
     try { payload = await response.json(); } catch { payload = null; }
@@ -270,6 +410,20 @@ export class ApiClient {
   async transitionCase(context: OperationContext, caseId: string, status: string, expectedVersion: number, evidence = false): Promise<ApiCase> { const payload = await this.request<unknown>(`/cases/${encodeURIComponent(caseId)}/transition`, { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, status, evidence, expected_version: expectedVersion }) }); const item = normalizeCase(payload); if (!item) throw new ApiError('O serviço não retornou o caso atualizado.', 502, 'invalid_response'); return item; }
 
   async productDetail(context: OperationContext, productId: string): Promise<ProductDossier> { const payload = await this.request<unknown>(`/products/${encodeURIComponent(productId)}${this.scope(context)}`); const dossier = normalizeProductDossier(payload); if (!dossier) throw new ApiError('O serviço não retornou um dossiê de produto válido.', 502, 'invalid_response'); return dossier; }
+
+  async productDossier(context: OperationContext, productId: string): Promise<ProductDossier> { const payload = await this.request<unknown>(`/products/${encodeURIComponent(productId)}/dossier${this.scope(context)}`); const dossier = normalizeProductDossier(payload); if (!dossier) throw new ApiError('O serviço não retornou um dossiê de produto válido.', 502, 'invalid_response'); return dossier; }
+
+  async onboarding(context: OperationContext): Promise<OnboardingPayload> { return normalizeOnboarding(await this.request<unknown>(`/onboarding${this.scope(context)}`)); }
+
+  async saveOnboardingAnswer(context: OperationContext, input: { field: string; value: unknown; sourceType?: string; sourceRef?: string; expectedRevision: number }): Promise<OnboardingPayload> { return normalizeOnboarding(await this.request<unknown>('/onboarding/answer', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, field: input.field, value: input.value, source_type: input.sourceType ?? 'provided', source_ref: input.sourceRef ?? 'operator_ui', expected_revision: input.expectedRevision }) })); }
+
+  async addOnboardingProduct(context: OperationContext, input: { productId: string; asin?: string | null; sku?: string | null; sourceRef?: string; expectedRevision: number }): Promise<OnboardingPayload> { return normalizeOnboarding(await this.request<unknown>('/onboarding/products', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, product_id: input.productId, asin: input.asin ?? null, sku: input.sku ?? null, source_ref: input.sourceRef ?? 'manual:onboarding', expected_revision: input.expectedRevision }) })); }
+
+  async addOnboardingSource(context: OperationContext, input: { sourceRef: string; mode: 'provided' | 'observed' | 'imported' | 'assisted'; label?: string; scope?: string; status?: 'available' | 'unavailable'; expectedRevision: number }): Promise<OnboardingPayload> { return normalizeOnboarding(await this.request<unknown>('/onboarding/sources', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, source_ref: input.sourceRef, mode: input.mode, label: input.label ?? null, scope: input.scope ?? null, status: input.status ?? 'available', expected_revision: input.expectedRevision }) })); }
+
+  async resolveOnboardingContradiction(context: OperationContext, input: { field: string; value: unknown; sourceType: string; sourceRef: string; expectedRevision: number }): Promise<OnboardingPayload> { return normalizeOnboarding(await this.request<unknown>('/onboarding/resolve', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, field: input.field, value: input.value, source_type: input.sourceType, source_ref: input.sourceRef, expected_revision: input.expectedRevision }) })); }
+
+  async prepareOnboardingDiagnostic(context: OperationContext, input: { commandId: string; expectedRevision: number }): Promise<OnboardingPayload> { return normalizeOnboarding(await this.request<unknown>('/onboarding/prepare-diagnostic', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, command_id: input.commandId, expected_revision: input.expectedRevision }) })); }
 
   async recommendations(context: OperationContext, productId: string): Promise<ProductRecommendation[]> { const query = `?operation_id=${encodeURIComponent(context.id)}&account_id=${encodeURIComponent(context.accountId)}&marketplace_id=${encodeURIComponent(context.marketplaceId)}`; const payload = record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/recommendations${query}`)); return array(payload.recommendations).map((value) => { const item = record(value); return { area: stringValue(item.area, 'unknown'), status: stringValue(item.status, 'unknown'), rationale: array(item.rationale).map(String), blockers: array(item.blockers).map(String), requiredEvidence: array(item.required_evidence ?? item.requiredEvidence).map(String), evidenceRefs: array(item.evidence_refs ?? item.evidenceRefs).map(String), nextStep: stringValue(item.next_step ?? item.nextStep, 'Aguardando próxima avaliação'), sideEffects: array(item.side_effects ?? item.sideEffects).map(String) }; }); }
 

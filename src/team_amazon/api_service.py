@@ -21,7 +21,14 @@ from app.agents import (AccountHealthAgent, AdsAgent, CatalogAgent, ContentAgent
                         LogisticsAgent, MarketAgent, ProgramsAgent, RulesAgent)
 from app.contracts import ContextScope
 
-from .contracts import DomainError
+from .contracts import ConflictError, DomainError
+from .onboarding_flow import (OnboardingError, add_onboarding_product as _flow_add_product,
+                              add_onboarding_source as _flow_add_source, create_onboarding_session,
+                              next_onboarding_questions, prepare_diagnostic as _flow_prepare_diagnostic,
+                              record_diagnostic_preparation,
+                              resolve_onboarding_contradiction as _flow_resolve_contradiction,
+                              save_onboarding_answer as _flow_save_answer)
+from .product_dossier import ProductDossierError, build_product_dossier
 from .orchestrator_bridge import OrchestratorBridge
 from .persistence import PostgresPersistence
 from .amazon_read import AmazonReadClient, AmazonReadError, AmazonSettings
@@ -828,6 +835,256 @@ class WorkerPlatform:
         row = self._db().get_product(context, product_id)
         if not row: raise DomainError("product_not_found", "Produto não encontrado no contexto atual.")
         return row
+
+    def get_product_dossier(self, context: Any, product_id: str) -> dict[str, Any]:
+        product = self.get_product(context, product_id)
+        snapshot = self._db().dashboard_snapshot(context)
+        audits = self._db().list_audit(context)
+        executions = self._db().list_executions(context)
+        evidences = snapshot["evidences"]
+        cases_all = snapshot["cases"]
+        tasks_all = snapshot["tasks"]
+        proposals = [p for p in snapshot["proposals"] if p.get("offer_ref") == product_id]
+        proposal_ids = {p["id"] for p in proposals}
+
+        # Relate cases via evidences mentioning this product_id or proposals pointing to it.
+        related_case_ids: set[str] = {p["case_id"] for p in proposals if p.get("case_id")}
+        for ev in evidences:
+            meta = ev.get("metadata") or {}
+            if meta.get("product_id") == product_id or ev.get("source_type") == f"diagnostic:{product_id}":
+                if meta.get("case_id"):
+                    related_case_ids.add(str(meta["case_id"]))
+
+        related_cases: list[dict[str, Any]] = []
+        for case in cases_all:
+            if case["id"] in related_case_ids:
+                case_tasks = [t for t in tasks_all if t.get("case_id") == case["id"]]
+                active_task = next((t for t in case_tasks if t.get("status") != "completed"), case_tasks[0] if case_tasks else None)
+                case_refs = [ev["id"] for ev in evidences if (ev.get("metadata") or {}).get("case_id") == case["id"]]
+                related_cases.append({
+                    "case_id": case["id"],
+                    "status": case["status"],
+                    "owner": active_task["assignee"] if active_task else "orchestrator",
+                    "next_action": active_task["title"] if active_task else (case.get("hypothesis") or "Revisar diagnóstico"),
+                    "evidence_refs": case_refs,
+                    "context": {
+                        "operation_id": context.operation_id,
+                        "account_id": context.account_id,
+                        "marketplace_id": context.marketplace_id,
+                    },
+                })
+
+        active_tasks = [t for t in tasks_all if t.get("case_id") in related_case_ids and t.get("status") != "completed"]
+        first_task = active_tasks[0] if active_tasks else next((t for t in tasks_all if t.get("case_id") in related_case_ids), None)
+        plan = ({"owner": first_task["assignee"], "next_action": first_task["title"], "status": first_task["status"]}
+                if first_task else None)
+
+        history: list[dict[str, Any]] = []
+        for event in audits:
+            meta = event.get("metadata") or {}
+            if event.get("object_id") == product_id or meta.get("product_id") == product_id:
+                history.append({
+                    "event_id": event["id"],
+                    "kind": f"audit:{event['action']}",
+                    "occurred_at": event.get("occurred_at"),
+                    "actor": event.get("actor_id"),
+                    "status": event.get("result"),
+                    "evidence_refs": [ref for ref in (meta.get("evidence_refs") or []) if isinstance(ref, str) and ref.strip()],
+                })
+        for exc in executions:
+            if exc.get("proposal_id") in proposal_ids:
+                history.append({
+                    "event_id": exc["id"],
+                    "kind": f"execution:{exc['mode']}",
+                    "occurred_at": exc.get("updated_at") or exc.get("created_at"),
+                    "actor": "assisted_operator",
+                    "status": exc.get("status"),
+                    "evidence_refs": [],
+                })
+
+        observed = product.get("observed") or {}
+        offers: list[dict[str, Any]] = []
+        if product.get("sku") or product.get("asin"):
+            offers.append({
+                "offer_id": product.get("sku") or product_id,
+                "asin": product.get("asin"),
+                "sku": product.get("sku"),
+                "account_id": context.account_id,
+                "marketplace_id": context.marketplace_id,
+                "state": "observed" if observed else "declared",
+            })
+
+        facts: list[dict[str, Any]] = []
+        for key, value in (product.get("attributes") or {}).items():
+            facts.append({"attribute": str(key), "value": value, "origin": "product_attributes", "status": "declared", "evidence_refs": []})
+        if observed.get("summaries"):
+            statuses = sorted({s for item in observed["summaries"] for s in item.get("status", [])})
+            amazon_ev = next((ev["id"] for ev in evidences if ev.get("source_type") == "amazon:listings-items"), None)
+            if amazon_ev:
+                facts.append({"attribute": "amazon_listing_status", "value": statuses, "origin": "amazon_sp_api",
+                              "status": "observed", "evidence_refs": [amazon_ev]})
+
+        reports = [ev for ev in evidences if ev.get("source_type") == "manual:business_report"]
+        sku_rows = [r for rep in reports for r in (rep.get("metadata") or {}).get("rows", []) if product.get("sku") and r.get("sku") == product.get("sku")]
+        econ = [ev for ev in evidences if ev.get("source_type") == "operator:economics" and (ev.get("metadata") or {}).get("product_id") == product_id]
+        modules = {
+            "listing": {"state": "available", "metrics": {"proposals": len(proposals), "has_observed_snapshot": bool(observed)}} if (observed or proposals) else {"state": "waiting_data", "explanation": "listing_snapshot_or_draft_pending"},
+            "discovery": {"state": "available", "metrics": {"report_rows": len(sku_rows)}} if sku_rows else {"state": "waiting_data", "explanation": "business_report_for_sku_pending"},
+            "economics": {"state": "available", "metrics": {"revisions": len(econ)}} if econ else {"state": "waiting_data", "explanation": "cost_model_not_declared"},
+            "cases": {"state": "available", "metrics": {"count": len(related_cases)}} if related_cases else {"state": "waiting_data", "explanation": "no_cases_linked_to_product"},
+            "history": {"state": "available", "metrics": {"events": len(history)}} if history else {"state": "waiting_data", "explanation": "no_history_events_recorded"},
+            "custom": {"state": "disabled", "explanation": "module_frozen_until_phase_2_3"},
+            "logistics": {"state": "disabled", "explanation": "module_frozen_until_phase_2_3"},
+            "ads": {"state": "disabled", "explanation": "module_frozen_until_phase_2_3"},
+        }
+        try:
+            dossier = build_product_dossier(
+                {**product, "offers": offers, "facts": facts or None,
+                 "context": {"operation_id": context.operation_id, "account_id": context.account_id, "marketplace_id": context.marketplace_id}},
+                context={"operation_id": context.operation_id, "account_id": context.account_id, "marketplace_id": context.marketplace_id},
+                plan=plan,
+                history=history or None,
+                modules=modules,
+                cases=related_cases or None,
+                access_allowed=True,
+            )
+        except ProductDossierError as exc:
+            raise DomainError(exc.code, f"Dossiê inválido: {exc.code}") from exc
+        return {**dossier, "product": product}
+
+    def _onboarding_context(self, context: Any) -> dict[str, str]:
+        return {"operation_id": context.operation_id, "account_id": context.account_id, "marketplace_id": context.marketplace_id}
+
+    def _load_or_init_onboarding(self, context: Any) -> tuple[dict[str, Any], bool]:
+        row = self._db().get_onboarding_session(context)
+        if row:
+            return dict(row["state"]), True
+        return create_onboarding_session(session_id="default", context=self._onboarding_context(context)), False
+
+    def _onboarding_payload(self, context: Any, session: Mapping[str, Any], *, persisted: bool,
+                            prepared: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        questions = next_onboarding_questions(session)
+        return {
+            "session": dict(session),
+            "questions": questions,
+            "persisted": persisted,
+            "available_products": self.list_products(context),
+            **({"prepared_diagnostic": dict(prepared)} if prepared is not None else {}),
+        }
+
+    def _persist_onboarding(self, context: Any, updated: Mapping[str, Any], *, persisted: bool,
+                            expected_revision: int, actor_id: str, action: str,
+                            prepared: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        stored_expected = expected_revision if persisted else None
+        saved = self._db().save_onboarding_session(context, state=updated, expected_revision=stored_expected, actor_id=actor_id)
+        self._db().append_audit(
+            context, actor_id=actor_id, actor_type="human", action=action,
+            object_type="onboarding_session", object_id="default", result=saved["status"],
+            metadata={"revision": saved["revision"], "missing_data": updated.get("missing_data", [])},
+        )
+        return self._onboarding_payload(context, saved["state"], persisted=True, prepared=prepared)
+
+    def get_onboarding(self, context: Any) -> dict[str, Any]:
+        session, persisted = self._load_or_init_onboarding(context)
+        return self._onboarding_payload(context, session, persisted=persisted)
+
+    def save_onboarding_answer(self, context: Any, *, field: str, value: Any, source_type: str,
+                               source_ref: str, expected_revision: int, actor_id: str) -> dict[str, Any]:
+        session, persisted = self._load_or_init_onboarding(context)
+        try:
+            updated = _flow_save_answer(session, field=field, value=value, source_type=source_type,
+                                        source_ref=source_ref, expected_revision=expected_revision)
+        except OnboardingError as exc:
+            if exc.code == "session_revision_conflict":
+                raise ConflictError("A sessão de onboarding mudou no servidor; atualize antes de continuar.") from exc
+            raise DomainError(exc.code, f"Resposta de onboarding inválida: {exc.code}") from exc
+        return self._persist_onboarding(context, updated, persisted=persisted, expected_revision=expected_revision,
+                                        actor_id=actor_id, action="onboarding:answer")
+
+    def add_onboarding_product(self, context: Any, *, product_id: str, asin: str | None = None,
+                               sku: str | None = None, source_ref: str = "manual:onboarding",
+                               expected_revision: int, actor_id: str) -> dict[str, Any]:
+        session, persisted = self._load_or_init_onboarding(context)
+        product_row = self.get_product(context, product_id)
+        try:
+            updated = _flow_add_product(
+                session,
+                product={
+                    "product_id": product_row["id"],
+                    "asin": asin if asin is not None else product_row.get("asin"),
+                    "sku": sku if sku is not None else product_row.get("sku"),
+                    "source_ref": source_ref,
+                    "operation_id": context.operation_id,
+                    "account_id": context.account_id,
+                    "marketplace_id": context.marketplace_id,
+                },
+                expected_revision=expected_revision,
+            )
+        except OnboardingError as exc:
+            if exc.code == "session_revision_conflict":
+                raise ConflictError("A sessão de onboarding mudou no servidor; atualize antes de continuar.") from exc
+            raise DomainError(exc.code, f"Mapeamento de produto inválido: {exc.code}") from exc
+        return self._persist_onboarding(context, updated, persisted=persisted, expected_revision=expected_revision,
+                                        actor_id=actor_id, action="onboarding:add-product")
+
+    def add_onboarding_source(self, context: Any, *, source_ref: str, mode: str,
+                              label: str | None = None, scope: str | None = None,
+                              status: str = "available", expected_revision: int, actor_id: str) -> dict[str, Any]:
+        session, persisted = self._load_or_init_onboarding(context)
+        try:
+            updated = _flow_add_source(
+                session,
+                source={
+                    "source_ref": source_ref,
+                    "mode": mode,
+                    "label": label,
+                    "scope": scope,
+                    "status": status,
+                    "context": self._onboarding_context(context),
+                },
+                expected_revision=expected_revision,
+            )
+        except OnboardingError as exc:
+            if exc.code == "session_revision_conflict":
+                raise ConflictError("A sessão de onboarding mudou no servidor; atualize antes de continuar.") from exc
+            if exc.code == "source_conflict":
+                raise ConflictError("Esta fonte já foi registrada com outro modo.") from exc
+            raise DomainError(exc.code, f"Mapeamento de fonte inválido: {exc.code}") from exc
+        return self._persist_onboarding(context, updated, persisted=persisted, expected_revision=expected_revision,
+                                        actor_id=actor_id, action="onboarding:add-source")
+
+    def resolve_onboarding_contradiction(self, context: Any, *, field: str, value: Any,
+                                         source_type: str, source_ref: str,
+                                         expected_revision: int, actor_id: str) -> dict[str, Any]:
+        session, persisted = self._load_or_init_onboarding(context)
+        try:
+            updated = _flow_resolve_contradiction(
+                session, field=field, value=value, source_type=source_type,
+                source_ref=source_ref, expected_revision=expected_revision,
+            )
+        except OnboardingError as exc:
+            if exc.code == "session_revision_conflict":
+                raise ConflictError("A sessão de onboarding mudou no servidor; atualize antes de continuar.") from exc
+            raise DomainError(exc.code, f"Resolução de contradição inválida: {exc.code}") from exc
+        return self._persist_onboarding(context, updated, persisted=persisted, expected_revision=expected_revision,
+                                        actor_id=actor_id, action="onboarding:resolve-contradiction")
+
+    def prepare_onboarding_diagnostic(self, context: Any, *, command_id: str,
+                                      expected_revision: int, actor_id: str) -> dict[str, Any]:
+        session, persisted = self._load_or_init_onboarding(context)
+        sources = session.get("sources") or []
+        access_available = any(isinstance(item, Mapping) and item.get("status", "available") == "available" for item in sources)
+        try:
+            prepared = _flow_prepare_diagnostic(session, command_id=command_id, access_available=access_available)
+            updated = record_diagnostic_preparation(session, prepared=prepared, expected_revision=expected_revision, strict_payload=True)
+            if prepared.get("status") == "ready_to_start":
+                updated["status"] = "ready_to_start"
+        except OnboardingError as exc:
+            if exc.code in {"session_revision_conflict", "diagnostic_payload_conflict"}:
+                raise ConflictError("A sessão de onboarding mudou ou o comando diverge do anterior.") from exc
+            raise DomainError(exc.code, f"Preparo de diagnóstico inválido: {exc.code}") from exc
+        return self._persist_onboarding(context, updated, persisted=persisted, expected_revision=expected_revision,
+                                        actor_id=actor_id, action="onboarding:prepare-diagnostic", prepared=prepared)
     def offer_readiness(self, context: Any, product_id: str, *, region: str) -> dict[str, Any]:
         """Assess only the last persisted snapshot; never infer delivery or stock."""
         product = self.get_product(context, product_id)
