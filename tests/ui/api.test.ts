@@ -32,6 +32,20 @@ describe('cliente API da UI', () => {
     expect(second.metrics[0].id).toBe(first.metrics[0].id);
   });
 
+  it('registra contexto multi-conta e preserva a permissão do administrador', async () => {
+    let body = '';
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      body = String(init?.body ?? '');
+      return new Response(JSON.stringify({ operation_id: 'op-1', account_id: 'seller-2', marketplace_id: 'A1PA6795UKMFR9', account_name: 'Conta 2', marketplace_name: 'Alemanha', currency: 'EUR', timezone: 'Europe/Berlin' }), { status: 201 });
+    });
+    const client = new ApiClient('/api', fetcher);
+    const context = { id: 'op-1', accountId: 'seller-1', accountName: 'Conta 1', marketplaceId: 'ATVPDKIKX0DER', marketplaceName: 'EUA', currency: 'USD', timezone: 'UTC', permission: 'admin' as const };
+    const saved = await client.registerContext(context, { accountId: 'seller-2', accountName: 'Conta 2', marketplaceId: 'A1PA6795UKMFR9', marketplaceName: 'Alemanha', currency: 'EUR', timezone: 'Europe/Berlin' });
+    expect(saved.accountId).toBe('seller-2');
+    expect(saved.permission).toBe('admin');
+    expect(JSON.parse(body).context).toMatchObject({ operation_id: 'op-1', account_id: 'seller-2', marketplace_id: 'A1PA6795UKMFR9' });
+  });
+
   it('usa os envelopes de diagnóstico e conversa do backend', async () => {
     const calls: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

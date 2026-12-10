@@ -392,6 +392,13 @@ export class ApiClient {
 
   async contexts(): Promise<OperationContext[]> { const payload = record(await this.request<unknown>('/context')); return array(payload.contexts ?? payload.items ?? payload).map(normalizeContext).filter((item): item is OperationContext => Boolean(item)); }
   async availableContexts(context: OperationContext): Promise<OperationContext[]> { const payload = record(await this.request<unknown>(`/contexts/available${this.scope(context)}`)); return array(payload.items ?? payload.contexts ?? payload).map(normalizeContext).filter((item): item is OperationContext => Boolean(item)); }
+  async registerContext(context: OperationContext, input: { accountId: string; marketplaceId: string; accountName: string; marketplaceName: string; currency?: string; timezone?: string; language?: string }): Promise<OperationContext> {
+    const target: OperationContext = { ...context, id: context.id, accountId: input.accountId.trim(), marketplaceId: input.marketplaceId.trim(), accountName: input.accountName.trim(), marketplaceName: input.marketplaceName.trim(), currency: input.currency?.trim() || context.currency, timezone: input.timezone?.trim() || context.timezone, permission: context.permission };
+    const payload = record(await this.request<unknown>('/contexts', { method: 'POST', body: JSON.stringify({ context: { operation_id: target.id, account_id: target.accountId, marketplace_id: target.marketplaceId, currency: target.currency, timezone: target.timezone }, account_name: target.accountName, marketplace_name: target.marketplaceName, language: input.language?.trim() || 'en_US' }) }));
+    const saved = normalizeContext(payload.context ?? payload);
+    if (!saved) throw new ApiError('O serviço não retornou o contexto registrado.', 502, 'invalid_response');
+    return { ...saved, permission: context.permission };
+  }
 
   private scope(context: OperationContext): string { return `?account_id=${encodeURIComponent(context.accountId)}&marketplace_id=${encodeURIComponent(context.marketplaceId)}&operation_id=${encodeURIComponent(context.id)}`; }
 
