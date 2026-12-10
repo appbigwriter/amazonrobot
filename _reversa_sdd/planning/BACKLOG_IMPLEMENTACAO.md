@@ -15,6 +15,7 @@
 - **Preflight server-authoritative:** adicionada a rota autenticada `GET /api/ops/preflight` e o método `ApiClient.opsPreflight`, usando ambiente resolvido pelo Vault e retornando somente nomes/estados redigidos. Evidência: `tests/test_runtime_governance_api.py`, `tests/test_preflight.py`, `tests/ui/api.test.ts`.
 - **Preflight no dashboard:** `OperationsPosturePanel` consulta o preflight e mostra status, variáveis ausentes e próximas ações sem exibir valores secretos. UI/build verificados.
 - **Worker resiliente:** cobertura adicionada para o caminho de claim atômico até esvaziar a fila; o worker continua isolado da thread HTTP e preserva a retomada de jobs stale documentada no runbook. Evidência: `tests/test_worker_contexts.py` (7 passed).
+- **Guia Easypanel corrigido:** o passo de implantação agora aponta explicitamente para `compose.easypanel.yml` e inclui `/api/ops/preflight`; evidência: commit `f63cd62`.
 - **Verificação mais recente:** `python -m pytest -q -m "not integration"` — 773 passed, 37 deselected; `npm test -- --run` — 78 passed; `npm run build` — concluído.
 - As stories continuam marcadas como `partial`/`pending_review` quando ainda dependem de credenciais externas, validação humana ou ensaio de produção; a implementação local não é confundida com autorização real da Amazon.
 
