@@ -30,8 +30,8 @@ export function IntegrationStatusPanel({
   const [status, setStatus] = useState<IntegrationStatus | null>(initial);
   const [capabilities, setCapabilities] =
     useState<IntegrationCapabilitiesResult | null>(null);
-  const [verification, setVerification] =
-    useState<IntegrationVerificationResult | null>(null);
+  const [verifications, setVerifications] =
+    useState<IntegrationVerificationResult[]>([]);
   const [pilotResult, setPilotResult] =
     useState<PilotQualificationResult | null>(null);
   const [checks, setChecks] = useState({
@@ -124,12 +124,13 @@ export function IntegrationStatusPanel({
       );
     }
   }
-  async function verifyIntegration() {
+  async function verifyIntegration(provider: 'amazon_sp_api' | 'amazon_sp_api_catalog' | 'amazon_sp_api_pricing' | 'amazon_sp_api_reports' = 'amazon_sp_api') {
     if (!active || !connected) return;
     setState("saving");
-    setMessage("Verificando conexão Amazon em modo somente leitura…");
+    setMessage(`Verificando ${provider} em modo somente leitura…`);
     try {
-      setVerification(await api.verifyIntegration(active));
+      const result = await api.verifyIntegration(active, provider);
+      setVerifications((current) => [...current.filter((item) => item.provider !== result.provider), result]);
       setState("idle");
     } catch (error) {
       setState(
@@ -149,7 +150,7 @@ export function IntegrationStatusPanel({
     loadedRef.current = false;
     setStatus(null);
     setCapabilities(null);
-    setVerification(null);
+    setVerifications([]);
     setPilotResult(null);
     setState("idle");
     setMessage("");
@@ -199,8 +200,9 @@ export function IntegrationStatusPanel({
             onClick={() => void verifyIntegration()}
             disabled={!connected || state === "loading" || state === "saving"}
           >
-            Testar Amazon (leitura)
+            Testar Listings (leitura)
           </button>
+          {connected && ([['amazon_sp_api_catalog', 'Testar Catalog'], ['amazon_sp_api_pricing', 'Testar Pricing'], ['amazon_sp_api_reports', 'Testar Reports']] as const).map(([provider, label]) => <button key={provider} className="button button-subtle" onClick={() => void verifyIntegration(provider)} disabled={state === "loading" || state === "saving"}>{label}</button>)}
         </div>
       </div>
       {!connected ? (
@@ -306,18 +308,7 @@ export function IntegrationStatusPanel({
               </div>
             </div>
           )}
-          {verification && (
-            <div
-              className={`state ${verification.status === "verified" ? "state-pending" : "state-error"}`}
-              role="status"
-            >
-              <strong>Teste Amazon:</strong> {verification.status}
-              {verification.errorCode ? ` · ${verification.errorCode}` : ""}
-              {verification.status === "verified"
-                ? ` · ${verification.itemsSeen} itens lidos`
-                : ""}
-            </div>
-          )}
+          {verifications.map((verification) => <div key={verification.provider} className={`state ${verification.status === "verified" || verification.status === "waiting_data" ? "state-pending" : "state-error"}`} role="status"><strong>{verification.provider}:</strong> {verification.status}{verification.errorCode ? ` · ${verification.errorCode}` : ""}{verification.httpStatus ? ` · HTTP ${verification.httpStatus}` : ""}{verification.itemsSeen ? ` · ${verification.itemsSeen} itens lidos` : ""}</div>)}
           {capabilities && (
             <div className="stack" style={{ marginTop: 16 }}>
               <h3>Matriz de capacidades</h3>

@@ -684,9 +684,9 @@ export class ApiClient {
     };
   }
 
-  async verifyIntegration(context: OperationContext): Promise<IntegrationVerificationResult> {
-    const payload = record(await this.request<unknown>('/integrations/verify', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), provider: 'amazon_sp_api' }) }));
-    return { status: stringValue(payload.status, 'unknown'), provider: stringValue(payload.provider, 'amazon_sp_api'), errorCode: typeof payload.error_code === 'string' ? payload.error_code : undefined, httpStatus: typeof payload.http_status === 'number' ? payload.http_status : null, itemsSeen: Number(payload.items_seen ?? 0), sampleSkus: array(payload.sample_skus).map(String), observedAt: typeof payload.observed_at === 'string' ? payload.observed_at : undefined, externalMutation: Boolean(payload.external_mutation) };
+  async verifyIntegration(context: OperationContext, provider: 'amazon_sp_api' | 'amazon_sp_api_catalog' | 'amazon_sp_api_pricing' | 'amazon_sp_api_reports' = 'amazon_sp_api'): Promise<IntegrationVerificationResult> {
+    const payload = record(await this.request<unknown>('/integrations/verify', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), provider }) }));
+    return { status: stringValue(payload.status, 'unknown'), provider: stringValue(payload.provider, provider), errorCode: typeof payload.error_code === 'string' ? payload.error_code : undefined, httpStatus: typeof payload.http_status === 'number' ? payload.http_status : null, itemsSeen: Number(payload.items_seen ?? 0), sampleSkus: array(payload.sample_skus).map(String), observedAt: typeof payload.observed_at === 'string' ? payload.observed_at : undefined, externalMutation: Boolean(payload.external_mutation) };
   }
 
   async qualifyPilot(context: OperationContext, input: { isolationVerified: boolean; accessDenialVerified: boolean; secretRedactionVerified: boolean; auditVerified: boolean; restoreVerified: boolean; externalActionsUnknown?: boolean; evidenceRefs: string[] }): Promise<PilotQualificationResult> {
