@@ -34,6 +34,9 @@ def assess_environment(environ: Mapping[str, str] | None = None) -> dict[str, An
     missing_auth = [] if any(_present(env, name) for name in AUTHORITY_KEYS) else list(AUTHORITY_KEYS)
     write_enabled = str(env.get("AMAZON_SP_API_WRITE_ENABLED", "")).strip().lower() == "true"
     missing_write = [name for name in WRITE_REQUIRED if not _present(env, name)] if write_enabled else []
+    llm_enabled = str(env.get("TEAM_AMAZON_AGENT_LLM_ENABLED", "")).strip().lower() == "true"
+    llm_configured = _present(env, "OPENAI_API_KEY")
+    llm_cost_configured = _present(env, "TEAM_AMAZON_LLM_INPUT_USD_PER_1K") and _present(env, "TEAM_AMAZON_LLM_OUTPUT_USD_PER_1K")
     if missing_read:
         status = "blocked_read"
     elif write_enabled and missing_write:
@@ -50,7 +53,12 @@ def assess_environment(environ: Mapping[str, str] | None = None) -> dict[str, An
         "next_actions": (["configure_read_environment"] if missing_read else [])
             + (["configure_authority_token"] if missing_auth else [])
             + (["configure_aws_sigv4_keys"] if missing_write else [])
+            + (["configure_llm_provider"] if llm_enabled and not llm_configured else [])
+            + (["configure_llm_cost_rates"] if llm_enabled and not llm_cost_configured else [])
             + (["verify_capabilities_and_request_approval"] if status == "ready_controlled_write" else []),
+        "llm_enabled_by_policy": llm_enabled,
+        "llm_configured": llm_configured,
+        "llm_cost_pricing_configured": llm_cost_configured,
     }
 
 

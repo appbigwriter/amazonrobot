@@ -2612,7 +2612,7 @@ class WorkerPlatform:
 
     def get_deployment_preflight(self, context: Any) -> dict[str, Any]:
         """Return redacted readiness, including Vault-resolved Amazon keys."""
-        environment = {**os.environ, **self._amazon_runtime_env()}
+        environment = {**os.environ, **self._amazon_runtime_env(), **self._llm_runtime_env()}
         return assess_environment(environment)
 
     def triage_and_record_incident(self, context: Any, *, event: Mapping[str, Any], access_allowed: bool, actor_id: str) -> dict[str, Any]:

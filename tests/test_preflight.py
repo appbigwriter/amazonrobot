@@ -33,4 +33,26 @@ def test_preflight_marks_controlled_write_ready_without_returning_values():
     result = assess_environment(env)
     assert result["status"] == "ready_controlled_write"
     assert result["secrets_exposed"] is False
-    assert "configured" not in str(result)
+    assert ": 'configured'" not in str(result)
+
+
+def test_preflight_reports_opt_in_llm_gates_without_blocking_amazon_read():
+    env = {
+        "DATABASE_URL": "configured",
+        "CONTROL_TOWER_SCHEMA_NAME": "custom_amazonrobot",
+        "CONTROL_TOWER_PROJECT_ID": "op-llm",
+        "AMAZON_SP_API_CLIENT_ID": "configured",
+        "AMAZON_SP_API_CLIENT_SECRET": "configured",
+        "AMAZON_SP_API_REFRESH_TOKEN": "configured",
+        "AMAZON_SP_API_SELLER_ID": "configured",
+        "AMAZON_MARKETPLACE_ID": "configured",
+        "AUTHORITY_ADMIN_TOKEN": "configured",
+        "TEAM_AMAZON_AGENT_LLM_ENABLED": "true",
+    }
+    result = assess_environment(env)
+    assert result["status"] == "ready_read_only"
+    assert result["llm_enabled_by_policy"] is True
+    assert result["llm_configured"] is False
+    assert result["llm_cost_pricing_configured"] is False
+    assert "configure_llm_provider" in result["next_actions"]
+    assert "configure_llm_cost_rates" in result["next_actions"]
