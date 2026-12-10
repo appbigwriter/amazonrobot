@@ -22,6 +22,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   const [objectType, setObjectType] = useState('');
   const [correlationId, setCorrelationId] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(false);
+  const [liveStream, setLiveStream] = useState(false);
   const [status, setStatus] = useState<LoadStatus>('idle');
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState<AuditEvent | null>(null);
@@ -70,6 +71,32 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   }, [scopeKey, connected, autoRefresh]);
 
   useEffect(() => {
+    if (!active || !connected || !liveStream) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    setStatus('loading');
+    void api.auditStream(active, {
+      limit: 25,
+      result: resultFilter || undefined,
+      objectType: objectType || undefined,
+      correlationId: correlationId.trim() || undefined,
+      intervalSeconds: 5,
+      durationSeconds: 60,
+    }, (next) => {
+      if (cancelled) return;
+      setPage(next);
+      setStatus('idle');
+      setMessage('Auditoria atualizada via streaming.');
+    }, controller.signal).catch((error) => {
+      if (cancelled || controller.signal.aborted) return;
+      const apiError = error instanceof ApiError ? error : null;
+      setStatus(apiError?.status === 403 ? 'forbidden' : 'stale');
+      setMessage(apiError?.message ?? 'O streaming de auditoria foi interrompido.');
+    });
+    return () => { cancelled = true; controller.abort(); };
+  }, [active, connected, liveStream]);
+
+  useEffect(() => {
     if (selected && detailStatus === 'idle') detailRef.current?.focus();
   }, [selected, detailStatus]);
 
@@ -103,7 +130,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   const showItems = status !== 'error' && status !== 'forbidden';
 
   return <section className="panel" aria-busy={status === 'loading' || detailStatus === 'loading'}>
-    <div className="panel-heading"><div><h2>Timeline de auditoria</h2><p className="muted">Eventos do contexto autorizado, com filtros server-side e cursor opaco.</p></div><div className="button-row"><label className="inline-toggle"><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} /> Atualização automática (30s)</label><span className={`status-chip ${auditCoverageClass(page.coverage)}`}>{auditCoverageLabel(page.coverage)}</span></div></div>
+    <div className="panel-heading"><div><h2>Timeline de auditoria</h2><p className="muted">Eventos do contexto autorizado, com filtros server-side e cursor opaco.</p></div><div className="button-row"><label className="inline-toggle"><input type="checkbox" checked={liveStream} onChange={(event) => { setLiveStream(event.target.checked); if (event.target.checked) setAutoRefresh(false); }} /> Streaming ao vivo (60s)</label><label className="inline-toggle"><input type="checkbox" checked={autoRefresh} onChange={(event) => { setAutoRefresh(event.target.checked); if (event.target.checked) setLiveStream(false); }} /> Atualização automática (30s)</label><span className={`status-chip ${auditCoverageClass(page.coverage)}`}>{auditCoverageLabel(page.coverage)}</span></div></div>
     {!connected ? <div ref={offlineRef} tabIndex={-1}><StateView state="empty">Conecte uma chave de acesso para consultar a auditoria.</StateView></div> : <>
       <form className="filter-row" onSubmit={applyFilters}><label htmlFor="audit-result-filter">Resultado<input id="audit-result-filter" value={resultFilter} onChange={(event) => setResultFilter(event.target.value)} placeholder="recorded, failed…" /></label><label htmlFor="audit-object-filter">Tipo de objeto<input id="audit-object-filter" value={objectType} onChange={(event) => setObjectType(event.target.value)} placeholder="proposal, task…" /></label><label htmlFor="audit-correlation-filter">Correlação<input id="audit-correlation-filter" value={correlationId} onChange={(event) => setCorrelationId(event.target.value)} placeholder="ID da requisição" /></label><button className="button button-subtle" disabled={status === 'loading'}>Filtrar</button></form>
       {status === 'loading' && page.items.length === 0 && <StateView state="loading">Consultando eventos…</StateView>}

@@ -517,6 +517,43 @@ export class ApiClient {
 
   async auditPage(context: OperationContext, options: { limit?: number; cursor?: string; result?: string; objectType?: string; correlationId?: string } = {}): Promise<AuditPage> { const query = new URLSearchParams({ operation_id: context.id, account_id: context.accountId, marketplace_id: context.marketplaceId }); if (options.limit) query.set('limit', String(options.limit)); if (options.cursor) query.set('cursor', options.cursor); if (options.result) query.set('result', options.result); if (options.objectType) query.set('object_type', options.objectType); if (options.correlationId) query.set('correlation_id', options.correlationId); const payload = record(await this.request<unknown>(`/audit?${query.toString()}`)); return { items: array(payload.items).map(normalizeAudit).filter((item): item is AuditEvent => Boolean(item)), nextCursor: typeof payload.next_cursor === 'string' ? payload.next_cursor : null, coverage: stringValue(payload.coverage, 'unknown') }; }
 
+  async auditStream(context: OperationContext, options: { limit?: number; result?: string; objectType?: string; correlationId?: string; intervalSeconds?: number; durationSeconds?: number } = {}, onPage?: (page: AuditPage) => void, signal?: AbortSignal): Promise<void> {
+    const query = new URLSearchParams({ operation_id: context.id, account_id: context.accountId, marketplace_id: context.marketplaceId });
+    if (options.limit) query.set('limit', String(options.limit));
+    if (options.result) query.set('result', options.result);
+    if (options.objectType) query.set('object_type', options.objectType);
+    if (options.correlationId) query.set('correlation_id', options.correlationId);
+    if (options.intervalSeconds) query.set('interval_seconds', String(options.intervalSeconds));
+    if (options.durationSeconds) query.set('duration_seconds', String(options.durationSeconds));
+    const headers = new Headers({ Accept: 'text/event-stream' });
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`);
+    let response: Response;
+    try { response = await this.fetcher(`${this.baseUrl}/audit/stream?${query.toString()}`, { headers, signal }); }
+    catch { throw new ApiError('Serviço indisponível. Nenhum dado foi alterado.', 0, 'offline'); }
+    if (!response.ok) {
+      let body: unknown = null;
+      try { body = await response.json(); } catch { /* preserve the HTTP status */ }
+      const item = record(body); const nested = record(item.error ?? item.detail);
+      throw new ApiError(nestedMessage(item.message ?? item.detail ?? item.error, response.status === 401 ? 'Sessão não autorizada.' : 'A solicitação foi recusada.'), response.status, stringValue(nested.code ?? item.code, `http_${response.status}`));
+    }
+    if (!response.body) throw new ApiError('O servidor não retornou um fluxo de auditoria.', 502, 'invalid_response');
+    const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = '';
+    const consume = (block: string) => {
+      const event = block.split(/\r?\n/).filter((line) => line.startsWith('event: '))[0]?.slice(7) ?? '';
+      const data = block.split(/\r?\n/).filter((line) => line.startsWith('data: ')).map((line) => line.slice(6)).join('\n');
+      if (event !== 'audit' || !data) return event === 'complete';
+      const payload = record(JSON.parse(data));
+      onPage?.({ items: array(payload.items).map(normalizeAudit).filter((item): item is AuditEvent => Boolean(item)), nextCursor: typeof payload.next_cursor === 'string' ? payload.next_cursor : null, coverage: stringValue(payload.coverage, 'unknown') });
+      return false;
+    };
+    while (true) {
+      const chunk = await reader.read();
+      buffer += decoder.decode(chunk.value ?? new Uint8Array(), { stream: !chunk.done });
+      const blocks = buffer.split(/\r?\n\r?\n/); buffer = blocks.pop() ?? '';
+      if (blocks.some(consume) || chunk.done) break;
+    }
+  }
+
   async auditDetail(context: OperationContext, eventId: string): Promise<AuditEvent> { const payload = await this.request<unknown>(`/audit/${encodeURIComponent(eventId)}${this.scope(context)}`); const event = normalizeAudit(payload); if (!event) throw new ApiError('O serviço não retornou um evento de auditoria válido.', 502, 'invalid_response'); return event; }
 
   async executions(context: OperationContext, proposalId?: string): Promise<ApiExecution[]> { const query = this.scope(context) + (proposalId ? `&proposal_id=${encodeURIComponent(proposalId)}` : ''); const payload = record(await this.request<unknown>(`/executions${query}`)); return array(payload.items ?? payload.executions).map(normalizeExecution).filter((item): item is ApiExecution => Boolean(item)); }

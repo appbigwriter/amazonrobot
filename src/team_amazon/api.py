@@ -11,13 +11,15 @@ import os
 import uuid
 import secrets
 import hashlib
+import asyncio
+import json
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator, field_validator
@@ -2197,6 +2199,52 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         context_auth(context, None, "read", credentials)
         return store.list_audit_page(context, limit=limit, cursor=cursor, result=result,
                                      object_type=object_type, correlation_id=correlation_id)
+
+    @application.get("/api/audit/stream")
+    async def audit_stream(operation_id: str, account_id: str, marketplace_id: str,
+                           currency: str = "USD", timezone: str = "UTC",
+                           limit: int = Query(default=50, ge=1, le=100),
+                           result: str | None = None, object_type: str | None = None,
+                           correlation_id: str | None = None,
+                           interval_seconds: int = Query(default=5, ge=1, le=30),
+                           duration_seconds: int = Query(default=60, ge=1, le=300),
+                           credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> StreamingResponse:
+        """Stream authorized audit snapshots as bounded Server-Sent Events.
+
+        The endpoint deliberately has a finite duration and emits only when the
+        authorized snapshot changes. This provides live updates without an
+        unbounded request or an unauthenticated database listener.
+        """
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        context_auth(context, None, "read", credentials)
+
+        async def events():
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + duration_seconds
+            previous = ""
+            while True:
+                page = store.list_audit_page(context, limit=limit, result=result,
+                                             object_type=object_type,
+                                             correlation_id=correlation_id)
+                payload = {"items": page.get("items", []),
+                           "next_cursor": page.get("next_cursor"),
+                           "coverage": page.get("coverage", "unknown")}
+                fingerprint = hashlib.sha256(
+                    json.dumps(payload, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")
+                ).hexdigest()
+                if fingerprint != previous:
+                    previous = fingerprint
+                    yield f"id: {fingerprint}\nevent: audit\ndata: {json.dumps(payload, ensure_ascii=False, default=str)}\n\n"
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    break
+                await asyncio.sleep(min(interval_seconds, remaining))
+            yield "event: complete\ndata: {}\n\n"
+
+        return StreamingResponse(events(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache",
+                                          "Connection": "keep-alive",
+                                          "X-Accel-Buffering": "no"})
 
     @application.get("/api/audit/{event_id}")
     def audit_detail(event_id: str, operation_id: str, account_id: str, marketplace_id: str,
