@@ -1850,11 +1850,6 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         context_auth(query_context(operation_id, account_id, marketplace_id, currency, timezone), None, "read", credentials)
         return store.get_case(query_context(operation_id, account_id, marketplace_id, currency, timezone), case_id)
 
-    @application.post("/api/cases/{case_id}/transition")
-    def transition_case(case_id: str, body: CaseTransitionPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
-        context_auth(body.context, None, "prepare", credentials)
-        return store.transition_case(body.context, case_id, body.status, body.evidence, expected_version=body.expected_version)
-
     @application.get("/api/tasks")
     def tasks(operation_id: str, account_id: str, marketplace_id: str, case_id: str | None = None, currency: str = "USD", timezone: str = "UTC",
                     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:

@@ -71,7 +71,11 @@ def test_points_1_to_7_alignment_unit_and_api(monkeypatch):
         assert any(j["result"].get("tool_audit") for j in processed)
 
         # Case lifecycle transition + consolidation + diagnostic review
-        case = client.post("/api/cases", json={"context": scope, "report": "Queda de conversão"}, headers=operator).json()
+        case = client.post("/api/cases", json={
+            "context": scope,
+            "report": "Queda de conversão",
+            "hypothesis": "Investigar tráfego e conversão",
+        }, headers=operator).json()
         diag = client.post(f"/api/diagnostics/{case['id']}/review", json={
             "context": scope, "action": "prepare", "objective": "Investigar tráfego", "evidence_refs": [inspected.json()["evidence_id"]],
         }, headers=operator)
@@ -93,7 +97,15 @@ def test_points_1_to_7_alignment_unit_and_api(monkeypatch):
         assert exp.status_code == 201
         dec = client.post(f"/api/experiments/{exp.json()['experiment']['experiment_id']}/decision", json={
             "context": scope, "decision": "keep", "rationale": "Conversão manteve dentro dos guardrails",
-            "evaluation": {"recommendation": "keep", "status": "completed", "observed_effect": "positive"},
+                "evaluation": {
+                    "version": exp.json()["experiment"].get("version", 1),
+                    "experiment_id": exp.json()["experiment"]["experiment_id"],
+                    "decision_rules": exp.json()["experiment"].get("decision_rules", [{"if": "ctr_up", "then": "keep"}]),
+                    "evidence_refs": [inspected.json()["evidence_id"]],
+                    "result": "favorable",
+                    "sample_count": 1,
+                    "causal_claim": False,
+                },
         }, headers=admin)
         assert dec.status_code == 200
 

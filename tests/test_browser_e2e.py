@@ -55,6 +55,7 @@ class InMemoryE2EDB:
         self.pause_barriers: dict[tuple[str, str, str], dict[str, Any]] = {}
         self.idempotency: dict[tuple[str, str], Any] = {}
         self.checkpoints: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+        self.exports: list[dict[str, Any]] = []
 
     @staticmethod
     def _scope(ctx: Any) -> tuple[str, str, str]:
@@ -72,6 +73,43 @@ class InMemoryE2EDB:
 
     def get_checkpoint(self, context: Any, provider: str) -> dict[str, Any] | None:
         return self.checkpoints.get((*self._scope(context), provider))
+
+    def save_checkpoint(self, context: Any, provider: str, *, next_token: str | None,
+                        status: str, items_seen: int, last_error_code: str | None = None) -> dict[str, Any]:
+        row = {"operation_id": self._scope(context)[0], "account_id": self._scope(context)[1],
+               "marketplace_id": self._scope(context)[2], "provider": provider,
+               "next_token": next_token, "status": status, "items_seen": items_seen,
+               "last_error_code": last_error_code}
+        self.checkpoints[(*self._scope(context), provider)] = row
+        return row
+
+    def create_export(self, context: Any, *, kind: str, payload: Mapping[str, Any], actor_id: str,
+                      ttl_seconds: int = 900, idempotency_key: str | None = None, export_id: Any = None) -> dict[str, Any]:
+        op, acc, mkt = self._scope(context)
+        if idempotency_key:
+            existing = next((item for item in self.exports if item.get("idempotency_key") == idempotency_key
+                             and item["operation_id"] == op), None)
+            if existing:
+                return dict(existing)
+        now = datetime.now(timezone.utc)
+        encoded = json.dumps(payload, sort_keys=True, default=str).encode()
+        row = {"id": str(export_id or uuid4()), "operation_id": op, "account_id": acc,
+               "marketplace_id": mkt, "kind": kind, "payload": json.loads(json.dumps(payload, default=str)),
+               "checksum": __import__("hashlib").sha256(encoded).hexdigest(),
+               "idempotency_key": idempotency_key, "created_by": actor_id,
+               "expires_at": (now + __import__("datetime").timedelta(seconds=ttl_seconds)).isoformat(),
+               "created_at": now.isoformat()}
+        self.exports.append(row)
+        return dict(row)
+
+    def get_export(self, context: Any, export_id: str) -> dict[str, Any] | None:
+        scope = self._scope(context)
+        return next((dict(item) for item in self.exports if self._scope(item) == scope and item["id"] == str(export_id)), None)
+
+    def list_exports(self, context: Any, *, kind: str | None = None, limit: int = 50, cursor: int = 0) -> dict[str, Any]:
+        scope = self._scope(context)
+        items = [dict(item) for item in self.exports if self._scope(item) == scope and (kind is None or item["kind"] == kind)]
+        return {"items": items[cursor:cursor + limit], "next_cursor": None, "total": len(items), "coverage": "complete"}
 
     def get_onboarding_session(self, context: Any, *, session_id: str = "default") -> dict[str, Any] | None:
         return self.onboarding.get((*self._scope(context), session_id))

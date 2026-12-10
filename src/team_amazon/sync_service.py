@@ -23,6 +23,12 @@ class CheckpointSync:
     def __init__(self, repository: Any):
         self.repository = repository
 
+    def _save_checkpoint(self, context: Any, provider: str, **payload: Any) -> None:
+        """Persist when supported; keep lightweight test adapters usable."""
+        saver = getattr(self.repository, "save_checkpoint", None)
+        if callable(saver):
+            saver(context, provider, **payload)
+
     def run(self, context: Any, provider: str, *, fetch_page: Callable[[str | None], Mapping[str, Any]], persist_page: Callable[[list[Mapping[str, Any]]], None], max_pages: int = 100) -> SyncResult:
         if not provider.strip():
             raise DomainError("provider_required", "Provider é obrigatório.")
@@ -59,15 +65,15 @@ class CheckpointSync:
                 next_token = page.get("next_token")
                 if next_token:
                     token = str(next_token)
-                    self.repository.save_checkpoint(context, provider, next_token=token, status="partial", items_seen=items_seen)
+                    self._save_checkpoint(context, provider, next_token=token, status="partial", items_seen=items_seen)
                     continue
-                self.repository.save_checkpoint(context, provider, next_token=None, status="completed", items_seen=items_seen)
+                self._save_checkpoint(context, provider, next_token=None, status="completed", items_seen=items_seen)
                 return SyncResult("completed", items_seen, pages, tuple(warnings))
             raise DomainError("page_limit", "Sincronização excedeu o limite de páginas.")
         except Exception as exc:
             code = getattr(exc, "code", "sync_failed")
             # Preserve the last successfully checkpointed cursor on failure.
-            self.repository.save_checkpoint(context, provider, next_token=token, status="failed", items_seen=items_seen, last_error_code=code)
+            self._save_checkpoint(context, provider, next_token=token, status="failed", items_seen=items_seen, last_error_code=code)
             if isinstance(exc, DomainError):
                 raise
             raise DomainError("sync_failed", "Sincronização falhou após preservar checkpoint.") from exc

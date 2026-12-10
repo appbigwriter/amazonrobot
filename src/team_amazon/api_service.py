@@ -2523,10 +2523,14 @@ class WorkerPlatform:
         try:
             review = _prepare_review(
                 review_id=review_id,
-                case={'case_id': case_id, 'operation_id': context.operation_id, 'account_id': context.account_id, 'marketplace_id': context.marketplace_id},
+                case={'case_id': case_id, 'context': {
+                    'operation_id': context.operation_id,
+                    'account_id': context.account_id,
+                    'marketplace_id': context.marketplace_id,
+                }},
                 objective=objective or case.get('report', ''),
-                facts=[{'fact_id': selected_fact_id or 'f1', 'field': field or 'general', 'value': explanation or 'observed', 'evidence_refs': refs}] if refs else [],
-                hypotheses=[{'hypothesis_id': hypothesis_id or 'h1', 'statement': statement or case.get('hypothesis', ''), 'classification': 'hypothesis'}],
+                facts=[{'fact_id': selected_fact_id or 'f1', 'name': field or 'general', 'value': explanation or 'observed', 'evidence_refs': refs}] if refs else [],
+                hypotheses=[{'hypothesis_id': hypothesis_id or 'h1', 'text': statement or case.get('hypothesis', ''), 'classification': 'hypothesis'}],
                 correlation_id=corr,
             )
             if action == 'resolve_hypothesis' and hypothesis_id and classification and explanation:
@@ -2562,7 +2566,11 @@ class WorkerPlatform:
             raise ConflictError('Versão do caso desatualizada.')
         case_obj = {
             'case_id': case_id, 'status': case['status'], 'version': expected_version,
-            'operation_id': context.operation_id, 'account_id': context.account_id, 'marketplace_id': context.marketplace_id,
+            'context': {
+                'operation_id': context.operation_id,
+                'account_id': context.account_id,
+                'marketplace_id': context.marketplace_id,
+            },
         }
         refs = list(evidence_refs or [])
         corr = f"case-tr-{case_id}-v{expected_version}"
@@ -2629,11 +2637,19 @@ class WorkerPlatform:
 
     def record_experiment_decision_record(self, context: Any, *, experiment_id: str, reviewer_id: str,
                                           decision: str, rationale: str, evaluation: Mapping[str, Any]) -> dict[str, Any]:
+        # The HTTP contract uses marketplace language while the domain record
+        # keeps a smaller, auditable vocabulary. Normalize at the boundary.
+        canonical_decision = {
+            'keep': 'maintain',
+            'scale': 'maintain',
+            'adjust': 'revise',
+            'revert': 'stop',
+        }.get(decision, decision)
         try:
             rec = _record_experiment_decision(
-                experiment={'experiment_id': experiment_id, 'status': 'completed'},
+                experiment={'experiment_id': experiment_id, 'version': evaluation.get('version', 1), 'status': 'completed'},
                 evaluation=evaluation, decision_id=f"dec-{uuid4().hex[:8]}",
-                reviewer_id=reviewer_id, decision=decision, rationale=rationale,
+                reviewer_id=reviewer_id, decision=canonical_decision, rationale=rationale,
             )
         except ExperimentDecisionError as exc:
             raise DomainError(exc.code, f'Decisão de experimento inválida: {exc.code}') from exc
@@ -2700,13 +2716,19 @@ class WorkerPlatform:
     def derive_quality_metric(self, context: Any, *, metric_id: str, numerator_value: Decimal,
                               denominator_value: Decimal, period: str, source_ref: str) -> dict[str, Any]:
         try:
-            num = MetricObservation(metric_id=f"{metric_id}:num", value=numerator_value, period=period, source_ref=source_ref, status='observed')
-            den = MetricObservation(metric_id=f"{metric_id}:den", value=denominator_value, period=period, source_ref=source_ref, status='observed')
+            scope = f"{context.operation_id}:{context.account_id}:{context.marketplace_id}"
+            num = MetricObservation(metric_id=f"{metric_id}:num", value=numerator_value, period=period,
+                                    scope=scope, currency=context.currency, evidence_ids=(source_ref,), status='available')
+            den = MetricObservation(metric_id=f"{metric_id}:den", value=denominator_value, period=period,
+                                    scope=scope, currency=context.currency, evidence_ids=(source_ref,), status='available')
             derived = _derive_metric(metric_id, num, den)
         except MetricQualityError as exc:
             raise DomainError(exc.code, 'Cálculo de métrica derivada inválido.') from exc
         return {'metric_id': derived.metric_id, 'value': str(derived.value) if derived.value is not None else None,
-                'status': derived.status, 'period': derived.period, 'reason': derived.reason, 'external_mutation': False}
+                'status': derived.status, 'formula': derived.formula, 'period': period,
+                'reason': derived.warnings[0] if derived.warnings else None,
+                'warnings': list(derived.warnings), 'evidence_ids': list(derived.evidence_ids),
+                'external_mutation': False}
 
     def upsert_operation_context(self, context: Any, *, account_name: str, marketplace_name: str, language: str = 'en_US') -> dict[str, Any]:
         if hasattr(self._db(), 'upsert_operation_context'):

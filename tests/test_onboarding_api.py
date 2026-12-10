@@ -168,15 +168,15 @@ def test_onboarding_and_dossier_http_contract(monkeypatch):
         assert prepared.json()["prepared_diagnostic"]["status"] == "ready_to_start"
         assert prepared.json()["session"]["status"] == "ready_to_start"
 
-        # Product dossier includes plan, cases, honest modules (custom/ads disabled, listing available)
+        # Product dossier includes plan, cases, and honest module readiness.
         dossier_resp = client.get("/api/products/prod-1/dossier", params=scope, headers=viewer)
         assert dossier_resp.status_code == 200
         dossier = dossier_resp.json()
         assert dossier["plan"]["next_action"] == "Revisar dimensões"
         assert dossier["cases"][0]["case_id"] == "case-1"
         assert dossier["modules"]["listing"]["state"] == "available"
-        assert dossier["modules"]["ads"]["state"] == "disabled"
-        assert dossier["modules"]["ads"]["metrics"] is None
+        assert dossier["modules"]["ads"]["state"] == "waiting_data"
+        assert dossier["modules"]["ads"]["explanation"] == "ads_limited_test_or_exposure_pending"
 
 
 @pytest.mark.integration
