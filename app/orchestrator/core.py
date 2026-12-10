@@ -44,11 +44,13 @@ class Orchestrator:
         self.history.append({"event": "received", "command_id": command_id, "intent": intent})
         return result
 
-    def plan(self, command: Mapping[str, Any], tasks: Iterable[Mapping[str, Any]] | None = None) -> Plan:
+    def plan(self, command: Mapping[str, Any], tasks: Iterable[Mapping[str, Any]] | None = None,
+             *, memory: Iterable[Mapping[str, Any]] | None = None) -> Plan:
         contextualized = self.receive(command)
         if contextualized["missing_data"]:
             raise ValueError("missing_data:" + ",".join(contextualized["missing_data"]))
         case_id = str(command.get("case_id") or "case-" + contextualized["command_id"])
+        memory_items = [dict(item) for item in (memory or ())]
         raw_tasks = list(tasks or self._default_tasks(contextualized["objective"]))
         parsed = [PlanTask(task_id=str(item.get("task_id") or f"task-{index + 1}"),
                            specialty=str(item.get("specialty", "orchestrator")),
@@ -58,10 +60,31 @@ class Orchestrator:
                            priority=int(item.get("priority", 0)))
                   for index, item in enumerate(raw_tasks)]
         self._validate_dag(parsed)
+        detected_conflicts = self._detect_plan_conflicts(contextualized["objective"], parsed, memory_items)
         plan = Plan(case_id, contextualized["objective"], sorted(parsed, key=lambda item: (-item.priority, item.task_id)))
         self.plans[case_id] = plan
-        self.history.append({"event": "planned", "case_id": case_id, "version": plan.version})
+        self.history.append({
+            "event": "planned",
+            "case_id": case_id,
+            "version": plan.version,
+            "memory_consulted": len(memory_items),
+            "conflicts_detected": detected_conflicts,
+        })
         return plan
+
+    @staticmethod
+    def _detect_plan_conflicts(objective: str, tasks: list[PlanTask], memory: list[Mapping[str, Any]]) -> list[dict[str, str]]:
+        specialties = {task.specialty for task in tasks}
+        conflicts: list[dict[str, str]] = []
+        text = objective.lower()
+        if "ads" in specialties and ("finance" in specialties or "margem" in text or "margin" in text):
+            conflicts.append({"code": "ads_vs_margin", "between": "ads,finance", "resolution": "validar contribuição mínima antes de aumentar gasto"})
+        if "ads" in specialties and ("logistics" in specialties or "estoque" in text or "stock" in text):
+            conflicts.append({"code": "ads_vs_inventory", "between": "ads,logistics", "resolution": "condicionar tráfego pago à cobertura mínima de estoque"})
+        for entry in memory:
+            if entry.get("status") == "disputed" or entry.get("conflict"):
+                conflicts.append({"code": "prior_memory_conflict", "between": str(entry.get("specialty", "context")), "resolution": str(entry.get("summary", "revisar decisão anterior antes de propor nova ação"))})
+        return conflicts
 
     def synthesize(self, results: Iterable[Mapping[str, Any]], *, plan: Plan | None = None) -> Summary:
         facts: list[str] = []
@@ -122,8 +145,18 @@ class Orchestrator:
         tasks: list[dict[str, Any]] = [{"specialty": "health", "goal": "check account aptitude", "completion": "health evidence reviewed"}]
         if any(word in text for word in ("catalog", "produto", "sku", "asin")):
             tasks.append({"specialty": "catalog", "goal": "check catalog integrity", "completion": "catalog snapshot compared", "depends_on": ["task-1"]})
-        if any(word in text for word in ("preço", "margem", "price", "finance")):
+        if any(word in text for word in ("preço", "margem", "price", "finance", "custo")):
             tasks.append({"specialty": "finance", "goal": "check economics", "completion": "contribution inputs verified", "depends_on": ["task-1"]})
+        if any(word in text for word in ("listing", "título", "bullet", "conteúdo", "imagem", "vídeo", "a+")):
+            tasks.append({"specialty": "content", "goal": "review listing and media quality", "completion": "listing fields validated", "depends_on": ["task-1"]})
+        if any(word in text for word in ("custom", "personaliz")):
+            tasks.append({"specialty": "custom", "goal": "assess custom readiness", "completion": "custom constraints checked", "depends_on": ["task-1"]})
+        if any(word in text for word in ("logíst", "fba", "fbm", "estoque", "stock")):
+            tasks.append({"specialty": "logistics", "goal": "check fulfillment and inventory", "completion": "offer readiness reviewed", "depends_on": ["task-1"]})
+        if any(word in text for word in ("ads", "campanha", "acos", "roas", "tráfego")):
+            tasks.append({"specialty": "ads", "goal": "assess ads readiness and stop rules", "completion": "ads guardrails verified", "depends_on": ["task-1"]})
+        if any(word in text for word in ("mercado", "concorr", "ranking", "buy box")):
+            tasks.append({"specialty": "market", "goal": "evaluate competitive ranking context", "completion": "market baseline checked", "depends_on": ["task-1"]})
         return tasks
 
     @staticmethod

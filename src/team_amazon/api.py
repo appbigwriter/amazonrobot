@@ -306,7 +306,8 @@ class ExecutionPreparePayload(BaseModel):
     revision_id: str
     payload: dict[str, Any]
     idempotency_key: str = Field(min_length=1, max_length=200)
-    mode: Literal['assisted', 'simulated'] = 'assisted'
+    mode: Literal['assisted', 'simulated', 'autonomous'] = 'assisted'
+    autonomy_rule_id: str | None = Field(default=None, max_length=120)
 
 
 class ExecutionSendPayload(BaseModel):
@@ -833,6 +834,184 @@ class ProgramSupportPayload(BaseModel):
     support_body: str | None = Field(default=None, max_length=4000)
 
 
+class AutonomousExecutePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    proposal_id: str
+    revision_id: str
+    payload: dict[str, Any]
+    rule_ref: str = Field(min_length=1, max_length=120)
+    action_class: str = Field(min_length=1, max_length=80)
+    amount: str = Field(min_length=1, max_length=40)
+    idempotency_key: str = Field(min_length=1, max_length=200)
+
+
+class ProductInspectPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    expected: dict[str, Any] = Field(default_factory=dict)
+    links: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
+    fields: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+    assets: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+    variation_family: dict[str, Any] | None = None
+
+
+class ListingDiffPreviewPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    product_id: str
+    proposed_payload: dict[str, Any]
+    expected_base_version: str = Field(min_length=1, max_length=60)
+    proposal_id: str | None = None
+
+
+class DiagnosticReviewPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    action: Literal["prepare", "resolve_hypothesis", "resolve_contradiction"] = "prepare"
+    objective: str = Field(default="", max_length=1000)
+    hypothesis_id: str | None = None
+    statement: str | None = Field(default=None, max_length=1000)
+    classification: str | None = None
+    explanation: str | None = Field(default=None, max_length=1000)
+    field: str | None = None
+    selected_fact_id: str | None = None
+    rationale: str | None = Field(default=None, max_length=1000)
+    evidence_refs: list[str] = Field(default_factory=list, max_length=50)
+
+
+class CaseTransitionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    target_status: str = Field(min_length=1, max_length=60)
+    expected_version: int = Field(ge=1)
+    reason: str | None = Field(default=None, max_length=1000)
+    resolution_summary: str | None = Field(default=None, max_length=1000)
+    evidence_refs: list[str] = Field(default_factory=list, max_length=50)
+    outcome_status: str = "verified"
+    limitations: list[str] = Field(default_factory=list, max_length=20)
+    learning: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
+
+
+class ExperimentDraftPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    product_id: str | None = None
+    hypothesis: str = Field(min_length=1, max_length=1000)
+    design: str = Field(min_length=1, max_length=200)
+    population: list[str] = Field(min_length=1, max_length=50)
+    primary_metric: str = Field(min_length=1, max_length=120)
+    guardrails: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
+    baseline_ref: str = Field(min_length=1, max_length=120)
+    decision_rules: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
+
+
+class ExperimentDecisionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    decision: Literal["keep", "scale", "adjust", "stop", "revert"]
+    rationale: str = Field(min_length=1, max_length=1000)
+    evaluation: dict[str, Any] = Field(default_factory=dict)
+
+
+class PriceLimitPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    scenarios: dict[str, Any]
+    minimum_contribution: str = Field(min_length=1, max_length=40)
+
+
+class LogisticsLimitPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    assessment: dict[str, Any]
+    demand_units: int = Field(ge=1)
+
+
+class ProgramComparePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    assessments: list[dict[str, Any]] = Field(min_length=1, max_length=20)
+    need: str = Field(min_length=1, max_length=300)
+
+
+class SupportReviewPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    dossier: dict[str, Any]
+    approved: StrictBool = False
+
+
+class HealthVerifyPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    before: dict[str, Any]
+    after: dict[str, Any]
+    evidence_refs: list[str] = Field(default_factory=list, max_length=50)
+    observed_at: str
+
+
+class HealthCorrectionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    findings: list[dict[str, Any]] = Field(min_length=1, max_length=50)
+    case_ref: str = Field(min_length=1, max_length=120)
+    authorized: StrictBool = False
+
+
+class MetricDerivePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    metric_id: str = Field(min_length=1, max_length=120)
+    numerator_value: str
+    denominator_value: str
+    period: str
+    source_ref: str
+
+
+class ContextRegisterPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    account_name: str = Field(min_length=1, max_length=120)
+    marketplace_name: str = Field(min_length=1, max_length=120)
+    language: str = Field(default="en_US", max_length=20)
+
+
+class AssetPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    product_id: str | None = None
+    asset_type: Literal["image", "video", "aplus", "custom_template"]
+    stage: Literal["brief", "produced", "validated", "published"] = "brief"
+    url_or_ref: str = Field(min_length=1, max_length=500)
+    evidence_id: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class SyncRunPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    provider: str = Field(default="amazon_sp_api_reports", max_length=80)
+    rows: list[dict[str, Any]] | None = None
+
+
+class NotificationDispatchPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    channel: Literal["in_app", "email", "webhook"] = "in_app"
+    recipient: str = Field(min_length=1, max_length=200)
+    subject: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=4000)
+    quiet_hours_active: StrictBool = False
+
+
+class RulesRetrievePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context: ContextPayload
+    category: str | None = None
+    program: str | None = None
+
+
 class AuthorityStore:
     """Resolve opaque server-side authority tokens and grants from env."""
 
@@ -1011,14 +1190,35 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             principal = service.principals[actor]
             role = next(iter(principal.roles), "viewer")
             permission = {"reader": "read", "approver": "approve", "operator": "operate", "admin": "admin"}.get(role, "read")
-        try:
-            metadata = marketplace_defaults(marketplace_id)
-            market_name, currency, zone = metadata.name, metadata.currency, metadata.timezone
-        except UnknownMarketplace:
-            market_name, currency, zone = marketplace_id, 'XXX', 'UTC'
-        contexts = ([{"operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id,
-                      "account_name": account_id, "marketplace_name": market_name, "currency": currency, "timezone": zone, "permission": permission}]
-                    if operation_id and account_id and marketplace_id else [])
+            op_ids = sorted(principal.operation_ids) or ([operation_id] if operation_id else [])
+            acc_ids = sorted(principal.account_ids) or ([account_id] if account_id else [])
+            mkt_ids = sorted(principal.marketplace_ids) or ([marketplace_id] if marketplace_id else [])
+            candidates = [(op, acc, mkt) for op in op_ids for acc in acc_ids for mkt in mkt_ids if op and acc and mkt]
+        else:
+            candidates = [(operation_id, account_id, marketplace_id)] if operation_id and account_id and marketplace_id else []
+        contexts = []
+        for op, acc, mkt in candidates:
+            db_ctx = None
+            if hasattr(store, "_db") and hasattr(store._db(), "get_operation_context"):
+                try:
+                    db_ctx = store._db().get_operation_context(query_context(op, acc, mkt))
+                except Exception:
+                    db_ctx = None
+            try:
+                metadata = marketplace_defaults(mkt)
+                market_name, currency, zone = metadata.name, metadata.currency, metadata.timezone
+            except UnknownMarketplace:
+                market_name, currency, zone = mkt, 'XXX', 'UTC'
+            contexts.append({
+                "operation_id": op,
+                "account_id": acc,
+                "marketplace_id": mkt,
+                "account_name": (db_ctx or {}).get("account_name") or acc,
+                "marketplace_name": (db_ctx or {}).get("marketplace_name") or market_name,
+                "currency": (db_ctx or {}).get("currency") or currency,
+                "timezone": (db_ctx or {}).get("timezone") or zone,
+                "permission": permission,
+            })
         return {"user_id": actor, "display_name": actor, "contexts": contexts}
 
     @application.get("/api/context")
@@ -1930,7 +2130,8 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
     def prepare_execution(body: ExecutionPreparePayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
         actor, _access = context_auth(body.context, None, "prepare", credentials)
         execution = store.prepare_execution(body.context, proposal_id=body.proposal_id, revision_id=body.revision_id,
-                                            payload=body.payload, idempotency_key=body.idempotency_key, mode=body.mode)
+                                            payload=body.payload, idempotency_key=body.idempotency_key,
+                                            mode=body.mode, autonomy_rule_id=body.autonomy_rule_id)
         store._db().append_audit(body.context, actor_id=actor, actor_type='human', action='execution:prepare',
                                  object_type='execution', object_id=execution['id'], result='recorded',
                                  metadata={'proposal_id': body.proposal_id, 'revision': body.revision_id, 'mode': body.mode})
@@ -2095,6 +2296,22 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         return JSONResponse(content=export, headers={
             'Cache-Control': 'no-store, max-age=0',
             'Content-Disposition': f'attachment; filename="team-amazon-{export["kind"]}-{export["id"]}.json"',
+        })
+
+    @application.get("/api/exports/{export_id}/download")
+    def download_export_artifact(export_id: str, operation_id: str, account_id: str, marketplace_id: str,
+                                 fmt: Literal["json", "csv", "xlsx", "html"] = Query(default="json", alias="format"),
+                                 currency: str = "USD", timezone: str = "UTC",
+                                 credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> Response:
+        context = query_context(operation_id, account_id, marketplace_id, currency, timezone)
+        actor, _access = context_auth(context, None, "read", credentials)
+        content, media_type, filename = store.render_export_download(context, export_id, fmt=fmt, actor_id=actor)
+        store._db().append_audit(context, actor_id=actor, actor_type='human', action='export:download-rendered',
+                                 object_type='export', object_id=export_id, result='recorded',
+                                 metadata={'format': fmt, 'filename': filename})
+        return Response(content=content, media_type=media_type, headers={
+            'Cache-Control': 'no-store, max-age=0',
+            'Content-Disposition': f'attachment; filename="{filename}"',
         })
 
     @application.get("/api/exports/{export_id}/metadata")
@@ -2694,6 +2911,233 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
             metadata={"evidence_id": result.get("evidence_id"), "external_mutation": "not_executed"},
         )
         return result
+
+    # --- Pontos 3, 4, 5, 6, 7: Multi-Context, Autonomia Executável, Domínio Conceitual & Conectores ---
+    @application.post("/api/contexts", status_code=201)
+    def register_operation_context(body: ContextRegisterPayload,
+                                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "manage_access", credentials)
+        saved = store.upsert_operation_context(body.context, account_name=body.account_name,
+                                               marketplace_name=body.marketplace_name, language=body.language)
+        store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="context:register",
+                                 object_type="operation_context", object_id=body.context.marketplace_id, result="recorded")
+        return saved
+
+    @application.post("/api/executions/autonomous-run", status_code=201)
+    def autonomous_execute_route(body: AutonomousExecutePayload,
+                                 credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        result = store.execute_with_autonomy(
+            body.context, proposal_id=body.proposal_id, revision_id=body.revision_id,
+            payload=body.payload, rule_ref=body.rule_ref, action_class=body.action_class,
+            amount=body.amount, actor_id=actor, idempotency_key=body.idempotency_key,
+        )
+        store._db().append_audit(
+            body.context, actor_id=actor, actor_type="human", action="execution:autonomous",
+            object_type="execution", object_id=result["execution"]["id"], result="recorded",
+            metadata={"rule_ref": body.rule_ref, "autonomy_rule_id": result["autonomy_rule_id"]},
+        )
+        return result
+
+    @application.post("/api/products/{product_id}/inspect")
+    def inspect_product_route(product_id: str, body: ProductInspectPayload,
+                              credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        res = store.inspect_product_catalog(body.context, product_id, {
+            "expected": body.expected, "links": body.links, "fields": body.fields,
+            "assets": body.assets, "variation_family": body.variation_family,
+        })
+        store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="catalog:inspect",
+                                 object_type="product", object_id=product_id, result="recorded",
+                                 metadata={"evidence_id": res.get("evidence_id")})
+        return res
+
+    @application.post("/api/listings/diff-preview")
+    def preview_listing_diff_route(body: ListingDiffPreviewPayload,
+                                   credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "read", credentials)
+        return store.preview_listing_diff(
+            body.context, product_id=body.product_id, proposed_payload=body.proposed_payload,
+            expected_base_version=body.expected_base_version, proposal_id=body.proposal_id,
+        )
+
+    @application.post("/api/rules/retrieve")
+    def retrieve_rules_route(body: RulesRetrievePayload,
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "read", credentials)
+        return store.retrieve_context_rules(body.context, category=body.category, program=body.program)
+
+    @application.post("/api/diagnostics/{case_id}/review")
+    def diagnostic_review_route(case_id: str, body: DiagnosticReviewPayload,
+                                credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        res = store.review_diagnostic_hypothesis(
+            body.context, case_id, action=body.action, objective=body.objective,
+            hypothesis_id=body.hypothesis_id, statement=body.statement, classification=body.classification,
+            explanation=body.explanation, field=body.field, selected_fact_id=body.selected_fact_id,
+            rationale=body.rationale, evidence_refs=body.evidence_refs,
+        )
+        store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="diagnostic:review",
+                                 object_type="case", object_id=case_id, result="recorded")
+        return res
+
+    @application.post("/api/cases/{case_id}/transition")
+    def transition_case_route(case_id: str, body: CaseTransitionPayload,
+                              credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        res = store.transition_case_lifecycle(
+            body.context, case_id, target_status=body.target_status, expected_version=body.expected_version,
+            actor_id=actor, reason=body.reason, resolution_summary=body.resolution_summary,
+            evidence_refs=body.evidence_refs, outcome_status=body.outcome_status,
+            limitations=body.limitations, learning=body.learning,
+        )
+        store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="case:transition",
+                                 object_type="case", object_id=case_id, result=res["case"]["status"])
+        return res
+
+    @application.post("/api/experiments/draft", status_code=201)
+    def draft_experiment_route(body: ExperimentDraftPayload,
+                               credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        res = store.draft_and_authorize_experiment(
+            body.context, product_id=body.product_id, hypothesis=body.hypothesis, design=body.design,
+            population=body.population, primary_metric=body.primary_metric,
+            guardrails=body.guardrails, baseline_ref=body.baseline_ref, decision_rules=body.decision_rules,
+        )
+        store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="experiment:draft",
+                                 object_type="experiment", object_id=str(res["experiment"].get("id") or res["experiment"].get("experiment_id")), result="recorded")
+        return res
+
+    @application.post("/api/experiments/{experiment_id}/decision")
+    def experiment_decision_route(experiment_id: str, body: ExperimentDecisionPayload,
+                                  credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "approve", credentials)
+        res = store.record_experiment_decision_record(
+            body.context, experiment_id=experiment_id, reviewer_id=actor,
+            decision=body.decision, rationale=body.rationale, evaluation=body.evaluation,
+        )
+        store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="experiment:decision",
+                                 object_type="experiment", object_id=experiment_id, result=body.decision)
+        return res
+
+    @application.post("/api/pricing-scenarios/limit")
+    def price_limit_route(body: PriceLimitPayload,
+                          credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.propose_commercial_price_limit(
+            body.context, scenarios=body.scenarios, minimum_contribution=body.minimum_contribution, approver_ref=actor,
+        )
+
+    @application.post("/api/offer-readiness/limits")
+    def logistics_limits_route(body: LogisticsLimitPayload,
+                               credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "prepare", credentials)
+        return store.propose_logistics_operational_limits(body.context, assessment=body.assessment, demand_units=body.demand_units)
+
+    @application.post("/api/programs/compare")
+    def compare_programs_route(body: ProgramComparePayload,
+                               credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "read", credentials)
+        return store.compare_amazon_programs(body.context, assessments=body.assessments, need=body.need)
+
+    @application.post("/api/programs/support/review")
+    def review_support_route(body: SupportReviewPayload,
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "approve", credentials)
+        return store.review_support_case_dossier(body.context, dossier=body.dossier, reviewer_id=actor, approved=body.approved)
+
+    @application.post("/api/account-health/verify")
+    def verify_account_health_route(body: HealthVerifyPayload,
+                                    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "read", credentials)
+        return store.verify_account_health_resolution(
+            body.context, before=body.before, after=body.after, evidence_refs=body.evidence_refs, observed_at=body.observed_at,
+        )
+
+    @application.post("/api/account-health/correction-plan")
+    def health_correction_plan_route(body: HealthCorrectionPayload,
+                                     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        return store.prepare_health_correction_plan(
+            body.context, findings=body.findings, case_ref=body.case_ref, owner_id=actor, authorized=body.authorized,
+        )
+
+    @application.post("/api/metrics/derive")
+    def derive_metric_route(body: MetricDerivePayload,
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context_auth(body.context, None, "read", credentials)
+        return store.derive_quality_metric(
+            body.context, metric_id=body.metric_id, numerator_value=Decimal(body.numerator_value),
+            denominator_value=Decimal(body.denominator_value), period=body.period, source_ref=body.source_ref,
+        )
+
+    @application.get("/api/catalog-offers")
+    def catalog_offers_route(operation_id: str, account_id: str, marketplace_id: str,
+                             credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return store.list_catalog_and_offers(context)
+
+    @application.get("/api/listing-versions")
+    def listing_versions_route(operation_id: str, account_id: str, marketplace_id: str,
+                               product_id: str | None = None, sku: str | None = None,
+                               credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_listing_versions(context, product_id=product_id, sku=sku)}
+
+    @application.get("/api/assets")
+    def list_assets_route(operation_id: str, account_id: str, marketplace_id: str, product_id: str | None = None,
+                          credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_assets(context, product_id=product_id)}
+
+    @application.post("/api/assets", status_code=201)
+    def add_asset_route(body: AssetPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        asset = store.add_asset(
+            body.context, product_id=body.product_id, asset_type=body.asset_type,
+            stage=body.stage, url_or_ref=body.url_or_ref, evidence_id=body.evidence_id, metadata=body.metadata,
+        )
+        store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="asset:create",
+                                 object_type="asset", object_id=str(asset["id"]), result="recorded")
+        return asset
+
+    @application.get("/api/metrics/series")
+    def metric_series_route(operation_id: str, account_id: str, marketplace_id: str,
+                            metric_name: str | None = None, start_date: str | None = None, end_date: str | None = None,
+                            credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_metric_series(context, metric_name=metric_name, start_date=start_date, end_date=end_date)}
+
+    @application.get("/api/orchestrator/sessions")
+    def orchestrator_sessions_route(operation_id: str, account_id: str, marketplace_id: str,
+                                    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        context = query_context(operation_id, account_id, marketplace_id)
+        context_auth(context, None, "read", credentials)
+        return {"items": store.list_orchestrator_sessions(context)}
+
+    @application.post("/api/sync/run")
+    def sync_run_route(body: SyncRunPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        res = store.run_checkpoint_sync(body.context, provider=body.provider, rows=body.rows)
+        store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="sync:checkpoint-run",
+                                 object_type="sync", object_id=body.provider, result=res["status"])
+        return res
+
+    @application.post("/api/notifications/dispatch")
+    def dispatch_notification_route(body: NotificationDispatchPayload,
+                                    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict[str, Any]:
+        actor, _access = context_auth(body.context, None, "prepare", credentials)
+        res = store.dispatch_notification_channel(
+            body.context, channel=body.channel, recipient=body.recipient,
+            subject=body.subject, body=body.body, quiet_hours_active=body.quiet_hours_active,
+        )
+        store._db().append_audit(body.context, actor_id=actor, actor_type="human", action="notification:dispatch",
+                                 object_type="notification_channel", object_id=body.channel, result=res["status"])
+        return res
 
     @application.api_route("/api", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
     @application.api_route("/api/{unknown_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])

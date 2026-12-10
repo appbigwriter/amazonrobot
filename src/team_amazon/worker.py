@@ -1,0 +1,103 @@
+"""Persistent Agent Job Worker Daemon (SPEC-25 / Ponto 6).
+
+Polls queued agent jobs across configured operation contexts, respects
+PauseBarrier, executes registered specialists via ToolGateway + SessionExecutor,
+and records usage_events. Can run single-shot (`--once`) for verification or
+continuously as a dedicated daemon process outside the HTTP worker thread.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import time
+from dataclasses import dataclass
+from typing import Any
+
+from .api_service import WorkerPlatform
+from .persistence import PostgresPersistence
+
+
+@dataclass(frozen=True)
+class WorkerContext:
+    operation_id: str
+    account_id: str
+    marketplace_id: str
+    currency: str = "USD"
+    timezone: str = "UTC"
+
+
+class AgentWorkerDaemon:
+    """Poll-and-execute worker for persisted ``agent_jobs``."""
+
+    def __init__(self, platform: WorkerPlatform, *, poll_interval_seconds: float = 5.0) -> None:
+        self.platform = platform
+        self.poll_interval_seconds = max(0.5, float(poll_interval_seconds))
+        self._stop = False
+
+    def stop(self) -> None:
+        self._stop = True
+
+    def run_once(self, contexts: list[Any]) -> list[dict[str, Any]]:
+        processed: list[dict[str, Any]] = []
+        for context in contexts:
+            jobs = self.platform.list_agent_jobs(context)
+            for job in jobs:
+                if job.get("status") != "queued":
+                    continue
+                result = self.platform.run_agent_job(
+                    context,
+                    str(job["id"]),
+                    expected_version=int(job["version"]),
+                    actor_id="worker:daemon",
+                )
+                processed.append(result)
+        return processed
+
+    def run_forever(self, contexts: list[Any]) -> None:
+        while not self._stop:
+            self.run_once(contexts)
+            time.sleep(self.poll_interval_seconds)
+
+
+def _default_contexts() -> list[WorkerContext]:
+    operation_id = os.getenv("CONTROL_TOWER_PROJECT_ID", "").strip()
+    account_id = os.getenv("AMAZON_SP_API_SELLER_ID", "").strip()
+    marketplace_id = os.getenv("AMAZON_MARKETPLACE_ID", "").strip()
+    if not (operation_id and account_id and marketplace_id):
+        return []
+    return [WorkerContext(operation_id=operation_id, account_id=account_id, marketplace_id=marketplace_id)]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Team Amazon background agent job worker")
+    parser.add_argument("--once", action="store_true", help="Process queued jobs once and exit")
+    parser.add_argument("--poll-seconds", type=float, default=5.0, help="Polling interval in seconds")
+    args = parser.parse_args()
+
+    dsn = os.getenv("DATABASE_URL", "").strip()
+    if not dsn:
+        print(json.dumps({"status": "skipped", "reason": "DATABASE_URL_not_configured"}))
+        return 0
+    contexts = _default_contexts()
+    if not contexts:
+        print(json.dumps({"status": "skipped", "reason": "default_context_not_configured"}))
+        return 0
+
+    with PostgresPersistence(dsn) as db:
+        platform = WorkerPlatform(db)
+        daemon = AgentWorkerDaemon(platform, poll_interval_seconds=args.poll_seconds)
+        signal.signal(signal.SIGINT, lambda *_: daemon.stop())
+        signal.signal(signal.SIGTERM, lambda *_: daemon.stop())
+        if args.once:
+            items = daemon.run_once(contexts)
+            print(json.dumps({"status": "ok", "processed": len(items), "jobs": items}, default=str))
+            return 0
+        daemon.run_forever(contexts)
+        return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

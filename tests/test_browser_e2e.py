@@ -460,7 +460,7 @@ class InMemoryE2EDB:
             return dict(cur)
 
     def prepare_execution(self, context: Any, *, proposal_id: str, revision: int, payload: Mapping[str, Any],
-                          idempotency_key: str, mode: str = "assisted") -> dict[str, Any]:
+                          idempotency_key: str, mode: str = "assisted", autonomy_rule_id: str | None = None) -> dict[str, Any]:
         op, acc, mkt = self._scope(context)
         with self._lock:
             if (op, idempotency_key) in self.idempotency:
@@ -471,7 +471,7 @@ class InMemoryE2EDB:
                 "account_id": acc, "marketplace_id": mkt, "revision": revision,
                 "payload": json.loads(json.dumps(payload, default=str)),
                 "payload_hash": canonical_payload_hash(payload), "status": "prepared",
-                "mode": mode, "idempotency_key": idempotency_key, "sent_at": None,
+                "mode": mode, "autonomy_rule_id": autonomy_rule_id, "idempotency_key": idempotency_key, "sent_at": None,
                 "confirmed_at": None, "external_reference": None, "verification": {},
                 "version": 1, "created_at": now, "updated_at": now,
             }

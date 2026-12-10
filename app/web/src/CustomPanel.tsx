@@ -25,6 +25,11 @@ export function CustomPanel({ active, products, api, connected, onReload }: { ac
   const [authRef, setAuthRef] = useState('auth-custom-1');
   const [correlationId, setCorrelationId] = useState('corr-custom-1');
   const [proposalHistory, setProposalHistory] = useState<Array<Record<string, unknown>>>([]);
+  const [previewText, setPreviewText] = useState('Nome Personalizado');
+  const [previewColor, setPreviewColor] = useState('#10243a');
+  const [previewFont, setPreviewFont] = useState('sans-serif');
+  const [previewPlacement, setPreviewPlacement] = useState('Centro frontal');
+  const [previewPriceDelta, setPreviewPriceDelta] = useState('15.00');
 
   const [status, setStatus] = useState<'idle' | 'loading' | 'saving' | 'error'>('idle');
   const [message, setMessage] = useState('');
@@ -88,11 +93,15 @@ export function CustomPanel({ active, products, api, connected, onReload }: { ac
       const created = await api.createCustomProposal(active, productId, {
         proposalId: proposalId.trim(),
         modelVersion: modelVersion.trim(),
-        options: [{ type: 'text', label: 'Nome personalizado', max_chars: 24 }],
-        pricingRules: [{ type: 'flat_markup', amount: '12.00' }],
+        options: [
+          { type: 'text', label: 'Nome personalizado', max_chars: 24, placement: previewPlacement },
+          { type: 'color', label: 'Cor', values: [previewColor], price_delta: previewPriceDelta },
+          { type: 'font', label: 'Fonte', value: previewFont },
+        ],
+        pricingRules: [{ type: 'flat_markup', amount: previewPriceDelta }],
         productionHandoff: productionHandoff.trim(),
-        captured: { fields: ['customer_text'] },
-        production: { process: 'laser_engraving', sla_hours: 48 },
+        captured: { fields: ['customer_text'], text: previewText, color: previewColor, font: previewFont, placement: previewPlacement },
+        production: { process: 'laser_engraving', sla_hours: 48, text: previewText, color: previewColor, font: previewFont, placement: previewPlacement },
         costsValidated,
         logisticsValidated,
         costEvidenceRefs: costRefs.split(',').map((item) => item.trim()).filter(Boolean),
@@ -233,8 +242,29 @@ export function CustomPanel({ active, products, api, connected, onReload }: { ac
               </form>
 
               <form className="panel form-grid" onSubmit={(e) => void createProposal(e)}>
-                <h3>2. Proposta Custom versionada &amp; Gate de ativação</h3>
+                <h3>2. Construtor visual &amp; Prévia do comprador Amazon Custom (US-17-04)</h3>
                 <div className="two-column">
+                  <div className="stack">
+                    <label>Texto do comprador (preview)<input value={previewText} maxLength={24} onChange={(e) => setPreviewText(e.target.value)} /></label>
+                    <label>Cor da gravação<select value={previewColor} onChange={(e) => setPreviewColor(e.target.value)}><option value="#10243a">Azul Marinho (#10243a)</option><option value="#b45309">Dourado (#b45309)</option><option value="#111827">Preto Fosco (#111827)</option></select></label>
+                    <label>Tipografia<select value={previewFont} onChange={(e) => setPreviewFont(e.target.value)}><option value="sans-serif">Moderna Sans</option><option value="serif">Clássica Serif</option><option value="monospace">Monoespaçada</option></select></label>
+                    <label>Posição no item<select value={previewPlacement} onChange={(e) => setPreviewPlacement(e.target.value)}><option value="Centro frontal">Centro frontal</option><option value="Base inferior">Base inferior</option><option value="Lateral direita">Lateral direita</option></select></label>
+                    <label>Acréscimo no preço ({active?.currency ?? 'USD'})<input value={previewPriceDelta} onChange={(e) => setPreviewPriceDelta(e.target.value)} /></label>
+                  </div>
+                  <div className="custom-preview-stage" aria-label="Prévia visual do comprador">
+                    <strong>Pré-visualização do comprador</strong>
+                    <svg viewBox="0 0 320 170" role="img" aria-label="Simulação visual do produto personalizado">
+                      <rect x="20" y="16" width="280" height="138" rx="14" fill="#eef3f8" stroke="#b7c8d8" />
+                      <text x="160" y="42" textAnchor="middle" fontSize="11" fill="#526a82">{previewPlacement}</text>
+                      <text x="160" y="96" textAnchor="middle" fontSize="20" fontWeight="700" fontFamily={previewFont} fill={previewColor}>
+                        {previewText || 'Seu texto'}
+                      </text>
+                      <text x="160" y="138" textAnchor="middle" fontSize="11" fill="#526a82">+ {previewPriceDelta} {active?.currency ?? 'USD'}</text>
+                    </svg>
+                    <small className="muted">Reflete as opções enviadas no payload captured/production para a fila Custom.</small>
+                  </div>
+                </div>
+                <div className="two-column" style={{ marginTop: 12 }}>
                   <label>ID da proposta Custom<input value={proposalId} onChange={(e) => setProposalId(e.target.value)} required /></label>
                   <label>Versão do modelo econômico<input value={modelVersion} onChange={(e) => setModelVersion(e.target.value)} required /></label>
                   <label>Versão da regra<input value={ruleVersion} onChange={(e) => setRuleVersion(e.target.value)} /></label>

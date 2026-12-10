@@ -15,7 +15,7 @@ import { economicsStatusClass, economicsStatusLabel } from '../../app/ui/economi
 import { taskStatusClass, taskStatusLabel } from '../../app/ui/task';
 import { approvalDecisionClass, approvalDecisionLabel } from '../../app/ui/approval';
 import { casePlanLabel, caseStatusClass, caseStatusLabel } from '../../app/ui/case';
-import { parseAppLocation, routeAriaCurrent } from '../../app/ui/navigation';
+import { parseAppLocation, parseDeepLink, routeAriaCurrent } from '../../app/ui/navigation';
 import { pauseStatusClass, pauseStatusLabel } from '../../app/ui/pause';
 import { contextNoticeLive, contextNoticeRole, contextPermissionLabel } from '../../app/ui/context';
 import { dashboardCanRefresh, dashboardCaseVerificationLabel, dashboardIntegrationAction, dashboardIntegrationEmptyState, dashboardIntegrationIsForbidden, dashboardIntegrationIsStale, dashboardIntegrationStatusKind, dashboardIntegrationStatusLabel, dashboardIntegrationStatusMessage, dashboardIntegrationSyncMessage, dashboardMetricAreaState, dashboardMetricEmptyMessage, dashboardMetricIsStale, dashboardMetricState, dashboardQueueBadge, dashboardQueueEmpty, dashboardQueueState, dashboardResponseState, dashboardShellStatus, dashboardSuccessNotice, formatDashboardTimestamp } from '../../app/ui/dashboard';
@@ -33,6 +33,8 @@ describe('contratos de UI', () => {
   it('preserva seleção profunda ao compor navegação do dashboard', () => {
     expect(parseAppLocation('/equipe?task_id=t-1')).toEqual({ path: '/equipe', search: '?task_id=t-1' });
     expect(parseAppLocation('/aprovacoes?proposal_id=p-1&revision=2')).toEqual({ path: '/aprovacoes', search: '?proposal_id=p-1&revision=2' });
+    expect(parseDeepLink('/produtos/prod-42')).toEqual({ basePath: '/produtos', itemId: 'prod-42' });
+    expect(parseDeepLink('/diagnosticos/case-7')).toEqual({ basePath: '/diagnosticos', itemId: 'case-7' });
   });
 
   it('não chama snapshot vazio ou antigo de dados atualizados', () => {

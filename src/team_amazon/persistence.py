@@ -27,6 +27,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .contracts import ConflictError, DomainError
+from .security import Redactor
 
 
 SCHEMA = "custom_amazonrobot"
@@ -246,6 +247,11 @@ class PostgresPersistence:
             if existing:
                 return existing
             cur.execute(f"INSERT INTO {SCHEMA}.products(id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (product_id, operation_id, account_id, marketplace_id, name, asin, sku, currency, Jsonb(attributes or {}), Jsonb(observed or {}), idempotency_key))
+            self._sync_catalog_offer_in_cur(
+                cur, operation_id=operation_id, account_id=account_id, marketplace_id=marketplace_id,
+                product_id=product_id, name=name, asin=asin, sku=sku, currency=currency or "USD",
+                attributes=attributes or {}, observed=observed or {},
+            )
             return response
 
     def get_product(self, context: Any, product_id: UUID | str) -> dict[str, Any] | None:
@@ -272,7 +278,14 @@ class PostgresPersistence:
             row = cur.execute(f"UPDATE {SCHEMA}.products SET {assignments}, version=version+1, updated_at=now() WHERE id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND version=%s RETURNING id,operation_id,account_id,marketplace_id,name,asin,sku,currency,attributes,observed,archived,version,created_at,updated_at", values).fetchone()
             if not row:
                 raise ConflictError()
-            return self._response(row)
+            updated = self._response(row)
+            self._sync_catalog_offer_in_cur(
+                cur, operation_id=operation_id, account_id=account_id, marketplace_id=marketplace_id,
+                product_id=updated["id"], name=updated["name"], asin=updated.get("asin"), sku=updated.get("sku"),
+                currency=updated.get("currency") or "USD", attributes=updated.get("attributes") or {},
+                observed=updated.get("observed") or {},
+            )
+            return updated
 
     def archive_product(self, context: Any, product_id: UUID | str, *, expected_version: int) -> dict[str, Any]:
         return self.update_product(context, product_id, expected_version=expected_version, archived=True)
@@ -850,19 +863,21 @@ class PostgresPersistence:
                 raise ConflictError("Barreira de pausa foi alterada; recarregue o estado.")
             return self._response(updated)
 
-    def prepare_execution(self, context: Any, *, proposal_id: UUID | str, revision: int, payload: Mapping[str, Any], idempotency_key: str, mode: str = "assisted", execution_id: UUID | None = None) -> dict[str, Any]:
+    def prepare_execution(self, context: Any, *, proposal_id: UUID | str, revision: int, payload: Mapping[str, Any], idempotency_key: str, mode: str = "assisted", autonomy_rule_id: UUID | str | None = None, execution_id: UUID | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         if not idempotency_key or len(idempotency_key) > 200:
             raise DomainError("idempotency_key_required", "Execução precisa de chave idempotente.")
-        if mode not in {"assisted", "simulated"}:
+        if mode not in {"assisted", "simulated", "autonomous"}:
             raise DomainError("invalid_execution_mode", "Modo de execução inválido.")
+        if mode == "autonomous" and not autonomy_rule_id:
+            raise DomainError("autonomy_rule_required", "Execução autônoma exige regra ativa associada.")
         if not isinstance(revision, int) or isinstance(revision, bool) or revision < 1:
             raise DomainError("invalid_revision", "revision deve ser inteiro positivo.")
         normalized, payload_hash = _payload_hash(payload)
         execution_id = execution_id or uuid4()
         with self._scoped(context) as cur:
             pause_generation = self._assert_pause_open(cur, operation_id, account_id, marketplace_id)
-            existing = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
+            existing = cur.execute(f"SELECT id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,autonomy_rule_id,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at FROM {SCHEMA}.executions WHERE operation_id=%s AND idempotency_key=%s", (operation_id, idempotency_key)).fetchone()
             if existing:
                 if existing["account_id"] != account_id or existing["marketplace_id"] != marketplace_id or existing["proposal_id"] != UUID(str(proposal_id)) or existing["revision"] != revision or existing["payload_hash"] != payload_hash:
                     raise DomainError("idempotency_scope_conflict", "Chave de execução já foi usada em outro contexto ou conteúdo.")
@@ -873,7 +888,8 @@ class PostgresPersistence:
             approval = cur.execute(f"SELECT decision,payload_hash FROM {SCHEMA}.approval_decisions WHERE proposal_id=%s AND operation_id=%s AND account_id=%s AND marketplace_id=%s AND revision=%s ORDER BY created_at DESC,id DESC LIMIT 1", (str(proposal_id), operation_id, account_id, marketplace_id, revision)).fetchone()
             if not approval or approval["decision"] != "approved" or approval["payload_hash"] != payload_hash:
                 raise ConflictError("Execução exige aprovação vigente para a revisão.")
-            row = cur.execute(f"INSERT INTO {SCHEMA}.executions(id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'prepared',%s,%s) RETURNING id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at", (execution_id, str(proposal_id), operation_id, account_id, marketplace_id, revision, Jsonb(normalized), payload_hash, pause_generation, mode, idempotency_key)).fetchone()
+            rule_uuid = UUID(str(autonomy_rule_id)) if autonomy_rule_id else None
+            row = cur.execute(f"INSERT INTO {SCHEMA}.executions(id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,autonomy_rule_id,idempotency_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'prepared',%s,%s,%s) RETURNING id,proposal_id,operation_id,account_id,marketplace_id,revision,payload,payload_hash,pause_generation,status,mode,autonomy_rule_id,idempotency_key,sent_at,confirmed_at,external_reference,verification,version,created_at,updated_at", (execution_id, str(proposal_id), operation_id, account_id, marketplace_id, revision, Jsonb(normalized), payload_hash, pause_generation, mode, rule_uuid, idempotency_key)).fetchone()
             assert row is not None
             return self._response(row)
 
@@ -937,9 +953,10 @@ class PostgresPersistence:
     def append_audit(self, context: Any, *, actor_id: str, actor_type: str, action: str, object_type: str, object_id: str, result: str, correlation_id: str | None = None, metadata: Mapping[str, Any] | None = None, event_id: UUID | None = None) -> dict[str, Any]:
         operation_id, account_id, marketplace_id = _context_values(context)
         event_id = event_id or uuid4()
-        response = {"id": str(event_id), "operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id, "actor_id": actor_id, "actor_type": actor_type, "action": action, "object_type": object_type, "object_id": object_id, "result": result, "correlation_id": correlation_id, "metadata": _json(metadata or {})}
+        clean_metadata = Redactor.value(dict(metadata or {}))
+        response = {"id": str(event_id), "operation_id": operation_id, "account_id": account_id, "marketplace_id": marketplace_id, "actor_id": actor_id, "actor_type": actor_type, "action": action, "object_type": object_type, "object_id": object_id, "result": result, "correlation_id": correlation_id, "metadata": _json(clean_metadata)}
         with self._scoped(context) as cur:
-            cur.execute(f"INSERT INTO {SCHEMA}.audit_events(id,operation_id,account_id,marketplace_id,actor_id,actor_type,action,object_type,object_id,result,correlation_id,metadata) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (event_id, operation_id, account_id, marketplace_id, actor_id, actor_type, action, object_type, object_id, result, correlation_id, Jsonb(metadata or {})))
+            cur.execute(f"INSERT INTO {SCHEMA}.audit_events(id,operation_id,account_id,marketplace_id,actor_id,actor_type,action,object_type,object_id,result,correlation_id,metadata) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (event_id, operation_id, account_id, marketplace_id, actor_id, actor_type, action, object_type, object_id, result, correlation_id, Jsonb(clean_metadata)))
             return response
 
     def create_export(self, context: Any, *, kind: str, payload: Mapping[str, Any], actor_id: str, ttl_seconds: int = 900, idempotency_key: str | None = None, export_id: UUID | None = None) -> dict[str, Any]:
@@ -2086,6 +2103,368 @@ class PostgresPersistence:
                 "audit_events_preserved": True,
                 "active_evidences_preserved": True,
             }
+
+    # --- Pontos 4, 5, 6: Conceptual Domain Normalization & Persistent Orchestrator ---
+    def _sync_catalog_offer_in_cur(self, cur: Any, *, operation_id: str, account_id: str, marketplace_id: str,
+                                   product_id: UUID | str, name: str, asin: str | None, sku: str | None,
+                                   currency: str, attributes: Mapping[str, Any], observed: Mapping[str, Any]) -> None:
+        cur.execute(
+            f"INSERT INTO {SCHEMA}.operations(id,name) VALUES (%s,%s) ON CONFLICT (id) DO NOTHING",
+            (operation_id, operation_id),
+        )
+        cur.execute(
+            f"INSERT INTO {SCHEMA}.accounts(id,operation_id,display_name,seller_id) VALUES (%s,%s,%s,%s) ON CONFLICT (operation_id,id) DO NOTHING",
+            (account_id, operation_id, account_id, account_id),
+        )
+        catalog_item_id: UUID | None = None
+        clean_asin = str(asin).strip() if asin else ""
+        if clean_asin:
+            catalog_item_id = uuid4()
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.catalog_items(id,operation_id,account_id,marketplace_id,asin,title,observed_snapshot,observed_at)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,CASE WHEN %s THEN now() ELSE NULL END)
+                ON CONFLICT (operation_id,account_id,marketplace_id,asin) DO UPDATE
+                SET title=COALESCE(EXCLUDED.title,custom_amazonrobot.catalog_items.title),
+                    observed_snapshot=CASE WHEN EXCLUDED.observed_snapshot <> '{{}}'::jsonb THEN EXCLUDED.observed_snapshot ELSE custom_amazonrobot.catalog_items.observed_snapshot END,
+                    observed_at=COALESCE(EXCLUDED.observed_at,custom_amazonrobot.catalog_items.observed_at),
+                    updated_at=now()
+                RETURNING id""",
+                (catalog_item_id, operation_id, account_id, marketplace_id, clean_asin, name, Jsonb(observed), bool(observed)),
+            ).fetchone()
+            if row:
+                catalog_item_id = row["id"]
+        clean_sku = str(sku).strip() if sku else ""
+        if clean_sku:
+            cur.execute(
+                f"""INSERT INTO {SCHEMA}.seller_offers(id,operation_id,account_id,marketplace_id,product_id,catalog_item_id,sku,asin,state,currency,metadata)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (operation_id,account_id,marketplace_id,sku) DO UPDATE
+                SET catalog_item_id=COALESCE(EXCLUDED.catalog_item_id,custom_amazonrobot.seller_offers.catalog_item_id),
+                    asin=COALESCE(EXCLUDED.asin,custom_amazonrobot.seller_offers.asin),
+                    state=EXCLUDED.state,
+                    updated_at=now()""",
+                (uuid4(), operation_id, account_id, marketplace_id, UUID(str(product_id)), catalog_item_id,
+                 clean_sku, clean_asin or None, "observed" if observed else "declared", currency if len(currency) == 3 else "USD",
+                 Jsonb({"attributes": dict(attributes)})),
+            )
+            if observed:
+                cur.execute(
+                    f"""INSERT INTO {SCHEMA}.listing_versions(id,operation_id,account_id,marketplace_id,product_id,sku,stage,revision,payload,created_by)
+                    VALUES (%s,%s,%s,%s,%s,%s,'observed',1,%s,'sp_api_sync')""",
+                    (uuid4(), operation_id, account_id, marketplace_id, UUID(str(product_id)), clean_sku, Jsonb(observed)),
+                )
+        for attr, val in attributes.items():
+            cur.execute(
+                f"""INSERT INTO {SCHEMA}.product_facts(id,operation_id,account_id,marketplace_id,product_id,attribute,value,origin,status,evidence_refs)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,'product_attributes','declared','[]'::jsonb)
+                ON CONFLICT (operation_id,account_id,marketplace_id,product_id,attribute,origin) DO UPDATE
+                SET value=EXCLUDED.value, updated_at=now()""",
+                (uuid4(), operation_id, account_id, marketplace_id, UUID(str(product_id)), str(attr), Jsonb(val)),
+            )
+
+    def upsert_operation_context(self, context: Any, *, account_name: str, marketplace_name: str,
+                                 currency: str, timezone_name: str, language: str = "en_US") -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        cur_code = currency.strip().upper() if len(currency.strip()) == 3 else "USD"
+        with self._scoped(context) as cur:
+            cur.execute(f"INSERT INTO {SCHEMA}.operations(id,name) VALUES (%s,%s) ON CONFLICT (id) DO NOTHING", (operation_id, operation_id))
+            cur.execute(f"INSERT INTO {SCHEMA}.accounts(id,operation_id,display_name,seller_id) VALUES (%s,%s,%s,%s) ON CONFLICT (operation_id,id) DO UPDATE SET display_name=EXCLUDED.display_name,updated_at=now()", (account_id, operation_id, account_name, account_id))
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.operation_contexts(operation_id,account_id,marketplace_id,account_name,marketplace_name,currency,timezone,language,active)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,true)
+                ON CONFLICT (operation_id,account_id,marketplace_id) DO UPDATE
+                SET account_name=EXCLUDED.account_name, marketplace_name=EXCLUDED.marketplace_name,
+                    currency=EXCLUDED.currency, timezone=EXCLUDED.timezone, language=EXCLUDED.language,
+                    active=true, updated_at=now()
+                RETURNING operation_id,account_id,marketplace_id,account_name,marketplace_name,currency,timezone,language,active,created_at,updated_at""",
+                (operation_id, account_id, marketplace_id, account_name, marketplace_name, cur_code, timezone_name, language),
+            ).fetchone()
+            return self._response(row)
+
+    def get_operation_context(self, context: Any) -> dict[str, Any] | None:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"SELECT operation_id,account_id,marketplace_id,account_name,marketplace_name,currency,timezone,language,active FROM {SCHEMA}.operation_contexts WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s",
+                (operation_id, account_id, marketplace_id),
+            ).fetchone()
+            return self._response(row) if row else None
+
+    def upsert_connection(self, context: Any, *, provider: str, read_mode: str, write_mode: str,
+                          status: str, secret_ref: str | None = None, metadata: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        clean_meta = Redactor.value(dict(metadata or {}))
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.connections(id,operation_id,account_id,marketplace_id,provider,read_mode,write_mode,secret_ref,status,metadata,verified_at)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now())
+                ON CONFLICT (operation_id,account_id,marketplace_id,provider) DO UPDATE
+                SET read_mode=EXCLUDED.read_mode, write_mode=EXCLUDED.write_mode, secret_ref=COALESCE(EXCLUDED.secret_ref,custom_amazonrobot.connections.secret_ref),
+                    status=EXCLUDED.status, metadata=EXCLUDED.metadata, verified_at=now(), updated_at=now()
+                RETURNING id,operation_id,account_id,marketplace_id,provider,read_mode,write_mode,secret_ref,status,metadata,verified_at,created_at,updated_at""",
+                (uuid4(), operation_id, account_id, marketplace_id, provider, read_mode, write_mode, secret_ref, status, Jsonb(clean_meta)),
+            ).fetchone()
+            return self._response(row)
+
+    def list_connections(self, context: Any) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,provider,read_mode,write_mode,secret_ref,status,metadata,verified_at,created_at,updated_at FROM {SCHEMA}.connections WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY provider",
+                (operation_id, account_id, marketplace_id),
+            ).fetchall()
+            return [self._response(row) for row in rows]
+
+    def record_listing_version(self, context: Any, *, product_id: UUID | str | None, sku: str, stage: str,
+                               revision: int = 1, base_version: str | None = None, payload: Mapping[str, Any] | None = None,
+                               diff: Mapping[str, Any] | None = None, proposal_id: UUID | str | None = None,
+                               approval_id: UUID | str | None = None, publication_attempt_id: UUID | str | None = None,
+                               created_by: str = "system") -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.listing_versions(id,operation_id,account_id,marketplace_id,product_id,sku,stage,revision,base_version,payload,diff,proposal_id,approval_id,publication_attempt_id,created_by)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                RETURNING id,operation_id,account_id,marketplace_id,product_id,sku,stage,revision,base_version,payload,diff,proposal_id,approval_id,publication_attempt_id,created_by,created_at""",
+                (uuid4(), operation_id, account_id, marketplace_id, UUID(str(product_id)) if product_id else None, sku,
+                 stage, revision, base_version, Jsonb(payload or {}), Jsonb(diff or {}),
+                 UUID(str(proposal_id)) if proposal_id else None, UUID(str(approval_id)) if approval_id else None,
+                 UUID(str(publication_attempt_id)) if publication_attempt_id else None, created_by),
+            ).fetchone()
+            return self._response(row)
+
+    def list_listing_versions(self, context: Any, *, product_id: UUID | str | None = None, sku: str | None = None) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            where = "operation_id=%s AND account_id=%s AND marketplace_id=%s"
+            params: list[Any] = [operation_id, account_id, marketplace_id]
+            if product_id:
+                where += " AND product_id=%s"
+                params.append(UUID(str(product_id)))
+            if sku:
+                where += " AND sku=%s"
+                params.append(sku)
+            rows = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,product_id,sku,stage,revision,base_version,payload,diff,proposal_id,approval_id,publication_attempt_id,created_by,created_at FROM {SCHEMA}.listing_versions WHERE {where} ORDER BY created_at DESC",
+                params,
+            ).fetchall()
+            return [self._response(row) for row in rows]
+
+    def add_asset(self, context: Any, *, product_id: UUID | str | None, asset_type: str, stage: str,
+                  url_or_ref: str, evidence_id: UUID | str | None = None, metadata: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.assets(id,operation_id,account_id,marketplace_id,product_id,asset_type,stage,url_or_ref,evidence_id,metadata)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                RETURNING id,operation_id,account_id,marketplace_id,product_id,asset_type,stage,url_or_ref,evidence_id,metadata,created_at""",
+                (uuid4(), operation_id, account_id, marketplace_id, UUID(str(product_id)) if product_id else None,
+                 asset_type, stage, url_or_ref, UUID(str(evidence_id)) if evidence_id else None, Jsonb(metadata or {})),
+            ).fetchone()
+            return self._response(row)
+
+    def list_assets(self, context: Any, *, product_id: UUID | str | None = None) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            where = "operation_id=%s AND account_id=%s AND marketplace_id=%s"
+            params: list[Any] = [operation_id, account_id, marketplace_id]
+            if product_id:
+                where += " AND product_id=%s"
+                params.append(UUID(str(product_id)))
+            rows = cur.execute(
+                f"SELECT id,operation_id,account_id,marketplace_id,product_id,asset_type,stage,url_or_ref,evidence_id,metadata,created_at FROM {SCHEMA}.assets WHERE {where} ORDER BY created_at DESC",
+                params,
+            ).fetchall()
+            return [self._response(row) for row in rows]
+
+    def list_catalog_and_offers(self, context: Any) -> dict[str, list[dict[str, Any]]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            items = [self._response(r) for r in cur.execute(f"SELECT id,asin,title,brand,product_type,category,observed_at FROM {SCHEMA}.catalog_items WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at", (operation_id, account_id, marketplace_id)).fetchall()]
+            offers = [self._response(r) for r in cur.execute(f"SELECT id,product_id,catalog_item_id,sku,asin,fulfillment_channel,state,price,currency,quantity FROM {SCHEMA}.seller_offers WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at", (operation_id, account_id, marketplace_id)).fetchall()]
+            return {"catalog_items": items, "seller_offers": offers}
+
+    def upsert_hypothesis(self, context: Any, *, hypothesis_id: UUID | str | None = None, case_id: UUID | str | None = None,
+                          product_id: UUID | str | None = None, statement: str, classification: str,
+                          explanation: str | None = None, evidence_refs: list[str] | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        row_id = UUID(str(hypothesis_id)) if hypothesis_id else uuid4()
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.hypotheses(id,operation_id,account_id,marketplace_id,case_id,product_id,statement,classification,explanation,evidence_refs)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (id) DO UPDATE
+                SET classification=EXCLUDED.classification, explanation=EXCLUDED.explanation, evidence_refs=EXCLUDED.evidence_refs,
+                    version=custom_amazonrobot.hypotheses.version+1, updated_at=now()
+                RETURNING id,operation_id,account_id,marketplace_id,case_id,product_id,statement,classification,explanation,evidence_refs,version,created_at,updated_at""",
+                (row_id, operation_id, account_id, marketplace_id, UUID(str(case_id)) if case_id else None,
+                 UUID(str(product_id)) if product_id else None, statement, classification, explanation, Jsonb(list(evidence_refs or []))),
+            ).fetchone()
+            return self._response(row)
+
+    def list_hypotheses(self, context: Any, *, case_id: UUID | str | None = None) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            where = "operation_id=%s AND account_id=%s AND marketplace_id=%s"
+            params: list[Any] = [operation_id, account_id, marketplace_id]
+            if case_id:
+                where += " AND case_id=%s"
+                params.append(UUID(str(case_id)))
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,case_id,product_id,statement,classification,explanation,evidence_refs,version,created_at,updated_at FROM {SCHEMA}.hypotheses WHERE {where} ORDER BY created_at DESC", params).fetchall()
+            return [self._response(row) for row in rows]
+
+    def record_verification(self, context: Any, *, case_id: UUID | str | None, target_type: str, target_id: str,
+                            outcome: str, observed_before: Mapping[str, Any], observed_after: Mapping[str, Any],
+                            evidence_refs: list[str], verified_by: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.verification_records(id,operation_id,account_id,marketplace_id,case_id,target_type,target_id,outcome,observed_before,observed_after,evidence_refs,verified_by)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                RETURNING id,operation_id,account_id,marketplace_id,case_id,target_type,target_id,outcome,observed_before,observed_after,evidence_refs,verified_by,verified_at""",
+                (uuid4(), operation_id, account_id, marketplace_id, UUID(str(case_id)) if case_id else None,
+                 target_type, target_id, outcome, Jsonb(observed_before), Jsonb(observed_after), Jsonb(list(evidence_refs)), verified_by),
+            ).fetchone()
+            return self._response(row)
+
+    def record_cost_model(self, context: Any, *, product_id: UUID | str, sku: str | None, currency: str,
+                          cogs: Decimal | None, fba_fee: Decimal | None, referral_pct: Decimal | None,
+                          shipping: Decimal | None, other_costs: Decimal | None, net_margin: Decimal | None,
+                          payload: Mapping[str, Any]) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            prev = cur.execute(f"SELECT COALESCE(MAX(revision),0) AS r FROM {SCHEMA}.cost_models WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s AND product_id=%s", (operation_id, account_id, marketplace_id, UUID(str(product_id)))).fetchone()
+            rev = int(prev["r"] if prev else 0) + 1
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.cost_models(id,operation_id,account_id,marketplace_id,product_id,sku,revision,currency,cogs,fba_fee,referral_pct,shipping,other_costs,net_margin,payload)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                RETURNING id,operation_id,account_id,marketplace_id,product_id,sku,revision,currency,cogs,fba_fee,referral_pct,shipping,other_costs,net_margin,payload,created_at""",
+                (uuid4(), operation_id, account_id, marketplace_id, UUID(str(product_id)), sku, rev, currency if len(currency) == 3 else "USD",
+                 cogs, fba_fee, referral_pct, shipping, other_costs, net_margin, Jsonb(payload)),
+            ).fetchone()
+            return self._response(row)
+
+    def upsert_campaign(self, context: Any, *, campaign_id: UUID | str | None = None, external_campaign_id: str | None = None,
+                        product_id: UUID | str | None = None, name: str, channel: str = "sponsored_products",
+                        status: str = "draft", daily_budget: Decimal | None = None, currency: str = "USD",
+                        metadata: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        cid = UUID(str(campaign_id)) if campaign_id else uuid4()
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.campaigns(id,operation_id,account_id,marketplace_id,external_campaign_id,product_id,name,channel,status,daily_budget,currency,metadata)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (id) DO UPDATE
+                SET status=EXCLUDED.status, daily_budget=EXCLUDED.daily_budget, metadata=EXCLUDED.metadata, updated_at=now()
+                RETURNING id,operation_id,account_id,marketplace_id,external_campaign_id,product_id,name,channel,status,daily_budget,currency,metadata,created_at,updated_at""",
+                (cid, operation_id, account_id, marketplace_id, external_campaign_id, UUID(str(product_id)) if product_id else None,
+                 name, channel, status, daily_budget, currency if len(currency) == 3 else "USD", Jsonb(metadata or {})),
+            ).fetchone()
+            return self._response(row)
+
+    def list_campaigns(self, context: Any) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,external_campaign_id,product_id,name,channel,status,daily_budget,currency,metadata,created_at,updated_at FROM {SCHEMA}.campaigns WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at DESC", (operation_id, account_id, marketplace_id)).fetchall()
+            return [self._response(row) for row in rows]
+
+    def upsert_experiment(self, context: Any, *, experiment_id: UUID | str | None = None, product_id: UUID | str | None = None,
+                          hypothesis: str, design: str, primary_metric: str, status: str = "draft",
+                          guardrails: list[Any] | None = None, decision_rules: list[Any] | None = None,
+                          evaluation: Mapping[str, Any] | None = None, decision: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        eid = UUID(str(experiment_id)) if experiment_id else uuid4()
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.experiments(id,operation_id,account_id,marketplace_id,product_id,hypothesis,design,primary_metric,status,guardrails,decision_rules,evaluation,decision)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (id) DO UPDATE
+                SET status=EXCLUDED.status, guardrails=EXCLUDED.guardrails, decision_rules=EXCLUDED.decision_rules,
+                    evaluation=COALESCE(EXCLUDED.evaluation,custom_amazonrobot.experiments.evaluation),
+                    decision=COALESCE(EXCLUDED.decision,custom_amazonrobot.experiments.decision),
+                    version=custom_amazonrobot.experiments.version+1, updated_at=now()
+                RETURNING id,operation_id,account_id,marketplace_id,product_id,hypothesis,design,primary_metric,status,guardrails,decision_rules,evaluation,decision,version,created_at,updated_at""",
+                (eid, operation_id, account_id, marketplace_id, UUID(str(product_id)) if product_id else None,
+                 hypothesis, design, primary_metric, status, Jsonb(list(guardrails or [])), Jsonb(list(decision_rules or [])),
+                 Jsonb(evaluation) if evaluation is not None else None, Jsonb(decision) if decision is not None else None),
+            ).fetchone()
+            return self._response(row)
+
+    def list_experiments(self, context: Any) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,product_id,hypothesis,design,primary_metric,status,guardrails,decision_rules,evaluation,decision,version,created_at,updated_at FROM {SCHEMA}.experiments WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s ORDER BY created_at DESC", (operation_id, account_id, marketplace_id)).fetchall()
+            return [self._response(row) for row in rows]
+
+    def record_metric_series(self, context: Any, *, product_id: UUID | str | None = None, sku: str | None = None,
+                             metric_name: str, period_start: str, period_end: str, value: Decimal | None,
+                             currency: str | None = None, coverage: str = "observed",
+                             evidence_id: UUID | str | None = None, metadata: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            row = cur.execute(
+                f"""INSERT INTO {SCHEMA}.metric_series(id,operation_id,account_id,marketplace_id,product_id,sku,metric_name,period_start,period_end,value,currency,coverage,evidence_id,metadata)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                RETURNING id,operation_id,account_id,marketplace_id,product_id,sku,metric_name,period_start,period_end,value,currency,coverage,evidence_id,metadata,created_at""",
+                (uuid4(), operation_id, account_id, marketplace_id, UUID(str(product_id)) if product_id else None, sku,
+                 metric_name, period_start, period_end, value, currency, coverage, UUID(str(evidence_id)) if evidence_id else None, Jsonb(metadata or {})),
+            ).fetchone()
+            return self._response(row)
+
+    def list_metric_series(self, context: Any, *, metric_name: str | None = None, start_date: str | None = None, end_date: str | None = None) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            where = "operation_id=%s AND account_id=%s AND marketplace_id=%s"
+            params: list[Any] = [operation_id, account_id, marketplace_id]
+            if metric_name:
+                where += " AND metric_name=%s"
+                params.append(metric_name)
+            if start_date:
+                where += " AND period_end >= %s"
+                params.append(start_date)
+            if end_date:
+                where += " AND period_start <= %s"
+                params.append(end_date)
+            rows = cur.execute(f"SELECT id,operation_id,account_id,marketplace_id,product_id,sku,metric_name,period_start,period_end,value,currency,coverage,evidence_id,metadata,created_at FROM {SCHEMA}.metric_series WHERE {where} ORDER BY period_start ASC,created_at ASC", params).fetchall()
+            return [self._response(row) for row in rows]
+
+    def save_orchestrator_session_plan(self, context: Any, *, command_id: str, objective: str, intent: str,
+                                       status: str, response: Mapping[str, Any], tasks: list[Any],
+                                       conflicts: list[Any], created_by: str) -> dict[str, Any]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        session_id = uuid4()
+        plan_id = uuid4()
+        with self._scoped(context) as cur:
+            sess = cur.execute(
+                f"""INSERT INTO {SCHEMA}.orchestrator_sessions(id,operation_id,account_id,marketplace_id,command_id,objective,intent,status,response,created_by)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (operation_id,command_id) DO UPDATE
+                SET status=EXCLUDED.status, response=EXCLUDED.response, updated_at=now()
+                RETURNING id,operation_id,account_id,marketplace_id,command_id,objective,intent,status,response,created_by,created_at,updated_at""",
+                (session_id, operation_id, account_id, marketplace_id, command_id, objective, intent, status, Jsonb(dict(response)), created_by),
+            ).fetchone()
+            assert sess is not None
+            plan = cur.execute(
+                f"""INSERT INTO {SCHEMA}.orchestrator_plans(id,session_id,operation_id,account_id,marketplace_id,tasks,conflicts,status)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                RETURNING id,session_id,tasks,conflicts,status,created_at""",
+                (plan_id, sess["id"], operation_id, account_id, marketplace_id, Jsonb(tasks), Jsonb(conflicts), "planned" if tasks else "advisory"),
+            ).fetchone()
+            return {"session": self._response(sess), "plan": self._response(plan) if plan else None}
+
+    def list_orchestrator_sessions(self, context: Any) -> list[dict[str, Any]]:
+        operation_id, account_id, marketplace_id = _context_values(context)
+        with self._scoped(context) as cur:
+            rows = cur.execute(
+                f"""SELECT s.id,s.command_id,s.objective,s.intent,s.status,s.response,s.created_by,s.created_at,
+                           (SELECT jsonb_agg(jsonb_build_object('id',p.id,'tasks',p.tasks,'conflicts',p.conflicts,'status',p.status))
+                            FROM {SCHEMA}.orchestrator_plans p WHERE p.session_id=s.id) AS plans
+                    FROM {SCHEMA}.orchestrator_sessions s
+                    WHERE s.operation_id=%s AND s.account_id=%s AND s.marketplace_id=%s
+                    ORDER BY s.created_at DESC LIMIT 50""",
+                (operation_id, account_id, marketplace_id),
+            ).fetchall()
+            return [self._response(row) for row in rows]
 
 
 def _cli() -> int:

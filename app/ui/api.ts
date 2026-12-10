@@ -950,6 +950,48 @@ export class ApiClient {
   async assessProgramAndSupport(context: OperationContext, input: { assessmentId: string; program: string; need: string; availability: 'available' | 'unavailable' | 'unknown'; eligibility: 'confirmed' | 'pending' | 'not_eligible' | 'unknown'; evidenceRefs?: string[]; economicsRef?: string | null; supportRecipient?: string | null; supportChannel?: string | null; supportBody?: string | null }): Promise<Record<string, unknown>> {
     return record(await this.request<unknown>('/programs/support/assess', { method: 'POST', body: JSON.stringify({ context: this.contextBody(context), assessment_id: input.assessmentId, program: input.program, need: input.need, availability: input.availability, eligibility: input.eligibility, evidence_refs: input.evidenceRefs ?? [], economics_ref: input.economicsRef ?? null, requirements: [], support_recipient: input.supportRecipient ?? null, support_channel: input.supportChannel ?? null, support_body: input.supportBody ?? null }) }));
   }
+
+  async metricSeries(context: OperationContext, options: { metricName?: string; startDate?: string; endDate?: string } = {}): Promise<Array<Record<string, unknown>>> {
+    const query = new URLSearchParams({ operation_id: context.id, account_id: context.accountId, marketplace_id: context.marketplaceId });
+    if (options.metricName) query.set('metric_name', options.metricName);
+    if (options.startDate) query.set('start_date', options.startDate);
+    if (options.endDate) query.set('end_date', options.endDate);
+    const payload = record(await this.request<unknown>(`/metrics/series?${query.toString()}`));
+    return array(payload.items).map(record);
+  }
+
+  async orchestratorSessions(context: OperationContext): Promise<Array<Record<string, unknown>>> {
+    const payload = record(await this.request<unknown>(`/orchestrator/sessions${this.scope(context)}`));
+    return array(payload.items).map(record);
+  }
+
+  async listingVersions(context: OperationContext, options: { productId?: string; sku?: string } = {}): Promise<Array<Record<string, unknown>>> {
+    const query = new URLSearchParams({ operation_id: context.id, account_id: context.accountId, marketplace_id: context.marketplaceId });
+    if (options.productId) query.set('product_id', options.productId);
+    if (options.sku) query.set('sku', options.sku);
+    const payload = record(await this.request<unknown>(`/listing-versions?${query.toString()}`));
+    return array(payload.items).map(record);
+  }
+
+  async productAssets(context: OperationContext, productId?: string): Promise<Array<Record<string, unknown>>> {
+    const query = this.scope(context) + (productId ? `&product_id=${encodeURIComponent(productId)}` : '');
+    const payload = record(await this.request<unknown>(`/assets${query}`));
+    return array(payload.items).map(record);
+  }
+
+  async inspectProductCatalog(context: OperationContext, productId: string): Promise<Record<string, unknown>> {
+    return record(await this.request<unknown>(`/products/${encodeURIComponent(productId)}/inspect`, { method: 'POST', body: JSON.stringify({ context: this.contextBody(context) }) }));
+  }
+
+  async downloadExportRendered(context: OperationContext, exportId: string, format: 'json' | 'csv' | 'xlsx' | 'html'): Promise<{ blob: Blob; filename: string }> {
+    const headers = new Headers();
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`);
+    const query = `${this.scopeFull(context)}&format=${encodeURIComponent(format)}`;
+    const response = await this.fetcher(`${this.baseUrl}/exports/${encodeURIComponent(exportId)}/download${query}`, { method: 'GET', headers, cache: 'no-store' });
+    if (!response.ok) throw new ApiError(`Falha ao baixar exportação (${format}).`, response.status, 'export_download_failed');
+    const blob = await response.blob();
+    return { blob, filename: `team-amazon-export-${exportId}.${format}` };
+  }
 }
 
 export const emptyOperationalData = (): OperationalData => ({ metrics: [], products: [], evidence: [], cases: [], tasks: [], proposals: [], generatedAt: null });

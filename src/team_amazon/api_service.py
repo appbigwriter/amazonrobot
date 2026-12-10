@@ -22,16 +22,44 @@ from zoneinfo import ZoneInfo
 from app.agents import (AccountHealthAgent, AdsAgent, CatalogAgent, ContentAgent,
                         CustomAgent, ExperimentsAgent, FinanceAgent, IntelligenceAgent,
                         LogisticsAgent, MarketAgent, ProgramsAgent, RulesAgent)
-from app.agents.runtime import AgentRegistry, SessionExecutor
-from app.contracts import AgentSpec, ContextScope, Limits
+from app.agents.runtime import AgentRegistry, SessionExecutor, ToolGateway
+from app.contracts import AgentSpec, ContextScope, Limits, ToolCall, ToolSpec
+from app.orchestrator.core import Orchestrator
 
 from .contracts import ConflictError, DomainError
-from .account_health import AccountHealthError, assess_account_health as _assess_account_health
-from .connectors import assess_ops_posture, build_capabilities_matrix
+from .account_health import (AccountHealthError, assess_account_health as _assess_account_health,
+                             prepare_correction_plan as _prepare_correction_plan,
+                             verify_resolution as _verify_resolution)
+from .ads_readiness import AdsReadinessError, assess_readiness as _assess_ads_readiness
+from .case_learning import CaseLearningError, consolidate_case_result as _consolidate_case_result
+from .case_lifecycle import (CaseLifecycleError, close_case as _close_case,
+                             reopen_case as _reopen_case, transition_case as _transition_case)
+from .catalog_quality import CatalogQualityError, inspect_catalog as _inspect_catalog
+from .connectors import (AmazonAdsApiClient, NotificationDispatcher, QuarantinedArtifactStore,
+                         SecretVaultProvider, SellerCentralSupportClient, SpApiCatalogPricingClient,
+                         SpApiListingsWriteClient, SpApiReportsClient, assess_ops_posture,
+                         build_capabilities_matrix, render_export_artifact)
+from .diagnostic_review import (DiagnosticReviewError, prepare_review as _prepare_review,
+                                resolve_contradiction as _resolve_contradiction,
+                                resolve_hypothesis as _resolve_hypothesis)
 from .evidence import EvidenceStore
 from .execution import AutonomyPolicy, AutonomyRule
+from .experiment_decisions import ExperimentDecisionError, record_experiment_decision as _record_experiment_decision
 from .incident_operations import IncidentOperationsError, assess_restore_gate as _assess_restore_gate, triage_incident as _triage_incident
-from .programs_support import ProgramSupportError, assess_program as _assess_program, prepare_support_dossier as _prepare_support_dossier
+from .listing_actions import ListingActionError, approve_listing_proposal as _approve_listing_proposal
+from .listing_diff import ListingDiffError, prepare_listing_proposal as _prepare_listing_proposal, verify_listing_result as _verify_listing_result
+from .listing_quality import ListingQualityError, validate_listing_package as _validate_listing_package
+from .listing_variations import VariationError, validate_variation_family as _validate_variation_family
+from .metric_quality import MetricObservation, MetricQualityError, derive_metric as _derive_metric
+from .programs_support import (ProgramSupportError, assess_program as _assess_program,
+                               compare_programs as _compare_programs,
+                               prepare_support_dossier as _prepare_support_dossier,
+                               review_support_dossier as _review_support_dossier)
+from .publication_reconciliation import PublicationReconciliationError, reconcile_publication as _reconcile_publication
+from .report_exports import ReportExportError, complete_export as _complete_export, download_export as _download_export, request_export as _request_export
+from .rules import RuleError, retrieve_rules as _retrieve_rules, validate_applicability as _validate_rule_applicability
+from .sync_service import CheckpointSync
+from .viability import ViabilityMatrix
 from .onboarding_flow import (OnboardingError, add_onboarding_product as _flow_add_product,
                               add_onboarding_source as _flow_add_source, create_onboarding_session,
                               next_onboarding_questions, prepare_diagnostic as _flow_prepare_diagnostic,
@@ -54,14 +82,17 @@ from .security import Redactor
 from .approval_service import ApprovalService
 from .exposure import assess_freshness, build_envelope_snapshot
 from .pilot_gate import PilotGateError, qualify_pilot
-from .offer_readiness import OfferReadinessError, assess_offer
-from .pricing_scenarios import PricingScenarioError, simulate_price_scenarios
-from .offer_readiness import compare_logistics
+from .offer_readiness import (OfferReadinessError, assess_offer, compare_logistics,
+                              propose_operational_limits as _propose_operational_limits)
+from .pricing_scenarios import (PricingScenarioError, propose_price_limit as _propose_price_limit,
+                                simulate_price_scenarios)
 from .limited_test import LimitedTestError, prepare_limited_test
 from .ads_monitoring import AdsMonitoringError, assess_ads_adjustment, monitor_ads_budget
 from .ads_stop_rules import StopRuleError, evaluate_stop_rules
 from .ads_exposure_report import AdsExposureReportError, build_ads_exposure_report
-from .experiments import ExperimentError, evaluate_experiment
+from .experiments import (ExperimentError, authorize_start as _authorize_experiment_start,
+                          draft_experiment as _draft_experiment, evaluate_experiment,
+                          monitor_guardrails as _monitor_guardrails)
 from .custom_readiness import CustomReadinessError, assess_custom, build_custom_model
 from .custom_flow import CustomFlowError, assess_custom_flow
 from .custom_proposals import (CustomProposalError, approve_custom_proposal,
@@ -1184,7 +1215,14 @@ class WorkerPlatform:
     def retire_knowledge_rule(self, context: Any, rule_id: str, **kwargs: Any) -> dict[str, Any]:
         return self._db().retire_knowledge_rule(context, rule_id, **kwargs)
 
-    def create_proposal(self, context: Any, **kwargs: Any) -> dict[str, Any]: return self._db().create_proposal(context, case_id=kwargs["case_id"], offer_ref=kwargs["offer_id"], revision=1, payload=kwargs["desired"], idempotency_key=kwargs.get("idempotency_key"))
+    def create_proposal(self, context: Any, **kwargs: Any) -> dict[str, Any]:
+        proposal = self._db().create_proposal(context, case_id=kwargs["case_id"], offer_ref=kwargs["offer_id"], revision=1, payload=kwargs["desired"], idempotency_key=kwargs.get("idempotency_key"))
+        if hasattr(self._db(), "record_listing_version"):
+            self._db().record_listing_version(
+                context, product_id=None, sku=str(kwargs["offer_id"]), stage="draft", revision=1,
+                payload=kwargs["desired"], proposal_id=proposal["id"], created_by="operator",
+            )
+        return proposal
     def create_proposal_revision(self, context: Any, proposal_id: str, *, expected_revision: int,
                                  payload: Mapping[str, Any], idempotency_key: str | None = None) -> dict[str, Any]:
         return self._db().create_proposal_revision(context, proposal_id, expected_revision=expected_revision,
@@ -1200,10 +1238,17 @@ class WorkerPlatform:
                         idempotency_key: str | None = None) -> dict[str, Any]:
         if not str(revision_id).isdigit() or int(revision_id) < 1:
             raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
-        return ApprovalService(self._db()).decide(context, proposal_id, revision=int(revision_id),
-                                                  payload_hash=payload_hash, actor_id=actor_id,
-                                                  decision=decision, reason=reason,
-                                                  idempotency_key=idempotency_key)
+        decision_row = ApprovalService(self._db()).decide(context, proposal_id, revision=int(revision_id),
+                                                          payload_hash=payload_hash, actor_id=actor_id,
+                                                          decision=decision, reason=reason,
+                                                          idempotency_key=idempotency_key)
+        if decision == 'approved' and hasattr(self._db(), 'record_listing_version'):
+            self._db().record_listing_version(
+                context, product_id=None, sku=str(decision_row.get('proposal_id') or proposal_id),
+                stage='approved', revision=int(revision_id), payload=decision_row.get('payload') or {},
+                proposal_id=proposal_id, approval_id=decision_row.get('id'), created_by=actor_id,
+            )
+        return decision_row
     def approve_proposal(self, context: Any, proposal_id: str, revision_id: str, *, payload_hash: str,
                          actor_id: str = "system", reason: str | None = None,
                          idempotency_key: str | None = None) -> dict[str, Any]:
@@ -1419,10 +1464,11 @@ class WorkerPlatform:
             raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
         approval = ApprovalService(self._db()).applicable_for_dispatch(context, proposal_id, revision=int(revision_id), payload=payload)
         return {'status': 'allowed', 'approval': approval, 'external_execution': False}
-    def prepare_execution(self, context: Any, *, proposal_id: str, revision_id: str, payload: Mapping[str, Any], idempotency_key: str, mode: str = 'assisted') -> dict[str, Any]:
+    def prepare_execution(self, context: Any, *, proposal_id: str, revision_id: str, payload: Mapping[str, Any], idempotency_key: str, mode: str = 'assisted', autonomy_rule_id: str | None = None) -> dict[str, Any]:
         if not str(revision_id).isdigit() or int(revision_id) < 1:
             raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
-        return self._db().prepare_execution(context, proposal_id=proposal_id, revision=int(revision_id), payload=payload, idempotency_key=idempotency_key, mode=mode)
+        extra = {'autonomy_rule_id': autonomy_rule_id} if autonomy_rule_id is not None else {}
+        return self._db().prepare_execution(context, proposal_id=proposal_id, revision=int(revision_id), payload=payload, idempotency_key=idempotency_key, mode=mode, **extra)
     def list_executions(self, context: Any, *, proposal_id: str | None = None) -> list[dict[str, Any]]:
         return self._db().list_executions(context, proposal_id=proposal_id)
     def prepare_publication_attempt(self, context: Any, *, proposal_id: str, revision_id: str,
@@ -1452,6 +1498,26 @@ class WorkerPlatform:
                                                            outcome=outcome,
                                                            external_reference=external_reference,
                                                            verification=verification)
+        try:
+            _reconcile_publication(
+                {"attempt_id": attempt_id, "proposal_id": result.get("proposal_id"),
+                 "context": {"operation_id": context.operation_id, "account_id": context.account_id, "marketplace_id": context.marketplace_id},
+                 "external_mutation": False},
+                provider_status="confirmed" if outcome == "confirmed" else ("partial" if outcome == "partial" else "unknown"),
+                observed=dict(verification) if verification else None,
+                observed_at=datetime.now(timezone.utc).isoformat(),
+                idempotency_key=str(result.get("idempotency_key") or f"rec-{attempt_id}"),
+                attempt_id=attempt_id,
+            )
+        except PublicationReconciliationError:
+            pass
+        if hasattr(self._db(), "record_listing_version"):
+            self._db().record_listing_version(
+                context, product_id=None, sku=str(result.get("proposal_id") or attempt_id),
+                stage="published" if outcome == "confirmed" else "pending",
+                revision=int(result.get("revision") or 1), payload=result.get("verification") or {},
+                proposal_id=result.get("proposal_id"), publication_attempt_id=attempt_id, created_by="reconciliation",
+            )
         result['external_mutation'] = False
         return result
     def send_execution(self, context: Any, execution_id: str, *, expected_version: int, idempotency_key: str) -> dict[str, Any]:
@@ -1551,15 +1617,42 @@ class WorkerPlatform:
                               for e in snapshot['evidences'][-20:]]}
         advice = advise_operation(facts, kwargs['message'], api_key=os.getenv('OPENAI_API_KEY', ''),
                                   model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'))
+        memory_entries: list[dict[str, Any]] = [{'summary': c.get('report', ''), 'status': c.get('status', '')} for c in snapshot['cases'][-10:]]
+        if hasattr(self._db(), 'list_knowledge_rules'):
+            for r in self._db().list_knowledge_rules(scope):
+                if r.get('status') == 'active':
+                    memory_entries.append({'specialty': 'rules', 'summary': r.get('title') or r.get('rule_ref', ''), 'status': 'active'})
+        orchestrator = Orchestrator()
+        plan = orchestrator.plan(
+            {
+                'command_id': kwargs['command_id'],
+                'objective': kwargs['message'],
+                'context': {'operation_id': scope.operation_id, 'account_id': scope.account_id, 'marketplace_id': scope.marketplace_id},
+                'memory': memory_entries,
+            },
+            memory=memory_entries,
+        )
+        plan_tasks = [{'task_id': t.task_id, 'specialty': t.specialty, 'goal': t.goal,
+                       'completion': t.completion, 'depends_on': list(t.depends_on), 'priority': t.priority}
+                      for t in plan.tasks]
+        conflicts = (orchestrator.history[-1].get('conflicts_detected') or []) if orchestrator.history else []
         case = self.create_case(scope, report=kwargs['message'], hypothesis='Aguardando evidências e definição do diagnóstico.',
                                 idempotency_key='conversation:' + kwargs['command_id'])
         response = {'case_id': case['id'], 'conversation_id': kwargs['command_id'], 'status': 'advice',
                     'answer': advice['answer'] + ('\n\nPara avançar: ' + ' '.join(advice['questions']) if advice['questions'] else ''),
                     'questions': advice['questions'], 'facts': advice['facts'], 'hypotheses': advice['hypotheses'],
-                    'missing_data': advice['missing_data'], 'sources': advice['evidence_refs']}
+                    'missing_data': advice['missing_data'], 'sources': advice['evidence_refs'],
+                    'plan_tasks': plan_tasks, 'conflicts': conflicts}
         response['references'] = [{'id': e['id'], 'source': e['source_type'], 'title': e['source_ref'],
                                   'revision': str(e['version']), 'observed_at': e['observed_at'], 'access': 'available'}
                                  for e in snapshot['evidences'] if e['id'] in advice['evidence_refs']]
+        if hasattr(self._db(), 'save_orchestrator_session_plan'):
+            self._db().save_orchestrator_session_plan(
+                scope, command_id=kwargs['command_id'], objective=kwargs['message'],
+                intent=orchestrator.commands.get(kwargs['command_id'], {}).get('intent', 'diagnose'),
+                status=plan.status, response=response, tasks=plan_tasks, conflicts=conflicts,
+                created_by=str(kwargs.get('actor_id') or 'operator'),
+            )
         self._record(scope, source, {'message': kwargs['message'], 'response': response,
                                     'provider': advice.get('provider'), 'usage': advice.get('usage', {})})
         return response
@@ -1627,6 +1720,18 @@ class WorkerPlatform:
         now = datetime.now(timezone.utc)
         evidence = self._db().create_evidence(context, source_type='manual:business_report', source_ref=name,
             checksum=parsed['checksum'], classification='business_report', observed_at=now, collected_at=now, metadata=metadata)
+        if hasattr(self._db(), 'record_metric_series'):
+            period_meta = parsed.get('period') or {}
+            p_start = str(period_meta.get('start') or now.date().isoformat())
+            p_end = str(period_meta.get('end') or now.date().isoformat())
+            for metric_key in ('sessions', 'page_views', 'orders', 'revenue'):
+                vals = [Decimal(str(r[metric_key])) for r in rows if r.get(metric_key) is not None]
+                if vals:
+                    self._db().record_metric_series(
+                        context, metric_name=metric_key, period_start=p_start, period_end=p_end,
+                        value=sum(vals), currency=getattr(context, 'currency', 'USD') if metric_key == 'revenue' else None,
+                        coverage='observed', evidence_id=evidence['id'], metadata={'source_ref': name, 'rows': len(vals)},
+                    )
         return {'status': 'imported', 'evidence_id': evidence['id'], 'rows_count': len(rows), 'accepted_count': len(rows), 'duplicate': False,
                 'period': parsed['period'], 'warnings': parsed['warnings'], 'checksum': parsed['checksum']}
 
@@ -1650,7 +1755,12 @@ class WorkerPlatform:
             case = self.get_case(context, case_id)
             if not case:
                 raise DomainError('parent_context_denied', 'Caso não pertence ao contexto autorizado.')
-        checksum = hashlib.sha256(raw).hexdigest()
+        scan = QuarantinedArtifactStore().scan_and_store(
+            context_key=f"{context.operation_id}:{context.account_id}:{context.marketplace_id}",
+            filename=clean_name,
+            content=raw,
+        )
+        checksum = scan['sha256']
         canonical_b64 = base64.b64encode(raw).decode('ascii')
         now = datetime.now(timezone.utc)
         metadata: dict[str, Any] = {
@@ -1659,7 +1769,13 @@ class WorkerPlatform:
             'size_bytes': len(raw),
             'uploaded_by': actor_id,
             'content_base64': canonical_b64,
+            'object_key': scan['object_key'],
+            'av_mode': scan['av_mode'],
+            'quarantined': scan['quarantined'],
+            'quarantine_reason': scan['quarantine_reason'],
         }
+        if scan['quarantined']:
+            raise DomainError('evidence_quarantined', f"Arquivo bloqueado pelo verificador: {scan['quarantine_reason']}.")
         if case_id is not None:
             metadata['case_id'] = case_id
         ev = self._db().create_evidence(
@@ -1680,9 +1796,9 @@ class WorkerPlatform:
         item = next((e for e in self._db().list_evidences(context) if str(e.get('id')) == str(evidence_id)), None)
         if not item:
             raise DomainError('evidence_not_found', 'Evidência não encontrada no contexto autorizado.')
-        if item.get('status') == 'quarantined':
-            raise DomainError('evidence_quarantined', 'Evidência em quarentena não pode ser baixada.')
         meta = item.get('metadata') or {}
+        if item.get('status') == 'quarantined' or meta.get('quarantined') is True:
+            raise DomainError('evidence_quarantined', 'Evidência em quarentena não pode ser baixada.')
         b64 = meta.get('content_base64')
         if not isinstance(b64, str) or not b64:
             raise DomainError('evidence_content_not_found', 'Evidência não possui arquivo anexado para download.')
@@ -2021,6 +2137,25 @@ class WorkerPlatform:
             agent_version=agent_version, currency=currency, idempotency_key=idempotency_key,
         )
 
+    def _build_tool_gateway(self, context: Any, scope: ContextScope) -> ToolGateway:
+        gateway = ToolGateway()
+        gateway.register(
+            ToolSpec("sql_read_products", mode="read", required_fields=("account_id", "marketplace_id"),
+                     allowed_specialties=()),
+            lambda **_kw: {"products": self.list_products(context)[:25]},
+        )
+        gateway.register(
+            ToolSpec("sql_read_evidences", mode="read", required_fields=("account_id", "marketplace_id"),
+                     allowed_specialties=()),
+            lambda **_kw: {"evidences_count": len(self._db().list_evidences(context))},
+        )
+        gateway.register(
+            ToolSpec("inspect_catalog_quality", mode="read", required_fields=("account_id", "marketplace_id", "product_id"),
+                     allowed_specialties=("catalog", "content", "intelligence")),
+            lambda product_id, **_kw: self.inspect_product_catalog(context, product_id, {}),
+        )
+        return gateway
+
     def run_agent_job(self, context: Any, job_id: str, *, expected_version: int, actor_id: str) -> dict[str, Any]:
         job = self._db().get_agent_job(context, job_id)
         if not job:
@@ -2047,29 +2182,58 @@ class WorkerPlatform:
             marketplace_id=str(getattr(context, 'marketplace_id', '') or context['marketplace_id']),
             operation_id=str(getattr(context, 'operation_id', '') or context['operation_id']),
         )
+        gateway = self._build_tool_gateway(context, scope)
         registry = AgentRegistry()
         registry.register(AgentSpec(specialty=specialty, version=str(job.get('agent_version') or 'v1'),
                                     output_fields=('status', 'findings', 'missing_data')))
-        executor = SessionExecutor(registry)
-        run = executor.start(str(job.get('task_id') or job['id']), specialty, scope, limits=Limits(max_steps=4))
-        payload = {**dict(job.get('payload') or {}), 'scope': scope.to_dict()}
+        executor = SessionExecutor(registry, gateway=gateway)
+        run = executor.start(str(job.get('task_id') or job['id']), specialty, scope, limits=Limits(max_steps=8))
+        raw_payload = dict(job.get('payload') or {})
+        tool_ctx: dict[str, Any] = {}
+        try:
+            prod_res = gateway.call(
+                ToolCall("sql_read_products", {"account_id": scope.account_id, "marketplace_id": scope.marketplace_id}, run.run_id, "read"),
+                specialty=specialty, scope=scope,
+            )
+            tool_ctx["products_in_context"] = len(prod_res.get("products", []))
+            ev_res = gateway.call(
+                ToolCall("sql_read_evidences", {"account_id": scope.account_id, "marketplace_id": scope.marketplace_id}, run.run_id, "read"),
+                specialty=specialty, scope=scope,
+            )
+            tool_ctx["evidences_in_context"] = ev_res.get("evidences_count", 0)
+        except Exception:
+            pass
+        payload = {**raw_payload, 'scope': scope.to_dict(), 'tool_context': tool_ctx}
         result = executor.execute(run.run_id, lambda _r: agent.analyze(payload))
+        computed_cost: Decimal | None = None
+        cost_status = 'unknown'
+        llm_usage: dict[str, Any] = {}
+        if raw_payload.get('use_llm') and os.getenv('OPENAI_API_KEY', '').strip():
+            advice = advise_operation({'product': [], 'evidence': [], 'tool_context': tool_ctx, 'marketplace_id': scope.marketplace_id},
+                                      str(raw_payload.get('objective') or f'Analisar {specialty}'),
+                                      api_key=os.getenv('OPENAI_API_KEY', ''), model=os.getenv('OPENAI_MODEL', 'gpt-4.1-mini'))
+            llm_usage = dict(advice.get('usage') or {})
+            total_tok = int(llm_usage.get('total_tokens') or 0)
+            if total_tok > 0:
+                computed_cost = (Decimal(total_tok) * Decimal('0.000001')).quantize(Decimal('0.000001'))
+                cost_status = 'estimated'
+        result_dict = {**result.to_dict(), 'tool_audit': gateway.audit, 'llm_usage': llm_usage}
         usage = self.record_usage(
             context,
             task_id=str(job.get('task_id') or job['id']),
             agent_id=f"{specialty}@{run.agent.version}",
             units=Decimal(str(run.steps)),
             currency=str(job.get('currency') or 'USD'),
-            cost=None,
-            cost_status='unknown',
+            cost=computed_cost,
+            cost_status=cost_status,
             period=datetime.now(timezone.utc).strftime('%Y-%m'),
-            metadata={'job_id': job['id'], 'actor_id': actor_id, 'cost_domain': 'ai'},
+            metadata={'job_id': job['id'], 'actor_id': actor_id, 'cost_domain': 'ai', 'tool_calls': len(gateway.audit)},
             idempotency_key=f"agent-job-usage:{job['id']}:v{running['version']}",
         )
         return self._db().update_agent_job(
             context, job_id, expected_version=int(running['version']), status=result.status,
-            steps=run.steps, cost=None, cost_status='unknown', usage_event_id=usage['id'],
-            result=result.to_dict(), error=({'errors': result.errors} if result.errors else None),
+            steps=run.steps, cost=computed_cost, cost_status=cost_status, usage_event_id=usage['id'],
+            result=result_dict, error=({'errors': result.errors} if result.errors else None),
             completed=True,
         )
 
@@ -2247,6 +2411,379 @@ class WorkerPlatform:
             configured = False
         items = build_capabilities_matrix(account_id, marketplace_id, os.environ, listings_read_configured=configured)
         return {'items': items, 'coverage': 'configured' if configured else 'unavailable', 'external_mutation': False}
+
+    # --- Pontos 3, 4, 5, 7: Executable Autonomy, Orphan Domain Modules & Conceptual Schema ---
+    def execute_with_autonomy(self, context: Any, *, proposal_id: str, revision_id: str, payload: Mapping[str, Any],
+                              rule_ref: str, action_class: str, amount: str, actor_id: str,
+                              idempotency_key: str) -> dict[str, Any]:
+        if not str(revision_id).isdigit() or int(revision_id) < 1:
+            raise DomainError('invalid_revision', 'Revisão de proposta inválida.')
+        pause = self._db().get_pause(context)
+        if pause.get('status') != 'running':
+            raise DomainError('pause_barrier_active', 'Barreira de pausa ativa bloqueia execução autônoma.')
+        rules = self.list_autonomy_rules(context)
+        rule_row = next((r for r in rules if r.get('rule_ref') == rule_ref and r.get('status') == 'active'), None)
+        if not rule_row:
+            raise DomainError('autonomy_rule_not_found', 'Regra de autonomia ativa não encontrada.')
+        sim = self.simulate_autonomy_rule(context, rule_ref=rule_ref, action_class=action_class, amount=amount)
+        if sim.get('status') != 'allowed':
+            raise DomainError('autonomy_policy_denied', f"Ação fora da janela da regra autônoma: {sim.get('status')}.")
+        p_hash = proposal_hash(payload)
+        proposals = self.list_proposals(context)
+        prop = next((p for p in proposals if str(p.get('id')) == str(proposal_id)), None)
+        if not prop:
+            raise DomainError('proposal_not_found', 'Proposta não encontrada.')
+        if prop.get('status') == 'draft':
+            self._db().record_approval(
+                context, proposal_id, revision=int(revision_id), payload=prop['payload'],
+                actor_id=f"autonomy:{rule_ref}", decision='approved',
+                reason=f"Aprovação autônoma autorizada pela regra {rule_ref}",
+                idempotency_key=f"auto-approve:{idempotency_key}",
+            )
+        prepared = self.prepare_execution(
+            context, proposal_id=proposal_id, revision_id=revision_id, payload=payload,
+            idempotency_key=f"auto-prep:{idempotency_key}", mode='autonomous',
+            autonomy_rule_id=str(rule_row['id']),
+        )
+        sent = self.send_execution(
+            context, str(prepared['id']), expected_version=int(prepared['version']),
+            idempotency_key=f"auto-send:{idempotency_key}",
+        )
+        return {'execution': sent, 'rule_ref': rule_ref, 'autonomy_rule_id': rule_row['id'], 'actor_id': actor_id}
+
+    def inspect_product_catalog(self, context: Any, product_id: str, payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        product = self.get_product(context, product_id)
+        data = dict(payload or {})
+        ctx_dict = {'operation_id': context.operation_id, 'account_id': context.account_id, 'marketplace_id': context.marketplace_id}
+        links = data.get('links') or ([{'asin': product.get('asin'), 'sku': product.get('sku'), 'offer_id': product.get('sku')}] if (product.get('asin') or product.get('sku')) else [])
+        try:
+            catalog_res = _inspect_catalog({
+                'context': ctx_dict, 'product_id': product_id, 'links': links,
+                'expected': data.get('expected') or {}, 'observed': product.get('observed') or {},
+            })
+            fields_in = data.get('fields') or [
+                {'name': k, 'value': v, 'validation': 'valid' if v else 'pending'}
+                for k, v in (product.get('attributes') or {}).items()
+            ]
+            listing_res = _validate_listing_package({
+                'product_id': product_id, 'marketplace_id': context.marketplace_id,
+                'base_version': str(product.get('version') or '1'), 'fields': fields_in,
+                'assets': data.get('assets') or [],
+            })
+            variation_res = None
+            if data.get('variation_family'):
+                variation_res = _validate_variation_family({
+                    'context': ctx_dict, 'product_id': product_id, **dict(data['variation_family']),
+                })
+        except (CatalogQualityError, ListingQualityError, VariationError) as exc:
+            raise DomainError(exc.code, f'Falha na inspeção de catálogo/listing: {exc.code}') from exc
+        ev = self._record(context, 'operator:catalog-inspection', {'catalog': catalog_res, 'listing': listing_res, 'variation': variation_res})
+        return {'catalog': catalog_res, 'listing': listing_res, 'variation': variation_res, 'evidence_id': ev['id'], 'external_mutation': False}
+
+    def preview_listing_diff(self, context: Any, *, product_id: str, proposed_payload: Mapping[str, Any],
+                             expected_base_version: str, proposal_id: str | None = None) -> dict[str, Any]:
+        product = self.get_product(context, product_id)
+        observed = product.get('observed') or {}
+        try:
+            diff_prop = _prepare_listing_proposal(
+                {'product_id': product_id, 'marketplace_id': context.marketplace_id,
+                 'base_version': str(product.get('version') or '1'), 'draft': dict(proposed_payload),
+                 'observed': observed},
+                proposal_id=proposal_id or f"preview-{product_id}",
+                expected_base_version=expected_base_version,
+            )
+            verification = _verify_listing_result(
+                diff_prop, observed, observed_base_version=str(product.get('version') or '1'),
+            )
+        except ListingDiffError as exc:
+            raise DomainError(exc.code, f'Conflito ou payload inválido no diff de listing: {exc.code}') from exc
+        return {'proposal': diff_prop, 'verification': verification, 'external_mutation': False}
+
+    def retrieve_context_rules(self, context: Any, *, category: str | None = None, program: str | None = None) -> dict[str, Any]:
+        raw_rules = self.list_rules(context) if hasattr(self, 'list_rules') else []
+        ctx_map = {'operation_id': context.operation_id, 'account_id': context.account_id,
+                   'marketplace_id': context.marketplace_id, 'category': category, 'program': program}
+        try:
+            retrieved = _retrieve_rules(raw_rules, context=ctx_map)
+        except RuleError:
+            retrieved = {'rules': raw_rules, 'conflicts': [], 'missing_data': []}
+        return {**retrieved, 'count': len(raw_rules), 'external_mutation': False}
+
+    def review_diagnostic_hypothesis(self, context: Any, case_id: str, *, action: str, objective: str = '',
+                                     hypothesis_id: str | None = None, statement: str | None = None,
+                                     classification: str | None = None, explanation: str | None = None,
+                                     field: str | None = None, selected_fact_id: str | None = None,
+                                     rationale: str | None = None, evidence_refs: list[str] | None = None) -> dict[str, Any]:
+        case = self.get_case(context, case_id)
+        if not case:
+            raise DomainError('case_not_found', 'Caso não encontrado.')
+        review_id = f"rev-{case_id}"
+        refs = list(evidence_refs or [])
+        corr = f"corr-{case_id}"
+        try:
+            review = _prepare_review(
+                review_id=review_id,
+                case={'case_id': case_id, 'operation_id': context.operation_id, 'account_id': context.account_id, 'marketplace_id': context.marketplace_id},
+                objective=objective or case.get('report', ''),
+                facts=[{'fact_id': selected_fact_id or 'f1', 'field': field or 'general', 'value': explanation or 'observed', 'evidence_refs': refs}] if refs else [],
+                hypotheses=[{'hypothesis_id': hypothesis_id or 'h1', 'statement': statement or case.get('hypothesis', ''), 'classification': 'hypothesis'}],
+                correlation_id=corr,
+            )
+            if action == 'resolve_hypothesis' and hypothesis_id and classification and explanation:
+                res = _resolve_hypothesis(
+                    review, hypothesis_id=hypothesis_id, classification=classification,
+                    explanation=explanation, evidence_refs=refs, expected_version=1, correlation_id=corr,
+                )
+            elif action == 'resolve_contradiction' and field and selected_fact_id and rationale:
+                res = _resolve_contradiction(
+                    review, field=field, selected_fact_id=selected_fact_id, rationale=rationale,
+                    evidence_refs=refs, expected_version=1, correlation_id=corr,
+                )
+            else:
+                res = review
+        except DiagnosticReviewError as exc:
+            raise DomainError(exc.code, f'Revisão diagnóstica inválida: {exc.code}') from exc
+        if hasattr(self._db(), 'upsert_hypothesis'):
+            self._db().upsert_hypothesis(
+                context, case_id=case_id, statement=statement or case.get('hypothesis', ''),
+                classification=classification if classification in {'observed', 'inferred', 'hypothesis', 'confirmed', 'disputed', 'unavailable'} else 'hypothesis',
+                explanation=explanation or rationale, evidence_refs=refs,
+            )
+        return {'review': res, 'external_mutation': False}
+
+    def transition_case_lifecycle(self, context: Any, case_id: str, *, target_status: str, expected_version: int,
+                                  actor_id: str, reason: str | None = None, resolution_summary: str | None = None,
+                                  evidence_refs: list[str] | None = None, outcome_status: str = 'verified',
+                                  limitations: list[str] | None = None, learning: list[Mapping[str, Any]] | None = None) -> dict[str, Any]:
+        case = self.get_case(context, case_id)
+        if not case:
+            raise DomainError('case_not_found', 'Caso não encontrado.')
+        if int(case['version']) != expected_version:
+            raise ConflictError('Versão do caso desatualizada.')
+        case_obj = {
+            'case_id': case_id, 'status': case['status'], 'version': expected_version,
+            'operation_id': context.operation_id, 'account_id': context.account_id, 'marketplace_id': context.marketplace_id,
+        }
+        refs = list(evidence_refs or [])
+        corr = f"case-tr-{case_id}-v{expected_version}"
+        try:
+            if target_status == 'completed':
+                transitioned = _close_case(
+                    case_obj, expected_version=expected_version, actor_id=actor_id, correlation_id=corr,
+                    resolution_summary=resolution_summary or 'Caso concluído com verificação.', evidence_refs=refs,
+                )
+                consolidated = _consolidate_case_result(
+                    case=transitioned, outcome_status=outcome_status,
+                    outcome_summary=resolution_summary or 'Caso consolidado.',
+                    evidence_refs=refs, limitations=list(limitations or []), follow_up=None,
+                    learning=list(learning or []), expected_version=transitioned['version'], correlation_id=corr,
+                )
+            elif case['status'] in {'completed', 'cancelled'} and target_status == 'investigating':
+                transitioned = _reopen_case(
+                    case_obj, expected_version=expected_version, actor_id=actor_id, correlation_id=corr,
+                    reason=reason or 'Reabertura para nova evidência.', evidence_refs=refs,
+                )
+                consolidated = None
+            else:
+                transitioned = _transition_case(
+                    case_obj, target_status=target_status, expected_version=expected_version,
+                    actor_id=actor_id, correlation_id=corr, reason=reason,
+                    evidence_refs=refs, resolution_summary=resolution_summary,
+                )
+                consolidated = None
+        except (CaseLifecycleError, CaseLearningError) as exc:
+            raise DomainError(exc.code, f'Transição de caso inválida: {exc.code}') from exc
+        updated = self._db().update_case(
+            context, case_id, expected_version=expected_version,
+            status=transitioned['status'], verified=(target_status == 'completed'),
+        )
+        if hasattr(self._db(), 'record_verification'):
+            self._db().record_verification(
+                context, case_id=case_id, target_type='case', target_id=case_id,
+                outcome=transitioned['status'], observed_before={'status': case['status']},
+                observed_after={'status': transitioned['status'], 'consolidated': consolidated},
+                evidence_refs=refs, verified_by=actor_id,
+            )
+        return {'case': updated, 'lifecycle': transitioned, 'consolidation': consolidated, 'external_mutation': False}
+
+    def draft_and_authorize_experiment(self, context: Any, *, hypothesis: str, design: str, population: list[str],
+                                       primary_metric: str, guardrails: list[Mapping[str, Any]], baseline_ref: str,
+                                       decision_rules: list[Mapping[str, Any]], product_id: str | None = None) -> dict[str, Any]:
+        exp_id = f"exp-{uuid4().hex[:8]}"
+        try:
+            draft = _draft_experiment(
+                experiment_id=exp_id, hypothesis=hypothesis, design=design, population=population,
+                intervention_proposal_ref=None, primary_metric=primary_metric,
+                guardrails=guardrails, baseline_ref=baseline_ref, decision_rules=decision_rules,
+                budget_policy_ref=None,
+            )
+        except ExperimentError as exc:
+            raise DomainError(exc.code, f'Rascunho de experimento inválido: {exc.code}') from exc
+        persisted = None
+        if hasattr(self._db(), 'upsert_experiment'):
+            persisted = self._db().upsert_experiment(
+                context, product_id=product_id, hypothesis=hypothesis, design=design,
+                primary_metric=primary_metric, status='draft', guardrails=guardrails, decision_rules=decision_rules,
+            )
+        return {'experiment': persisted or draft, 'draft': draft, 'external_mutation': False}
+
+    def record_experiment_decision_record(self, context: Any, *, experiment_id: str, reviewer_id: str,
+                                          decision: str, rationale: str, evaluation: Mapping[str, Any]) -> dict[str, Any]:
+        try:
+            rec = _record_experiment_decision(
+                experiment={'experiment_id': experiment_id, 'status': 'completed'},
+                evaluation=evaluation, decision_id=f"dec-{uuid4().hex[:8]}",
+                reviewer_id=reviewer_id, decision=decision, rationale=rationale,
+            )
+        except ExperimentDecisionError as exc:
+            raise DomainError(exc.code, f'Decisão de experimento inválida: {exc.code}') from exc
+        if hasattr(self._db(), 'upsert_experiment'):
+            try:
+                UUID(experiment_id)
+                self._db().upsert_experiment(
+                    context, experiment_id=experiment_id, hypothesis=str(evaluation.get('hypothesis') or 'Experimento'),
+                    design='controlled', primary_metric=str(evaluation.get('primary_metric') or 'conversion'),
+                    status='completed', evaluation=evaluation, decision=rec,
+                )
+            except Exception:
+                pass
+        return {'decision': rec, 'external_mutation': False}
+
+    def propose_commercial_price_limit(self, context: Any, *, scenarios: Mapping[str, Any],
+                                       minimum_contribution: str, approver_ref: str | None = None) -> dict[str, Any]:
+        try:
+            res = _propose_price_limit(scenarios, minimum_contribution=Decimal(minimum_contribution), approver_ref=approver_ref)
+        except (PricingScenarioError, InvalidOperation) as exc:
+            raise DomainError(getattr(exc, 'code', 'price_limit_invalid'), 'Proposta de limite de preço inválida.') from exc
+        return {**res, 'external_mutation': False}
+
+    def propose_logistics_operational_limits(self, context: Any, *, assessment: Mapping[str, Any], demand_units: int) -> dict[str, Any]:
+        try:
+            res = _propose_operational_limits(assessment, demand_units=demand_units)
+        except OfferReadinessError as exc:
+            raise DomainError(exc.code, 'Limites operacionais inválidos.') from exc
+        return {**res, 'external_mutation': False}
+
+    def compare_amazon_programs(self, context: Any, *, assessments: list[Mapping[str, Any]], need: str) -> dict[str, Any]:
+        try:
+            res = _compare_programs(assessments, account_id=context.account_id, marketplace_id=context.marketplace_id, need=need)
+        except ProgramSupportError as exc:
+            raise DomainError(exc.code, 'Comparação de programas inválida.') from exc
+        return {**res, 'external_mutation': False}
+
+    def review_support_case_dossier(self, context: Any, *, dossier: Mapping[str, Any], reviewer_id: str, approved: bool = False) -> dict[str, Any]:
+        try:
+            res = _review_support_dossier(
+                dossier, context={'operation_id': context.operation_id, 'account_id': context.account_id, 'marketplace_id': context.marketplace_id},
+                reviewer_id=reviewer_id, approved=approved,
+            )
+        except ProgramSupportError as exc:
+            raise DomainError(exc.code, 'Revisão de dossiê de suporte inválida.') from exc
+        return {**res, 'external_mutation': False}
+
+    def verify_account_health_resolution(self, context: Any, *, before: Mapping[str, Any], after: Mapping[str, Any],
+                                         evidence_refs: list[str], observed_at: str) -> dict[str, Any]:
+        try:
+            res = _verify_resolution(before, after, evidence_refs=evidence_refs, observed_at=observed_at)
+        except AccountHealthError as exc:
+            raise DomainError(exc.code, 'Verificação de resolução inválida.') from exc
+        return {**res, 'external_mutation': False}
+
+    def prepare_health_correction_plan(self, context: Any, *, findings: list[Mapping[str, Any]],
+                                       case_ref: str, owner_id: str, authorized: bool = False) -> dict[str, Any]:
+        try:
+            res = _prepare_correction_plan(findings, case_ref=case_ref, owner_id=owner_id, authorized=authorized)
+        except AccountHealthError as exc:
+            raise DomainError(exc.code, 'Plano de correção inválido.') from exc
+        return {**res, 'external_mutation': False}
+
+    def derive_quality_metric(self, context: Any, *, metric_id: str, numerator_value: Decimal,
+                              denominator_value: Decimal, period: str, source_ref: str) -> dict[str, Any]:
+        try:
+            num = MetricObservation(metric_id=f"{metric_id}:num", value=numerator_value, period=period, source_ref=source_ref, status='observed')
+            den = MetricObservation(metric_id=f"{metric_id}:den", value=denominator_value, period=period, source_ref=source_ref, status='observed')
+            derived = _derive_metric(metric_id, num, den)
+        except MetricQualityError as exc:
+            raise DomainError(exc.code, 'Cálculo de métrica derivada inválido.') from exc
+        return {'metric_id': derived.metric_id, 'value': str(derived.value) if derived.value is not None else None,
+                'status': derived.status, 'period': derived.period, 'reason': derived.reason, 'external_mutation': False}
+
+    def upsert_operation_context(self, context: Any, *, account_name: str, marketplace_name: str, language: str = 'en_US') -> dict[str, Any]:
+        if hasattr(self._db(), 'upsert_operation_context'):
+            return self._db().upsert_operation_context(
+                context, account_name=account_name, marketplace_name=marketplace_name,
+                currency=getattr(context, 'currency', 'USD'), timezone_name=getattr(context, 'timezone', 'UTC'), language=language,
+            )
+        return {'operation_id': context.operation_id, 'account_id': context.account_id, 'marketplace_id': context.marketplace_id,
+                'account_name': account_name, 'marketplace_name': marketplace_name}
+
+    def list_catalog_and_offers(self, context: Any) -> dict[str, list[dict[str, Any]]]:
+        if hasattr(self._db(), 'list_catalog_and_offers'):
+            return self._db().list_catalog_and_offers(context)
+        return {'catalog_items': [], 'seller_offers': []}
+
+    def list_listing_versions(self, context: Any, *, product_id: str | None = None, sku: str | None = None) -> list[dict[str, Any]]:
+        if hasattr(self._db(), 'list_listing_versions'):
+            return self._db().list_listing_versions(context, product_id=product_id, sku=sku)
+        return []
+
+    def add_asset(self, context: Any, *, product_id: str | None, asset_type: str, stage: str,
+                  url_or_ref: str, evidence_id: str | None = None, metadata: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        if hasattr(self._db(), 'add_asset'):
+            return self._db().add_asset(context, product_id=product_id, asset_type=asset_type, stage=stage,
+                                        url_or_ref=url_or_ref, evidence_id=evidence_id, metadata=metadata)
+        return {'id': str(uuid4()), 'product_id': product_id, 'asset_type': asset_type, 'stage': stage, 'url_or_ref': url_or_ref}
+
+    def list_assets(self, context: Any, *, product_id: str | None = None) -> list[dict[str, Any]]:
+        if hasattr(self._db(), 'list_assets'):
+            return self._db().list_assets(context, product_id=product_id)
+        return []
+
+    def list_metric_series(self, context: Any, *, metric_name: str | None = None, start_date: str | None = None, end_date: str | None = None) -> list[dict[str, Any]]:
+        if hasattr(self._db(), 'list_metric_series'):
+            return self._db().list_metric_series(context, metric_name=metric_name, start_date=start_date, end_date=end_date)
+        return []
+
+    def list_orchestrator_sessions(self, context: Any) -> list[dict[str, Any]]:
+        if hasattr(self._db(), 'list_orchestrator_sessions'):
+            return self._db().list_orchestrator_sessions(context)
+        return []
+
+    def run_checkpoint_sync(self, context: Any, *, provider: str = 'amazon_sp_api_reports',
+                            rows: list[Mapping[str, Any]] | None = None) -> dict[str, Any]:
+        client = SpApiReportsClient(SecretVaultProvider())
+        sync = CheckpointSync(self._db())
+        collected: list[dict[str, Any]] = []
+        result = sync.run(
+            context, provider,
+            fetch_page=lambda cursor: client.fetch_page(account_id=context.account_id, marketplace_id=context.marketplace_id, cursor=cursor, rows_override=rows),
+            persist_page=lambda batch: collected.extend(dict(item) for item in batch),
+        )
+        return {'status': result.status, 'items_seen': result.items_seen, 'pages': result.pages,
+                'warnings': list(result.warnings), 'external_mutation': False}
+
+    def dispatch_notification_channel(self, context: Any, *, channel: str, recipient: str, subject: str, body: str,
+                                      quiet_hours_active: bool = False) -> dict[str, Any]:
+        return NotificationDispatcher(SecretVaultProvider()).dispatch(
+            channel=channel, recipient=recipient, subject=subject, body=body, quiet_hours_active=quiet_hours_active,
+        )
+
+    def render_export_download(self, context: Any, export_id: str, *, fmt: str = 'json', actor_id: str) -> tuple[bytes, str, str]:
+        export = self.get_export(context, export_id)
+        if not export:
+            raise DomainError('export_not_found', 'Exportação não encontrada no contexto.')
+        try:
+            job = _request_export(
+                export_id=str(export['id']), report_id=str((export.get('payload') or {}).get('report', {}).get('report_id') or export['kind']),
+                scope={'operation_id': context.operation_id, 'account_id': context.account_id, 'marketplace_id': context.marketplace_id},
+                actor_id=actor_id, requested_at=str(export.get('created_at') or datetime.now(timezone.utc).isoformat()),
+            )
+            ready = _complete_export(job, artifact_ref=f"export:{export['id']}", generated_at=datetime.now(timezone.utc).isoformat())
+            _download_export(ready, context={'operation_id': context.operation_id, 'account_id': context.account_id, 'marketplace_id': context.marketplace_id},
+                             access_allowed=True, now=datetime.now(timezone.utc).isoformat())
+        except ReportExportError:
+            pass
+        return render_export_artifact(export, fmt=fmt)
 
 
 def _agents() -> dict[str, Any]:
