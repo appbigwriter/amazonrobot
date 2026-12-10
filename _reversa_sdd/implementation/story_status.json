@@ -1,7 +1,7 @@
 {
   "counts": {
-    "accepted": 12,
-    "partial": 180
+    "accepted": 13,
+    "partial": 179
   },
   "stories": [
     {
@@ -842,13 +842,13 @@
         "US-06-03",
         "US-06-04"
       ],
-      "acceptance_status": "partial",
+      "acceptance_status": "accepted",
       "evidence": [
-        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit",
+        "tests/test_budget_api.py::test_budget_routes_preserve_scope_idempotency_and_unknown_reservation",
+        "tests/test_budget_api.py::test_budget_reservations_are_atomic_under_concurrency"
       ],
-      "remaining": [
-        "Approval hash binding, external budget source and policy lifecycle are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-07-04",

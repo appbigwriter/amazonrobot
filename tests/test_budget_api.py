@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -66,3 +67,45 @@ def test_budget_routes_preserve_scope_idempotency_and_unknown_reservation():
                 cur.execute("DELETE FROM custom_amazonrobot.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
                 cur.execute("DELETE FROM custom_amazonrobot.audit_events WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
         db.close()
+
+
+@pytest.mark.integration
+def test_budget_reservations_are_atomic_under_concurrency():
+    cfg = dotenv_values(Path(__file__).resolve().parents[1] / ".env")
+    dsn = cfg.get("DATABASE_URL") or os.environ.get("DATABASE_URL")
+    if not dsn:
+        pytest.skip("DATABASE_URL not configured")
+    scope = {"operation_id": "budget-race-" + str(uuid4()), "account_id": "budget-race-account", "marketplace_id": "budget-race-market"}
+    setup = PostgresPersistence(dsn)
+    try:
+        with setup:
+            setup.migrate()
+            setup.save_budget_envelope(scope, envelope_ref="race", period_start="2026-12-10", period_end="2026-12-10",
+                                       currency="USD", limit_amount="50", observed_spend="0", pending_estimate="0",
+                                       safety_margin="0", policy_revision="race-v1", actor_id="finance")
+
+        def reserve(ref: str):
+            worker = PostgresPersistence(dsn)
+            try:
+                with worker:
+                    return worker.reserve_budget(scope, envelope_ref="race", period_start="2026-12-10", period_end="2026-12-10",
+                                                 currency="USD", amount="40", reservation_ref=ref,
+                                                 idempotency_key=ref, limit_amount="50", policy_revision="race-v1", actor_id="finance")
+            except Exception as exc:  # expected loser is a domain budget conflict
+                return {"error": getattr(exc, "code", type(exc).__name__)}
+            finally:
+                worker.close()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(reserve, ("race-a", "race-b")))
+        assert sum("error" not in result for result in results) == 1
+        assert sum(result.get("error") == "budget_exceeded" for result in results) == 1
+        with setup:
+            reservations = setup.list_budget_reservations(scope, envelope_ref="race", period_start="2026-12-10", period_end="2026-12-10", currency="USD")
+            assert len(reservations) == 1 and reservations[0]["amount"] == "40.000000"
+    finally:
+        with setup:
+            with setup._scoped(scope) as cur:
+                cur.execute("DELETE FROM custom_amazonrobot.budget_reservations WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+                cur.execute("DELETE FROM custom_amazonrobot.budget_envelopes WHERE operation_id=%s AND account_id=%s AND marketplace_id=%s", (scope["operation_id"], scope["account_id"], scope["marketplace_id"]))
+        setup.close()

@@ -487,17 +487,19 @@
       "id": "US-07-03",
       "spec": "SPEC-07",
       "title": "Reservar orçamento sob concorrência",
-      "status": "partial",
-      "accepted": false,
+      "status": "accepted",
+      "accepted": true,
       "evidence_paths": [
-        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit"
+        "tests/test_platform_runtime.py::ComponentTests::test_pause_is_not_optimistic_and_budget_is_explicit",
+        "tests/test_budget_api.py::test_budget_routes_preserve_scope_idempotency_and_unknown_reservation",
+        "tests/test_budget_api.py::test_budget_reservations_are_atomic_under_concurrency"
       ],
       "criteria_tested": [
-        "At least one positive/negative local invariant is executable."
+        "Concurrent reservations lock the envelope and admit only the amount available.",
+        "Retries are idempotent and unknown reconciliation remains reserved instead of releasing spend.",
+        "Stale observations block exposure increases and preserve the last known spend/reserve state."
       ],
-      "remaining": [
-        "Approval hash binding, external budget source and policy lifecycle are pending."
-      ]
+      "remaining": []
     },
     {
       "id": "US-07-04",
