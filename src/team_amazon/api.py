@@ -2636,6 +2636,26 @@ def create_app(platform: WorkerPlatform | None = None, authority: AuthorityStore
         )
         return result
 
+    @application.post('/api/amazon/import/preview')
+    def preview_amazon_import(body: AmazonImportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        actor, _access = context_auth(body.context, None, 'read', credentials)
+        try:
+            result = store.preview_amazon_import(body.context, restart=body.restart)
+        except (AmazonReadError, DomainError) as exc:
+            error_code = _safe_amazon_error_code(getattr(exc, 'code', None), 'amazon_import_preview_failed')
+            store._db().append_audit(body.context, actor_id=actor, actor_type='human',
+                                     action='amazon:listings-import-preview', object_type='amazon_import',
+                                     object_id=body.context.operation_id, result='failed',
+                                     metadata={'restart': body.restart, 'error_code': error_code})
+            raise
+        store._db().append_audit(body.context, actor_id=actor, actor_type='human',
+                                 action='amazon:listings-import-preview', object_type='amazon_import',
+                                 object_id=body.context.operation_id, result='preview',
+                                 metadata={'restart': body.restart, 'items_seen': result['items_seen'],
+                                           'new_count': result['new_count'], 'update_count': result['update_count'],
+                                           'conflict_count': result['conflict_count'], 'has_more': result['has_more']})
+        return result
+
     @application.post('/api/reports/import')
     def import_report(body: ReportPayload, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         actor, _access = context_auth(body.context, None, 'import', credentials)

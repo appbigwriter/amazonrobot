@@ -119,6 +119,21 @@ def test_import_page_evidence_idempotency_key_hashes_opaque_cursor(monkeypatch):
     assert repository.evidence["idempotency_key"].startswith("amazon-import:")
 
 
+def test_import_preview_reports_conflict_without_persisting(monkeypatch):
+    configure(monkeypatch)
+    monkeypatch.setattr(service, "AmazonReadClient", ConflictingAsinProvider)
+    repository = ImportRepository(existing_products=[
+        {"id": "p-1", "sku": "SKU-1", "asin": "ASIN-OLD", "version": 1},
+    ])
+    result = WorkerPlatform(repository).preview_amazon_import(CONTEXT)
+    assert result["status"] == "preview"
+    assert result["conflict_count"] == 1
+    assert result["conflicts"][0]["sku"] == "SKU-1"
+    assert result["external_mutation"] is False
+    assert repository.checkpoint is None
+    assert repository.evidence is None
+
+
 def test_import_rejects_listing_without_marketplace_summary(monkeypatch):
     configure(monkeypatch)
     monkeypatch.setattr(service, "AmazonReadClient", MissingSummaryProvider)

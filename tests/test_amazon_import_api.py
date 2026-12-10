@@ -38,6 +38,12 @@ class ImportPlatform(WorkerPlatform):
             "products": [{"id": "p-1"}], "message": "fixture page",
         }
 
+    def preview_amazon_import(self, context, restart=False):
+        self.calls.append((context, restart))
+        return {"status": "preview", "items_seen": 2, "new_count": 1,
+                "update_count": 1, "conflict_count": 0, "conflicts": [],
+                "has_more": False, "external_mutation": False}
+
 
 def _auth(monkeypatch):
     monkeypatch.setenv("AUTHORITY_OPERATOR_TOKEN", "amazon-import-token")
@@ -63,6 +69,20 @@ def test_amazon_import_audits_safe_summary_and_restart(monkeypatch):
     assert event["result"] == "partial"
     assert event["metadata"] == {"restart": True, "imported_count": 2, "has_more": True}
     assert "products" not in event["metadata"]
+
+
+def test_amazon_import_preview_is_read_only_and_audited(monkeypatch):
+    headers = _auth(monkeypatch)
+    backend = ImportBackend()
+    platform = ImportPlatform(backend)
+    with TestClient(create_app(platform)) as client:
+        response = client.post("/api/amazon/import/preview",
+                               json={"context": SCOPE}, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["external_mutation"] is False
+    event = next(event for event in backend.audit if event["action"] == "amazon:listings-import-preview")
+    assert event["metadata"] == {"restart": False, "items_seen": 2, "new_count": 1,
+                                  "update_count": 1, "conflict_count": 0, "has_more": False}
 
 
 def test_amazon_import_denies_foreign_context_before_service(monkeypatch):

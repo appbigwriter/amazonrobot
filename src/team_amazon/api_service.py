@@ -2012,6 +2012,48 @@ class WorkerPlatform:
         with self._sync_lock:
             return self._import_amazon_locked(context, restart)
 
+    def preview_amazon_import(self, context: Any, restart: bool = False) -> dict[str, Any]:
+        """Preview one Listings Items page without changing DB state."""
+        if not isinstance(restart, bool):
+            raise DomainError('restart_invalid', 'O parâmetro restart deve ser booleano.')
+        settings = AmazonSettings.from_env(self._amazon_runtime_env())
+        if context.account_id != settings.seller_id or context.marketplace_id != settings.marketplace_id:
+            raise DomainError('amazon_context_mismatch', 'A conta Amazon não corresponde ao contexto autorizado.')
+        try:
+            marketplace_defaults(context.marketplace_id)
+        except UnknownMarketplace:
+            raise DomainError('unsupported_marketplace', 'O marketplace não possui contrato local validado.') from None
+        checkpoint = self._db().get_checkpoint(context, 'amazon:listings')
+        cursor = checkpoint.get('next_token') if checkpoint and not restart and checkpoint.get('status') in {'partial', 'failed'} else None
+        client = AmazonReadClient(settings)
+        try:
+            page = client.search_listings(page_token=cursor)
+        finally:
+            client.close()
+        _validate_import_page(page, settings.marketplace_id)
+        existing = {p.get('sku'): p for p in self._db().list_products(context, include_archived=True)}
+        new_count = 0
+        update_count = 0
+        conflicts: list[dict[str, Any]] = []
+        for item in page['items']:
+            summary = (item.get('summaries') or [{}])[0]
+            sku = str(item.get('sku') or '')
+            asin = summary.get('asin')
+            previous = existing.get(sku)
+            if previous is None:
+                new_count += 1
+            elif previous.get('asin') and asin and previous.get('asin') != asin:
+                if len(conflicts) < 50:
+                    conflicts.append({'sku': sku, 'existing_asin': str(previous.get('asin')), 'amazon_asin': str(asin)})
+            else:
+                update_count += 1
+        pagination = page.get('pagination') or {}
+        return {
+            'status': 'preview', 'items_seen': len(page['items']), 'new_count': new_count,
+            'update_count': update_count, 'conflict_count': len(conflicts), 'conflicts': conflicts,
+            'has_more': bool(pagination.get('nextToken')), 'external_mutation': False,
+        }
+
     def _import_amazon_locked(self, context: Any, restart: bool) -> dict:
         if not isinstance(restart, bool):
             raise DomainError('restart_invalid', 'O parâmetro restart deve ser booleano.')
