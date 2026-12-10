@@ -21,6 +21,14 @@ def test_gateway_isolates_account_and_requires_action_authorization():
     assert gateway.audit[-1]["status"] == "denied"
 
 
+def test_gateway_isolates_operation_scope():
+    gateway = ToolGateway()
+    gateway.register(ToolSpec("read_snapshot", "read", ("catalog",), ("operation_id",)), lambda **kwargs: kwargs)
+    scope = ContextScope("a1", "m1", operation_id="op-1")
+    with pytest.raises(AccessDenied, match="operation_scope_mismatch"):
+        gateway.call(ToolCall("read_snapshot", {"operation_id": "op-2"}, "r1", "read"), specialty="catalog", scope=scope)
+
+
 def test_executor_stops_at_step_limit_and_preserves_partial_result():
     registry = AgentRegistry()
     registry.register(AgentSpec("health", "v1", ("status",)))
@@ -29,6 +37,17 @@ def test_executor_stops_at_step_limit_and_preserves_partial_result():
     result = executor.execute(run.run_id, lambda _: AgentResult("completed"))
     assert result.status == "blocked"
     assert result.errors[0]["code"] == "limit_exceeded"
+
+
+def test_executor_uses_loop_guard_for_step_and_cost_limits():
+    registry = AgentRegistry()
+    registry.register(AgentSpec("health", "v1", ("status",)))
+    executor = SessionExecutor(registry)
+    run = executor.start("t-guard", "health", ContextScope("a1", "m1"), limits=Limits(max_steps=1, cost_ceiling=0.1))
+    result = executor.execute(run.run_id, lambda current: (setattr(current, "cost", 0.2) or AgentResult("completed")))
+    assert result.status == "blocked"
+    assert result.errors[0]["message"] == "cost_ceiling"
+    assert executor.loop_guards[run.run_id].steps == 1
 
 
 def test_executor_rejects_structurally_invalid_callback_output():

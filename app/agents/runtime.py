@@ -35,6 +35,23 @@ class OutputValidationError(RuntimeErrorBase):
     code = "invalid_output"
 
 
+class LoopGuard:
+    """Per-run step/cost guard used by the executor, not just a policy object."""
+
+    def __init__(self, max_steps: int, max_cost: float | None = None) -> None:
+        self.max_steps = max(0, int(max_steps))
+        self.max_cost = float("inf") if max_cost is None else max(0.0, float(max_cost))
+        self.steps = 0
+        self.cost = 0.0
+
+    def consume(self, cost: float = 0.0) -> bool:
+        if self.steps >= self.max_steps or self.cost + float(cost) > self.max_cost:
+            return False
+        self.steps += 1
+        self.cost += float(cost)
+        return True
+
+
 class AgentRegistry:
     """Version-pinned registry. Registration rejects incomplete contracts."""
 
@@ -117,6 +134,8 @@ class ToolGateway:
         return handler(**dict(call.args))
 
     def _check_scope(self, args: Mapping[str, Any], scope: ContextScope) -> None:
+        if args.get("operation_id") and scope.operation_id and args["operation_id"] != scope.operation_id:
+            raise AccessDenied("operation_scope_mismatch")
         if args.get("account_id") and args["account_id"] != scope.account_id:
             raise AccessDenied("account_scope_mismatch")
         if args.get("marketplace_id") and args["marketplace_id"] != scope.marketplace_id:
@@ -136,12 +155,14 @@ class SessionExecutor:
         self.registry = registry
         self.gateway = gateway or ToolGateway()
         self.runs: dict[str, AgentRun] = {}
+        self.loop_guards: dict[str, LoopGuard] = {}
 
     def start(self, task_id: str, specialty: str, scope: ContextScope,
               *, version: str | None = None, limits: Limits | None = None) -> AgentRun:
         spec = self.registry.resolve(specialty, version)
         run = AgentRun(str(uuid.uuid4()), task_id, spec, scope, limits or Limits(), status="validating_context")
         self.runs[run.run_id] = run
+        self.loop_guards[run.run_id] = LoopGuard(run.limits.max_steps, run.limits.cost_ceiling)
         return run
 
     def pause(self, run_id: str, reason: str = "requested") -> AgentRun:
@@ -162,14 +183,16 @@ class SessionExecutor:
         run = self._get(run_id)
         if run.paused:
             return AgentResult("blocked", errors=[{"code": "paused", "message": "run_is_paused"}])
-        if run.steps >= run.limits.max_steps:
-            return self._limit_result(run, "max_steps")
+        guard = self.loop_guards[run_id]
+        if not guard.consume():
+            return self._limit_result(run, "max_steps" if guard.steps >= guard.max_steps else "cost_ceiling")
         run.status = "executing"
-        run.steps += 1
+        run.steps = guard.steps
         try:
             result = callback(run)
             self.registry.validate_result(run.agent, result)
             if run.cost > (run.limits.cost_ceiling or float("inf")):
+                guard.cost = run.cost
                 return self._limit_result(run, "cost_ceiling")
             run.result = result
             run.status = result.status

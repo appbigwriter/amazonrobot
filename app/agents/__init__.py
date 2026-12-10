@@ -1,6 +1,6 @@
 """Assistive, provider-agnostic specialist agents."""
 
-from .runtime import AgentRegistry, OutputValidationError, SessionExecutor, ToolGateway
+from .runtime import AgentRegistry, LoopGuard, OutputValidationError, SessionExecutor, ToolGateway
 from .specialists import (
     AccountHealthAgent, AdsAgent, CatalogAgent, ContentAgent, CustomAgent,
     FinanceAgent, IntelligenceAgent, LogisticsAgent, MarketAgent,
@@ -8,7 +8,7 @@ from .specialists import (
 )
 
 __all__ = [
-    "AgentRegistry", "OutputValidationError", "SessionExecutor", "ToolGateway", "AccountHealthAgent",
+    "AgentRegistry", "LoopGuard", "OutputValidationError", "SessionExecutor", "ToolGateway", "AccountHealthAgent",
     "AdsAgent", "CatalogAgent", "ContentAgent", "CustomAgent", "FinanceAgent",
     "IntelligenceAgent", "LogisticsAgent", "MarketAgent", "ProgramsAgent",
     "RulesAgent", "ExperimentsAgent",

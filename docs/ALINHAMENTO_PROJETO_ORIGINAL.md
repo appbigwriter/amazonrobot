@@ -72,7 +72,7 @@ O repositório contém mais de 60 arquivos Python em `src/team_amazon/`, porém 
   - Amazon Ads API (leitura de campanhas/gasto/ACoS/ROAS e escrita com orçamento/regras de parada);
   - Envio externo de notificações (SMTP/Webhook/SMS, digest e quiet hours);
   - Submissão/acompanhamento real de casos no Seller Central Support.
-- **Hardening de infraestrutura (`SPEC-04`, `SPEC-10`):** `LoopGuard`, `IsolationGuard`, aplicação sistemática de `Redactor` em toda escrita de log/auditoria, armazenamento externo de binários com quarentena/antivírus real e KMS/Vault externo continuam pendentes para ambiente produtivo.
+- **Hardening de infraestrutura (`SPEC-04`, `SPEC-10`):** `LoopGuard` e isolamento de operação agora são aplicados no `SessionExecutor`/`ToolGateway`; aplicação sistemática de `Redactor` em toda escrita de log/auditoria, armazenamento externo de binários com quarentena/antivírus real e KMS/Vault externo continuam pendentes para ambiente produtivo.
 
 #### G. Arquitetura da interface web, componentes e dossiê de 12 áreas (`SPEC-09`, `11`..`24`, `39`..`48`)
 - **Navegação vs. 8 áreas canônicas (`SPEC-11`, `SPEC-39`):** [main.tsx](../app/web/src/main.tsx#L39-L44) usa 14 rotas planas sem subrotas de detalhe/deep-link (`/produtos/:id`, `/diagnosticos/:caseId`, etc.).
@@ -97,7 +97,7 @@ O repositório contém mais de 60 arquivos Python em `src/team_amazon/`, porém 
 
 ### P2 — Orquestrador Persistente, IA com Ferramentas e Worker em Background
 7. **Orquestrador persistente e planejador DAG (`SPEC-25`):** persistir sessões, planos, passos e conflitos inter-áreas no PostgreSQL, integrando LLM no planejamento com consulta prévia à memória de regras/decisões.
-8. **Especialistas reais com `ToolGateway` + `LoopGuard` + Ledger de Custo real (`SPEC-25`..`38`):** conectar ferramentas autorizadas (SQL contextual, SP-API/Ads read, calculadoras financeiras) aos 12 especialistas, calcular tokens/custo real em `usage_events` e mover execução de `agent_jobs` para worker daemon assíncrono separado da thread HTTP.
+8. **Especialistas reais com `ToolGateway` + `LoopGuard` + Ledger de Custo real (`SPEC-25`..`38`):** ferramentas autorizadas (SQL contextual, SP-API/Ads read, calculadoras financeiras) são roteadas com plano padrão read-only, o `LoopGuard` limita cada execução e o ledger calcula tarifa somente quando configurada; validação do preço efetivamente contratado com o provedor e credenciais externas continuam operacionais.
 
 ### P3 — Conectores Externos de Produção e Hardening Operacional
 9. **Sync SP-API Reports + Catalog/Pricing + Listings Write (`SPEC-03`, `08`, `15`, `28`..`30`):** habilitar ingestão periódica via `sync_service.py` (`CheckpointSync`) e publicação assistida real com reconciliação pós-envio.
