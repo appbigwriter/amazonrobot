@@ -17,6 +17,14 @@ class AmbiguousConversationBackend:
         return {"id": "e1", **kwargs}
 
 
+class ExplicitSkuBackend(AmbiguousConversationBackend):
+    def dashboard_snapshot(self, scope):
+        return {
+            "products": [{"id": "p1", "name": "One", "sku": "SKU-1"}, {"id": "p2", "name": "Two", "sku": "SKU-2"}],
+            "evidences": [], "cases": [],
+        }
+
+
 def test_ambiguous_product_asks_before_model_case_or_jobs(monkeypatch):
     backend = AmbiguousConversationBackend()
     platform = WorkerPlatform(backend)
@@ -40,3 +48,22 @@ def test_ambiguous_product_asks_before_model_case_or_jobs(monkeypatch):
     assert "case_id" not in result
     assert result["agent_jobs"] == []
     assert called is False
+
+
+def test_multiple_products_accepts_an_explicit_sku(monkeypatch):
+    platform = WorkerPlatform(ExplicitSkuBackend())
+    monkeypatch.setattr("team_amazon.api_service.advise_operation", lambda *args, **kwargs: {
+        "answer": "ok", "questions": [], "facts": [], "hypotheses": [],
+        "missing_data": [], "evidence_refs": [], "provider": "fixture", "usage": {},
+    })
+    platform.create_case = lambda *args, **kwargs: {"id": "case-1"}
+    platform.dispatch_orchestrator_tasks = lambda *args, **kwargs: []
+
+    result = platform.converse(
+        ContextScope("op-1", "acct-1", "mkt-1"),
+        command_id="cmd-sku",
+        message="Investigar baixa visibilidade do SKU-2",
+    )
+
+    assert result["status"] == "advice"
+    assert result["case_id"] == "case-1"

@@ -328,7 +328,34 @@ function normalizeProposal(value: unknown): ProposalRevision | null {
   const proposalId = stringValue(item.proposal_id ?? item.proposalId ?? item.id);
   if (!proposalId) return null;
   const status = stringValue(item.status, 'pending');
-  return { proposalId, revision: Number(item.revision ?? item.version ?? 1), payloadHash: stringValue(item.payload_hash ?? item.payloadHash, 'not-provided'), status: (['draft', 'pending', 'approved', 'rejected', 'changes_requested', 'expired', 'superseded'].includes(status) ? status : 'pending') as ProposalRevision['status'], before: record(item.before ?? item.observed) as Record<string, string>, after: record(item.after ?? item.desired) as Record<string, string>, evidence: array(item.evidence ?? item.evidence_refs).map(normalizeEvidence).filter((item): item is EvidenceRef => Boolean(item)), canDecide: Boolean(item.can_decide ?? item.canDecide) };
+  const payloadObj = record(item.payload);
+  const afterObj = record(item.after ?? item.desired ?? payloadObj.draft ?? payloadObj);
+  const policyObj = record(item.policy ?? item.policy_gate);
+  const rawBase = item.base_version ?? item.baseVersion ?? payloadObj.base_version ?? payloadObj.baseVersion ?? afterObj.base_version ?? afterObj.baseVersion;
+  const baseVersion = typeof rawBase === 'string' && rawBase.trim()
+    ? rawBase.trim()
+    : typeof rawBase === 'number' && Number.isFinite(rawBase)
+      ? String(rawBase)
+      : undefined;
+  const rawCost = stringValue(item.cost_status ?? item.costStatus ?? payloadObj.cost_status ?? payloadObj.costStatus ?? afterObj.cost_status ?? afterObj.costStatus);
+  const costStatus = (rawCost === 'known' || rawCost === 'estimated' || rawCost === 'unknown')
+    ? rawCost
+    : undefined;
+  const rawPolicy = item.policy_blocked_reason ?? item.policyBlockedReason ?? payloadObj.policy_blocked_reason ?? payloadObj.policyBlockedReason ?? policyObj.blocked_reason ?? policyObj.reason;
+  const policyBlockedReason = typeof rawPolicy === 'string' && rawPolicy.trim() ? rawPolicy.trim() : undefined;
+  return {
+    proposalId,
+    revision: Number(item.revision ?? item.version ?? 1),
+    payloadHash: stringValue(item.payload_hash ?? item.payloadHash, 'not-provided'),
+    status: (['draft', 'pending', 'approved', 'rejected', 'changes_requested', 'expired', 'superseded'].includes(status) ? status : 'pending') as ProposalRevision['status'],
+    before: record(item.before ?? item.observed) as Record<string, string>,
+    after: record(item.after ?? item.desired) as Record<string, string>,
+    evidence: array(item.evidence ?? item.evidence_refs).map(normalizeEvidence).filter((item): item is EvidenceRef => Boolean(item)),
+    canDecide: Boolean(item.can_decide ?? item.canDecide),
+    ...(baseVersion ? { baseVersion } : {}),
+    ...(costStatus ? { costStatus } : {}),
+    ...(policyBlockedReason ? { policyBlockedReason } : {}),
+  };
 }
 
 function normalizeApproval(value: unknown): ApprovalDecision | null {
@@ -449,10 +476,12 @@ export class ApiClient {
   async resumePause(context: OperationContext, expectedVersion: number): Promise<PauseBarrier> { return normalizePause(await this.request<unknown>('/pause/resume', { method: 'POST', body: JSON.stringify({ context: { account_id: context.accountId, marketplace_id: context.marketplaceId, operation_id: context.id }, expected_version: expectedVersion }) }), context); }
 
   async products(context: OperationContext, search = ''): Promise<ProductRow[]> { const payload = record(await this.request<unknown>(`/products${this.scope(context)}&search=${encodeURIComponent(search)}`)); return array(payload.items ?? payload.products ?? payload).map(normalizeProduct).filter((item): item is ProductRow => Boolean(item)); }
-  async productsPage(context: OperationContext, options: { cursor?: string; limit?: number; search?: string } = {}): Promise<{ items: ProductRow[]; nextCursor: string | null; total: number }> {
+  async productsPage(context: OperationContext, options: { cursor?: string; limit?: number; search?: string; filterField?: 'name' | 'asin' | 'sku' | 'state'; filterOperator?: 'contains' | 'equals' | 'gt' } = {}): Promise<{ items: ProductRow[]; nextCursor: string | null; total: number }> {
     const query = new URLSearchParams(this.scope(context).slice(1));
     if (options.cursor) query.set('cursor', options.cursor);
     if (options.search) query.set('search', options.search);
+    if (options.filterField) query.set('filter_field', options.filterField);
+    if (options.filterOperator) query.set('filter_operator', options.filterOperator);
     query.set('limit', String(options.limit ?? 50));
     const payload = record(await this.request<unknown>(`/products?${query.toString()}`));
     return { items: array(payload.items).map(normalizeProduct).filter((item): item is ProductRow => Boolean(item)), nextCursor: typeof payload.next_cursor === 'string' ? payload.next_cursor : null, total: Number(payload.total ?? 0) };

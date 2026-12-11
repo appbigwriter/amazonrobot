@@ -96,21 +96,33 @@ class Orchestrator:
         authorizations: list[str] = []
         pending: list[str] = []
         conflicts: list[str] = []
+        specialties: set[str] = set()
+        ads_proposed = False
+        capacity_warning = False
         for result in results:
+            specialty = str(result.get("specialty", "")).strip().lower()
+            if specialty:
+                specialties.add(specialty)
             for finding in result.get("findings", ()):
                 text = finding.get("text", "") if isinstance(finding, Mapping) else str(finding)
                 classification = finding.get("classification") if isinstance(finding, Mapping) else "confirmed"
                 (hypotheses if classification == "hypothesis" else facts).append(str(text))
                 if isinstance(finding, Mapping) and (finding.get("conflict") or finding.get("code") == "conflict"):
                     conflicts.append(str(text))
+                if specialty == "logistics" and any(word in str(text).lower() for word in ("insuficiente", "insufficient", "capacidade", "stockout", "sem estoque")):
+                    capacity_warning = True
             missing.extend(str(item) for item in result.get("missing_data", ()))
             for proposal in result.get("proposals", ()):
                 ref = proposal.get("ref", "proposal") if isinstance(proposal, Mapping) else str(proposal)
                 proposals.append(str(ref))
                 if isinstance(proposal, Mapping) and proposal.get("authorization_required", True):
                     authorizations.append(str(ref))
+                if specialty == "ads":
+                    ads_proposed = True
             if result.get("status") not in ("completed", None):
                 pending.append(str(result.get("status")))
+        if ads_proposed and "logistics" in specialties and capacity_warning:
+            conflicts.append("ads_vs_logistics_capacity")
         # Keep stable order and avoid duplicate prompts/facts.
         unique = lambda values: tuple(dict.fromkeys(values))
         next_action = "resolve specialist conflicts" if conflicts else ("request missing data" if missing else ("review proposals and authorize explicitly" if proposals else "verify evidence"))

@@ -51,3 +51,21 @@ def test_plan_prioritizes_only_tasks_that_are_ready_and_rejects_duplicate_ids():
             {"task_id": "duplicate", "specialty": "catalog"},
         ])
 
+
+def test_synthesis_surfaces_ads_logistics_capacity_conflict():
+    summary = Orchestrator().synthesize([
+        {"specialty": "ads", "status": "completed", "proposals": [{"ref": "expand-ads"}]},
+        {"specialty": "logistics", "status": "blocked", "findings": [{"text": "capacidade insuficiente"}]},
+    ])
+
+    assert "ads_vs_logistics_capacity" in summary.conflicts
+    assert summary.next_action == "resolve specialist conflicts"
+
+
+def test_close_keeps_unknown_outcome_in_verification():
+    orchestrator = Orchestrator()
+    command = {"command_id": "close-1", "case_id": "case-close-1", "context": {"account_id": "a1", "marketplace_id": "m1", "product_id": "p1"}, "objective": "diagnose"}
+    plan = orchestrator.plan({**command, "case_id": "case-close-1"}, [{"task_id": "task-1", "specialty": "health"}])
+    result = orchestrator.close(plan.case_id, verified=False, unknown_outcome=True)
+    assert result["status"] == "awaiting_verification"
+

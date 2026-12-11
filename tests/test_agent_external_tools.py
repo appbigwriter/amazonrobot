@@ -36,6 +36,11 @@ def test_agent_job_routes_requested_read_tool_through_gateway(monkeypatch):
         })
         assert result.status_code == 200, result.text
         stored = result.json()
+        assert stored["result"]["agent"] == {
+            "specialty": "catalog", "version": "v1",
+            "output_fields": ["status", "findings", "missing_data"],
+            "tool_names": [], "policy": {},
+        }
         requested = stored["result"]["tool_context"]["requested_tools"]
         assert requested[0]["name"] == "sql_read_products"
         assert requested[0]["status"] == "allowed"

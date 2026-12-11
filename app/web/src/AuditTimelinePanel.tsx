@@ -3,18 +3,11 @@ import { ApiClient, ApiError } from '../../ui/api';
 import type { AuditEvent, AuditPage } from '../../ui/api';
 import type { OperationContext } from '../../ui/domain';
 import { contextKey } from '../../ui/domain';
-import { auditCoverageClass, auditCoverageLabel, auditResultClass, auditResultLabel, dedupeAuditEvents, sortAuditEvents } from '../../ui/audit';
+import { auditCoverageClass, auditCoverageLabel, auditResultClass, auditResultLabel, dedupeAuditEvents, groupAuditEventsByDay, sortAuditEvents } from '../../ui/audit';
 import { StateView } from '../../ui/components';
 
 type LoadStatus = 'idle' | 'loading' | 'error' | 'stale' | 'forbidden';
 type DetailStatus = 'idle' | 'loading' | 'error' | 'forbidden';
-
-function auditDayLabel(value: string | null): string {
-  if (!value) return 'Data não informada';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Data não informada';
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' }).format(date);
-}
 
 export function AuditTimelinePanel({ active, api, connected }: { active: OperationContext | null; api: ApiClient; connected: boolean }) {
   const [page, setPage] = useState<AuditPage>({ items: [], nextCursor: null, coverage: 'unknown' });
@@ -90,7 +83,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
       durationSeconds: 60,
     }, (next) => {
       if (cancelled) return;
-      setPage(next);
+      setPage((current) => ({ ...next, items: sortAuditEvents(dedupeAuditEvents(current.items, next.items)) }));
       setStatus('idle');
       setMessage('Auditoria atualizada via streaming.');
     }, controller.signal).catch((error) => {
@@ -144,7 +137,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
       {status === 'forbidden' && <div ref={messageRef} tabIndex={-1}><StateView state="forbidden">O servidor não autorizou consultar a auditoria neste contexto.</StateView></div>}
       {status === 'stale' && <div ref={messageRef} tabIndex={-1}><StateView state="stale"><span>{message || 'A leitura mais recente falhou; os eventos exibidos podem estar desatualizados.'}</span><button className="button button-subtle" onClick={() => void load(true)}>{cursorExpired ? 'Recarregar mantendo seleção e filtros' : 'Atualizar auditoria'}</button></StateView></div>}
       {showItems && page.items.length === 0 && status !== 'loading' && status !== 'stale' && <StateView state="empty">Nenhum evento de auditoria neste contexto.</StateView>}
-      {showItems && page.items.length > 0 && <ol ref={listRef} tabIndex={-1} className="audit-timeline" aria-live="polite">{Array.from(page.items.reduce((groups, item) => { const key = item.occurredAt ? item.occurredAt.slice(0, 10) : 'unknown'; const group = groups.get(key) ?? []; group.push(item); groups.set(key, group); return groups; }, new Map<string, AuditEvent[]>())).map(([day, items]) => <li className="audit-day" key={day}><h3>{auditDayLabel(items[0]?.occurredAt ?? null)}</h3><ol>{items.map((item) => <li key={item.id}><button className="link-button" aria-haspopup="dialog" aria-expanded={selected?.id === item.id} onClick={(event) => void open(item.id, event.currentTarget)}><strong>{item.action}</strong></button><span>{item.objectType}/{item.objectId} · <span className={`status-chip ${auditResultClass(item.result)}`}>{auditResultLabel(item.result)}</span> · {item.occurredAt ?? 'data não informada'}</span><small>{item.actorId ?? 'ator não informado'} · correlação {item.correlationId ?? 'não informada'}</small></li>)}</ol></li>)}</ol>}
+      {showItems && page.items.length > 0 && <ol ref={listRef} tabIndex={-1} className="audit-timeline" aria-live="polite">{groupAuditEventsByDay(page.items, active?.timezone).map((group) => <li className="audit-day" key={group.day} data-audit-day={group.day}><h3>{group.label}</h3><ol>{group.items.map((item) => <li key={item.id}><button className="link-button" aria-haspopup="dialog" aria-expanded={selected?.id === item.id} onClick={(event) => void open(item.id, event.currentTarget)}><strong>{item.action}</strong></button><span>{item.objectType}/{item.objectId} · <span className={`status-chip ${auditResultClass(item.result)}`}>{auditResultLabel(item.result)}</span> · {item.occurredAt ?? 'data não informada'}</span><small>{item.actorId ?? 'ator não informado'} · correlação {item.correlationId ?? 'não informada'}</small></li>)}</ol></li>)}</ol>}
       {showItems && page.nextCursor && <button className="button button-subtle" onClick={() => void load(false)} disabled={status === 'loading'}>{status === 'loading' ? 'Carregando…' : 'Carregar eventos anteriores'}</button>}
       {selected && <article ref={detailRef} className="audit-detail" role="dialog" aria-modal="false" aria-labelledby="audit-detail-title" tabIndex={-1}><div className="panel-heading"><h3 id="audit-detail-title">Evento {selected.id}</h3><div className="button-row"><span className={`status-chip ${auditResultClass(selected.result)}`}>{auditResultLabel(selected.result)}</span><button className="button button-subtle" onClick={closeDetail}>Fechar</button></div></div>{detailStatus === 'loading' && <StateView state="loading">Consultando detalhe do evento…</StateView>}{detailStatus === 'forbidden' && <div ref={messageRef} tabIndex={-1}><StateView state="forbidden">O servidor não autorizou o detalhe deste evento.</StateView></div>}{detailStatus === 'error' && <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => originRef.current && void open(selected.id, originRef.current)}>{message}</StateView></div>}{detailStatus === 'idle' && <><p>{selected.action} · {selected.objectType}/{selected.objectId}</p><p className="muted">Ator: {selected.actorId ?? 'não informado'} · {selected.occurredAt ?? 'data não informada'}</p><pre className="dossier-json">{JSON.stringify(selected.metadata, null, 2)}</pre>{selected.references.length > 0 && <p className="muted">Referências autorizadas: {selected.references.map((reference) => reference.id).join(', ')}</p>}</>}</article>}
     </>}

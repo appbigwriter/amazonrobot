@@ -412,6 +412,8 @@ type ProductPageLoader = (options: {
   cursor?: string;
   limit: number;
   search: string;
+  filterField: "name" | "asin" | "sku" | "state";
+  filterOperator: "contains" | "equals" | "gt";
 }) => Promise<ProductPage>;
 type ProductBulkAction = (
   rows: ProductRow[],
@@ -456,8 +458,11 @@ export function DataTable({
   );
   const [bulkMessage, setBulkMessage] = useState("");
   const [bulkConfirm, setBulkConfirm] = useState(false);
+  const pageRequestRef = useRef(0);
   const serverMode = Boolean(loadPage);
   useEffect(() => {
+    pageRequestRef.current += 1;
+    setFilterError("");
     setBulkConfirm(false);
     setBulkMessage("");
     setCursorByPage({ 1: undefined });
@@ -469,14 +474,17 @@ export function DataTable({
   useEffect(() => {
     if (!loadPage || filterError) return;
     let current = true;
+    const requestId = ++pageRequestRef.current;
     setServerState("loading");
     void loadPage({
       cursor: cursorByPage[query.page],
       limit: query.pageSize,
       search: query.search,
+      filterField,
+      filterOperator,
     })
       .then((page) => {
-        if (!current) return;
+        if (!current || requestId !== pageRequestRef.current) return;
         setServerRows(page.items);
         setServerTotal(page.total);
         setNextCursor(page.nextCursor);
@@ -489,7 +497,7 @@ export function DataTable({
           );
       })
       .catch(() => {
-        if (current) setServerState("error");
+        if (current && requestId === pageRequestRef.current) setServerState("error");
       });
     return () => {
       current = false;
@@ -500,6 +508,8 @@ export function DataTable({
     query.page,
     query.pageSize,
     query.search,
+    filterField,
+    filterOperator,
     cursorByPage[query.page],
   ]);
   const sourceRows = serverMode ? serverRows : rows;
@@ -512,7 +522,7 @@ export function DataTable({
       : sourceRows.filter((row) => {
           const fieldVal = String(row[filterField] ?? "").toLowerCase();
           if (filterOperator === "equals") return fieldVal === needle;
-          return `${row.name} ${row.asin} ${row.sku}`.toLowerCase().includes(needle);
+          return fieldVal.includes(needle);
         });
     return sortRows(
       searched as unknown as Record<string, unknown>[],
@@ -1378,13 +1388,27 @@ export function VersionComparator({
   useEffect(() => {
     if (refreshContext) refreshContext();
   }, [inputRevision.proposalId, inputRevision.revision]);
+  const domainPermitted = Boolean(canApprove && revision.canDecide);
+  const blockedByCostPolicy = Boolean(
+    revision.costStatus === "unknown" ||
+    revision.after?.cost_status === "unknown" ||
+    revision.policyBlockedReason,
+  );
   async function decide(action: "approved" | "rejected" | "changes_requested") {
     if (
-      !canApprove ||
+      !domainPermitted ||
       approvalState === "loading" ||
       revision.status !== "draft"
     )
       return;
+    if (action === "approved" && blockedByCostPolicy) {
+      setApprovalState("error");
+      setApprovalMessage(
+        revision.policyBlockedReason ??
+          "Aprovação bloqueada por custo desconhecido ou regra de política.",
+      );
+      return;
+    }
     const reason = decisionReason.trim();
     if (action !== "approved" && reason.length < 10) {
       setApprovalState("error");
@@ -1431,13 +1455,8 @@ export function VersionComparator({
       );
     }
   }
-  const blockedByCostPolicy = Boolean(
-    revision.costStatus === "unknown" ||
-    revision.after?.cost_status === "unknown" ||
-    revision.policyBlockedReason,
-  );
   const canSubmit = !blockedByCostPolicy && decisionCanSubmit(
-    canApprove,
+    domainPermitted,
     revision.status,
     approvalState === "changes_requested"
       ? "approved"
@@ -1446,8 +1465,7 @@ export function VersionComparator({
         : approvalState,
   );
   const canDecisionAction =
-    !blockedByCostPolicy &&
-    canApprove &&
+    domainPermitted &&
     revision.status === "draft" &&
     approvalState !== "loading" &&
     approvalState !== "unknown" &&
@@ -1604,11 +1622,13 @@ export function VersionComparator({
               disabled={!canSubmit}
               onClick={() => void decide("approved")}
               title={
-                !canApprove
-                  ? "Somente revisores e administradores podem decidir."
-                  : revision.status !== "draft"
-                    ? "Somente rascunhos podem ser decididos."
-                    : undefined
+                !domainPermitted
+                  ? "Somente revisores e administradores autorizados podem decidir."
+                  : blockedByCostPolicy
+                    ? revision.policyBlockedReason ?? "Aprovação bloqueada por custo desconhecido ou política."
+                    : revision.status !== "draft"
+                      ? "Somente rascunhos podem ser decididos."
+                      : undefined
               }
             >
               {approvalState === "loading" && decisionAction === "approved"

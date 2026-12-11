@@ -26,10 +26,50 @@ export function auditResultClass(result: string): 'status-ready' | 'status-error
   return 'status-empty';
 }
 
+export function safeAuditTimeZone(timeZone?: string | null): string {
+  const candidate = (timeZone ?? '').trim();
+  if (!candidate) return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: candidate }).format(new Date(0));
+    return candidate;
+  } catch {
+    return 'UTC';
+  }
+}
+
+export function auditDayKey(value: string | null, timeZone?: string | null): string {
+  if (!value) return 'unknown';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'unknown';
+  const tz = safeAuditTimeZone(timeZone);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const day = parts.find((part) => part.type === 'day')?.value;
+  return year && month && day ? `${year}-${month}-${day}` : 'unknown';
+}
+
+export function auditDayLabel(value: string | null, timeZone?: string | null): string {
+  if (!value) return 'Data não informada';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Data não informada';
+  return new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'full',
+    timeZone: safeAuditTimeZone(timeZone),
+  }).format(date);
+}
+
 export function sortAuditEvents<T extends { occurredAt: string | null; id: string }>(items: T[]): T[] {
   return [...items].sort((left, right) => {
-    const tLeft = left.occurredAt ? Date.parse(left.occurredAt) : 0;
-    const tRight = right.occurredAt ? Date.parse(right.occurredAt) : 0;
+    const parsedLeft = left.occurredAt ? Date.parse(left.occurredAt) : 0;
+    const parsedRight = right.occurredAt ? Date.parse(right.occurredAt) : 0;
+    const tLeft = Number.isFinite(parsedLeft) ? parsedLeft : 0;
+    const tRight = Number.isFinite(parsedRight) ? parsedRight : 0;
     if (tRight !== tLeft) return tRight - tLeft;
     return left.id.localeCompare(right.id);
   });
@@ -45,4 +85,23 @@ export function dedupeAuditEvents<T extends { id: string }>(existing: T[], incom
     }
   }
   return merged;
+}
+
+export function groupAuditEventsByDay<T extends { occurredAt: string | null; id: string }>(
+  items: T[],
+  timeZone?: string | null,
+): Array<{ day: string; label: string; items: T[] }> {
+  const sorted = sortAuditEvents(items);
+  const groups = new Map<string, T[]>();
+  for (const item of sorted) {
+    const key = auditDayKey(item.occurredAt, timeZone);
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+  return Array.from(groups.entries()).map(([day, groupItems]) => ({
+    day,
+    label: auditDayLabel(groupItems[0]?.occurredAt ?? null, timeZone),
+    items: groupItems,
+  }));
 }

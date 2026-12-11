@@ -1,0 +1,14 @@
+# Retorno da revisão — especialistas do Team Amazon
+
+Continue na branch `codex/specialists-domain`. A revisão reproduziu 55 testes de agentes aprovados e identificou quatro falhas em cenários adicionais. Corrija os caminhos usados por `AccountHealthAgent`, `CatalogAgent`, `MarketAgent` e `ContentAgent` em `app/agents/specialists.py`. Use os contratos existentes e fixtures locais com procedência explícita.
+
+| Story | Correção | Teste para aceite |
+|---|---|---|
+| US-29-02 — Comparação de mercado | Filtre divergências de conta e marketplace antes de copiar preços, frete ou identificadores e antes de calcular conclusões. Preserve a procedência do registro. | Teste separadamente conta divergente, marketplace divergente e ambos divergentes. Use valores sentinela e verifique a saída completa, inclusive briefing e recomendações. Um registro válido continua aparecendo e contribuindo para a comparação. |
+| US-27-04 — Resolução de aviso | Antes de confirmar resolução, vincule a observação ao mesmo aviso e contexto, valide a fonte e compare os instantes com fuso. | Um aviso aberto em 2026 só passa a resolvido com observação posterior, do mesmo escopo e de fonte identificada. Cubra data anterior, igual, ausente e inválida, ID repetido em outra conta, marketplace divergente e desaparecimento do aviso na leitura seguinte. |
+| US-28-04 — Conferência de catálogo | Vincule a releitura ao contexto, ao produto e à alteração verificada. Exija fonte, instante válido e correspondência explícita dos campos antes de confirmar. | Uma resposta de submissão aceita mantém o estado aguardando confirmação. Releitura posterior válida confirma. Teste produto ou conta divergente, leitura antiga, fonte/data ausentes e campo omitido cujo valor esperado era nulo. |
+| US-30-04 — Versão do pacote | Faça a versão identificar o conteúdo efetivamente revisado, incluindo contexto, produto, evidências das alegações e revisão/conteúdo dos ativos. A mesma entrada sem alteração material deve produzir a mesma versão. | Revise um pacote e altere isoladamente a evidência mantendo o texto, o produto/escopo e um ativo mantendo seu ID. Cada alteração material deve invalidar a revisão anterior e exigir nova revisão. Repetir o pacote idêntico preserva a versão. Verifique a permanência do estado de publicação local. |
+
+Reproduza cada falha antes da correção e rode `python -m pytest tests/agents -q` no worktree dos especialistas. Execute também `python -m pytest -q tests/test_integration_capabilities_api.py::test_capabilities_reports_sp_api_and_context_blockers` e registre separadamente seu resultado. Na revisão esse teste retornou um bloqueio adicional de credenciais ausentes. Use fixtures para as verificações de domínio.
+
+Entregue por ID o commit, caminho e nome dos testes positivos e negativos, comando, resultado e critérios ainda abertos. Registre separadamente qualquer evidência que dependa de leitura real da Amazon. O orquestrador confere o aceite final.
