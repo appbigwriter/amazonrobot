@@ -208,7 +208,9 @@ def test_us_28_04_diff_carries_source_and_stale_base_requires_review():
 def test_us_28_04_result_check_needs_readback_and_redacts_rejection():
     accepted = CatalogAgent().inspect(payload("catalog", submission_status="accepted"))
     assert accepted.metadata["result_check"]["status"] == "submitted_unconfirmed"
-    confirmed = CatalogAgent().inspect(payload("catalog", readback={"source": "r", "fields": {"item_weight": 0.4, "capacity_ml": 350}}))
+    confirmed = CatalogAgent().inspect(payload("catalog", submitted_at="2026-12-02T10:00:00Z", readback={
+        "source": "r", "product_id": "prod-mug-1", "observed_at": "2026-12-03T10:00:00Z",
+        "fields": {"item_weight": 0.4, "capacity_ml": 350}}))
     assert confirmed.metadata["result_check"]["status"] == "confirmed"
     rejected = CatalogAgent().inspect(payload("catalog", rejection={"code": "8541", "message": "Contact ops@example.com about 1234567890123"}))
     assert rejected.metadata["result_check"]["rejection"] == {"code": "8541",
@@ -250,7 +252,7 @@ def test_us_29_02_conflicting_observations_are_preserved_and_other_marketplace_n
     result = MarketAgent().discover(body)
     comparison = result.metadata["comparison"]
     assert comparison["conflicts"][0]["id"] == "alt-1" and len(comparison["conflicts"][0]["observations"]) == 2
-    assert comparison["excluded"] == [{"id": "alt-de", "reason": "other_marketplace_not_extrapolated"}]
+    assert comparison["excluded"] == [{"index": 4, "reason": "marketplace_scope_mismatch", "note": "not_extrapolated"}]
     assert comparison["competitiveness"] == "not_concluded"
 
 

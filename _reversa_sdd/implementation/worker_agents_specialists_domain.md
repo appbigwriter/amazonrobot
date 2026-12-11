@@ -41,3 +41,14 @@ Fixtures: `tests/agents/fixtures/specialists_domain.json`, todas com `provenance
 - SPEC-28: schema de categoria e direitos de contribuição da Amazon no marketplace configurado, readback real após submissão autorizada, revisão humana.
 - SPEC-29: fonte de pesquisa autorizada com volume medido, observações reais de concorrentes, revisão humana.
 - SPEC-30: validação oficial de schema e publicação autorizada, produção de ativos visuais, confirmação de elegibilidade A+, revisão humana.
+
+## Correções da revisão (`docs/CORRECOES_IA_ESPECIALISTAS.md`)
+
+| Story | Correção | Testes (`tests/agents/test_domain_specialists_corrections.py`) |
+|---|---|---|
+| US-29-02 | Registros de outra conta, outro marketplace ou ambos (alternativas, termos e oportunidades) são descartados antes de qualquer cópia; só índice e motivo ficam em `rejected_records`. | `test_us_29_02_out_of_scope_records_leave_no_trace[account/marketplace/both]` |
+| US-27-04 | A resolução exige o mesmo aviso no mesmo escopo, fonte identificada e instante com fuso estritamente posterior ao do aviso. | `test_us_27_04_*` (posterior, offsets, anterior, igual, ausente, inválido, sem fuso, sem fonte, ID em outra conta, outro marketplace, desaparecimento) |
+| US-28-04 | O readback precisa bater com conta, marketplace, produto e `proposal_ref` (quando informado), ter fonte, instante válido posterior a `submitted_at` e trazer cada campo alterado explicitamente. Valores de readback fora do contexto não são ecoados. | `test_us_28_04_*` (aguardando, confirmado, 12 bloqueios, não-eco, sem `submitted_at`, campo nulo omitido) |
+| US-30-04 | A versão do pacote inclui conta, marketplace, produto, campos com fontes, alegações com evidências e hash completo de cada ativo. Pacote idêntico mantém a versão. | `test_us_30_04_*` (idêntico, evidência, produto, escopo, ativo) |
+
+Nos testes que já existiam, as asserções de readback e de alternativa excluída foram atualizadas para o contrato mais estrito.

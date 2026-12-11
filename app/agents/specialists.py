@@ -104,6 +104,20 @@ class DomainSpecialist(SpecialistAgent):
 
 
 _RESOLVED_STATES = {"resolved", "closed", "cleared", "reinstated"}
+
+
+def _instant(value: Any) -> tuple[datetime | None, str | None]:
+    """Parse an ISO-8601 instant; naive or malformed values are rejected with a reason."""
+    raw = text(value)
+    if not raw:
+        return None, "missing"
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None, "invalid"
+    if parsed.tzinfo is None:
+        return None, "without_timezone"
+    return parsed, None
 _HEALTH_HANDOFF = {"catalog": "catalog", "attribute": "catalog", "listing": "catalog", "claim": "content",
                    "restriction": "programs_support", "account": "programs_support", "documentation": "programs_support"}
 
@@ -127,7 +141,7 @@ class AccountHealthAgent(DomainSpecialist):
             coverage = "partial"
         matrix, conflicts = self._rule_matrix(payload, scope, notices, findings, ledger, missing)
         plan, support = self._correction_plan(payload, notices, matrix, findings, ledger, missing)
-        verification = self._verification(payload, notices, findings, ledger)
+        verification = self._verification(payload, scope, notices, findings, ledger)
         proposals: list[Proposal] = []
         if findings:
             proposals.append(Proposal(_ref("health", payload), "prepare_correction", tuple(plan), authorization_required=True,
@@ -285,11 +299,17 @@ class AccountHealthAgent(DomainSpecialist):
         ledger.action("send_support_message", notice_id=request.get("notice_id"), authorization_ref=authorization_ref)
         return plan, support
 
-    def _verification(self, payload: Mapping[str, Any], notices: list[dict[str, Any]], findings: list[Finding],
+    def _verification(self, payload: Mapping[str, Any], scope: Any, notices: list[dict[str, Any]], findings: list[Finding],
                       ledger: StatementLedger) -> dict[str, Any]:
         later = as_mapping(payload.get("later_state"))
-        later_items = {text(item.get("id")): item for item in as_list(later.get("notices")) if isinstance(item, Mapping)}
-        later_source, later_at = text(later.get("source")), text(later.get("observed_at"))
+        later_conflict = scope_conflict(later, scope) if later else None
+        # Only entries of the same account/marketplace can speak for a notice;
+        # the same id in another scope is a different notice.
+        later_items = {} if later_conflict else {
+            text(item.get("id")): item for item in as_list(later.get("notices"))
+            if isinstance(item, Mapping) and not scope_conflict(item, scope)}
+        later_source = text(later.get("source"))
+        later_at, later_at_error = _instant(later.get("observed_at"))
         pending_submissions = {text(item.get("notice_id")) for item in as_list(payload.get("submissions"))
                                if isinstance(item, Mapping) and item.get("response") in (None, "")}
         history = [item for item in as_list(payload.get("history")) if isinstance(item, Mapping)]
@@ -297,15 +317,29 @@ class AccountHealthAgent(DomainSpecialist):
         for notice in notices:
             entry = later_items.get(notice["id"])
             state = text(entry.get("state")) if entry else None
-            if entry and state in _RESOLVED_STATES and later_source and later_at:
-                outcome = {"status": "resolved_confirmed", "source": later_source, "observed_at": later_at}
-                ledger.fact(f"Notice {notice['id']} observed as {state}.", source_refs=[later_source], observed_at=later_at)
+            blockers = []
+            if entry and state in _RESOLVED_STATES:
+                notice_at, notice_at_error = _instant(notice["observed_at"])
+                if not later_source:
+                    blockers.append("resolution_source_missing")
+                if later_at_error:
+                    blockers.append(f"resolution_time_{later_at_error}")
+                if notice_at_error:
+                    blockers.append(f"notice_time_{notice_at_error}")
+                if later_at and notice_at and later_at <= notice_at:
+                    blockers.append("resolution_not_after_notice")
+            if entry and state in _RESOLVED_STATES and not blockers:
+                outcome = {"status": "resolved_confirmed", "source": later_source, "observed_at": later.get("observed_at")}
+                ledger.fact(f"Notice {notice['id']} observed as {state}.", source_refs=[later_source],
+                            observed_at=later.get("observed_at"))
             elif notice["id"] in pending_submissions:
                 outcome = {"status": "awaiting_dependency", "reason": "submission_without_response"}
             elif entry and state in _RESOLVED_STATES:
-                outcome = {"status": "verifying", "reason": "resolution_source_or_date_missing"}
+                outcome = {"status": "verifying", "reason": blockers[0], "blockers": blockers}
             elif entry:
                 outcome = {"status": "open", "state": state}
+            elif later_conflict:
+                outcome = {"status": "verifying", "reason": "later_state_scope_mismatch"}
             elif later:
                 outcome = {"status": "verifying", "reason": "notice_not_observed_in_later_state"}
             else:
@@ -368,13 +402,14 @@ class CatalogAgent(DomainSpecialist):
             ledger.action("apply_catalog_field_change", field=change["field"], base_version=base_version)
         proposal = Proposal(_ref("catalog", payload), "prepare_field_correction", tuple(changes), authorization_required=True,
                             verification="re-read the catalog snapshot and compare base_version")
+        result_check = self._result_check(payload, scope, changes, proposal.ref)
         return self._finish(payload, findings, ledger, proposals=[proposal], missing=missing, metadata={
             "path": path, "path_decision": decision, "variation_family": family,
             "identity_map": identity_map, "identity": identity, "field_report": report,
             "requirements_coverage": coverage, "base_version": base_version, "requires_recheck": stale_base,
             "field_diffs": [f.code for f in findings], "handoffs": handoffs,
             "execution_gate": {"ready_for_authorization": not blockers, "blockers": blockers},
-            "result_check": self._result_check(payload, changes),
+            "result_check": result_check,
         })
 
     def _identities(self, payload: Mapping[str, Any], scope: Any, findings: list[Finding], ledger: StatementLedger,
@@ -529,21 +564,56 @@ class CatalogAgent(DomainSpecialist):
         return changes, handoffs
 
     @staticmethod
-    def _result_check(payload: Mapping[str, Any], changes: list[dict[str, Any]]) -> dict[str, Any]:
+    def _result_check(payload: Mapping[str, Any], scope: Any, changes: list[dict[str, Any]], proposal_ref: str) -> dict[str, Any]:
         readback = as_mapping(payload.get("readback"))
         rejection = as_mapping(payload.get("rejection"))
-        fields = as_mapping(readback.get("fields"))
+        accepted = payload.get("submission_status") == "accepted"
+        blockers: list[str] = []
+        linked = False
+        if readback:
+            conflict = scope_conflict(readback, scope)
+            if conflict:
+                blockers.append(f"readback_{conflict}")
+            if not text(readback.get("product_id")) or text(readback.get("product_id")) != text(payload.get("product_id")):
+                blockers.append("readback_product_mismatch")
+            if text(readback.get("proposal_ref")) and text(readback.get("proposal_ref")) != proposal_ref:
+                blockers.append("readback_change_mismatch")
+            linked = not blockers
+            if not text(readback.get("source")):
+                blockers.append("readback_source_missing")
+            read_at, read_error = _instant(readback.get("observed_at"))
+            submitted_at, submitted_error = _instant(payload.get("submitted_at"))
+            if read_error:
+                blockers.append(f"readback_time_{read_error}")
+            if submitted_error:
+                blockers.append(f"submission_time_{submitted_error}")
+            if read_at and submitted_at and read_at <= submitted_at:
+                blockers.append("readback_not_after_submission")
+            if not changes:
+                blockers.append("no_change_to_verify")
+            fields = as_mapping(readback.get("fields")) if linked else {}
+            for item in changes:
+                if item["field"] not in fields:
+                    blockers.append(f"field_omitted:{item['field']}")
+                elif fields[item["field"]] != item["to"]:
+                    blockers.append(f"field_mismatch:{item['field']}")
         if rejection:
             status = "rejected"
-        elif readback:
-            status = "confirmed" if changes and all(fields.get(item["field"]) == item["to"] for item in changes) else "not_confirmed"
-        elif payload.get("submission_status") == "accepted":
+        elif readback and not blockers:
+            status = "confirmed"
+        elif accepted:
             status = "submitted_unconfirmed"
+        elif readback:
+            status = "not_confirmed"
         else:
             status = "not_submitted"
-        return {"status": status, "readback_source": readback.get("source"), "readback_at": readback.get("observed_at"),
-                "fields": [{"field": item["field"], "expected": item["to"], "observed": fields.get(item["field"])} for item in changes]
-                if readback else [],
+        fields = as_mapping(readback.get("fields")) if linked else {}
+        # Values from a readback of another context or product are never echoed.
+        return {"status": status, "blockers": unique(blockers), "proposal_ref": proposal_ref,
+                "readback_source": readback.get("source") if linked else None,
+                "readback_at": readback.get("observed_at") if linked else None,
+                "fields": [{"field": item["field"], "expected": item["to"], "observed": fields.get(item["field"]),
+                            "present": item["field"] in fields} for item in changes] if linked else [],
                 "rejection": {"code": rejection.get("code"), "message": redact(rejection.get("message"))} if rejection else None}
 
     def inspect(self, payload: Mapping[str, Any]) -> AgentResult:
@@ -568,9 +638,12 @@ class MarketAgent(DomainSpecialist):
         product_attributes = {str(item) for item in as_list(payload.get("product_attributes"))}
         if not product_attributes:
             missing.append("validated_product_attributes")
+        rejected: list[dict[str, Any]] = []
+        terms = self._in_scope(terms, scope, "search_terms", rejected)
         intent_groups, excluded = self._intents(payload, terms, product_attributes, findings, ledger, limitations)
-        alternatives, comparison = self._compare(payload, scope, limitations, ledger)
-        opportunities = self._opportunities(payload, intent_groups, findings, ledger, missing)
+        alternatives, comparison = self._compare(payload, scope, limitations, ledger, rejected)
+        opportunities = self._opportunities(payload, self._in_scope(payload.get("opportunities"), scope, "opportunities", rejected),
+                                            intent_groups, findings, ledger, missing)
         briefing = self._briefing(payload, scope, intent_groups, excluded, alternatives, opportunities, limitations)
         if briefing["revalidation_required"]:
             missing.append("source_revalidation")
@@ -583,7 +656,20 @@ class MarketAgent(DomainSpecialist):
             "excluded_terms": excluded, "limitations": unique(limitations),
             "revalidate_before_use": bool(limitations) or briefing["revalidation_required"],
             "comparison": comparison, "opportunities": opportunities, "briefing": briefing,
+            "rejected_records": rejected,
         })
+
+    @staticmethod
+    def _in_scope(records: Any, scope: Any, collection: str, rejected: list[dict[str, Any]]) -> list[Any]:
+        """Drop records of another account/marketplace before any value is copied."""
+        kept = []
+        for index, item in enumerate(as_list(records)):
+            conflict = scope_conflict(item, scope) if isinstance(item, Mapping) else None
+            if conflict:
+                rejected.append({"collection": collection, "index": index, "reason": conflict})
+            else:
+                kept.append(item)
+        return kept
 
     def _intents(self, payload: Mapping[str, Any], terms: Any, product_attributes: set[str], findings: list[Finding],
                  ledger: StatementLedger, limitations: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -629,15 +715,18 @@ class MarketAgent(DomainSpecialist):
             ledger.hypothesis(f"Buyers searching for {group['need']} may match this product.", source_refs=group["evidence_refs"])
         return intent_groups, excluded
 
-    def _compare(self, payload: Mapping[str, Any], scope: Any, limitations: list[str],
-                 ledger: StatementLedger) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    def _compare(self, payload: Mapping[str, Any], scope: Any, limitations: list[str], ledger: StatementLedger,
+                 rejected: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         alternatives = []
         excluded = []
-        for item in as_list(payload.get("alternatives")):
+        for index, item in enumerate(as_list(payload.get("alternatives"))):
             if not isinstance(item, Mapping):
                 continue
-            if scope_conflict(item, scope) == "marketplace_scope_mismatch":
-                excluded.append({"id": item.get("id"), "reason": "other_marketplace_not_extrapolated"})
+            conflict = scope_conflict(item, scope)
+            if conflict:
+                # Neither identifiers nor prices of out-of-scope rows are copied.
+                excluded.append({"index": index, "reason": conflict, "note": "not_extrapolated"})
+                rejected.append({"collection": "alternatives", "index": index, "reason": conflict})
                 continue
             alternatives.append({"id": item.get("id"), "price": item.get("price"), "shipping": item.get("shipping"),
                                  "currency": item.get("currency"), "observed_at": item.get("observed_at"),
@@ -677,11 +766,11 @@ class MarketAgent(DomainSpecialist):
                         provenance=item["provenance"])
         return alternatives, comparison
 
-    def _opportunities(self, payload: Mapping[str, Any], intent_groups: list[dict[str, Any]], findings: list[Finding],
-                       ledger: StatementLedger, missing: list[str]) -> list[dict[str, Any]]:
+    def _opportunities(self, payload: Mapping[str, Any], records: list[Any], intent_groups: list[dict[str, Any]],
+                       findings: list[Finding], ledger: StatementLedger, missing: list[str]) -> list[dict[str, Any]]:
         needs = {group["need"] for group in intent_groups}
         queue = []
-        for index, raw in enumerate(as_list(payload.get("opportunities"))):
+        for index, raw in enumerate(records):
             if not isinstance(raw, Mapping) or not text(raw.get("hypothesis")):
                 continue
             oid = text(raw.get("id")) or f"opportunity-{index}"
@@ -772,7 +861,7 @@ class ContentAgent(DomainSpecialist):
         claims, pending_fields, questions = self._claims(payload, findings, ledger, missing)
         fields, rules_status = self._compose(payload, claims, pending_fields, findings, missing)
         assets = self._assets(payload, findings, ledger, missing)
-        package = self._package(payload, fields, assets, rules_status, missing, findings, ledger)
+        package = self._package(payload, scope, claims, fields, assets, rules_status, missing, findings, ledger)
         proposal = Proposal(_ref("content", payload), "prepare_listing_package", changes=tuple(package["diff"]),
                             authorization_required=True, verification="human review and listing schema validation")
         ledger.action("publish_listing_package", package_version=package["version"])
@@ -897,6 +986,7 @@ class ContentAgent(DomainSpecialist):
             if not text(asset.get("objective")):
                 missing.append(f"asset:{aid}:objective")
             plan.append({"id": aid, "type": kind, "stage": stage, "order": asset.get("order", index + 1),
+                         "content_hash": stable_hash(dict(asset), "asset"),
                          "objective": asset.get("objective"), "requirements": list(as_list(asset.get("requirements"))),
                          "status": status, "reasons": reasons, "is_final_asset": stage == "validated" and status == "included",
                          "publication_promised": False, "provenance": provenance(asset)})
@@ -907,7 +997,8 @@ class ContentAgent(DomainSpecialist):
         plan.sort(key=lambda item: (item["order"] if isinstance(item["order"], int) else 10**6, item["id"]))
         return plan
 
-    def _package(self, payload: Mapping[str, Any], fields: dict[str, dict[str, Any]], assets: list[dict[str, Any]],
+    def _package(self, payload: Mapping[str, Any], scope: Any, claims: list[dict[str, Any]],
+                 fields: dict[str, dict[str, Any]], assets: list[dict[str, Any]],
                  rules_status: dict[str, Any], missing: list[str], findings: list[Finding],
                  ledger: StatementLedger) -> dict[str, Any]:
         current = as_mapping(payload.get("current_content"))
@@ -920,8 +1011,13 @@ class ContentAgent(DomainSpecialist):
                          "validation": item["validation"], "pending": item["validation"] != "valid",
                          "base_version": base_version, "authorization_required": True,
                          "external_mutation": "not_executed"})
-        body = {"base_version": base_version, "fields": {name: item["value"] for name, item in fields.items()},
-                "assets": [(item["id"], item["stage"], item["status"]) for item in assets]}
+        # The version identifies exactly what a reviewer saw: context, product,
+        # field values with their sources, claim evidence and full asset records.
+        body = {"account_id": scope.account_id, "marketplace_id": scope.marketplace_id,
+                "product_id": text(payload.get("product_id")), "base_version": base_version,
+                "fields": {name: {"value": item["value"], "claim_refs": item["claim_refs"]} for name, item in fields.items()},
+                "claims": sorted((claim["id"], str(claim["text"]), claim["status"], tuple(claim["evidence_refs"])) for claim in claims),
+                "assets": [(item["id"], item["status"], item["content_hash"]) for item in assets]}
         version = stable_hash(body, "pkg")
         review = as_mapping(payload.get("review"))
         reviewed = text(review.get("package_version"))
