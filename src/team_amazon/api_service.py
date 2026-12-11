@@ -7,6 +7,7 @@ database connection. Production never falls back to an in-memory store.
 from __future__ import annotations
 
 from typing import Any, Mapping
+from copy import deepcopy
 from uuid import uuid4, uuid5, NAMESPACE_URL
 import os
 import base64
@@ -1842,6 +1843,30 @@ class WorkerPlatform:
             if cached['message'] != kwargs['message']:
                 raise DomainError('idempotency_conflict', 'Esta solicitação já foi usada com outra mensagem.')
             return cached['response']
+        # Do not invoke the model or create a case/jobs while the product
+        # target is ambiguous.  A scoped conversation may omit product_id,
+        # but that is only safely resolvable when exactly one product exists.
+        products_snapshot = snapshot.get('products') or []
+        message_lower = str(kwargs.get('message') or '').lower()
+        explicit_matches = [product for product in products_snapshot
+                            if any(str(product.get(key) or '').strip().lower() in message_lower
+                                   for key in ('sku', 'asin') if str(product.get(key) or '').strip())]
+        selected_product = (explicit_matches[0] if len(explicit_matches) == 1
+                            else products_snapshot[0] if len(products_snapshot) == 1 else None)
+        if selected_product is None or not selected_product.get('id'):
+            response = {
+                'conversation_id': kwargs['command_id'],
+                'status': 'waiting_data',
+                'intent': 'diagnose',
+                'missing_data': ['product_id'],
+                'answer': 'Qual produto deve ser analisado? Informe o ASIN, SKU ou produto desejado.',
+                'questions': ['Qual produto deve ser analisado?'],
+                'facts': [], 'hypotheses': [], 'sources': [], 'plan_tasks': [],
+                'conflicts': [], 'agent_jobs': [],
+            }
+            self._record(scope, source, {'message': kwargs['message'], 'response': response},
+                         idempotency_key=source)
+            return response
         products = [{'name': p['name'], 'sku': p.get('sku'),
                      'statuses': [s.get('status', []) for s in p.get('observed', {}).get('summaries', [])],
                      'issues': [{'code': i.get('code'), 'severity': i.get('severity'), 'message': str(i.get('message', ''))[:500]}
@@ -1864,7 +1889,7 @@ class WorkerPlatform:
         # A contextual conversation may omit product_id when the authenticated
         # scope contains a single product; resolve it from the server snapshot
         # instead of surfacing an internal planner ValueError.
-        product_id = snapshot['products'][0].get('id') if len(snapshot['products']) == 1 else None
+        product_id = selected_product.get('id')
         plan = orchestrator.plan(
             {
                 'command_id': kwargs['command_id'],
@@ -2658,12 +2683,20 @@ class WorkerPlatform:
             os.getenv('TEAM_AMAZON_AGENT_LLM_ENABLED', '')
         ).strip().lower() == 'true'
         provider = configured_provider or ('openai' if llm_requested else 'deterministic')
-        if provider not in {'deterministic', 'openai'}:
+        # A blocked/failed local run is terminal for this iteration. Never
+        # spend a paid provider call after the executor has denied work.
+        if result.status in {'blocked', 'failed'}:
+            provider_status = 'skipped_run_blocked'
+            llm_error = 'agent_run_blocked'
+        elif provider not in {'deterministic', 'openai'}:
             provider_status = 'unsupported_provider'
             llm_error = 'agent_provider_unsupported'
             provider = 'deterministic'
         llm_env = self._llm_runtime_env()
-        if provider == 'openai' and not llm_env.get('OPENAI_API_KEY', '').strip():
+        if result.status in {'blocked', 'failed'}:
+            # The executor already recorded the terminal reason above.
+            pass
+        elif provider == 'openai' and not llm_env.get('OPENAI_API_KEY', '').strip():
             provider_status = 'missing_credentials'
             llm_error = 'openai_credentials_missing'
         elif provider == 'openai':
@@ -2713,7 +2746,18 @@ class WorkerPlatform:
                 provider_status = 'failed'
             else:
                 provider_status = 'completed'
-        result_dict = {**result.to_dict(), 'tool_context': tool_ctx,
+        result_dict = {**result.to_dict(),
+                       # Persist the activated contract alongside the output
+                       # so a job can be replayed/audited without consulting
+                       # a later registry state.
+                       'agent': {
+                           'specialty': run.agent.specialty,
+                           'version': run.agent.version,
+                           'output_fields': list(run.agent.output_fields),
+                           'tool_names': list(run.agent.tool_names),
+                           'policy': deepcopy(dict(run.agent.policy)),
+                       },
+                       'tool_context': tool_ctx,
                        'tool_audit': gateway.audit, 'llm_usage': llm_usage,
                        'provider': provider, 'provider_status': provider_status,
                        **({'llm_error': llm_error} if llm_error else {})}

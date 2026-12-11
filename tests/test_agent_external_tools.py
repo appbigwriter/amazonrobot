@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from team_amazon.api import create_app
 from team_amazon.api_service import WorkerPlatform
 import team_amazon.api_service as api_service
+from app.contracts import AgentResult
 from tests.test_browser_e2e import InMemoryE2EDB
 from tests.test_runtime_governance_api import _setup_auth
 
@@ -35,6 +36,11 @@ def test_agent_job_routes_requested_read_tool_through_gateway(monkeypatch):
         })
         assert result.status_code == 200, result.text
         stored = result.json()
+        assert stored["result"]["agent"] == {
+            "specialty": "catalog", "version": "v1",
+            "output_fields": ["status", "findings", "missing_data"],
+            "tool_names": [], "policy": {},
+        }
         requested = stored["result"]["tool_context"]["requested_tools"]
         assert requested[0]["name"] == "sql_read_products"
         assert requested[0]["status"] == "allowed"
@@ -101,6 +107,38 @@ def test_agent_job_reports_missing_provider_credentials_without_calling_llm(monk
         assert body["result"]["provider"] == "openai"
         assert body["result"]["provider_status"] == "missing_credentials"
         assert body["result"]["llm_error"] == "openai_credentials_missing"
+
+
+def test_blocked_agent_run_skips_paid_provider(monkeypatch):
+    scope = {"operation_id": "op-llm-blocked", "account_id": "acct-llm-blocked", "marketplace_id": "ATVPDKIKX0DER"}
+    _admin, operator, _viewer = _setup_auth(monkeypatch, scope)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    called = {"value": False}
+
+    def should_not_call(*_args, **_kwargs):
+        called["value"] = True
+        raise AssertionError("blocked run must not call paid provider")
+
+    monkeypatch.setattr(api_service, "advise_operation", should_not_call)
+    monkeypatch.setattr(api_service.SessionExecutor, "execute", lambda *_args, **_kwargs: AgentResult(
+        "blocked", errors=[{"code": "limit_exceeded", "message": "max_steps"}]))
+    platform = WorkerPlatform(InMemoryE2EDB())
+    with TestClient(create_app(platform)) as client:
+        queued = client.post("/api/agents/jobs", headers=operator, json={
+            "context": scope, "specialty": "catalog",
+            "payload": {"objective": "avaliar produto", "use_llm": True},
+        })
+        assert queued.status_code == 201, queued.text
+        job = queued.json()
+        result = client.post(f"/api/agents/jobs/{job['id']}/run", headers=operator, json={
+            "context": scope, "expected_version": job["version"],
+        })
+        assert result.status_code == 200, result.text
+        body = result.json()
+        assert called["value"] is False
+        assert body["status"] == "blocked"
+        assert body["result"]["provider_status"] == "skipped_run_blocked"
+        assert body["result"]["llm_error"] == "agent_run_blocked"
 
 
 def test_agent_job_rejects_unknown_provider_without_external_call(monkeypatch):

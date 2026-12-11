@@ -3386,7 +3386,10 @@
         "app/web/src/main.tsx",
         "app/ui/components.tsx",
         "_reversa_sdd/implementation/worker_ui_proposal_review.md",
-        "_reversa_sdd/implementation/worker_ui_proposal_attachments.md"
+        "_reversa_sdd/implementation/worker_ui_proposal_attachments.md",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Browser acceptance remains."
@@ -3495,7 +3498,10 @@
         "app/web/src/main.tsx",
         "tests/ui/api.test.ts",
         "tests/ui/domain.test.ts",
-        "_reversa_sdd/implementation/worker_ui_execution_readback.md"
+        "_reversa_sdd/implementation/worker_ui_execution_readback.md",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Browser verification remains."
@@ -3745,7 +3751,9 @@
         "tests/ui/domain.test.ts",
         "_reversa_sdd/implementation/worker_ui_report_export_scope.md",
         "_reversa_sdd/implementation/worker_ui_comparison_export.md",
-        "_reversa_sdd/implementation/worker_ui_export_metadata.md"
+        "_reversa_sdd/implementation/worker_ui_export_metadata.md",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Native browser download verification remains."
@@ -6693,7 +6701,9 @@
         "app/ui/components.tsx",
         "app/ui/domain.ts",
         "tests/ui/domain.test.ts",
-        "tests/ui/data_table.test.tsx"
+        "tests/ui/data_table.test.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Browser concurrency, revocation and keyboard acceptance remain."
@@ -6724,7 +6734,9 @@
         "app/ui/components.tsx",
         "app/ui/domain.ts",
         "tests/ui/domain.test.ts",
-        "tests/ui/data_table.test.tsx"
+        "tests/ui/data_table.test.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Browser concurrency, revocation and keyboard acceptance remain."
@@ -6758,7 +6770,9 @@
         "app/ui/components.tsx",
         "app/ui/domain.ts",
         "tests/ui/domain.test.ts",
-        "tests/ui/data_table.test.tsx"
+        "tests/ui/data_table.test.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Browser concurrency, revocation and keyboard acceptance remain."
@@ -6819,7 +6833,9 @@
       "evidence": [
         "app/ui/components.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Browser accessibility and real-domain update acceptance remain."
@@ -6848,7 +6864,9 @@
       "evidence": [
         "app/ui/components.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Browser accessibility and real-domain update acceptance remain."
@@ -6943,7 +6961,10 @@
         "app/ui/components.tsx",
         "app/ui/domain.ts",
         "tests/ui/domain.test.ts",
-        "tests/ui/data_table.test.tsx"
+        "tests/ui/data_table.test.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
@@ -6972,7 +6993,10 @@
       "evidence": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
@@ -7001,7 +7025,10 @@
       "evidence": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "tests/ui/data_table.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
@@ -7030,7 +7057,11 @@
       "evidence": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "app/web/src/ConnectedActions.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Selection/filter/pagination behavior lacks browser and mutation acceptance."
@@ -7063,7 +7094,9 @@
         "app/web/src/ReportHistoryPanel.tsx",
         "app/ui/report.ts",
         "tests/ui/domain.test.ts",
-        "_reversa_sdd/implementation/worker_ui_report_export_scope.md"
+        "_reversa_sdd/implementation/worker_ui_report_export_scope.md",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Native browser download verification remains."
@@ -7096,7 +7129,9 @@
       "evidence": [
         "app/ui/components.tsx",
         "tests/ui/domain.test.ts",
-        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Human screen-reader acceptance remains."
@@ -7131,7 +7166,10 @@
         "app/web/src/ExecutionPanel.tsx",
         "tests/ui/api.test.ts",
         "app/web/src/TaskBoard.tsx",
-        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Human screen-reader acceptance remains."
@@ -7164,7 +7202,9 @@
       "evidence": [
         "app/ui/components.tsx",
         "tests/ui/domain.test.ts",
-        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Human screen-reader acceptance remains."
@@ -7328,7 +7368,12 @@
         "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination",
         "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
         "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context",
-        "tests/test_audit_stream_api.py::test_audit_stream_emits_changed_snapshot_and_completion"
+        "tests/test_audit_stream_api.py::test_audit_stream_emits_changed_snapshot_and_completion",
+        "app/ui/audit.ts",
+        "app/web/src/AuditTimelinePanel.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Browser focus/announcement behavior and human live-screen-reader validation remain."
@@ -7364,7 +7409,11 @@
         "tests/test_platform_runtime.py::ComponentTests::test_timeline_order_filter_and_pagination",
         "tests/test_persistence.py::test_postgres_contextual_roundtrip_and_idempotency",
         "tests/test_vertical_acceptance.py::test_browser_contract_survives_server_restart_and_denies_foreign_context",
-        "tests/test_audit_stream_api.py::test_audit_stream_emits_changed_snapshot_and_completion"
+        "tests/test_audit_stream_api.py::test_audit_stream_emits_changed_snapshot_and_completion",
+        "app/ui/audit.ts",
+        "app/web/src/AuditTimelinePanel.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "remaining": [
         "Browser focus/announcement behavior and human live-screen-reader validation remain."

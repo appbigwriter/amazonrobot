@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from copy import deepcopy
 from dataclasses import asdict
 from typing import Any, Callable, Mapping
 
@@ -45,10 +46,16 @@ class LoopGuard:
         self.cost = 0.0
 
     def consume(self, cost: float = 0.0) -> bool:
-        if self.steps >= self.max_steps or self.cost + float(cost) > self.max_cost:
+        requested = float(cost)
+        if requested < 0:
+            raise ValueError("cost_must_be_non_negative")
+        # A zero-cost reservation is still work: when the ceiling is already
+        # reached (including a zero ceiling), no further callback may start.
+        if (self.steps >= self.max_steps or self.cost >= self.max_cost
+                or self.cost + requested > self.max_cost):
             return False
         self.steps += 1
-        self.cost += float(cost)
+        self.cost += requested
         return True
 
 
@@ -63,22 +70,28 @@ class AgentRegistry:
             raise ContractError("specialty_and_version_required")
         if not spec.output_fields:
             raise ContractError("output_schema_required")
-        self._specs[(spec.specialty, spec.version)] = spec
-        return spec
+        key = (spec.specialty, spec.version)
+        if key in self._specs:
+            raise ContractError("agent_version_already_registered")
+        # Keep a private snapshot: a caller must not be able to rewrite an
+        # activated version through a mutable policy mapping.
+        stored = deepcopy(spec)
+        self._specs[key] = stored
+        return deepcopy(stored)
 
     def resolve(self, specialty: str, version: str | None = None) -> AgentSpec:
         if version:
             try:
-                return self._specs[(specialty, version)]
+                return deepcopy(self._specs[(specialty, version)])
             except KeyError as exc:
                 raise ContractError("agent_version_not_found") from exc
         matches = [spec for (name, _), spec in self._specs.items() if name == specialty]
         if not matches:
             raise ContractError("agent_not_found")
-        return sorted(matches, key=lambda item: item.version)[-1]
+        return deepcopy(sorted(matches, key=lambda item: item.version)[-1])
 
     def snapshot(self) -> list[dict[str, Any]]:
-        return [asdict(item) for item in self._specs.values()]
+        return [asdict(deepcopy(item)) for item in self._specs.values()]
 
     @staticmethod
     def validate_result(spec: AgentSpec, result: AgentResult) -> None:
@@ -182,22 +195,26 @@ class SessionExecutor:
     def execute(self, run_id: str, callback: Callable[[AgentRun], AgentResult]) -> AgentResult:
         run = self._get(run_id)
         if run.paused:
-            return AgentResult("blocked", errors=[{"code": "paused", "message": "run_is_paused"}])
+            return self._limit_result(run, "paused", set_run_status=False)
         guard = self.loop_guards[run_id]
         if not guard.consume():
             return self._limit_result(run, "max_steps" if guard.steps >= guard.max_steps else "cost_ceiling")
         run.status = "executing"
         run.steps = guard.steps
+        result: AgentResult | None = None
         try:
             result = callback(run)
             self.registry.validate_result(run.agent, result)
-            if run.cost > (run.limits.cost_ceiling or float("inf")):
-                guard.cost = run.cost
-                return self._limit_result(run, "cost_ceiling")
+            # Keep the guard and public counters in lockstep when usage is
+            # discovered by the callback after useful work was produced.
+            guard.cost = run.cost = max(0.0, float(run.cost))
+            if (run.limits.cost_ceiling is not None
+                    and run.cost > run.limits.cost_ceiling):
+                return self._limit_result(run, "cost_ceiling", partial=result)
             run.result = result
-            run.status = result.status
-            result.usage.setdefault("steps", run.steps)
-            result.usage.setdefault("cost", run.cost)
+            run.status = "paused" if run.paused else result.status
+            result.usage["steps"] = run.steps
+            result.usage["cost"] = run.cost
             return result
         except RuntimeErrorBase as exc:
             result = AgentResult("failed", errors=[{"code": exc.code, "message": str(exc)}])
@@ -208,10 +225,19 @@ class SessionExecutor:
             run.result, run.status = result, "failed"
             return result
 
-    def _limit_result(self, run: AgentRun, reason: str) -> AgentResult:
-        result = AgentResult("blocked", errors=[{"code": "limit_exceeded", "message": reason}],
-                             usage={"steps": run.steps, "cost": run.cost})
-        run.result, run.status = result, "blocked"
+    def _limit_result(self, run: AgentRun, reason: str, *,
+                      partial: AgentResult | None = None,
+                      set_run_status: bool = True) -> AgentResult:
+        # Never erase useful work when a subsequent iteration is denied.
+        result = partial if partial is not None else deepcopy(run.result or AgentResult("blocked"))
+        result.status = "blocked"
+        result.errors.append({"code": "limit_exceeded" if reason != "paused" else "paused",
+                              "message": reason if reason != "paused" else "run_is_paused"})
+        result.usage["steps"] = run.steps
+        result.usage["cost"] = run.cost
+        run.result = result
+        if set_run_status:
+            run.status = "blocked"
         run.audit.append({"event": "limit", "reason": reason})
         return result
 

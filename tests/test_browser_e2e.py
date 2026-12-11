@@ -1017,6 +1017,21 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         await cdp.wait_for("document.querySelector('tbody button.link-button') !== null")
                         await cdp.eval("document.querySelector('tbody button.link-button').click()")
                         await cdp.wait_for("document.body.innerText.includes('Módulos do dossiê') && document.body.innerText.includes('custom_readiness_or_proposal_pending')")
+                        # US-41-02 / US-41-04: Incompatible filter operator blocked cleanly without breaking selection
+                        await cdp.eval("""(() => {
+                            const op = document.getElementById('table-filter-operator');
+                            const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+                            setter.call(op, 'gt');
+                            op.dispatchEvent(new Event('change', { bubbles: true }));
+                        })()""")
+                        await cdp.wait_for("document.getElementById('table-filter-error') !== null")
+                        await cdp.eval("""(() => {
+                            const op = document.getElementById('table-filter-operator');
+                            const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+                            setter.call(op, 'contains');
+                            op.dispatchEvent(new Event('change', { bubbles: true }));
+                        })()""")
+                        await cdp.wait_for("document.getElementById('table-filter-error') === null && document.body.innerText.includes('selecionado(s) nesta consulta')")
 
                         # 4. Onboarding persisted flow (US-11-01..04)
                         await cdp.eval("Array.from(document.querySelectorAll('.nav-link')).find(a => a.textContent.includes('Onboarding')).click()")
@@ -1073,13 +1088,15 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         await cdp.eval("Array.from(document.querySelectorAll('.nav-link')).find(a => a.textContent.includes('Aprovações')).click()")
                         await cdp.wait_for("Array.from(document.querySelectorAll('button')).some(b => b.textContent.trim() === 'Comparar')")
                         await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Comparar').click()")
-                        await cdp.wait_for("document.querySelector('[role=\"dialog\"][aria-modal=\"true\"]') !== null")
+                        await cdp.wait_for("document.querySelector('[role=\"dialog\"][aria-modal=\"true\"]') !== null && document.body.innerText.includes('campo(s) alterado(s) entre Antes e Depois')")
                         await cdp.eval("Array.from(document.querySelectorAll('[role=\"dialog\"] button')).find(b => b.textContent.trim() === 'Aprovar').click()")
                         await cdp.wait_for("(() => { const b = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Preparar execução assistida')); return Boolean(b && !b.disabled); })()")
                         await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Preparar execução assistida')).click()")
                         await cdp.wait_for("Array.from(document.querySelectorAll('button')).some(b => b.textContent.includes('Enviar assistido'))")
                         await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Enviar assistido')).click()")
                         await cdp.wait_for("Array.from(document.querySelectorAll('button')).some(b => b.textContent.trim() === 'Reconciliar')")
+                        # US-20-04: Sent execution explains cancellation limit alongside approval history
+                        await cdp.wait_for("document.body.innerText.includes('sem prometer desfazer ou cancelar efeito externo já enviado')")
                         await cdp.eval("""(() => {
                             const sel = document.querySelector('.execution-detail select');
                             const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
@@ -1089,6 +1106,9 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         await cdp.wait_for("document.querySelector('.execution-detail select').value === 'confirmed'")
                         await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Reconciliar').click()")
                         await cdp.wait_for("document.body.innerText.includes('Confirmação registrada no serviço')")
+                        # US-21-04 / Exportar execuções native browser download
+                        await cdp.eval("Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Exportar execuções')).click()")
+                        await cdp.wait_for("document.body.innerText.includes('Snapshot') && document.body.innerText.includes('validado')")
 
                         # 7. Human verification, task creation/reassignment & evidence download on /equipe (US-06 / US-13 / US-19)
                         await cdp.eval("Array.from(document.querySelectorAll('.nav-link')).find(a => a.textContent.includes('Equipe e tarefas')).click()")
@@ -1177,7 +1197,7 @@ def test_phase1_vertical_flow_and_accessibility_in_real_browser(monkeypatch):
                         # Audit correlation detail keeps the selected context,
                         # exposes only the authorized event and restores focus
                         # to its origin after closing.
-                        await cdp.wait_for("document.querySelector('.audit-timeline .link-button') !== null")
+                        await cdp.wait_for("document.querySelector('.audit-timeline .link-button') !== null && document.body.innerText.includes('desempate estável')")
                         await cdp.eval("document.querySelector('.audit-timeline .link-button').click()")
                         await cdp.wait_for("document.querySelector('.audit-detail') !== null")
                         await cdp.eval("document.querySelector('.audit-detail .button-subtle').click()")

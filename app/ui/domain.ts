@@ -25,8 +25,19 @@ export interface MetricValue {
   updatedAt: string | null;
   source: string | null;
   definition: string;
+  definitionRevision?: string;
   coverage?: string;
   note?: string;
+  quality?: 'available' | 'partial' | 'estimated' | 'not_calculable' | 'missing';
+  missingInputs?: string[];
+  comparison?: {
+    value: string | number;
+    unit?: string;
+    period: string;
+    definition: string;
+    source: string | null;
+    reason?: string;
+  };
 }
 
 export interface ProductRow {
@@ -64,6 +75,9 @@ export interface ProposalRevision {
   after: Record<string, string>;
   evidence: EvidenceRef[];
   canDecide: boolean;
+  baseVersion?: string;
+  costStatus?: 'known' | 'estimated' | 'unknown';
+  policyBlockedReason?: string;
 }
 
 export interface TableQuery {
@@ -133,6 +147,17 @@ export function nextTableQuery(query: TableQuery, patch: Partial<TableQuery>): T
     selectedIds: changesQuery ? [] : patch.selectedIds ?? query.selectedIds,
     queryVersion: changesQuery ? query.queryVersion + 1 : query.queryVersion,
   };
+}
+
+export function validateTableFilter(field: string, operator: string, value: string): { valid: true } | { valid: false; message: string } {
+  const numericOps = new Set(['gt', 'lt']);
+  if (numericOps.has(operator) && ['name', 'asin', 'sku', 'state'].includes(field)) {
+    return { valid: false, message: `Operador "${operator}" é incompatível com campo textual "${field}".` };
+  }
+  if (operator === 'equals' && value.trim().length === 0 && field === 'asin') {
+    return { valid: false, message: 'Informe um valor para igualdade exata em ASIN.' };
+  }
+  return { valid: true };
 }
 
 export function actionAvailability(context: OperationContext, required: OperationContext['permission']): { allowed: boolean; reason?: string } {

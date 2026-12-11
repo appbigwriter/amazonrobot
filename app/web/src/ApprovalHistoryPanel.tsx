@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiError } from '../../ui/api';
-import type { ApprovalDecision } from '../../ui/api';
+import type { ApiExecution, ApprovalDecision } from '../../ui/api';
 import type { OperationContext, ProposalRevision } from '../../ui/domain';
 import { contextKey } from '../../ui/domain';
 import { StateView } from '../../ui/components';
 import { approvalDecisionClass, approvalDecisionLabel } from '../../ui/approval';
 
-export function ApprovalHistoryPanel({ active, proposal, api, connected, onReload }: { active: OperationContext | null; proposal: ProposalRevision | null; api: ApiClient; connected: boolean; onReload: () => void }) {
+export function ApprovalHistoryPanel({ active, proposal, api, connected, onReload, refreshToken }: { active: OperationContext | null; proposal: ProposalRevision | null; api: ApiClient; connected: boolean; onReload: () => void; refreshToken?: string | null }) {
   const [items, setItems] = useState<ApprovalDecision[]>([]);
   const [status, setStatus] = useState<'idle' | 'loading' | 'saving' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const [reason, setReason] = useState('');
   const [checkBusy, setCheckBusy] = useState(false);
   const [checkMessage, setCheckMessage] = useState('');
+  const [linkedExecutions, setLinkedExecutions] = useState<ApiExecution[]>([]);
   const requestRef = useRef<{ key: string; id: string } | null>(null);
   const actionRequestRef = useRef(0);
   const historyRequestRef = useRef(0);
@@ -28,13 +29,16 @@ export function ApprovalHistoryPanel({ active, proposal, api, connected, onReloa
   useEffect(() => {
     const requestId = ++historyRequestRef.current;
     let cancelled = false;
-    actionRequestRef.current += 1; setItems([]); setMessage(''); setReason(''); setStatus('idle'); requestRef.current = null;
+    actionRequestRef.current += 1; setItems([]); setLinkedExecutions([]); setMessage(''); setReason(''); setStatus('idle'); requestRef.current = null;
     setCheckMessage(''); setCheckBusy(false);
     if (!active || !proposal || !connected) return () => { cancelled = true; };
     setStatus('loading');
-    void api.proposalApprovals(active, proposal.proposalId).then((value) => { if (!cancelled && requestId === historyRequestRef.current) { setItems(value); setStatus('idle'); } }).catch((error) => { if (!cancelled && requestId === historyRequestRef.current) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o histórico da decisão.'); } });
+    void Promise.all([
+      api.proposalApprovals(active, proposal.proposalId),
+      api.executions(active, proposal.proposalId).catch(() => []),
+    ]).then(([value, execs]) => { if (!cancelled && requestId === historyRequestRef.current) { setItems(value); setLinkedExecutions(execs); setStatus('idle'); } }).catch((error) => { if (!cancelled && requestId === historyRequestRef.current) { setStatus('error'); setMessage(error instanceof ApiError ? error.message : 'Não foi possível consultar o histórico da decisão.'); } });
     return () => { cancelled = true; };
-  }, [scopeKey, connected, proposal?.proposalId, proposal?.revision, proposal?.status, api]);
+  }, [scopeKey, connected, proposal?.proposalId, proposal?.revision, proposal?.status, refreshToken, api]);
   useEffect(() => { if (!connected && wasConnectedRef.current) offlineRef.current?.focus(); wasConnectedRef.current = connected; }, [connected]);
 
   async function retryHistory() {
@@ -64,7 +68,8 @@ export function ApprovalHistoryPanel({ active, proposal, api, connected, onReloa
     finally { if (actionId === actionRequestRef.current) setCheckBusy(false); }
   }
 
+  const sentExecution = linkedExecutions.find((e) => ['sent_assisted', 'confirmed', 'partial', 'unknown'].includes(e.status)) ?? null;
   if (!proposal) return <section className="panel"><h2>Histórico de decisão</h2><StateView state="empty">Selecione uma proposta para consultar decisões persistidas.</StateView></section>;
   if (!connected) return <section className="panel"><div className="panel-heading"><div><h2>Histórico de decisão</h2><p className="muted">A proposta selecionada permanece local até uma conexão autorizar a leitura.</p></div><span className="status-chip status-empty">Não consultado</span></div><div ref={offlineRef} tabIndex={-1}><StateView state="empty">Conecte uma chave de acesso para consultar decisões persistidas.</StateView></div></section>;
-  return <section className="panel" aria-busy={status === 'loading' || status === 'saving' || checkBusy}><div className="panel-heading"><div><h2>Histórico de decisão</h2><p className="muted">{proposal.proposalId} · revisão {proposal.revision}. O histórico é somente leitura até uma revogação autorizada.</p></div><span className={`status-chip ${latest ? approvalDecisionClass(latest.decision) : 'status-empty'}`}>{latest ? approvalDecisionLabel(latest.decision) : 'Sem decisões'}</span></div>{status === 'loading' && <StateView state="loading">Consultando decisões persistidas…</StateView>}{status === 'error' && <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => void retryHistory()}>{message}</StateView></div>}{status !== 'loading' && status !== 'error' && (items.length ? <ol ref={historyRef} tabIndex={-1} aria-live="polite" className="approval-history">{items.map((item) => <li key={item.id}><strong>{approvalDecisionLabel(item.decision)}</strong><span>revisão {item.revision} · {item.actorId ?? 'ator não informado'} · {item.createdAt ?? 'data não informada'}</span>{item.reason && <p>{item.reason}</p>}</li>)}</ol> : <div ref={messageRef} tabIndex={-1}><StateView state="empty">Nenhuma decisão persistida para esta revisão.</StateView></div>)}{latest?.decision === 'approved' && latest.revision === proposal.revision && <button className="button button-subtle" onClick={() => void checkDispatch()} disabled={checkBusy || status === 'saving'}>{checkBusy ? 'Revalidando…' : 'Revalidar autorização de despacho'}</button>}{checkMessage && <div ref={messageRef} tabIndex={-1}><p className="connection-notice" role="status">{checkMessage}</p></div>}{canRevoke && <div className="form-grid"><label>Motivo da revogação (mínimo 10 caracteres)<textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={3} minLength={10} disabled={status === 'saving'} placeholder="Explique por que a aprovação deve ser revogada." /></label><button className="button button-subtle" onClick={() => void revoke()} disabled={status === 'saving' || reason.trim().length < 10}>{status === 'saving' ? 'Revogando…' : 'Revogar aprovação'}</button></div>}{message && status !== 'error' && <div ref={messageRef} tabIndex={-1}><p className="connection-notice" role="status">{message}</p></div>}{!canRevoke && latest?.decision === 'approved' && <p className="muted">Revogação exige papel reviewer/admin, a revisão atual e revalidação server-side.</p>}</section>;
+  return <section className="panel" aria-busy={status === 'loading' || status === 'saving' || checkBusy}><div className="panel-heading"><div><h2>Histórico de decisão</h2><p className="muted">{proposal.proposalId} · revisão {proposal.revision}. O histórico é somente leitura até uma revogação autorizada.</p></div><span className={`status-chip ${latest ? approvalDecisionClass(latest.decision) : 'status-empty'}`}>{latest ? approvalDecisionLabel(latest.decision) : 'Sem decisões'}</span></div>{sentExecution && <StateView state="stale">Ação já enviada ({sentExecution.status}, v{sentExecution.version}): revogar impede apenas novas execuções, sem prometer desfazer ou cancelar efeito externo já enviado.</StateView>}{status === 'loading' && <StateView state="loading">Consultando decisões persistidas…</StateView>}{status === 'error' && <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => void retryHistory()}>{message}</StateView></div>}{status !== 'loading' && status !== 'error' && (items.length ? <ol ref={historyRef} tabIndex={-1} aria-live="polite" className="approval-history">{items.map((item) => <li key={item.id}><strong>{approvalDecisionLabel(item.decision)}</strong><span>revisão {item.revision} · {item.actorId ?? 'ator não informado'} · {item.createdAt ?? 'data não informada'}</span>{item.reason && <p>{item.reason}</p>}</li>)}</ol> : <div ref={messageRef} tabIndex={-1}><StateView state="empty">Nenhuma decisão persistida para esta revisão.</StateView></div>)}{latest?.decision === 'approved' && latest.revision === proposal.revision && <button className="button button-subtle" onClick={() => void checkDispatch()} disabled={checkBusy || status === 'saving'}>{checkBusy ? 'Revalidando…' : 'Revalidar autorização de despacho'}</button>}{checkMessage && <div ref={messageRef} tabIndex={-1}><p className="connection-notice" role="status">{checkMessage}</p></div>}{canRevoke && <div className="form-grid"><label>Motivo da revogação (mínimo 10 caracteres)<textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={3} minLength={10} disabled={status === 'saving'} placeholder="Explique por que a aprovação deve ser revogada." /></label><button className="button button-subtle" onClick={() => void revoke()} disabled={status === 'saving' || reason.trim().length < 10}>{status === 'saving' ? 'Revogando…' : 'Revogar aprovação'}</button></div>}{message && status !== 'error' && <div ref={messageRef} tabIndex={-1}><p className="connection-notice" role="status">{message}</p></div>}{!canRevoke && latest?.decision === 'approved' && <p className="muted">Revogação exige papel reviewer/admin, a revisão atual e revalidação server-side.</p>}</section>;
 }

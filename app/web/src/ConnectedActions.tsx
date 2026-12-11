@@ -17,6 +17,9 @@ import {
 import { contextKey } from "../../ui/domain";
 import { contextNoticeLive, contextNoticeRole } from "../../ui/context";
 
+type ProductDraft = { name: string; asin: string; sku: string };
+const emptyProductDraft: ProductDraft = { name: "", asin: "", sku: "" };
+
 export function ProductManagerConnected({
   active,
   products,
@@ -28,6 +31,8 @@ export function ProductManagerConnected({
   onReload,
   selected,
   onClose,
+  onDraftDirtyChange,
+  discardDraftSignal,
 }: {
   active: OperationContext | null;
   products: ProductRow[];
@@ -39,32 +44,78 @@ export function ProductManagerConnected({
   onReload: () => void;
   selected: ProductRow | null;
   onClose: () => void;
+  onDraftDirtyChange?: (scopeKey: string, dirty: boolean) => void;
+  discardDraftSignal?: { scopeKey: string; seq: number };
 }) {
-  const [name, setName] = useState("");
-  const [asin, setAsin] = useState("");
-  const [sku, setSku] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-  const [messageKind, setMessageKind] = useState<"status" | "error">("status");
-  const requestRef = useRef<{ key: string; id: string } | null>(null);
+  const scopeKey = active ? contextKey(active) : "";
+  const [draftsByScope, setDraftsByScope] = useState<Record<string, ProductDraft>>({});
+  const [savingByScope, setSavingByScope] = useState<Record<string, boolean>>({});
+  const [messageByScope, setMessageByScope] = useState<Record<string, { text: string; kind: "status" | "error" }>>({});
+  const requestRefsByScope = useRef<Record<string, { key: string; id: string } | null>>({});
   const scopeRef = useRef(0);
+  const activeScopeRef = useRef(scopeKey);
+  activeScopeRef.current = scopeKey;
+  const currentDraft = scopeKey ? (draftsByScope[scopeKey] ?? emptyProductDraft) : emptyProductDraft;
+  const { name, asin, sku } = currentDraft;
+  const saving = Boolean(scopeKey && savingByScope[scopeKey]);
+  const currentMessage = scopeKey ? messageByScope[scopeKey] : undefined;
+  const message = currentMessage?.text ?? "";
+  const messageKind = currentMessage?.kind ?? "status";
   const offlineRef = useRef<HTMLDivElement | null>(null);
   const messageRef = useRef<HTMLParagraphElement | null>(null);
   const wasConnectedRef = useRef(connected);
   useEffect(() => {
     scopeRef.current += 1;
-    requestRef.current = null;
-    setSaving(false);
-    setMessage("");
-    setMessageKind("status");
     if (!connected && wasConnectedRef.current) offlineRef.current?.focus();
     wasConnectedRef.current = connected;
-  }, [active ? contextKey(active) : "", connected]);
+  }, [scopeKey, connected]);
   useEffect(() => {
-    if (messageKind === "error") messageRef.current?.focus();
+    if (!discardDraftSignal?.seq || !discardDraftSignal.scopeKey) return;
+    const discardedScope = discardDraftSignal.scopeKey;
+    requestRefsByScope.current[discardedScope] = null;
+    setDraftsByScope((curr) => {
+      if (!(discardedScope in curr)) return curr;
+      const next = { ...curr };
+      delete next[discardedScope];
+      return next;
+    });
+    setMessageByScope((curr) => {
+      if (!(discardedScope in curr)) return curr;
+      const next = { ...curr };
+      delete next[discardedScope];
+      return next;
+    });
+    onDraftDirtyChange?.(discardedScope, false);
+  }, [discardDraftSignal?.seq, discardDraftSignal?.scopeKey, onDraftDirtyChange]);
+  useEffect(() => () => {
+    if (activeScopeRef.current) onDraftDirtyChange?.(activeScopeRef.current, false);
+  }, [onDraftDirtyChange]);
+  useEffect(() => {
+    if (messageKind === "error" && message) messageRef.current?.focus();
   }, [messageKind, message]);
+  const updateDraft = useCallback(
+    (patch: Partial<ProductDraft>) => {
+      if (!scopeKey) return;
+      let nextDirty = false;
+      setDraftsByScope((curr) => {
+        const nextDraft = { ...(curr[scopeKey] ?? emptyProductDraft), ...patch };
+        nextDirty = Boolean(
+          nextDraft.name.trim() || nextDraft.asin.trim() || nextDraft.sku.trim(),
+        );
+        return { ...curr, [scopeKey]: nextDraft };
+      });
+      onDraftDirtyChange?.(scopeKey, nextDirty);
+    },
+    [scopeKey, onDraftDirtyChange],
+  );
   const loadProductPage = useCallback(
-    (options: { cursor?: string; limit: number; search: string }) => {
+    (options: {
+      cursor?: string;
+      limit: number;
+      search: string;
+      filterField?: "name" | "asin" | "sku" | "state";
+      filterOperator?: "contains" | "equals" | "gt";
+    }) => {
       if (!active || !connected)
         return Promise.resolve({
           items: products,
@@ -77,44 +128,72 @@ export function ProductManagerConnected({
   );
   const archiveSelected = useCallback(async (selectedRows: ProductRow[]) => {
     if (!active || !connected) throw new Error("context_not_connected");
+    const originScopeId = scopeRef.current;
     const result = await api.archiveProducts(active, selectedRows);
-    onReload();
+    if (originScopeId === scopeRef.current) onReload();
     return result;
   }, [active, api, connected, onReload]);
   async function create(event: React.FormEvent) {
     event.preventDefault();
     if (!active || !connected || !name.trim()) return;
-    const scopeId = scopeRef.current;
-    const key = `${contextKey(active)}\0${name.trim()}\0${asin.trim()}\0${sku.trim()}`;
-    if (!requestRef.current || requestRef.current.key !== key)
-      requestRef.current = { key, id: crypto.randomUUID() };
-    setSaving(true);
-    setMessageKind("status");
-    setMessage("Salvando produto…");
+    const originContext = active;
+    const originScope = contextKey(originContext);
+    const originScopeId = scopeRef.current;
+    const payloadName = name.trim();
+    const payloadAsin = asin.trim() || undefined;
+    const payloadSku = sku.trim() || undefined;
+    const key = `${originScope}\0${payloadName}\0${payloadAsin ?? ""}\0${payloadSku ?? ""}`;
+    if (
+      !requestRefsByScope.current[originScope] ||
+      requestRefsByScope.current[originScope]?.key !== key
+    ) {
+      requestRefsByScope.current[originScope] = {
+        key,
+        id: crypto.randomUUID(),
+      };
+    }
+    const idempotencyKey = requestRefsByScope.current[originScope]!.id;
+    setSavingByScope((curr) => ({ ...curr, [originScope]: true }));
+    setMessageByScope((curr) => ({
+      ...curr,
+      [originScope]: { text: "Salvando produto…", kind: "status" },
+    }));
     try {
-      await api.createProduct(active, {
-        name: name.trim(),
-        asin: asin.trim() || undefined,
-        sku: sku.trim() || undefined,
-        idempotencyKey: requestRef.current.id,
+      await api.createProduct(originContext, {
+        name: payloadName,
+        asin: payloadAsin,
+        sku: payloadSku,
+        idempotencyKey,
       });
-      if (scopeId !== scopeRef.current) return;
-      requestRef.current = null;
-      setName("");
-      setAsin("");
-      setSku("");
-      setMessage("Produto salvo com sucesso.");
-      onReload();
+      requestRefsByScope.current[originScope] = null;
+      setDraftsByScope((curr) => {
+        if (!(originScope in curr)) return curr;
+        const next = { ...curr };
+        delete next[originScope];
+        return next;
+      });
+      onDraftDirtyChange?.(originScope, false);
+      setMessageByScope((curr) => ({
+        ...curr,
+        [originScope]: { text: "Produto salvo com sucesso.", kind: "status" },
+      }));
+      if (
+        originScope === activeScopeRef.current &&
+        originScopeId === scopeRef.current
+      ) {
+        onReload();
+      }
     } catch (error) {
-      if (scopeId !== scopeRef.current) return;
-      setMessageKind("error");
-      setMessage(
+      const errorText =
         error instanceof ApiError
           ? error.message
-          : "Não foi possível cadastrar produto.",
-      );
+          : "Não foi possível cadastrar produto.";
+      setMessageByScope((curr) => ({
+        ...curr,
+        [originScope]: { text: errorText, kind: "error" },
+      }));
     } finally {
-      if (scopeId === scopeRef.current) setSaving(false);
+      setSavingByScope((curr) => ({ ...curr, [originScope]: false }));
     }
   }
   return (
@@ -139,6 +218,7 @@ export function ProductManagerConnected({
         ) : products.length ? (
           <DataTable
             key={active ? contextKey(active) : "none"}
+            contextId={active ? contextKey(active) : undefined}
             rows={products}
             onSelect={onSelect}
             loadPage={loadProductPage}
@@ -165,7 +245,7 @@ export function ProductManagerConnected({
             Nome
             <input
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => updateDraft({ name: event.target.value })}
               required
               disabled={!connected || saving}
             />
@@ -174,7 +254,7 @@ export function ProductManagerConnected({
             ASIN
             <input
               value={asin}
-              onChange={(event) => setAsin(event.target.value)}
+              onChange={(event) => updateDraft({ asin: event.target.value })}
               disabled={!connected || saving}
             />
           </label>
@@ -182,7 +262,7 @@ export function ProductManagerConnected({
             SKU
             <input
               value={sku}
-              onChange={(event) => setSku(event.target.value)}
+              onChange={(event) => updateDraft({ sku: event.target.value })}
               disabled={!connected || saving}
             />
           </label>

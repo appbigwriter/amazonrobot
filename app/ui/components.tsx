@@ -10,6 +10,7 @@ import {
 import type { ReactNode } from "react";
 import {
   actionAvailability,
+  comparisonAllowed,
   contextKey,
   decisionCanSubmit,
   decisionFailureState,
@@ -17,6 +18,8 @@ import {
   metricDisplay,
   nextTableQuery,
   sortRows,
+  uniqueRowIds,
+  validateTableFilter,
 } from "./domain";
 import type {
   ContextSwitchState,
@@ -95,10 +98,14 @@ export function ContextSelector({
   active,
   options = contexts,
   onChange,
+  dirtyDraft = false,
+  onDiscardDraft,
 }: {
   active: OperationContext | null;
   options?: OperationContext[];
   onChange: (next: OperationContext) => Promise<void>;
+  dirtyDraft?: boolean;
+  onDiscardDraft?: (target: OperationContext) => void;
 }) {
   const available = options;
   const [state, setState] = useState<ContextSwitchState>({
@@ -108,11 +115,15 @@ export function ContextSelector({
     status: "idle",
   });
   const [notice, setNotice] = useState("");
+  const [draftConfirmTarget, setDraftConfirmTarget] =
+    useState<OperationContext | null>(null);
   const selectId = useId();
   const requestRef = useRef(0);
+  const selectRef = useRef<HTMLSelectElement | null>(null);
   const noticeRef = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {
     requestRef.current += 1;
+    setDraftConfirmTarget(null);
     setState((current) => ({
       ...current,
       active,
@@ -123,14 +134,9 @@ export function ContextSelector({
   useEffect(() => {
     if (state.status === "error") noticeRef.current?.focus();
   }, [state.status, notice]);
-  async function handleChange(value: string) {
-    const next = available.find((item) => contextKey(item) === value);
-    if (
-      !next ||
-      (state.active && contextKey(next) === contextKey(state.active))
-    )
-      return;
+  async function commitSwitch(next: OperationContext) {
     const requestId = ++requestRef.current;
+    setDraftConfirmTarget(null);
     setState({
       active: state.active,
       requested: next,
@@ -158,10 +164,27 @@ export function ContextSelector({
       );
     }
   }
+  async function handleChange(value: string) {
+    const next = available.find((item) => contextKey(item) === value);
+    if (
+      !next ||
+      (state.active && contextKey(next) === contextKey(state.active))
+    )
+      return;
+    if (dirtyDraft && state.active) {
+      setDraftConfirmTarget(next);
+      setNotice(
+        `Há rascunho não salvo em ${state.active.accountName}. Confirme ou cancele a troca.`,
+      );
+      return;
+    }
+    await commitSwitch(next);
+  }
   return (
     <div className="context-control">
       <label htmlFor={selectId}>Contexto ativo</label>
       <select
+        ref={selectRef}
         id={selectId}
         value={
           state.requested
@@ -171,19 +194,65 @@ export function ContextSelector({
               : ""
         }
         onChange={(event) => void handleChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && draftConfirmTarget) {
+            event.preventDefault();
+            setDraftConfirmTarget(null);
+            setNotice("Troca cancelada; rascunho preservado no contexto atual.");
+          }
+        }}
         disabled={state.status === "pending" || available.length === 0}
         aria-describedby={`${selectId}-status`}
       >
         {available.length === 0 ? (
           <option value="">Nenhum contexto autorizado</option>
         ) : (
-          available.map((item) => (
-            <option key={contextKey(item)} value={contextKey(item)}>
-              {item.accountName} · {item.marketplaceName}
-            </option>
-          ))
+          <>
+            {!state.active && !state.requested && (
+              <option value="">Selecione um contexto</option>
+            )}
+            {available.map((item) => (
+              <option key={contextKey(item)} value={contextKey(item)}>
+                {item.accountName} · {item.marketplaceName}
+              </option>
+            ))}
+          </>
         )}
       </select>
+      {draftConfirmTarget && (
+        <div
+          className="state state-stale"
+          role="alertdialog"
+          aria-label="Confirmar troca com rascunho"
+        >
+          <span>
+            Rascunho não salvo vinculado a {state.active?.accountName}. O vínculo não é movido entre contas.
+          </span>
+          <div className="button-row">
+            <button
+              type="button"
+              className="button button-subtle"
+              onClick={() => {
+                setDraftConfirmTarget(null);
+                setNotice("Troca cancelada; rascunho preservado no contexto atual.");
+                selectRef.current?.focus();
+              }}
+            >
+              Cancelar e manter rascunho
+            </button>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => {
+                onDiscardDraft?.(draftConfirmTarget);
+                void commitSwitch(draftConfirmTarget);
+              }}
+            >
+              Confirmar troca
+            </button>
+          </div>
+        </div>
+      )}
       <span
         ref={noticeRef}
         id={`${selectId}-status`}
@@ -228,8 +297,22 @@ export function MetricCard({
     displayState === "loading" ? "status-pending" : `status-${displayState}`;
   const snapshotStale = dashboardMetricIsStale(metric.state, stale);
   const qualifierId = useId();
+  const detailsRef = useRef<HTMLDetailsElement | null>(null);
+  const summaryRef = useRef<HTMLElement | null>(null);
+  const comparisonCheck = metric.comparison
+    ? comparisonAllowed(
+        {
+          period: metric.period,
+          definition: metric.definition,
+          source: metric.source,
+        },
+        metric.comparison,
+      )
+    : null;
   const hasQualifiers =
-    refreshing || snapshotStale || Boolean(metric.coverage || metric.note);
+    refreshing ||
+    snapshotStale ||
+    Boolean(metric.coverage || metric.note || metric.quality === "estimated" || metric.quality === "not_calculable" || (metric.missingInputs && metric.missingInputs.length > 0));
   return (
     <article
       className="metric-card"
@@ -243,7 +326,11 @@ export function MetricCard({
             ? "Atualizando…"
             : snapshotStale
               ? "Última observação"
-              : (stateLabel[metric.state] ?? "Estado não reconhecido")}
+              : metric.quality === "estimated"
+                ? "Estimado"
+                : metric.quality === "not_calculable"
+                  ? "Não calculável"
+                  : (stateLabel[metric.state] ?? "Estado não reconhecido")}
         </span>
       </div>
       <strong className="metric-value">{metricDisplay(metric)}</strong>
@@ -266,17 +353,51 @@ export function MetricCard({
             <p className="metric-note">Cobertura: {metric.coverage}</p>
           )}
           {metric.note && <p className="metric-note">{metric.note}</p>}
+          {metric.missingInputs && metric.missingInputs.length > 0 && (
+            <p className="metric-note">
+              Entradas ausentes: {metric.missingInputs.join(", ")}
+            </p>
+          )}
         </div>
       )}
-      <details>
-        <summary>Definição e origem</summary>
-        <p>{metric.definition}</p>
+      {metric.comparison && comparisonCheck && (
+        comparisonCheck.allowed ? (
+          <p className="metric-note">
+            Variação comparável: {String(metric.comparison.value)} {metric.comparison.unit ?? metric.unit} ({metric.comparison.period})
+          </p>
+        ) : (
+          <p className="metric-note">
+            Comparação omitida: {metric.comparison.reason ?? comparisonCheck.reason}
+          </p>
+        )
+      )}
+      <details
+        ref={detailsRef}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && detailsRef.current?.open) {
+            event.preventDefault();
+            detailsRef.current.open = false;
+            summaryRef.current?.focus();
+          }
+        }}
+      >
+        <summary ref={summaryRef}>Definição e origem</summary>
+        <p>
+          {metric.definition}
+          {metric.definitionRevision ? ` (rev ${metric.definitionRevision})` : ""}
+        </p>
         <p>
           {metric.source ?? "Origem não disponível."}
           {metric.updatedAt
             ? ` · atualizado em ${formatDashboardTimestamp(metric.updatedAt)}`
             : ""}
         </p>
+        {metric.comparison && comparisonCheck?.allowed && (
+          <p>
+            Comparação: período {metric.comparison.period} · fonte{" "}
+            {metric.comparison.source ?? "não informada"}
+          </p>
+        )}
       </details>
     </article>
   );
@@ -291,6 +412,8 @@ type ProductPageLoader = (options: {
   cursor?: string;
   limit: number;
   search: string;
+  filterField: "name" | "asin" | "sku" | "state";
+  filterOperator: "contains" | "equals" | "gt";
 }) => Promise<ProductPage>;
 type ProductBulkAction = (
   rows: ProductRow[],
@@ -301,11 +424,13 @@ export function DataTable({
   onSelect,
   loadPage,
   onBulkArchive,
+  contextId,
 }: {
   rows: ProductRow[];
   onSelect?: (row: ProductRow) => void;
   loadPage?: ProductPageLoader;
   onBulkArchive?: ProductBulkAction;
+  contextId?: string;
 }) {
   const [query, setQuery] = useState<TableQuery>({
     search: "",
@@ -316,6 +441,9 @@ export function DataTable({
     selectedIds: [],
     queryVersion: 0,
   });
+  const [filterField, setFilterField] = useState<"name" | "asin" | "sku" | "state">("name");
+  const [filterOperator, setFilterOperator] = useState<"contains" | "equals" | "gt">("contains");
+  const [filterError, setFilterError] = useState("");
   const [serverRows, setServerRows] = useState<ProductRow[]>(rows);
   const [serverTotal, setServerTotal] = useState(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -330,21 +458,33 @@ export function DataTable({
   );
   const [bulkMessage, setBulkMessage] = useState("");
   const [bulkConfirm, setBulkConfirm] = useState(false);
+  const pageRequestRef = useRef(0);
   const serverMode = Boolean(loadPage);
+  useEffect(() => {
+    pageRequestRef.current += 1;
+    setFilterError("");
+    setBulkConfirm(false);
+    setBulkMessage("");
+    setCursorByPage({ 1: undefined });
+    setQuery((current) => nextTableQuery(current, { selectedIds: [], page: 1 }));
+  }, [contextId]);
   useEffect(() => {
     if (!serverMode) setServerRows(rows);
   }, [rows, serverMode]);
   useEffect(() => {
-    if (!loadPage) return;
+    if (!loadPage || filterError) return;
     let current = true;
+    const requestId = ++pageRequestRef.current;
     setServerState("loading");
     void loadPage({
       cursor: cursorByPage[query.page],
       limit: query.pageSize,
       search: query.search,
+      filterField,
+      filterOperator,
     })
       .then((page) => {
-        if (!current) return;
+        if (!current || requestId !== pageRequestRef.current) return;
         setServerRows(page.items);
         setServerTotal(page.total);
         setNextCursor(page.nextCursor);
@@ -357,31 +497,39 @@ export function DataTable({
           );
       })
       .catch(() => {
-        if (current) setServerState("error");
+        if (current && requestId === pageRequestRef.current) setServerState("error");
       });
     return () => {
       current = false;
     };
   }, [
     loadPage,
+    filterError,
     query.page,
     query.pageSize,
     query.search,
+    filterField,
+    filterOperator,
     cursorByPage[query.page],
   ]);
   const sourceRows = serverMode ? serverRows : rows;
+  const idCheck = useMemo(() => uniqueRowIds(sourceRows), [sourceRows]);
   const filtered = useMemo(() => {
-    const searched = sourceRows.filter((row) =>
-      `${row.name} ${row.asin} ${row.sku}`
-        .toLowerCase()
-        .includes(query.search.toLowerCase()),
-    );
+    if (filterError) return sourceRows;
+    const needle = query.search.trim().toLowerCase();
+    const searched = !needle
+      ? sourceRows
+      : sourceRows.filter((row) => {
+          const fieldVal = String(row[filterField] ?? "").toLowerCase();
+          if (filterOperator === "equals") return fieldVal === needle;
+          return fieldVal.includes(needle);
+        });
     return sortRows(
       searched as unknown as Record<string, unknown>[],
       query.sortBy,
       query.direction,
     ) as unknown as ProductRow[];
-  }, [sourceRows, query.search, query.sortBy, query.direction]);
+  }, [sourceRows, query.search, query.sortBy, query.direction, filterField, filterOperator, filterError]);
   const pages = serverMode
     ? Math.max(1, Math.ceil(serverTotal / query.pageSize))
     : Math.max(1, Math.ceil(filtered.length / query.pageSize));
@@ -392,9 +540,11 @@ export function DataTable({
         query.page * query.pageSize,
       );
   const allVisibleSelected =
+    idCheck.valid &&
     visible.length > 0 &&
     visible.every((row) => query.selectedIds.includes(row.id));
   function toggleAll() {
+    if (!idCheck.valid) return;
     const selectedIds = allVisibleSelected
       ? query.selectedIds.filter((id) => !visible.some((row) => row.id === id))
       : [...new Set([...query.selectedIds, ...visible.map((row) => row.id)])];
@@ -402,6 +552,7 @@ export function DataTable({
     setQuery(nextTableQuery(query, { selectedIds }));
   }
   function toggle(id: string) {
+    if (!idCheck.valid) return;
     const selectedIds = query.selectedIds.includes(id)
       ? query.selectedIds.filter((item) => item !== id)
       : [...query.selectedIds, id];
@@ -417,10 +568,17 @@ export function DataTable({
       }),
     );
   }
-  function changeSearch(value: string) {
+  function applyFilterChange(nextSearch: string, nextField = filterField, nextOp = filterOperator) {
+    const check = validateTableFilter(nextField, nextOp, nextSearch);
+    if (!check.valid) {
+      setFilterError(check.message);
+      setQuery((current) => ({ ...current, search: nextSearch }));
+      return;
+    }
+    setFilterError("");
     setCursorByPage({ 1: undefined });
     setNextCursor(null);
-    setQuery(nextTableQuery(query, { search: value }));
+    setQuery(nextTableQuery(query, { search: nextSearch }));
   }
   async function archiveSelected() {
     if (!onBulkArchive || bulkState === "saving") return;
@@ -457,19 +615,55 @@ export function DataTable({
       aria-busy={serverState === "loading"}
     >
       <div className="table-toolbar">
+        <label htmlFor="table-filter-field">Campo</label>
+        <select
+          id="table-filter-field"
+          value={filterField}
+          onChange={(e) => {
+            const nextField = e.target.value as typeof filterField;
+            setFilterField(nextField);
+            applyFilterChange(query.search, nextField, filterOperator);
+          }}
+        >
+          <option value="name">Produto</option>
+          <option value="asin">ASIN</option>
+          <option value="sku">SKU</option>
+          <option value="state">Situação</option>
+        </select>
+        <label htmlFor="table-filter-operator">Operador</label>
+        <select
+          id="table-filter-operator"
+          value={filterOperator}
+          onChange={(e) => {
+            const nextOp = e.target.value as typeof filterOperator;
+            setFilterOperator(nextOp);
+            applyFilterChange(query.search, filterField, nextOp);
+          }}
+        >
+          <option value="contains">Contém</option>
+          <option value="equals">Igual a</option>
+          <option value="gt">Maior que</option>
+        </select>
         <label htmlFor="table-search">Pesquisar produtos</label>
         <input
           id="table-search"
           value={query.search}
+          aria-invalid={Boolean(filterError)}
+          aria-describedby={filterError ? "table-filter-error" : undefined}
           onChange={(event) => {
             setBulkConfirm(false);
-            changeSearch(event.target.value);
+            applyFilterChange(event.target.value);
           }}
           placeholder="Nome, ASIN ou SKU"
         />
         <span className="selection-count" aria-live="polite">
-          {query.selectedIds.length} selecionado(s)
+          {query.selectedIds.length} selecionado(s) nesta consulta
         </span>
+        {filterError && (
+          <span id="table-filter-error" className="error-text" role="alert">
+            {filterError}
+          </span>
+        )}
         {onBulkArchive && (
           <>
             <button
@@ -515,6 +709,11 @@ export function DataTable({
           </span>
         )}
       </div>
+      {!idCheck.valid && (
+        <StateView state="error">
+          Erro de contrato: identificador duplicado ({idCheck.duplicateId}). Seleção desabilitada até correção.
+        </StateView>
+      )}
       <div className="table-scroll">
         <table>
           <caption className="sr-only">Produtos no contexto autorizado</caption>
@@ -525,6 +724,7 @@ export function DataTable({
                   type="checkbox"
                   aria-label="Selecionar página"
                   checked={allVisibleSelected}
+                  disabled={!idCheck.valid}
                   onChange={toggleAll}
                 />
               </th>
@@ -560,9 +760,9 @@ export function DataTable({
                 </td>
               </tr>
             ) : (
-              visible.map((row) => (
+              visible.map((row, rowIndex) => (
                 <tr
-                  key={row.id}
+                  key={`${row.id}-${rowIndex}`}
                   tabIndex={0}
                   onDoubleClick={() => onSelect?.(row)}
                   onKeyDown={(event) => {
@@ -577,6 +777,7 @@ export function DataTable({
                       type="checkbox"
                       aria-label={`Selecionar ${row.name}`}
                       checked={query.selectedIds.includes(row.id)}
+                      disabled={!idCheck.valid}
                       onChange={() => toggle(row.id)}
                     />
                   </td>
@@ -698,6 +899,8 @@ export function EvidenceViewer({
   const [previewStatus, setPreviewStatus] = useState<
     "idle" | "loading" | "error"
   >("idle");
+  const previewOriginRef = useRef<HTMLButtonElement | null>(null);
+  const previewContainerRef = useRef<HTMLDivElement | null>(null);
   const contextualDownload = useContext(evidenceDownloadContext);
   const download =
     onDownload ??
@@ -714,8 +917,9 @@ export function EvidenceViewer({
     unavailable: "Origem indisponível",
     quarantined: "Em quarentena",
   }[item.access];
-  async function openPreview() {
+  async function openPreview(trigger?: HTMLButtonElement | null) {
     if (!download || item.access !== "available") return;
+    if (trigger) previewOriginRef.current = trigger;
     setPreviewStatus("loading");
     setNotice("");
     try {
@@ -737,10 +941,49 @@ export function EvidenceViewer({
         };
       });
       setPreviewStatus("idle");
-    } catch {
+      setTimeout(() => previewContainerRef.current?.focus(), 0);
+    } catch (error) {
       setPreviewStatus("error");
-      setNotice("Não foi possível carregar a pré-visualização autorizada.");
+      const status = error instanceof ApiError ? error.status : 0;
+      setNotice(
+        status === 403
+          ? "Acesso revogado ou não autorizado pelo servidor; arquivo não exposto."
+          : "Não foi possível carregar a pré-visualização autorizada.",
+      );
     }
+  }
+  async function downloadFile() {
+    if (!download || item.access !== "available") return;
+    setPreviewStatus("loading");
+    setNotice("");
+    try {
+      const file = await download();
+      if (typeof URL.createObjectURL === "function") {
+        const url = URL.createObjectURL(file.blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = file.filename;
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+      }
+      setPreviewStatus("idle");
+      setNotice(`Download autorizado concluído: ${file.filename}.`);
+    } catch (error) {
+      setPreviewStatus("error");
+      const status = error instanceof ApiError ? error.status : 0;
+      setNotice(
+        status === 403
+          ? "Acesso revogado ou não autorizado pelo servidor; download negado."
+          : "Não foi possível baixar a evidência autorizada.",
+      );
+    }
+  }
+  function closePreview() {
+    setPreview((current) => {
+      if (current) URL.revokeObjectURL(current.url);
+      return null;
+    });
+    previewOriginRef.current?.focus();
   }
   const canEmbed = Boolean(
     preview &&
@@ -753,7 +996,7 @@ export function EvidenceViewer({
   return (
     <article className="evidence-card">
       <div className="evidence-heading">
-        <span className="eyebrow">Evidência · revisão {item.revision}</span>
+        <span className="eyebrow">ID {item.id} · revisão {item.revision}</span>
         <span className={`status-chip status-${item.access}`}>
           {accessLabel}
         </span>
@@ -779,24 +1022,35 @@ export function EvidenceViewer({
                 : "empty"
           }
         >
-          {item.access === "unavailable" && item.observedAt
-            ? `Última observação: ${item.observedAt}.`
-            : undefined}
+          {item.access === "quarantined"
+            ? "Conteúdo bloqueado por quarentena de segurança."
+            : item.access === "unavailable" && item.observedAt
+              ? `Última observação: ${item.observedAt}.`
+              : undefined}
         </StateView>
       )}
       {item.access === "available" && (
         <>
           <div className="button-row">
             {download && (
-              <button
-                className="button button-subtle"
-                onClick={() => void openPreview()}
-                disabled={previewStatus === "loading"}
-              >
-                {previewStatus === "loading"
-                  ? "Carregando…"
-                  : "Pré-visualizar autorizado"}
-              </button>
+              <>
+                <button
+                  className="button button-subtle"
+                  onClick={(e) => void openPreview(e.currentTarget)}
+                  disabled={previewStatus === "loading"}
+                >
+                  {previewStatus === "loading"
+                    ? "Carregando…"
+                    : "Pré-visualizar autorizado"}
+                </button>
+                <button
+                  className="button button-subtle"
+                  onClick={() => void downloadFile()}
+                  disabled={previewStatus === "loading"}
+                >
+                  Baixar arquivo autorizado
+                </button>
+              </>
             )}
             <button
               className="button button-subtle"
@@ -811,9 +1065,27 @@ export function EvidenceViewer({
           </div>
           {preview && (
             <div
+              ref={previewContainerRef}
+              tabIndex={-1}
               className="evidence-preview"
               aria-label={`Pré-visualização de ${preview.filename}`}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  closePreview();
+                }
+              }}
             >
+              <div className="button-row">
+                <strong>Prévia: {preview.filename}</strong>
+                <button
+                  type="button"
+                  className="button button-subtle"
+                  onClick={closePreview}
+                >
+                  Fechar prévia
+                </button>
+              </div>
               {preview.text !== undefined ? (
                 <pre className="dossier-json evidence-text-preview" tabIndex={0} aria-label={`Conteúdo textual de ${preview.filename}`}>{preview.text}{preview.text.length >= 100_000 ? "\n… conteúdo truncado para pré-visualização segura …" : ""}</pre>
               ) : canEmbed && preview.contentType.startsWith("image/") ? (
@@ -1116,13 +1388,27 @@ export function VersionComparator({
   useEffect(() => {
     if (refreshContext) refreshContext();
   }, [inputRevision.proposalId, inputRevision.revision]);
+  const domainPermitted = Boolean(canApprove && revision.canDecide);
+  const blockedByCostPolicy = Boolean(
+    revision.costStatus === "unknown" ||
+    revision.after?.cost_status === "unknown" ||
+    revision.policyBlockedReason,
+  );
   async function decide(action: "approved" | "rejected" | "changes_requested") {
     if (
-      !canApprove ||
+      !domainPermitted ||
       approvalState === "loading" ||
       revision.status !== "draft"
     )
       return;
+    if (action === "approved" && blockedByCostPolicy) {
+      setApprovalState("error");
+      setApprovalMessage(
+        revision.policyBlockedReason ??
+          "Aprovação bloqueada por custo desconhecido ou regra de política.",
+      );
+      return;
+    }
     const reason = decisionReason.trim();
     if (action !== "approved" && reason.length < 10) {
       setApprovalState("error");
@@ -1169,8 +1455,8 @@ export function VersionComparator({
       );
     }
   }
-  const canSubmit = decisionCanSubmit(
-    canApprove,
+  const canSubmit = !blockedByCostPolicy && decisionCanSubmit(
+    domainPermitted,
     revision.status,
     approvalState === "changes_requested"
       ? "approved"
@@ -1179,7 +1465,7 @@ export function VersionComparator({
         : approvalState,
   );
   const canDecisionAction =
-    canApprove &&
+    domainPermitted &&
     revision.status === "draft" &&
     approvalState !== "loading" &&
     approvalState !== "unknown" &&
@@ -1217,6 +1503,7 @@ export function VersionComparator({
           <div>
             <span className="eyebrow">
               {revision.proposalId} · revisão {revision.revision}
+              {revision.baseVersion ? ` · base ${revision.baseVersion}` : ""}
             </span>
             <h2 id="compare-title">Comparar versão proposta</h2>
             <p className="muted">
@@ -1231,6 +1518,12 @@ export function VersionComparator({
             ×
           </button>
         </div>
+        {blockedByCostPolicy && (
+          <StateView state="error">
+            {revision.policyBlockedReason ??
+              "Custo desconhecido relevante: aprovação bloqueada segundo política até validação econômica."}
+          </StateView>
+        )}
         {revision.status !== "draft" && (
           <StateView state="stale">
             Esta revisão está em estado "{proposalStatusLabel(revision.status)}
@@ -1329,11 +1622,13 @@ export function VersionComparator({
               disabled={!canSubmit}
               onClick={() => void decide("approved")}
               title={
-                !canApprove
-                  ? "Somente revisores e administradores podem decidir."
-                  : revision.status !== "draft"
-                    ? "Somente rascunhos podem ser decididos."
-                    : undefined
+                !domainPermitted
+                  ? "Somente revisores e administradores autorizados podem decidir."
+                  : blockedByCostPolicy
+                    ? revision.policyBlockedReason ?? "Aprovação bloqueada por custo desconhecido ou política."
+                    : revision.status !== "draft"
+                      ? "Somente rascunhos podem ser decididos."
+                      : undefined
               }
             >
               {approvalState === "loading" && decisionAction === "approved"

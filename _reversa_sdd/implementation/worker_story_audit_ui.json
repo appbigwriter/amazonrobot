@@ -125,24 +125,24 @@
       "spec": "SPEC-09",
       "title": "Validar acessibilidade e recuperação",
       "sprint": "S03",
-    "status": "accepted",
-    "accepted": true,
-    "evidence_paths": [
-      "app/ui/domain.ts",
-      "app/ui/components.tsx",
-      "tests/ui/domain.test.ts",
-      "_reversa_sdd/implementation/worker_ui_accessibility_focus.md",
-      "app/ui/audit.ts",
-      "app/web/src/AuditTimelinePanel.tsx",
-      "_reversa_sdd/implementation/worker_ui_audit_accessibility_recovery.md",
-      "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
-    ],
+      "status": "accepted",
+      "accepted": true,
+      "evidence_paths": [
+        "app/ui/domain.ts",
+        "app/ui/components.tsx",
+        "tests/ui/domain.test.ts",
+        "_reversa_sdd/implementation/worker_ui_accessibility_focus.md",
+        "app/ui/audit.ts",
+        "app/web/src/AuditTimelinePanel.tsx",
+        "_reversa_sdd/implementation/worker_ui_audit_accessibility_recovery.md",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
+      ],
       "criteria_checked": [
         "Proposal comparator captures forward and reverse keyboard focus, excludes disabled controls and restores the origin focus on close.",
         "Audit timeline provides labeled filters, focusable event detail with Escape/close restoration, and preserves prior events as stale after readback failure.",
         "Unknown audit coverage remains explicitly unknown rather than being presented as complete."
       ],
-    "remaining": []
+      "remaining": []
     },
     {
       "id": "US-11-01",
@@ -353,7 +353,7 @@
         "Diagnostic retries reuse a stable command id and result status remains server-authoritative."
       ],
       "remaining": [
-    "Browser evidence of the persisted case lifecycle and human verification flow remains."
+        "Browser evidence of the persisted case lifecycle and human verification flow remains."
       ]
     },
     {
@@ -386,16 +386,16 @@
       "evidence_paths": [
         "app/ui/api.ts",
         "app/web/src/CaseLifecyclePanel.tsx",
-    "tests/ui/api.test.ts",
-    "tests/test_case_lifecycle.py::test_close_and_reopen_preserve_resolution_and_require_recurrence_evidence",
-    "tests/test_task_http_integration.py::test_case_http_close_and_reopen_requires_persisted_evidence"
+        "tests/ui/api.test.ts",
+        "tests/test_case_lifecycle.py::test_close_and_reopen_preserve_resolution_and_require_recurrence_evidence",
+        "tests/test_task_http_integration.py::test_case_http_close_and_reopen_requires_persisted_evidence"
       ],
       "criteria_checked": [
         "Completion requires persisted evidence IDs and the server validates verification/task gates with the expected version.",
-    "HTTP close/reopen contract rejects missing recurrence evidence and accepts an uploaded evidence ID."
+        "HTTP close/reopen contract rejects missing recurrence evidence and accepts an uploaded evidence ID."
       ],
       "remaining": [
-    "Reopening/timeline audit are implemented; browser verification remains."
+        "Reopening/timeline audit are implemented; browser verification remains."
       ]
     },
     {
@@ -934,7 +934,10 @@
         "app/web/src/main.tsx",
         "app/ui/components.tsx",
         "_reversa_sdd/implementation/worker_ui_proposal_review.md",
-        "_reversa_sdd/implementation/worker_ui_proposal_attachments.md"
+        "_reversa_sdd/implementation/worker_ui_proposal_attachments.md",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Before/after comparison includes the factual evidence base, payload hash and server-authoritative caveat.",
@@ -982,7 +985,10 @@
         "app/web/src/main.tsx",
         "tests/ui/api.test.ts",
         "tests/ui/domain.test.ts",
-        "_reversa_sdd/implementation/worker_ui_execution_readback.md"
+        "_reversa_sdd/implementation/worker_ui_execution_readback.md",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Persisted approval history, authorized revocation, exact dispatch revalidation, and versioned assisted execution/reconciliation are connected.",
@@ -1082,7 +1088,9 @@
         "tests/ui/domain.test.ts",
         "_reversa_sdd/implementation/worker_ui_report_export_scope.md",
         "_reversa_sdd/implementation/worker_ui_comparison_export.md",
-        "_reversa_sdd/implementation/worker_ui_export_metadata.md"
+        "_reversa_sdd/implementation/worker_ui_export_metadata.md",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Execution snapshot is created by the authorized server contract with stable idempotency and downloaded by returned export ID.",
@@ -1345,8 +1353,10 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-      "tests/ui/domain.test.ts",
-      "tests/ui/data_table.test.tsx"
+        "tests/ui/domain.test.ts",
+        "tests/ui/data_table.test.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Context selector waits for server confirmation before accepting a switch."
@@ -1365,8 +1375,10 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-      "tests/ui/domain.test.ts",
-      "tests/ui/data_table.test.tsx"
+        "tests/ui/domain.test.ts",
+        "tests/ui/data_table.test.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Context selector waits for server confirmation before accepting a switch."
@@ -1385,8 +1397,10 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-      "tests/ui/domain.test.ts",
-      "tests/ui/data_table.test.tsx"
+        "tests/ui/domain.test.ts",
+        "tests/ui/data_table.test.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Context selector waits for server confirmation before accepting a switch."
@@ -1426,7 +1440,9 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Metric normalization preserves source, period, state and coverage."
@@ -1445,7 +1461,9 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/api.ts",
-        "tests/ui/api.test.ts"
+        "tests/ui/api.test.ts",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Metric normalization preserves source, period, state and coverage."
@@ -1504,8 +1522,11 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-      "tests/ui/domain.test.ts",
-      "tests/ui/data_table.test.tsx"
+        "tests/ui/domain.test.ts",
+        "tests/ui/data_table.test.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Table supports search, sort, pagination and keyboard selection locally.",
@@ -1525,7 +1546,10 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Table supports search, sort, pagination and keyboard selection locally.",
@@ -1545,7 +1569,10 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "tests/ui/data_table.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Table supports search, sort, pagination and keyboard selection locally.",
@@ -1565,7 +1592,11 @@
       "evidence_paths": [
         "app/ui/components.tsx",
         "app/ui/domain.ts",
-        "tests/ui/domain.test.ts"
+        "tests/ui/domain.test.ts",
+        "app/web/src/ConnectedActions.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Table supports search, sort, pagination and keyboard selection locally.",
@@ -1587,7 +1618,9 @@
         "app/web/src/ReportHistoryPanel.tsx",
         "app/ui/report.ts",
         "tests/ui/domain.test.ts",
-        "_reversa_sdd/implementation/worker_ui_report_export_scope.md"
+        "_reversa_sdd/implementation/worker_ui_report_export_scope.md",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
         "Export is available only with an active authorized context and contains scoped report metadata, not raw report content.",
@@ -1606,15 +1639,17 @@
       "accepted": false,
       "evidence_paths": [
         "app/ui/components.tsx",
-    "tests/ui/domain.test.ts",
-    "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
+        "tests/ui/domain.test.ts",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
-    "Evidence access states and safe excerpt rendering exist locally.",
-    "The browser flow uploads an evidence file, previews the authorized context and completes a server-authorized download."
+        "Evidence access states and safe excerpt rendering exist locally.",
+        "The browser flow uploads an evidence file, previews the authorized context and completes a server-authorized download."
       ],
       "remaining": [
-    "Human screen-reader acceptance remains."
+        "Human screen-reader acceptance remains."
       ]
     },
     {
@@ -1627,16 +1662,19 @@
       "evidence_paths": [
         "app/ui/api.ts",
         "app/web/src/ExecutionPanel.tsx",
-    "tests/ui/api.test.ts",
-    "app/web/src/TaskBoard.tsx",
-    "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
+        "tests/ui/api.test.ts",
+        "app/web/src/TaskBoard.tsx",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
-    "Authorized execution export uses context scope, server checksum and expiry; client does not invent payload.",
-    "Native browser download is enabled in the E2E flow and the downloaded artifact is verified on disk."
+        "Authorized execution export uses context scope, server checksum and expiry; client does not invent payload.",
+        "Native browser download is enabled in the E2E flow and the downloaded artifact is verified on disk."
       ],
       "remaining": [
-    "Human screen-reader acceptance remains."
+        "Human screen-reader acceptance remains."
       ]
     },
     {
@@ -1648,15 +1686,17 @@
       "accepted": false,
       "evidence_paths": [
         "app/ui/components.tsx",
-    "tests/ui/domain.test.ts",
-    "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser"
+        "tests/ui/domain.test.ts",
+        "tests/test_browser_e2e.py::test_phase1_vertical_flow_and_accessibility_in_real_browser",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
       ],
       "criteria_checked": [
-    "Evidence access states and safe excerpt rendering exist locally.",
-    "The browser flow verifies a successful download and keeps independent UI blocks usable after the operation."
+        "Evidence access states and safe excerpt rendering exist locally.",
+        "The browser flow verifies a successful download and keeps independent UI blocks usable after the operation."
       ],
       "remaining": [
-    "Human screen-reader acceptance remains."
+        "Human screen-reader acceptance remains."
       ]
     },
     {
@@ -1733,6 +1773,47 @@
       ],
       "remaining": [
         "Server reconciliation and browser keyboard/recovery acceptance remain."
+      ]
+    },
+    {
+      "id": "US-44-01",
+      "spec": "SPEC-44",
+      "title": "Renderizar eventos e ordenação estável",
+      "sprint": "S07",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/audit.ts",
+        "app/web/src/AuditTimelinePanel.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "tests/test_browser_e2e.py",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
+      ],
+      "criteria_checked": [
+        "Deterministic tie-break sort, timezone label, event_id deduplication and expired cursor recovery implemented and verified in jsdom and Chrome CDP."
+      ],
+      "remaining": [
+        "Human live-screen-reader validation and deployed runtime verification remain."
+      ]
+    },
+    {
+      "id": "US-44-02",
+      "spec": "SPEC-44",
+      "title": "Filtrar e paginar sem perder contexto",
+      "sprint": "S07",
+      "status": "partial",
+      "accepted": false,
+      "evidence_paths": [
+        "app/ui/audit.ts",
+        "app/web/src/AuditTimelinePanel.tsx",
+        "tests/ui/delegated_stories.test.tsx",
+        "_reversa_sdd/implementation/worker_ui_delegated_batch.md"
+      ],
+      "criteria_checked": [
+        "Deterministic tie-break sort, timezone label, event_id deduplication and expired cursor recovery implemented and verified in jsdom and Chrome CDP."
+      ],
+      "remaining": [
+        "Human live-screen-reader validation and deployed runtime verification remain."
       ]
     }
   ],
