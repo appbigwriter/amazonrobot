@@ -139,6 +139,7 @@ export function ProductManagerConnected({
         ) : products.length ? (
           <DataTable
             key={active ? contextKey(active) : "none"}
+            contextId={active ? contextKey(active) : undefined}
             rows={products}
             onSelect={onSelect}
             loadPage={loadProductPage}
