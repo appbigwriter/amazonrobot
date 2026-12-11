@@ -4724,11 +4724,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "live account notice connector",
-        "support send/response"
+        "live account notice connector (Seller Central/SP-API) to replace fixture and assisted notices",
+        "authorized support send and response capture",
+        "human functional review of correction plans"
       ]
     },
     {
@@ -4763,11 +4768,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "live account notice connector",
-        "support send/response"
+        "live account notice connector (Seller Central/SP-API) to replace fixture and assisted notices",
+        "authorized support send and response capture",
+        "human functional review of correction plans"
       ]
     },
     {
@@ -4804,11 +4814,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "live account notice connector",
-        "support send/response"
+        "live account notice connector (Seller Central/SP-API) to replace fixture and assisted notices",
+        "authorized support send and response capture",
+        "human functional review of correction plans"
       ]
     },
     {
@@ -4845,11 +4860,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "live account notice connector",
-        "support send/response"
+        "live account notice connector (Seller Central/SP-API) to replace fixture and assisted notices",
+        "authorized support send and response capture",
+        "human functional review of correction plans"
       ]
     },
     {
@@ -4882,10 +4902,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "Amazon category/contribution rights"
+        "Amazon category schema and contribution rights for the configured marketplace",
+        "real catalog readback and rejection capture after authorized submission",
+        "human functional review of identity and path decisions"
       ]
     },
     {
@@ -4920,10 +4946,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "Amazon category/contribution rights"
+        "Amazon category schema and contribution rights for the configured marketplace",
+        "real catalog readback and rejection capture after authorized submission",
+        "human functional review of identity and path decisions"
       ]
     },
     {
@@ -4960,10 +4992,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "Amazon category/contribution rights"
+        "Amazon category schema and contribution rights for the configured marketplace",
+        "real catalog readback and rejection capture after authorized submission",
+        "human functional review of identity and path decisions"
       ]
     },
     {
@@ -5000,10 +5038,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "Amazon category/contribution rights"
+        "Amazon category schema and contribution rights for the configured marketplace",
+        "real catalog readback and rejection capture after authorized submission",
+        "human functional review of identity and path decisions"
       ]
     },
     {
@@ -5038,10 +5082,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "market research source and volume"
+        "authorized market research source with measured search volume",
+        "live competitor observations with documented sampling",
+        "human functional review of briefings"
       ]
     },
     {
@@ -5078,10 +5128,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "market research source and volume"
+        "authorized market research source with measured search volume",
+        "live competitor observations with documented sampling",
+        "human functional review of briefings"
       ]
     },
     {
@@ -5118,10 +5174,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "market research source and volume"
+        "authorized market research source with measured search volume",
+        "live competitor observations with documented sampling",
+        "human functional review of briefings"
       ]
     },
     {
@@ -5158,10 +5220,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "market research source and volume"
+        "authorized market research source with measured search volume",
+        "live competitor observations with documented sampling",
+        "human functional review of briefings"
       ]
     },
     {
@@ -5200,11 +5268,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "visual asset generation",
-        "official listing validation/publication"
+        "official listing schema validation and authorized publication",
+        "visual asset production and A+ eligibility confirmation",
+        "human functional review of content packages"
       ]
     },
     {
@@ -5245,11 +5318,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "visual asset generation",
-        "official listing validation/publication"
+        "official listing schema validation and authorized publication",
+        "visual asset production and A+ eligibility confirmation",
+        "human functional review of content packages"
       ]
     },
     {
@@ -5290,11 +5368,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "visual asset generation",
-        "official listing validation/publication"
+        "official listing schema validation and authorized publication",
+        "visual asset production and A+ eligibility confirmation",
+        "human functional review of content packages"
       ]
     },
     {
@@ -5335,11 +5418,16 @@
       "acceptance_status": "partial",
       "evidence": [
         "app/agents/specialists.py",
-        "tests/agents/test_spec_acceptance_audit.py"
+        "app/agents/domain_support.py",
+        "tests/agents/test_spec_acceptance_audit.py",
+        "tests/agents/test_domain_specialists.py",
+        "tests/agents/fixtures/specialists_domain.json",
+        "_reversa_sdd/implementation/worker_agents_specialists_domain.md"
       ],
       "remaining": [
-        "visual asset generation",
-        "official listing validation/publication"
+        "official listing schema validation and authorized publication",
+        "visual asset production and A+ eligibility confirmation",
+        "human functional review of content packages"
       ]
     },
     {

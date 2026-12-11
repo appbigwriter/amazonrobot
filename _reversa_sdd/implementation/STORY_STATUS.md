@@ -81,20 +81,20 @@ Total: 192 stories. Contagem: {'accepted': 36, 'partial': 156}
 | S09 | US-11-04 | Revisar e iniciar diagnóstico | partial | Full deployed-browser acceptance and external Amazon data readback remain. |
 | S09 | US-23-01 | Mostrar conversa e contexto | partial | Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain. |
 | S09 | US-23-02 | Enviar pedidos com idempotência | partial | Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain. |
-| S09 | US-27-01 | Inventariar avisos e cobertura da conta | partial | live account notice connector · support send/response |
-| S09 | US-27-02 | Relacionar regras e documentação | partial | live account notice connector · support send/response |
-| S09 | US-28-01 | Mapear identidades e estados | partial | Amazon category/contribution rights |
-| S09 | US-28-02 | Validar atributos e restrições estruturais | partial | Amazon category/contribution rights |
+| S09 | US-27-01 | Inventariar avisos e cobertura da conta | partial | live account notice connector (Seller Central/SP-API) to replace fixture and assisted notices · authorized support send and response capture · human functional review of correction plans |
+| S09 | US-27-02 | Relacionar regras e documentação | partial | live account notice connector (Seller Central/SP-API) to replace fixture and assisted notices · authorized support send and response capture · human functional review of correction plans |
+| S09 | US-28-01 | Mapear identidades e estados | partial | Amazon category schema and contribution rights for the configured marketplace · real catalog readback and rejection capture after authorized submission · human functional review of identity and path decisions |
+| S09 | US-28-02 | Validar atributos e restrições estruturais | partial | Amazon category schema and contribution rights for the configured marketplace · real catalog readback and rejection capture after authorized submission · human functional review of identity and path decisions |
 | S09 | US-35-01 | Verificar qualidade para análise | partial | statistical/causal analysis on live series |
 | S10 | US-35-02 | Estabelecer linha de base | partial | statistical/causal analysis on live series |
 | S10 | US-45-01 | Exibir pausa e ações em voo | partial | Browser keyboard announcements and external in-flight reconciliation are pending. |
 | S10 | US-45-02 | Solicitar pausa idempotente | partial | Browser keyboard announcements and external in-flight reconciliation are pending. |
 | S10 | US-25-03 | Resolver divergências e lacunas | partial | remote specialist dispatch |
 | S10 | US-25-04 | Concluir com verificação e aprendizado | partial | remote specialist dispatch |
-| S10 | US-27-03 | Preparar correção e escalonamento | partial | live account notice connector · support send/response |
-| S10 | US-27-04 | Verificar resolução e recorrência | partial | live account notice connector · support send/response |
-| S10 | US-28-03 | Escolher caminho de catálogo e variações | partial | Amazon category/contribution rights |
-| S10 | US-28-04 | Preparar correção e conferir resultado | partial | Amazon category/contribution rights |
+| S10 | US-27-03 | Preparar correção e escalonamento | partial | live account notice connector (Seller Central/SP-API) to replace fixture and assisted notices · authorized support send and response capture · human functional review of correction plans |
+| S10 | US-27-04 | Verificar resolução e recorrência | partial | live account notice connector (Seller Central/SP-API) to replace fixture and assisted notices · authorized support send and response capture · human functional review of correction plans |
+| S10 | US-28-03 | Escolher caminho de catálogo e variações | partial | Amazon category schema and contribution rights for the configured marketplace · real catalog readback and rejection capture after authorized submission · human functional review of identity and path decisions |
+| S10 | US-28-04 | Preparar correção e conferir resultado | partial | Amazon category schema and contribution rights for the configured marketplace · real catalog readback and rejection capture after authorized submission · human functional review of identity and path decisions |
 | S11 | US-35-03 | Avaliar mudanças e interferências | partial | statistical/causal analysis on live series |
 | S11 | US-35-04 | Entregar síntese e próximo passo | partial | statistical/causal analysis on live series |
 | S11 | US-40-03 | Integrar valores reais do domínio | partial | Browser accessibility and real-domain update acceptance remain. |
@@ -141,10 +141,10 @@ Total: 192 stories. Contagem: {'accepted': 36, 'partial': 156}
 | S15 | US-19-03 | Consultar permissões e consumo | partial | Role administration, elevation denial evidence and browser verification remain. |
 | S15 | US-19-04 | Pausar sem perder ações em andamento | partial | Browser acceptance and full pause/recovery evidence remain. |
 | S15 | US-23-04 | Acompanhar trabalho e ações autorizadas | partial | Conversation shell and request idempotency are connected; full source-backed answers and action tracking remain. |
-| S15 | US-29-01 | Construir mapa de intenções | partial | market research source and volume |
-| S15 | US-29-02 | Comparar alternativas de mercado | partial | market research source and volume |
-| S15 | US-29-03 | Priorizar oportunidades | partial | market research source and volume |
-| S15 | US-29-04 | Entregar briefing e avaliar uso | partial | market research source and volume |
+| S15 | US-29-01 | Construir mapa de intenções | partial | authorized market research source with measured search volume · live competitor observations with documented sampling · human functional review of briefings |
+| S15 | US-29-02 | Comparar alternativas de mercado | partial | authorized market research source with measured search volume · live competitor observations with documented sampling · human functional review of briefings |
+| S15 | US-29-03 | Priorizar oportunidades | partial | authorized market research source with measured search volume · live competitor observations with documented sampling · human functional review of briefings |
+| S15 | US-29-04 | Entregar briefing e avaliar uso | partial | authorized market research source with measured search volume · live competitor observations with documented sampling · human functional review of briefings |
 | S15 | US-32-01 | Diagnosticar compra e entrega | partial | live offer/freight/capacity confirmation |
 | S15 | US-32-02 | Mapear estoque e capacidade | partial | live offer/freight/capacity confirmation |
 | S16 | US-32-03 | Comparar alternativas logísticas | partial | live offer/freight/capacity confirmation |
@@ -156,10 +156,10 @@ Total: 192 stories. Contagem: {'accepted': 36, 'partial': 156}
 | S16 | US-46-03 | Consumir limites econômicos validados | partial | Production financial-model sources and Amazon-side reconciliation are still required. |
 | S16 | US-18-01 | Consultar oferta e capacidade | partial | Live catalog/offer ingestion from Amazon remains required for production readiness. |
 | S17 | US-18-02 | Compor modelo de custos | partial | Production cost-model sources and verified marketplace fees remain pending. |
-| S17 | US-30-01 | Conferir ficha e alegações | partial | visual asset generation · official listing validation/publication |
-| S17 | US-30-02 | Compor conteúdo por marketplace | partial | visual asset generation · official listing validation/publication |
-| S17 | US-30-03 | Preparar materiais visuais e de marca | partial | visual asset generation · official listing validation/publication |
-| S17 | US-30-04 | Versionar e entregar pacote revisável | partial | visual asset generation · official listing validation/publication |
+| S17 | US-30-01 | Conferir ficha e alegações | partial | official listing schema validation and authorized publication · visual asset production and A+ eligibility confirmation · human functional review of content packages |
+| S17 | US-30-02 | Compor conteúdo por marketplace | partial | official listing schema validation and authorized publication · visual asset production and A+ eligibility confirmation · human functional review of content packages |
+| S17 | US-30-03 | Preparar materiais visuais e de marca | partial | official listing schema validation and authorized publication · visual asset production and A+ eligibility confirmation · human functional review of content packages |
+| S17 | US-30-04 | Versionar e entregar pacote revisável | partial | official listing schema validation and authorized publication · visual asset production and A+ eligibility confirmation · human functional review of content packages |
 | S17 | US-47-04 | Aplicar esquema contextual de listing | partial | Browser accessibility, server schema authority and real upload storage are pending. |
 | S17 | US-15-01 | Editar conteúdo com origem factual | partial | Version submission/publication/confirmation are intentionally unavailable. |
 | S17 | US-15-02 | Preparar ativos e variações | partial | Version submission/publication/confirmation are intentionally unavailable. |
