@@ -1,7 +1,7 @@
 import pytest
 
 from app.agents.runtime import AccessDenied, AgentRegistry, SessionExecutor, ToolGateway
-from app.contracts import AgentResult, AgentSpec, ContextScope, Limits, ToolCall, ToolSpec
+from app.contracts import AgentResult, AgentSpec, ContextScope, Finding, Limits, ToolCall, ToolSpec
 
 
 def test_registry_rejects_missing_output_schema():
@@ -37,6 +37,65 @@ def test_executor_stops_at_step_limit_and_preserves_partial_result():
     result = executor.execute(run.run_id, lambda _: AgentResult("completed"))
     assert result.status == "blocked"
     assert result.errors[0]["code"] == "limit_exceeded"
+
+
+def test_executor_does_not_invoke_callback_when_cost_ceiling_is_zero():
+    registry = AgentRegistry()
+    registry.register(AgentSpec("health", "v1", ("status",)))
+    executor = SessionExecutor(registry)
+    run = executor.start("t-zero-cost", "health", ContextScope("a1", "m1"),
+                         limits=Limits(max_steps=1, cost_ceiling=0))
+    called = False
+
+    def callback(_):
+        nonlocal called
+        called = True
+        return AgentResult("completed")
+
+    result = executor.execute(run.run_id, callback)
+    assert not called
+    assert result.status == "blocked"
+    assert result.errors[0]["message"] == "cost_ceiling"
+    assert run.steps == 0
+    assert run.cost == 0
+    assert result.usage == {"steps": 0, "cost": 0.0}
+
+
+def test_executor_keeps_callback_result_as_partial_when_cost_limit_is_hit():
+    registry = AgentRegistry()
+    registry.register(AgentSpec("health", "v1", ("status", "findings")))
+    executor = SessionExecutor(registry)
+    run = executor.start("t-partial", "health", ContextScope("a1", "m1"),
+                         limits=Limits(max_steps=1, cost_ceiling=0.1))
+    partial = AgentResult("completed", findings=[Finding("useful", "useful finding")])
+
+    def callback(current):
+        current.cost = 0.2
+        return partial
+
+    result = executor.execute(run.run_id, callback)
+    assert result.status == "blocked"
+    assert result.findings == [Finding("useful", "useful finding")]
+    assert result.errors[0]["message"] == "cost_ceiling"
+    assert result.usage == {"steps": 1, "cost": 0.2}
+    assert run.result is result
+    assert executor.loop_guards[run.run_id].steps == run.steps == 1
+    assert executor.loop_guards[run.run_id].cost == run.cost == 0.2
+
+
+def test_executor_preserves_previous_partial_when_next_iteration_is_limited():
+    registry = AgentRegistry()
+    registry.register(AgentSpec("health", "v1", ("status", "findings")))
+    executor = SessionExecutor(registry)
+    run = executor.start("t-next-limit", "health", ContextScope("a1", "m1"),
+                         limits=Limits(max_steps=1))
+    first = executor.execute(run.run_id, lambda _: AgentResult("completed", findings=[Finding("kept", "kept")]))
+    second = executor.execute(run.run_id, lambda _: AgentResult("completed", findings=[Finding("lost", "lost")]))
+    assert first.status == "completed"
+    assert second.status == "blocked"
+    assert second.findings == [Finding("kept", "kept")]
+    assert second.errors[0]["message"] == "max_steps"
+    assert second.usage == {"steps": 1, "cost": 0.0}
 
 
 def test_executor_uses_loop_guard_for_step_and_cost_limits():

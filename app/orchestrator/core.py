@@ -61,7 +61,9 @@ class Orchestrator:
                   for index, item in enumerate(raw_tasks)]
         self._validate_dag(parsed)
         detected_conflicts = self._detect_plan_conflicts(contextualized["objective"], parsed, memory_items)
-        plan = Plan(case_id, contextualized["objective"], sorted(parsed, key=lambda item: (-item.priority, item.task_id)))
+        previous = self.plans.get(case_id)
+        plan = Plan(case_id, contextualized["objective"], self._order_tasks(parsed),
+                    version=(previous.version + 1 if previous else 1))
         self.plans[case_id] = plan
         self.history.append({
             "event": "planned",
@@ -143,6 +145,14 @@ class Orchestrator:
     def _default_tasks(objective: str) -> list[dict[str, Any]]:
         text = objective.lower()
         tasks: list[dict[str, Any]] = [{"specialty": "health", "goal": "check account aptitude", "completion": "health evidence reviewed"}]
+        low_visibility = any(word in text for word in ("baixa visibilidade", "low visibility", "queda de visitas", "low traffic"))
+        if low_visibility:
+            # Traffic proposals are only considered after both the account gate
+            # and an intelligence baseline have been established.
+            tasks.extend([
+                {"task_id": "task-2", "specialty": "intelligence", "goal": "establish visibility baseline", "completion": "visibility baseline reviewed", "depends_on": ["task-1"]},
+                {"task_id": "task-3", "specialty": "ads", "goal": "assess traffic proposal", "completion": "ads guardrails verified", "depends_on": ["task-1", "task-2"]},
+            ])
         if any(word in text for word in ("catalog", "produto", "sku", "asin")):
             tasks.append({"specialty": "catalog", "goal": "check catalog integrity", "completion": "catalog snapshot compared", "depends_on": ["task-1"]})
         if any(word in text for word in ("preço", "margem", "price", "finance", "custo")):
@@ -153,7 +163,7 @@ class Orchestrator:
             tasks.append({"specialty": "custom", "goal": "assess custom readiness", "completion": "custom constraints checked", "depends_on": ["task-1"]})
         if any(word in text for word in ("logíst", "fba", "fbm", "estoque", "stock")):
             tasks.append({"specialty": "logistics", "goal": "check fulfillment and inventory", "completion": "offer readiness reviewed", "depends_on": ["task-1"]})
-        if any(word in text for word in ("ads", "campanha", "acos", "roas", "tráfego")):
+        if not low_visibility and any(word in text for word in ("ads", "campanha", "acos", "roas", "tráfego")):
             tasks.append({"specialty": "ads", "goal": "assess ads readiness and stop rules", "completion": "ads guardrails verified", "depends_on": ["task-1"]})
         if any(word in text for word in ("mercado", "concorr", "ranking", "buy box")):
             tasks.append({"specialty": "market", "goal": "evaluate competitive ranking context", "completion": "market baseline checked", "depends_on": ["task-1"]})
@@ -161,7 +171,12 @@ class Orchestrator:
 
     @staticmethod
     def _validate_dag(tasks: list[PlanTask]) -> None:
-        keys = {task.task_id for task in tasks}
+        seen: set[str] = set()
+        for task in tasks:
+            if task.task_id in seen:
+                raise ValueError("duplicate_task_id:" + task.task_id)
+            seen.add(task.task_id)
+        keys = seen
         for task in tasks:
             unknown = set(task.depends_on) - keys
             if unknown:
@@ -180,6 +195,27 @@ class Orchestrator:
             visiting.remove(node); visited.add(node)
         for node in graph:
             visit(node)
+
+    @staticmethod
+    def _order_tasks(tasks: list[PlanTask]) -> list[PlanTask]:
+        """Return a dependency-safe order, using priority only among ready tasks."""
+        by_id = {task.task_id: task for task in tasks}
+        remaining = set(by_id)
+        completed: set[str] = set()
+        ordered: list[PlanTask] = []
+        while remaining:
+            ready = [by_id[task_id] for task_id in remaining
+                     if set(by_id[task_id].depends_on).issubset(completed)]
+            if not ready:
+                # _validate_dag normally catches this; keep this method safe
+                # when called independently in the future.
+                raise PlanCycleError("dependency_cycle")
+            ready.sort(key=lambda task: (-task.priority, task.task_id))
+            selected = ready[0]
+            ordered.append(selected)
+            remaining.remove(selected.task_id)
+            completed.add(selected.task_id)
+        return ordered
 
     @staticmethod
     def _fingerprint(command: Mapping[str, Any]) -> str:

@@ -24,3 +24,30 @@ def test_synthesis_separates_fact_hypothesis_and_authorization():
     assert summary.hypotheses == ("possible",)
     assert summary.authorizations == ("p1",)
 
+
+def test_low_visibility_plan_gates_ads_on_aptitude_and_intelligence_baseline():
+    orchestrator = Orchestrator()
+    command = {"command_id": "low-visibility", "context": {"account_id": "a1", "marketplace_id": "m1", "product_id": "p1"}, "objective": "Investigar baixa visibilidade"}
+
+    plan = orchestrator.plan(command)
+
+    assert [task.specialty for task in plan.tasks] == ["health", "intelligence", "ads"]
+    assert plan.tasks[2].depends_on == ("task-1", "task-2")
+
+
+def test_plan_prioritizes_only_tasks_that_are_ready_and_rejects_duplicate_ids():
+    orchestrator = Orchestrator()
+    command = {"command_id": "ordered", "context": {"account_id": "a1", "marketplace_id": "m1", "product_id": "p1"}, "objective": "diagnose"}
+    plan = orchestrator.plan(command, [
+        {"task_id": "blocked", "specialty": "ads", "depends_on": ["first"], "priority": 100},
+        {"task_id": "first", "specialty": "health", "priority": 0},
+        {"task_id": "independent", "specialty": "catalog", "priority": 50},
+    ])
+    assert [task.task_id for task in plan.tasks] == ["independent", "first", "blocked"]
+
+    with pytest.raises(ValueError, match="duplicate_task_id:duplicate"):
+        orchestrator.plan(command, [
+            {"task_id": "duplicate", "specialty": "health"},
+            {"task_id": "duplicate", "specialty": "catalog"},
+        ])
+
