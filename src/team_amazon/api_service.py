@@ -2658,12 +2658,20 @@ class WorkerPlatform:
             os.getenv('TEAM_AMAZON_AGENT_LLM_ENABLED', '')
         ).strip().lower() == 'true'
         provider = configured_provider or ('openai' if llm_requested else 'deterministic')
-        if provider not in {'deterministic', 'openai'}:
+        # A blocked/failed local run is terminal for this iteration. Never
+        # spend a paid provider call after the executor has denied work.
+        if result.status in {'blocked', 'failed'}:
+            provider_status = 'skipped_run_blocked'
+            llm_error = 'agent_run_blocked'
+        elif provider not in {'deterministic', 'openai'}:
             provider_status = 'unsupported_provider'
             llm_error = 'agent_provider_unsupported'
             provider = 'deterministic'
         llm_env = self._llm_runtime_env()
-        if provider == 'openai' and not llm_env.get('OPENAI_API_KEY', '').strip():
+        if result.status in {'blocked', 'failed'}:
+            # The executor already recorded the terminal reason above.
+            pass
+        elif provider == 'openai' and not llm_env.get('OPENAI_API_KEY', '').strip():
             provider_status = 'missing_credentials'
             llm_error = 'openai_credentials_missing'
         elif provider == 'openai':
