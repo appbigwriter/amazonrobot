@@ -25,3 +25,24 @@ export function auditResultClass(result: string): 'status-ready' | 'status-error
   if (result === 'partial' || result === 'unknown') return 'status-stale';
   return 'status-empty';
 }
+
+export function sortAuditEvents<T extends { occurredAt: string | null; id: string }>(items: T[]): T[] {
+  return [...items].sort((left, right) => {
+    const tLeft = left.occurredAt ? Date.parse(left.occurredAt) : 0;
+    const tRight = right.occurredAt ? Date.parse(right.occurredAt) : 0;
+    if (tRight !== tLeft) return tRight - tLeft;
+    return left.id.localeCompare(right.id);
+  });
+}
+
+export function dedupeAuditEvents<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
+  const seen = new Set(existing.map((item) => item.id));
+  const merged = [...existing];
+  for (const item of incoming) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}

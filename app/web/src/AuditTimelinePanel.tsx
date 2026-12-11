@@ -3,7 +3,7 @@ import { ApiClient, ApiError } from '../../ui/api';
 import type { AuditEvent, AuditPage } from '../../ui/api';
 import type { OperationContext } from '../../ui/domain';
 import { contextKey } from '../../ui/domain';
-import { auditCoverageClass, auditCoverageLabel, auditResultClass, auditResultLabel } from '../../ui/audit';
+import { auditCoverageClass, auditCoverageLabel, auditResultClass, auditResultLabel, dedupeAuditEvents, sortAuditEvents } from '../../ui/audit';
 import { StateView } from '../../ui/components';
 
 type LoadStatus = 'idle' | 'loading' | 'error' | 'stale' | 'forbidden';
@@ -27,6 +27,7 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState<AuditEvent | null>(null);
   const [detailStatus, setDetailStatus] = useState<DetailStatus>('idle');
+  const [cursorExpired, setCursorExpired] = useState(false);
   const detailRef = useRef<HTMLElement | null>(null);
   const listRef = useRef<HTMLOListElement | null>(null);
   const originRef = useRef<HTMLButtonElement | null>(null);
@@ -42,20 +43,25 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
     const requestId = ++loadRequestRef.current;
     if (!active || !connected) return;
     if (reset) focusTargetRef.current = 'list';
-    setStatus('loading'); setMessage('');
+    setStatus('loading'); setMessage(''); setCursorExpired(false);
     try {
       const next = await api.auditPage(active, { limit: 25, cursor: reset ? undefined : page.nextCursor ?? undefined, result: (filterOverride?.result ?? resultFilter) || undefined, objectType: (filterOverride?.objectType ?? objectType) || undefined, correlationId: (filterOverride?.correlationId ?? correlationId).trim() || undefined });
       if (requestId !== loadRequestRef.current) return;
-      setPage((current) => reset ? next : { ...next, items: [...current.items, ...next.items] });
+      setPage((current) => {
+        const merged = reset ? next.items : dedupeAuditEvents(current.items, next.items);
+        return { ...next, items: sortAuditEvents(merged) };
+      });
       if (reset) setSelected(null);
       setStatus('idle');
     } catch (error) {
       if (requestId !== loadRequestRef.current) return;
       const apiError = error instanceof ApiError ? error : null;
+      const isExpired = Boolean(!reset && (apiError?.status === 409 || apiError?.status === 410 || apiError?.code.includes('cursor') || apiError?.message.toLowerCase().includes('cursor')));
+      setCursorExpired(isExpired);
       if (apiError?.status === 403) setStatus('forbidden');
-      else if (page.items.length > 0) setStatus('stale');
+      else if (page.items.length > 0 || isExpired) setStatus('stale');
       else setStatus('error');
-      setMessage(apiError?.message ?? 'Não foi possível consultar a timeline de auditoria.');
+      setMessage(isExpired ? 'Cursor de paginação expirado; recarregue mantendo filtros e seleção.' : (apiError?.message ?? 'Não foi possível consultar a timeline de auditoria.'));
     }
   }
 
@@ -130,13 +136,13 @@ export function AuditTimelinePanel({ active, api, connected }: { active: Operati
   const showItems = status !== 'error' && status !== 'forbidden';
 
   return <section className="panel" aria-busy={status === 'loading' || detailStatus === 'loading'}>
-    <div className="panel-heading"><div><h2>Timeline de auditoria</h2><p className="muted">Eventos do contexto autorizado, com filtros server-side e cursor opaco.</p></div><div className="button-row"><label className="inline-toggle"><input type="checkbox" checked={liveStream} onChange={(event) => { setLiveStream(event.target.checked); if (event.target.checked) setAutoRefresh(false); }} /> Streaming ao vivo (60s)</label><label className="inline-toggle"><input type="checkbox" checked={autoRefresh} onChange={(event) => { setAutoRefresh(event.target.checked); if (event.target.checked) setLiveStream(false); }} /> Atualização automática (30s)</label><span className={`status-chip ${auditCoverageClass(page.coverage)}`}>{auditCoverageLabel(page.coverage)}</span></div></div>
+    <div className="panel-heading"><div><h2>Timeline de auditoria</h2><p className="muted">Eventos do contexto autorizado ({active?.timezone ?? 'UTC'}), com filtros server-side, desempate estável e cursor opaco.</p></div><div className="button-row"><label className="inline-toggle"><input type="checkbox" checked={liveStream} onChange={(event) => { setLiveStream(event.target.checked); if (event.target.checked) setAutoRefresh(false); }} /> Streaming ao vivo (60s)</label><label className="inline-toggle"><input type="checkbox" checked={autoRefresh} onChange={(event) => { setAutoRefresh(event.target.checked); if (event.target.checked) setLiveStream(false); }} /> Atualização automática (30s)</label><span className={`status-chip ${auditCoverageClass(page.coverage)}`}>{auditCoverageLabel(page.coverage)}</span></div></div>
     {!connected ? <div ref={offlineRef} tabIndex={-1}><StateView state="empty">Conecte uma chave de acesso para consultar a auditoria.</StateView></div> : <>
       <form className="filter-row" onSubmit={applyFilters}><label htmlFor="audit-result-filter">Resultado<input id="audit-result-filter" value={resultFilter} onChange={(event) => setResultFilter(event.target.value)} placeholder="recorded, failed…" /></label><label htmlFor="audit-object-filter">Tipo de objeto<input id="audit-object-filter" value={objectType} onChange={(event) => setObjectType(event.target.value)} placeholder="proposal, task…" /></label><label htmlFor="audit-correlation-filter">Correlação<input id="audit-correlation-filter" value={correlationId} onChange={(event) => setCorrelationId(event.target.value)} placeholder="ID da requisição" /></label><button className="button button-subtle" disabled={status === 'loading'}>Filtrar</button></form>
       {status === 'loading' && page.items.length === 0 && <StateView state="loading">Consultando eventos…</StateView>}
       {status === 'error' && <div ref={messageRef} tabIndex={-1}><StateView state="error" onRetry={() => void load(true)}>{message}</StateView></div>}
       {status === 'forbidden' && <div ref={messageRef} tabIndex={-1}><StateView state="forbidden">O servidor não autorizou consultar a auditoria neste contexto.</StateView></div>}
-      {status === 'stale' && <div ref={messageRef} tabIndex={-1}><StateView state="stale"><span>{message || 'A leitura mais recente falhou; os eventos exibidos podem estar desatualizados.'}</span><button className="button button-subtle" onClick={() => void load(true)}>Atualizar auditoria</button></StateView></div>}
+      {status === 'stale' && <div ref={messageRef} tabIndex={-1}><StateView state="stale"><span>{message || 'A leitura mais recente falhou; os eventos exibidos podem estar desatualizados.'}</span><button className="button button-subtle" onClick={() => void load(true)}>{cursorExpired ? 'Recarregar mantendo seleção e filtros' : 'Atualizar auditoria'}</button></StateView></div>}
       {showItems && page.items.length === 0 && status !== 'loading' && status !== 'stale' && <StateView state="empty">Nenhum evento de auditoria neste contexto.</StateView>}
       {showItems && page.items.length > 0 && <ol ref={listRef} tabIndex={-1} className="audit-timeline" aria-live="polite">{Array.from(page.items.reduce((groups, item) => { const key = item.occurredAt ? item.occurredAt.slice(0, 10) : 'unknown'; const group = groups.get(key) ?? []; group.push(item); groups.set(key, group); return groups; }, new Map<string, AuditEvent[]>())).map(([day, items]) => <li className="audit-day" key={day}><h3>{auditDayLabel(items[0]?.occurredAt ?? null)}</h3><ol>{items.map((item) => <li key={item.id}><button className="link-button" aria-haspopup="dialog" aria-expanded={selected?.id === item.id} onClick={(event) => void open(item.id, event.currentTarget)}><strong>{item.action}</strong></button><span>{item.objectType}/{item.objectId} · <span className={`status-chip ${auditResultClass(item.result)}`}>{auditResultLabel(item.result)}</span> · {item.occurredAt ?? 'data não informada'}</span><small>{item.actorId ?? 'ator não informado'} · correlação {item.correlationId ?? 'não informada'}</small></li>)}</ol></li>)}</ol>}
       {showItems && page.nextCursor && <button className="button button-subtle" onClick={() => void load(false)} disabled={status === 'loading'}>{status === 'loading' ? 'Carregando…' : 'Carregar eventos anteriores'}</button>}
