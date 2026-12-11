@@ -1842,6 +1842,24 @@ class WorkerPlatform:
             if cached['message'] != kwargs['message']:
                 raise DomainError('idempotency_conflict', 'Esta solicitação já foi usada com outra mensagem.')
             return cached['response']
+        # Do not invoke the model or create a case/jobs while the product
+        # target is ambiguous.  A scoped conversation may omit product_id,
+        # but that is only safely resolvable when exactly one product exists.
+        products_snapshot = snapshot.get('products') or []
+        if len(products_snapshot) != 1 or not products_snapshot[0].get('id'):
+            response = {
+                'conversation_id': kwargs['command_id'],
+                'status': 'waiting_data',
+                'intent': 'diagnose',
+                'missing_data': ['product_id'],
+                'answer': 'Qual produto deve ser analisado? Informe o ASIN, SKU ou produto desejado.',
+                'questions': ['Qual produto deve ser analisado?'],
+                'facts': [], 'hypotheses': [], 'sources': [], 'plan_tasks': [],
+                'conflicts': [], 'agent_jobs': [],
+            }
+            self._record(scope, source, {'message': kwargs['message'], 'response': response},
+                         idempotency_key=source)
+            return response
         products = [{'name': p['name'], 'sku': p.get('sku'),
                      'statuses': [s.get('status', []) for s in p.get('observed', {}).get('summaries', [])],
                      'issues': [{'code': i.get('code'), 'severity': i.get('severity'), 'message': str(i.get('message', ''))[:500]}

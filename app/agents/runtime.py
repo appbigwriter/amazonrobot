@@ -70,22 +70,28 @@ class AgentRegistry:
             raise ContractError("specialty_and_version_required")
         if not spec.output_fields:
             raise ContractError("output_schema_required")
-        self._specs[(spec.specialty, spec.version)] = spec
-        return spec
+        key = (spec.specialty, spec.version)
+        if key in self._specs:
+            raise ContractError("agent_version_already_registered")
+        # Keep a private snapshot: a caller must not be able to rewrite an
+        # activated version through a mutable policy mapping.
+        stored = deepcopy(spec)
+        self._specs[key] = stored
+        return deepcopy(stored)
 
     def resolve(self, specialty: str, version: str | None = None) -> AgentSpec:
         if version:
             try:
-                return self._specs[(specialty, version)]
+                return deepcopy(self._specs[(specialty, version)])
             except KeyError as exc:
                 raise ContractError("agent_version_not_found") from exc
         matches = [spec for (name, _), spec in self._specs.items() if name == specialty]
         if not matches:
             raise ContractError("agent_not_found")
-        return sorted(matches, key=lambda item: item.version)[-1]
+        return deepcopy(sorted(matches, key=lambda item: item.version)[-1])
 
     def snapshot(self) -> list[dict[str, Any]]:
-        return [asdict(item) for item in self._specs.values()]
+        return [asdict(deepcopy(item)) for item in self._specs.values()]
 
     @staticmethod
     def validate_result(spec: AgentSpec, result: AgentResult) -> None:
@@ -206,7 +212,7 @@ class SessionExecutor:
                     and run.cost > run.limits.cost_ceiling):
                 return self._limit_result(run, "cost_ceiling", partial=result)
             run.result = result
-            run.status = result.status
+            run.status = "paused" if run.paused else result.status
             result.usage["steps"] = run.steps
             result.usage["cost"] = run.cost
             return result
