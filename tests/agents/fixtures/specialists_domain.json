@@ -1,0 +1,97 @@
+{
+  "_note": "Synthetic test data. Every record is labeled provenance=fixture; nothing here was observed in a real Amazon account.",
+  "scope": {"account_id": "acct-fixture-1", "marketplace_id": "ATVPDKIKX0DER", "product_ids": ["prod-mug-1"]},
+  "account_health": {
+    "observed_at": "2026-12-01T10:00:00Z",
+    "notices": [
+      {"id": "N-DOC-1", "type": "documentation", "text": "Provide an invoice for brand MugCo.", "state": "open",
+       "source": "assisted-import-2026-12-01", "observed_at": "2026-12-01T09:00:00Z", "scope": "asin:B0FIXTURE1",
+       "classification": "confirmed", "severity": "high", "evidence_refs": ["ev-notice-1"],
+       "rule_refs": ["rule-invoice-us"], "next_action": "Upload supplier invoice", "provenance": "fixture"},
+      {"id": "N-CLAIM-2", "type": "claim", "text": "Possible unsupported dishwasher-safe claim.", "state": "open",
+       "source": "assisted-import-2026-12-01", "observed_at": "2026-12-01T09:05:00Z", "scope": "asin:B0FIXTURE1",
+       "classification": "hypothesis", "severity": "normal", "provenance": "fixture"}
+    ],
+    "rules": [
+      {"ref": "rule-invoice-us", "marketplace_ids": ["ATVPDKIKX0DER"], "source": "seller-central-help:fixture",
+       "consulted_at": "2026-11-30", "required_documents": ["supplier_invoice"]},
+      {"ref": "rule-invoice-eu", "marketplace_ids": ["A1PA6795UKMFR9"], "source": "seller-central-help-eu:fixture",
+       "consulted_at": "2026-11-30", "notice_types": ["documentation"], "required_documents": ["eu_responsible_person"]}
+    ],
+    "documents": [],
+    "owners": {"N-DOC-1": "ops-manager"}
+  },
+  "catalog": {
+    "product_id": "prod-mug-1",
+    "links": [
+      {"asin": "B0FIXTURE1", "sku": "MUG-RED", "offer_id": "off-1", "state": "active", "provenance": "fixture"},
+      {"asin": "B0FIXTURE1", "sku": "MUG-RED-FBA", "offer_id": "off-2", "state": "inactive", "provenance": "fixture"},
+      {"asin": "B0OTHER999", "sku": "MUG-RED", "account_id": "acct-fixture-2", "provenance": "fixture"}
+    ],
+    "expected": {"item_weight": 0.4, "material": "ceramic", "capacity_ml": 350},
+    "expected_sources": {"item_weight": "spec-sheet-v3", "material": "spec-sheet-v3", "capacity_ml": "spec-sheet-v3"},
+    "observed": {"item_weight": 0.5, "material": "ceramic"},
+    "category_requirements": [
+      {"field": "capacity_ml", "required": true, "source": "category-schema:fixture", "marketplace_id": "ATVPDKIKX0DER"},
+      {"field": "voltage", "required": true, "source": "category-schema-eu:fixture", "marketplace_id": "A1PA6795UKMFR9"}
+    ],
+    "catalog_match": {"asin": "B0FIXTURE1", "evidence_refs": ["ev-gtin-match"], "matched_on": ["gtin"]},
+    "field_editability": {"item_weight": "yes", "capacity_ml": "yes"},
+    "base_version": "snap-7",
+    "current_base_version": "snap-7"
+  },
+  "market": {
+    "product_id": "prod-mug-1",
+    "product_attributes": ["ceramic", "350ml", "red"],
+    "research_at": "2026-12-01",
+    "search_terms": [
+      {"term": "Red Ceramic Mug", "need": "gift", "attributes": ["ceramic", "red"], "source": "search-terms-report:fixture",
+       "observed_at": "2026-11-20", "occasion": "christmas", "provenance": "fixture"},
+      {"term": "red  ceramic mug", "need": "gift", "attributes": ["ceramic"], "source": "search-terms-report:fixture",
+       "observed_at": "2026-11-20", "provenance": "fixture"},
+      {"term": "travel mug stainless", "need": "commute", "attributes": ["stainless"], "source": "search-terms-report:fixture",
+       "observed_at": "2026-11-20", "provenance": "fixture"},
+      {"term": "mugco mug", "need": "brand", "attributes": ["ceramic"], "source": "search-terms-report:fixture",
+       "observed_at": "2026-11-20", "provenance": "fixture"}
+    ],
+    "brand_terms": ["MugCo mug"],
+    "price": 19.9,
+    "currency": "USD",
+    "alternatives": [
+      {"id": "alt-1", "price": 17.5, "shipping": 0, "currency": "USD", "observed_at": "2026-11-21", "personalization": false, "provenance": "fixture"},
+      {"id": "alt-2", "price": 22.0, "shipping": 4.5, "currency": "USD", "observed_at": "2026-11-21", "personalization": true, "provenance": "fixture"},
+      {"id": "alt-3", "price": 15.0, "shipping": 3.0, "currency": "USD", "observed_at": "2026-11-21", "personalization": false, "provenance": "fixture"}
+    ],
+    "opportunities": [
+      {"id": "op-gift", "hypothesis": "Gift intent is not reflected in the title.", "need": "gift",
+       "evidence_refs": ["search-terms-report:fixture"], "expected_benefit": "clearer relevance for gift searches",
+       "next_owner": "content"},
+      {"id": "op-volume", "hypothesis": "Christmas mug queries are large.", "need": "gift", "search_volume": 120000,
+       "expected_benefit": "reach", "next_owner": "ads"}
+    ]
+  },
+  "content": {
+    "product_id": "prod-mug-1",
+    "product_facts": {"brand": "MugCo", "name": "Red Ceramic Mug 350 ml", "material": "ceramic",
+                      "height_cm": [{"value": 10, "source": "spec-sheet-v3"}, {"value": 12, "source": "supplier-photo"}]},
+    "claims": [
+      {"id": "c-material", "text": "Made of ceramic", "field": "bullet_points", "fact": "material", "evidence_refs": ["spec-sheet-v3"], "provenance": "fixture"},
+      {"id": "c-height", "text": "10 cm tall", "field": "bullet_points", "fact": "height_cm", "evidence_refs": ["spec-sheet-v3"], "provenance": "fixture"},
+      {"id": "c-cert", "text": "FDA certified", "kind": "certification", "field": "title", "provenance": "fixture"}
+    ],
+    "marketplace_rules": {"title": {"max_length": 80, "source_ref": "style-guide:fixture"},
+                          "bullet_points": {"max_length": 500, "source_ref": "style-guide:fixture"},
+                          "description": {"max_length": 2000, "source_ref": "style-guide:fixture"},
+                          "search_terms": {"max_length": 250, "source_ref": "style-guide:fixture"}},
+    "intent_terms": ["red ceramic mug", "gift mug"],
+    "offered_options": ["red"],
+    "aplus_eligibility": "unknown",
+    "assets": [
+      {"id": "img-main", "type": "image", "stage": "validated", "order": 1, "objective": "main product photo", "usage_rights": true, "represents_options": ["red"], "provenance": "fixture"},
+      {"id": "img-blue", "type": "image", "stage": "produced", "order": 2, "objective": "colour range", "usage_rights": true, "represents_options": ["red", "blue"], "provenance": "fixture"},
+      {"id": "aplus-1", "type": "aplus", "stage": "brief", "order": 3, "objective": "brand story", "usage_rights": true, "provenance": "fixture"}
+    ],
+    "current_content": {"title": "Mug"},
+    "base_version": "listing-v4"
+  }
+}
